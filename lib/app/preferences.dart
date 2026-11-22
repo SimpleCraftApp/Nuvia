@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../media/gallery_options.dart';
+
 enum Appearance { system, light, dark, amoled }
 
 enum GalleryDensity { comfortable, compact }
@@ -16,6 +18,9 @@ class PreferencesController extends ChangeNotifier {
   bool reduceMotion = false;
   bool dynamicColor = false;
   int? systemAccent;
+  GallerySort gallerySort = GallerySort.addedNewest;
+  GalleryGrouping galleryGrouping = GalleryGrouping.none;
+  int galleryColumns = 3;
 
   Future<void> load() async {
     try {
@@ -33,6 +38,10 @@ class PreferencesController extends ChangeNotifier {
               .where((v) => v.name == values['density'])
               .firstOrNull ??
           GalleryDensity.comfortable;
+      gallerySort = GallerySort.values.where((sort) => sort.name == values['gallerySort']).firstOrNull ?? GallerySort.addedNewest;
+      galleryGrouping = GalleryGrouping.values.where((group) => group.name == values['galleryGrouping']).firstOrNull ?? GalleryGrouping.none;
+      final columns = values['galleryColumns'];
+      galleryColumns = columns is int ? columns.clamp(2, 5) : 3;
       reduceMotion = values['reduceMotion'] == true;
       dynamicColor = values['dynamicColor'] == true;
       systemAccent = values['systemAccent'] as int?;
@@ -79,5 +88,27 @@ class PreferencesController extends ChangeNotifier {
     dynamicColor = value;
     notifyListeners();
     _save('dynamicColor', value);
+  }
+
+  void setGallerySort(GallerySort value) {
+    if (gallerySort == value) return;
+    gallerySort = value;
+    notifyListeners();
+    _save('gallerySort', value.name);
+  }
+
+  void setGalleryGrouping(GalleryGrouping value) {
+    if (galleryGrouping == value) return;
+    galleryGrouping = value;
+    notifyListeners();
+    _save('galleryGrouping', value.name);
+  }
+
+  void setGalleryColumns(int value) {
+    final columns = value.clamp(2, 5);
+    if (galleryColumns == columns) return;
+    galleryColumns = columns;
+    notifyListeners();
+    _save('galleryColumns', columns);
   }
 }

@@ -41,24 +41,42 @@ internal class MediaRepository(private val resolver: ContentResolver) {
     fun page(
         kinds: List<MediaKind>,
         limit: Int,
-        after: MediaKey?,
+        after: OrderKey?,
         album: AlbumKey?,
-        signal: CancellationSignal
+        signal: CancellationSignal,
+        sort: GallerySort,
+        reverse: Boolean = false,
+        inclusive: Boolean = false
     ): List<Map<String, Any?>> {
-        val rows = kinds.flatMap { kind ->
+        val order = sort.order(reverse)
+        val candidates = kinds.flatMap { kind ->
             val columns = baseColumns + metadata + if (kind.video) arrayOf(C.DURATION) else emptyArray()
-            query(kind, columns, limit, after, album, signal) { cursor ->
-                buildList {
-                    while (size < limit && cursor.moveToNext()) {
-                        signal.throwIfCanceled()
-                        val key = cursor.key(kind)
-                        add(key to cursor.item(kind, key))
+            sort.parts().flatMap parts@ { part ->
+                val plan = sort.plan(part, after, kind.video, reverse, inclusive) ?: return@parts emptyList()
+                query(kind, columns, limit, plan, album, signal) { cursor ->
+                    buildList {
+                        while (size < limit && cursor.moveToNext()) {
+                            signal.throwIfCanceled()
+                            val value = part.column?.let {
+                                if (part.name) cursor.string(it) else cursor.number(it)?.times(part.divisor)
+                            }
+                            val key = OrderKey(value, cursor.number(C._ID)!!, kind.video)
+                            add(key to (cursor.item(kind, cursor.key(kind)) + ("orderValue" to value)))
+                        }
                     }
                 }
             }
         }
-        return rows.sortedWith(compareBy(MediaKey.newestFirst) { it.first })
-            .take(limit).map { it.second }
+        return candidates.sortedWith(compareBy(order) { it.first }).take(limit).map { it.second }
+    }
+
+    fun window(
+        kinds: List<MediaKind>, limit: Int, pivot: OrderKey, album: AlbumKey?,
+        signal: CancellationSignal, sort: GallerySort
+    ): Map<String, List<Map<String, Any?>>> {
+        val previous = page(kinds, limit, pivot, album, signal, sort, reverse = true)
+        val following = page(kinds, limit, pivot, album, signal, sort, inclusive = true)
+        return mapOf("before" to previous, "after" to following)
     }
 
     fun albums(kinds: List<MediaKind>, signal: CancellationSignal): List<Map<String, Any?>> {
@@ -94,7 +112,7 @@ internal class MediaRepository(private val resolver: ContentResolver) {
         kind: MediaKind,
         columns: Array<String>,
         limit: Int?,
-        after: MediaKey?,
+        plan: QueryOrder?,
         album: AlbumKey?,
         signal: CancellationSignal,
         read: (Cursor) -> T
@@ -111,15 +129,9 @@ internal class MediaRepository(private val resolver: ContentResolver) {
                 values += album.bucket
             }
         }
-        if (after != null) {
-            val idCondition = "${C._ID} ${after.continuation(kind)} ?"
-            if (after.added == null) {
-                clauses += "(${C.DATE_ADDED} IS NULL AND $idCondition)"
-                values += after.id.toString()
-            } else {
-                clauses += "(${C.DATE_ADDED} < ? OR (${C.DATE_ADDED} = ? AND $idCondition) OR ${C.DATE_ADDED} IS NULL)"
-                values += listOf(after.added.toString(), after.added.toString(), after.id.toString())
-            }
+        if (plan != null) {
+            clauses += "(${plan.filter})"
+            values += plan.args
         }
         val args = Bundle().apply {
             if (clauses.isNotEmpty()) {
@@ -127,7 +139,7 @@ internal class MediaRepository(private val resolver: ContentResolver) {
                 putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, values.toTypedArray())
             }
             if (limit != null) {
-                putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, "${C.DATE_ADDED} DESC, ${C._ID} DESC")
+                putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, requireNotNull(plan).order)
                 putInt(ContentResolver.QUERY_ARG_LIMIT, limit)
             }
         }

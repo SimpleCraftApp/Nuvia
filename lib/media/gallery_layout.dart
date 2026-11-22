@@ -1,0 +1,122 @@
+import 'package:flutter/material.dart';
+
+import 'gallery_client.dart';
+import 'gallery_options.dart';
+
+const galleryGutter = 2.0;
+
+int availableColumns(double width) => ((width + galleryGutter) ~/ 74).clamp(2, 5);
+
+DateTime? galleryDate(MediaItem item, GallerySort order) {
+  final taken = item.dateTaken;
+  final added = item.added;
+  final timestamp = order.usesCaptureDate && taken != null && taken > 0 && taken <= 253402300799999
+      ? taken
+      : added != null && added > 0 && added <= 253402300799
+          ? added * 1000
+          : null;
+  return timestamp == null ? null : DateTime.fromMillisecondsSinceEpoch(timestamp);
+}
+
+DateTime? gallerySection(DateTime? date, GalleryGrouping grouping) {
+  if (date == null) return null;
+  return switch (grouping) {
+    GalleryGrouping.day => DateTime(date.year, date.month, date.day),
+    GalleryGrouping.month => DateTime(date.year, date.month),
+    GalleryGrouping.year => DateTime(date.year),
+    GalleryGrouping.none => null,
+  };
+}
+
+String gallerySectionLabel(MaterialLocalizations strings, DateTime? date, GalleryGrouping grouping, DateTime now) {
+  if (date == null) return 'Unknown date';
+  return switch (grouping) {
+    GalleryGrouping.day when DateUtils.isSameDay(now, date) => strings.todayLabel,
+    GalleryGrouping.day => strings.formatFullDate(date),
+    GalleryGrouping.month => strings.formatMonthYear(date),
+    GalleryGrouping.year => strings.formatYear(date),
+    GalleryGrouping.none => '',
+  };
+}
+
+class GalleryRow {
+  const GalleryRow(this.offset, this.extent, this.items, {this.label, this.section});
+  final double offset;
+  final double extent;
+  final List<MediaItem> items;
+  final String? label;
+  final DateTime? section;
+}
+
+class GalleryLayout {
+  GalleryLayout({
+    required List<MediaItem> items,
+    required this.width,
+    required this.columns,
+    required this.grouping,
+    required this.sort,
+    required this.headerHeight,
+    required this.strings,
+    required this.version,
+    required this.today,
+  }) {
+    var offset = 0.0;
+    var index = 0;
+    while (index < items.length) {
+      var end = items.length;
+      if (grouping != GalleryGrouping.none) {
+        final section = gallerySection(galleryDate(items[index], sort), grouping);
+        rows.add(GalleryRow(
+          offset, headerHeight, const [],
+          label: gallerySectionLabel(strings, section, grouping, today),
+          section: section,
+        ));
+        offset += headerHeight;
+        end = index + 1;
+        while (end < items.length && gallerySection(galleryDate(items[end], sort), grouping) == section) {
+          end++;
+        }
+      }
+      while (index < end) {
+        final next = (index + columns).clamp(index + 1, end);
+        final row = GalleryRow(offset, tile + galleryGutter, items.sublist(index, next));
+        rows.add(row);
+        for (final item in row.items) {
+          byUri[item.uri] = row;
+        }
+        offset += row.extent;
+        index = next;
+      }
+    }
+  }
+
+  final double width;
+  final int columns;
+  final GalleryGrouping grouping;
+  final GallerySort sort;
+  final double headerHeight;
+  final MaterialLocalizations strings;
+  final int version;
+  final DateTime today;
+  final rows = <GalleryRow>[];
+  final byUri = <String, GalleryRow>{};
+  double get tile => (width - galleryGutter * (columns - 1)) / columns;
+
+  GalleryRow? near(double offset) {
+    var low = 0;
+    var high = rows.length;
+    while (low < high) {
+      final middle = (low + high) ~/ 2;
+      final row = rows[middle];
+      if (row.offset + row.extent <= offset) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+    while (low < rows.length && rows[low].items.isEmpty) {
+      low++;
+    }
+    return low < rows.length ? rows[low] : null;
+  }
+}

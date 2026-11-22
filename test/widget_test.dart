@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nuvia/app/app.dart';
 import 'package:nuvia/app/preferences.dart';
 import 'package:nuvia/media/gallery_client.dart';
+import 'package:nuvia/media/gallery_layout.dart';
+import 'package:nuvia/media/gallery_options.dart';
 import 'package:nuvia/media/gallery_session.dart';
 
 void main() {
@@ -205,6 +207,77 @@ void main() {
     await gallery.events.close();
   });
 
+  testWidgets('pinch resizes without opening media and saves display choices', (tester) async {
+    final gallery = FakeGallery()..items = [for (var id = 30; id > 0; id--) media(id)];
+    addTearDown(gallery.events.close);
+    final prefs = PreferencesController(channel: channel);
+    await tester.pumpWidget(NuviaApp(preferences: prefs, gallery: gallery));
+    await tester.pumpAndSettle();
+    final first = await tester.startGesture(const Offset(90, 240), pointer: 1);
+    final second = await tester.startGesture(const Offset(320, 240), pointer: 2);
+    await tester.pump();
+    await second.moveTo(const Offset(215, 240));
+    await tester.pump();
+    await second.up();
+    await first.up();
+    await tester.pumpAndSettle();
+    expect(prefs.galleryColumns, 4);
+    expect(gallery.opened, isNull);
+    await tester.tap(find.byTooltip('Organize gallery'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Month'));
+    await tester.pumpAndSettle();
+    final reloaded = PreferencesController(channel: channel);
+    await reloaded.load();
+    expect(reloaded.galleryColumns, 4);
+    expect(reloaded.galleryGrouping, GalleryGrouping.month);
+    expect(stored['galleryColumns'], 4);
+  });
+
+  testWidgets('keeps the timeline near the visible item when it is deleted', (tester) async {
+    final gallery = FakeGallery()..items = [for (var id = 250; id > 0; id--) media(id)];
+    addTearDown(gallery.events.close);
+    await tester.pumpWidget(NuviaApp(preferences: PreferencesController(channel: channel), gallery: gallery));
+    await tester.pumpAndSettle();
+    final grid = find.byKey(const PageStorageKey('media-timeline'));
+    await tester.drag(grid, const Offset(0, -2600));
+    await tester.pumpAndSettle();
+    expect(gallery.opened, isNull);
+    final position = tester.state<ScrollableState>(find.descendant(of: grid, matching: find.byType(Scrollable))).position;
+    expect(position.pixels, greaterThan(800));
+    final before = position.pixels;
+    gallery.deleteWindowAnchor = true;
+    gallery.events.add(null);
+    await tester.pumpAndSettle();
+    expect(gallery.windowAnchor, isNotNull);
+    expect(gallery.windowAnchor!.id, lessThan(249));
+    expect(position.pixels, greaterThan(100));
+    expect(position.pixels, closeTo(before, 600));
+  });
+
+  test('date headers use the sort date and one section spans a loaded boundary', () {
+    MediaItem fromDate(int id, DateTime date, {bool taken = true}) => MediaItem.fromMap({
+      ...mediaRow(id),
+      'taken': taken ? date.millisecondsSinceEpoch : null,
+      'added': date.millisecondsSinceEpoch ~/ 1000,
+    });
+    final first = DateTime(2026, 11, 22);
+    final second = DateTime(2026, 11, 21, 23, 59);
+    final items = [
+      for (var id = 81; id > 0; id--) fromDate(id, first, taken: false),
+      fromDate(90, second),
+      fromDate(91, DateTime(2025, 11, 22)),
+    ];
+    expect(galleryDate(items.first, GallerySort.takenNewest), first);
+    GalleryLayout layout(GalleryGrouping grouping) => GalleryLayout(
+      items: items, width: 360, columns: 3, grouping: grouping, sort: GallerySort.takenNewest,
+      headerHeight: 36, strings: const DefaultMaterialLocalizations(), version: 1, today: first,
+    );
+    expect(layout(GalleryGrouping.day).rows.where((row) => row.label != null), hasLength(3));
+    expect(layout(GalleryGrouping.month).rows.where((row) => row.label != null), hasLength(2));
+    expect(layout(GalleryGrouping.year).rows.where((row) => row.label != null).map((row) => row.label), ['2026', '2025']);
+  });
+
   test('loads defaults for unknown stored values', () async {
     stored['appearance'] = 'unknown';
     final prefs = PreferencesController(channel: channel);
@@ -236,6 +309,8 @@ class FakeGallery extends GalleryClient {
   int? lastAfter;
   int pageCalls = 0;
   Future<List<MediaItem>>? delayedPage;
+  MediaItem? windowAnchor;
+  bool deleteWindowAnchor = false;
 
   @override
   Stream<void> get changes => events.stream;
@@ -266,16 +341,27 @@ class FakeGallery extends GalleryClient {
     int request, {
     MediaItem? after,
     AlbumKey? album,
+    GallerySort sort = GallerySort.addedNewest,
+    bool before = false,
   }) async {
     pageCalls++;
     lastAfter = after?.id;
     this.album = album;
     final delayed = delayedPage;
     if (delayed != null) return delayed;
-    final index =
-        after == null
-            ? 0
-            : items.indexWhere((item) => item.uri == after.uri) + 1;
-    return items.skip(index).take(GalleryClient.pageSize).toList();
+    final index = after == null ? -1 : items.indexWhere((item) => item.uri == after.uri);
+    final candidates = before ? items.take(index).toList().reversed : items.skip(index + 1);
+    return candidates.take(GalleryClient.pageSize).toList();
+  }
+
+  @override
+  Future<GalleryWindow> window(int request, MediaItem pivot, {required GallerySort sort, AlbumKey? album}) async {
+    windowAnchor = pivot;
+    final index = items.indexWhere((item) => item.uri == pivot.uri);
+    if (deleteWindowAnchor) items.removeAt(index);
+    return (
+      before: items.take(index).toList().reversed.take(GalleryClient.pageSize).toList(),
+      after: items.skip(index).take(GalleryClient.pageSize).toList(),
+    );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import '../media/gallery_client.dart';
 import '../media/gallery_session.dart';
 import '../screens/albums_screen.dart';
@@ -23,6 +24,12 @@ class NuviaApp extends StatelessWidget {
       final accent = preferences.dynamicColor ? preferences.systemAccent : null;
       return MaterialApp(
         title: 'Nuvia',
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: [
+          ...kMaterialSupportedLanguages.map(Locale.new),
+          const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+          const Locale('pt', 'PT'),
+        ],
         debugShowCheckedModeBanner: false,
         theme: NuviaTheme.build(Brightness.light, accent: accent),
         darkTheme: NuviaTheme.build(
@@ -73,7 +80,7 @@ class _NuviaShellState extends State<NuviaShell> {
       body: IndexedStack(
         index: selected,
         children: [
-          PhotosScreen(session: _library, density: widget.preferences.density),
+          PhotosScreen(session: _library, preferences: widget.preferences),
           AlbumsScreen(
             session: _library,
             density: widget.preferences.density,

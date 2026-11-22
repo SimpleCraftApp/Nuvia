@@ -109,7 +109,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
                 activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null)))
                 result.success(null)
             }
-            "page", "albums" -> loadQuery(call, result)
+            "page", "window", "albums" -> loadQuery(call, result)
             "cancelQuery" -> {
                 call.argument<Int>("request")?.let { queries.remove(it)?.cancel() }
                 result.success(null)
@@ -147,16 +147,25 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
             return
         }
         val signal = CancellationSignal()
+        val sort = GallerySort.values().firstOrNull { it.name == call.argument<String>("sort") }
+            ?: GallerySort.addedNewest
+        val value = call.argument<Any>("orderValue").let { if (it is Number) it.toLong() else it }
+        if (!sort.accepts(value)) return invalid(result)
         val after = call.argument<Number>("id")?.let {
-            MediaKey(call.argument<Number>("added")?.toLong(), it.toLong(), call.argument<Boolean>("video") == true)
+            OrderKey(value, it.toLong(), call.argument<Boolean>("video") == true)
         }
+        if (call.method == "window" && after == null) return invalid(result)
+        val reverse = call.argument<Boolean>("before") == true
         val album = call.argument<String>("volume")?.let { AlbumKey(it, call.argument<String>("bucket")) }
         val limit = (call.argument<Int>("limit") ?: 80).coerceIn(1, 120)
         queries[request] = signal
         workers.execute {
             val response = runCatching {
-                if (call.method == "albums") repository.albums(kinds, signal)
-                else repository.page(kinds, limit, after, album, signal)
+                when (call.method) {
+                    "albums" -> repository.albums(kinds, signal)
+                    "window" -> repository.window(kinds, limit, requireNotNull(after), album, signal, sort)
+                    else -> repository.page(kinds, limit, after, album, signal, sort, reverse)
+                }
             }
             main.post {
                 if (queries[request] === signal) queries.remove(request)
