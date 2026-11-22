@@ -22,6 +22,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
     private val access = MediaAccess(activity)
     private val thumbnails = ThumbnailLoader(resolver, main)
     private val workers = Executors.newFixedThreadPool(2)
+    private val management = MediaManagement(activity, repository, access, workers, main, ::invalidate)
     private val queries = mutableMapOf<Int, CancellationSignal>()
     private val methods = MethodChannel(messenger, "com.aylinlabs.nuvia/gallery")
     private val events = EventChannel(messenger, "com.aylinlabs.nuvia/gallery_changes")
@@ -45,6 +46,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
     }
 
     fun start() {
+        management.visible = true
         if (observing) return
         try {
             for (kind in MediaKind.values()) {
@@ -58,6 +60,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
     }
 
     fun stop() {
+        management.stop()
         if (observing) resolver.unregisterContentObserver(observer)
         observing = false
         main.removeCallbacks(changed)
@@ -67,6 +70,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
 
     fun close() {
         stop()
+        management.close()
         methods.setMethodCallHandler(null)
         events.setStreamHandler(null)
         sink = null
@@ -91,6 +95,9 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         permissionReply = null
     }
 
+    fun activityResult(requestCode: Int, resultCode: Int) =
+        management.activityResult(requestCode, resultCode)
+
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "access" -> result.success(access.status())
@@ -109,7 +116,10 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
                 activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null)))
                 result.success(null)
             }
-            "page", "window", "albums" -> loadQuery(call, result)
+            "page", "window", "albums", "selectionPage" -> loadQuery(call, result)
+            "mediaActions" -> result.success(mapOf("trash" to (android.os.Build.VERSION.SDK_INT >= 30)))
+            "manageMedia" -> manageMedia(call, result)
+            "cancelMediaAction" -> result.success(call.argument<Int>("request")?.let(management::cancel) == true)
             "cancelQuery" -> {
                 call.argument<Int>("request")?.let { queries.remove(it)?.cancel() }
                 result.success(null)
@@ -150,7 +160,8 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
             return
         }
         val signal = CancellationSignal()
-        val sort = requestedSort(call)
+        val selecting = call.method == "selectionPage"
+        val sort = if (selecting) GallerySort.addedNewest else requestedSort(call)
         val value = call.argument<Any>("orderValue").let { if (it is Number) it.toLong() else it }
         if (!sort.accepts(value)) return invalid(result)
         val after = call.argument<Number>("id")?.let {
@@ -160,8 +171,17 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         val reverse = call.argument<Boolean>("before") == true
         val album = requestedAlbum(call)
         val filter = requestedFilter(call)
-        val reconcile = filter.favorites && after == null && access.status()["mode"] == LibraryAccess.FULL.wire
-        val limit = (call.argument<Int>("limit") ?: 80).coerceIn(1, 120)
+        val reconcile = !selecting && filter.favorites && after == null && access.status()["mode"] == LibraryAccess.FULL.wire
+        val limit = if (selecting) 800 else (call.argument<Int>("limit") ?: 80).coerceIn(1, 120)
+        val section = if (selecting && call.argument<Boolean>("section") == true) {
+            val from = call.argument<Number>("sectionFrom")?.toLong()
+            val until = call.argument<Number>("sectionUntil")?.toLong()
+            if ((from == null) != (until == null) || (from != null &&
+                (until == null || from !in -86400000L..253402300800000L || until !in from..253433836800000L))) {
+                return invalid(result)
+            }
+            SelectionDates(call.argument<Boolean>("sectionCapture") == true, from, until).selection()
+        } else null
         queries[request] = signal
         workers.execute {
             val response = runCatching {
@@ -171,7 +191,8 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
                 when (call.method) {
                     "albums" -> repository.albums(kinds, signal)
                     "window" -> repository.window(kinds, limit, requireNotNull(after), album, signal, sort, filter)
-                    else -> repository.page(kinds, limit, after, album, signal, sort, reverse, filter = filter)
+                    else -> repository.page(kinds, limit, after, album, signal, sort, reverse,
+                        filter = filter, identitiesOnly = selecting, section = section)
                 }
             }
             main.post {
@@ -184,6 +205,25 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
                 }
             }
         }
+    }
+
+    private fun manageMedia(call: MethodCall, result: MethodChannel.Result) {
+        val request = call.argument<Int>("request") ?: return invalid(result)
+        val action = MediaAction.values().firstOrNull { it.name == call.argument<String>("action") } ?: return invalid(result)
+        val rows = call.argument<List<Map<String, Any?>>>("items") ?: return invalid(result)
+        if (rows.isEmpty() || rows.size > action.maxItems) return invalid(result)
+        val items = rows.map { row ->
+            val uri = (row["uri"] as? String)?.let(Uri::parse) ?: return invalid(result)
+            val kind = mediaKind(uri) ?: return invalid(result)
+            val volume = uri.pathSegments[0]
+            if (!volume.matches(Regex("[a-zA-Z0-9_-]{1,80}")) ||
+                android.content.ContentUris.withAppendedId(kind.collection(volume), uri.lastPathSegment!!.toLong()) != uri) {
+                return invalid(result)
+            }
+            FavoriteIdentity(uri.toString(), (row["added"] as? Number)?.toLong(), (row["generation"] as? Number)?.toLong())
+        }
+        if (items.distinctBy { it.uri }.size != items.size) return invalid(result)
+        management.run(request, action, items, result)
     }
 
     private fun requestedSort(call: MethodCall): GallerySort =

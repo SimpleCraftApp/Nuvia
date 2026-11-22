@@ -95,7 +95,7 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
     super.dispose();
   }
 
-  void _open(DeviceAlbum album) {
+  void _open(DeviceAlbum album, {bool select = false}) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder:
@@ -109,6 +109,7 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
                     session: widget.session,
                     density: widget.density,
                     album: album.key,
+                    selectAlbum: select,
                   ),
                 ),
               ),
@@ -197,6 +198,7 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
             return InkWell(
               key: ValueKey(album.key),
               onTap: () => _open(album),
+              onLongPress: () => _open(album, select: true),
               child: AlbumTile(
                 title: album.name,
                 count: album.count,

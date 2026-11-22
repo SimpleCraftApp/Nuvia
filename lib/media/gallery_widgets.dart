@@ -10,6 +10,7 @@ import 'gallery_client.dart';
 import 'gallery_layout.dart';
 import 'gallery_options.dart';
 import 'gallery_session.dart';
+import 'gallery_selection.dart';
 
 class GalleryGate extends StatelessWidget {
   const GalleryGate({super.key, required this.session, required this.child});
@@ -233,6 +234,8 @@ class MediaTimeline extends StatefulWidget {
     this.filter = allGalleryItems,
     this.columns,
     this.onColumnsChanged,
+    this.active = true,
+    this.selectAlbum = false,
   });
 
   final GallerySession session;
@@ -243,6 +246,8 @@ class MediaTimeline extends StatefulWidget {
   final GalleryFilter filter;
   final int? columns;
   final ValueChanged<int>? onColumnsChanged;
+  final bool active;
+  final bool selectAlbum;
 
   @override
   State<MediaTimeline> createState() => _MediaTimelineState();
@@ -265,17 +270,34 @@ class _MediaTimelineState extends State<MediaTimeline> {
   bool _suppressTap = false;
   bool _restoring = false;
   bool _resetToStart = false;
+  final _selection = GallerySelection();
+  int? _collectRequest;
+  int? _actionRequest;
+  int _scanned = 0;
+  bool _selectingRange = false;
+  bool get _busy => _collectRequest != null || _actionRequest != null;
+  bool get _inSelection => !_selection.isEmpty || _busy;
+  bool get _canSelect => widget.session.allowed && !widget.session.checking && !_busy;
 
   @override
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
+    widget.session.addListener(_selectionAccessChanged);
+    if (widget.selectAlbum) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _canSelect) unawaited(_collect());
+      });
+    }
   }
 
   @override
   void didUpdateWidget(MediaTimeline oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.sort != widget.sort || oldWidget.filter != widget.filter) {
+      _cancelCollect();
+      _selection.clear();
+      _selectingRange = false;
       _resetToStart = true;
       _rowFraction = 0;
       _feed.changeQuery(widget.sort, widget.filter);
@@ -284,10 +306,283 @@ class _MediaTimelineState extends State<MediaTimeline> {
 
   @override
   void dispose() {
+    widget.session.removeListener(_selectionAccessChanged);
+    _cancelCollect();
     _hold?.cancel();
     _scroll.dispose();
     _feed.dispose();
     super.dispose();
+  }
+
+  void _selectionAccessChanged() {
+    if (!widget.session.allowed && _inSelection && !widget.session.checking) {
+      _cancelCollect();
+      setState(() {
+        _selection.clear();
+        _selectingRange = false;
+      });
+    }
+  }
+
+  void _cancelCollect() {
+    final pending = _collectRequest;
+    _collectRequest = null;
+    if (pending != null) {
+      unawaited(ignoreGalleryError(widget.session.client.cancelQuery(pending)));
+    }
+  }
+
+  void _clearSelection() {
+    if (_actionRequest != null) {
+      unawaited(_cancelAction(_actionRequest!));
+      return;
+    }
+    _cancelCollect();
+    setState(() {
+      _selection.clear();
+      _selectingRange = false;
+    });
+  }
+
+  Future<void> _cancelAction(int request) async {
+    try {
+      final cancelled = await widget.session.client.cancelMediaAction(request);
+      if (mounted && _actionRequest == request && !cancelled) {
+        _feedback('Finish or cancel the current Android action.');
+      }
+    } on Exception {
+      if (mounted && _actionRequest == request) _feedback('Could not cancel this action.');
+    }
+  }
+
+  void _toggle(MediaItem item, {bool enter = false}) {
+    if (_suppressTap || !_canSelect) return;
+    if (!_inSelection && !enter) {
+      _open(item);
+      return;
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (_selectingRange && !_selection.addRange(_feed.items, item)) {
+      _feedback('Choose an endpoint within the current scroll window.');
+      return;
+    }
+    setState(() {
+      if (!_selectingRange) _selection.toggle(item.identity);
+      _selectingRange = false;
+    });
+  }
+
+  Future<void> _collect({SelectionDates? section}) async {
+    if (!_canSelect) return;
+    final session = widget.session;
+    final request = session.requestId();
+    final filter = widget.filter;
+    final album = widget.album;
+    setState(() {
+      _collectRequest = request;
+      _selectingRange = false;
+      _scanned = 0;
+    });
+    final gathered = <String, MediaIdentity>{};
+    SelectionPageItem? cursor;
+    try {
+      while (mounted && _collectRequest == request) {
+        final page = await session.client.selectionPage(
+          request, after: cursor, album: album, filter: filter, section: section,
+        );
+        if (!mounted || _collectRequest != request) return;
+        for (final row in page) {
+          gathered[row.identity.uri] = row.identity;
+        }
+        if (page.length < GalleryClient.selectionPageSize) {
+          setState(() => _selection.addAll(gathered.values, replace: section == null));
+          if (gathered.isEmpty) _feedback('No accessible items match this selection.');
+          return;
+        }
+        final next = page.last;
+        if (next == cursor) throw const FormatException('Media pagination did not advance');
+        cursor = next;
+        setState(() => _scanned = gathered.length);
+      }
+    } on Exception {
+      if (mounted && _collectRequest == request) {
+        _feedback('Could not finish selecting media. Try again.');
+      }
+    } finally {
+      if (mounted && _collectRequest == request) {
+        setState(() => _collectRequest = null);
+      }
+    }
+  }
+
+  Future<void> _manage() async {
+    final bool trash;
+    try {
+      trash = await widget.session.client.supportsTrash();
+    } on Exception {
+      if (mounted) _feedback('Media management is unavailable.');
+      return;
+    }
+    if (!mounted || !_canSelect || _selection.isEmpty) return;
+    final action = await showModalBottomSheet<MediaAction>(
+      context: context,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.delete_outline),
+              title: const Text('Move to system trash'),
+              enabled: trash,
+              subtitle: trash ? null : const Text('System trash requires Android 11 or newer.'),
+              onTap: trash ? () => Navigator.pop(context, MediaAction.trash) : null,
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_forever_outlined),
+              title: const Text('Delete permanently'),
+              subtitle: const Text('Recovery is unavailable after permanent deletion.'),
+              onTap: () => Navigator.pop(context, MediaAction.delete),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (mounted && action != null) await _runAction(action);
+  }
+
+  Future<void> _runAction(MediaAction action) async {
+    if (!_canSelect || _selection.isEmpty) return;
+    if (_selection.count > action.limit) {
+      _feedback('This action supports up to ${action.limit} items. Select a smaller set.');
+      return;
+    }
+    final batch = _selection.batch(action.limit);
+    final trash = action == MediaAction.trash;
+    if (action != MediaAction.share) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(trash ? 'Move selected media to trash?' : 'Permanently delete selected media?'),
+          content: Text(
+            trash
+              ? '${batch.length} selected items will be moved to Android’s system trash. Recovery depends on your device’s gallery app.'
+              : '${batch.length} selected items will be removed from this device. This cannot be undone. Android may ask you to confirm.',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(trash ? 'Move to trash' : 'Delete permanently'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true || !_canSelect ||
+          batch.length != _selection.count || !batch.every(_selection.contains)) return;
+    }
+    final request = widget.session.requestId();
+    setState(() {
+      _actionRequest = request;
+      _selectingRange = false;
+    });
+    try {
+      final result = await widget.session.client.manageMedia(request, action, batch);
+      if (!mounted) return;
+      setState(() => _selection.removeAll(result.changed));
+      final changed = result.changed.length;
+      final summary = <String>[
+        if (result.status == 'shared') 'Share sheet opened for ${result.shared} items',
+        if (changed > 0) trash ? '$changed moved to trash' : '$changed deleted',
+        if (result.status == 'cancelled') 'Action cancelled',
+        if (result.skipped > 0) '${result.skipped} unavailable',
+        if (result.failed > 0) '${result.failed} could not be completed or verified',
+      ];
+      _feedback(summary.isEmpty ? 'No media was changed.' : '${summary.join(' · ')}.');
+      if (action != MediaAction.share && (changed > 0 || result.failed > 0 || result.skipped > 0)) {
+        unawaited(widget.session.refresh(verify: true));
+      }
+    } on Exception {
+      if (mounted) _feedback('Could not complete this media action.');
+    } finally {
+      if (mounted) setState(() => _actionRequest = null);
+    }
+  }
+
+  void _feedback(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Widget _selectionToolbar(BuildContext context) {
+    final progress = _collectRequest != null;
+    final label = progress
+        ? (_scanned == 0 ? 'Selecting…' : 'Selecting… $_scanned found')
+        : _actionRequest != null
+            ? 'Preparing media action…'
+            : _selectingRange
+                ? 'Tap the last item in the range'
+                : '${_selection.count} selected';
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: _busy ? 'Cancel operation' : 'Clear selection',
+            onPressed: progress
+                ? () {
+                    _cancelCollect();
+                    setState(() {});
+                  }
+                : _clearSelection,
+            icon: const Icon(Icons.close),
+          ),
+          Expanded(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall)),
+          if (_busy)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+          else ...[
+            IconButton(tooltip: 'Share selected', onPressed: () => _runAction(MediaAction.share), icon: const Icon(Icons.share_outlined)),
+            IconButton(tooltip: 'Trash or delete selected', onPressed: _manage, icon: const Icon(Icons.delete_outline)),
+            PopupMenuButton<String>(
+              tooltip: 'Selection options',
+              onSelected: (value) {
+                if (value == 'all') {
+                  unawaited(_collect());
+                } else {
+                  setState(() => _selectingRange = true);
+                }
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem(value: 'all', child: Text('Select all matching items')),
+                PopupMenuItem(
+                  value: 'range',
+                  enabled: _feed.items.any((item) => item.uri == _selection.anchor && _selection.contains(item.identity)),
+                  child: const Text('Select range in this window'),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _selectDateGroup(DateTime? start, GalleryGrouping grouping) {
+    final end = start == null
+        ? null
+        : switch (grouping) {
+            GalleryGrouping.day => DateTime(start.year, start.month, start.day + 1),
+            GalleryGrouping.month => DateTime(start.year, start.month + 1),
+            GalleryGrouping.year => DateTime(start.year + 1),
+            GalleryGrouping.none => start,
+          };
+    unawaited(_collect(section: (
+      capture: widget.sort.usesCaptureDate,
+      from: start?.millisecondsSinceEpoch,
+      until: end?.millisecondsSinceEpoch,
+    )));
   }
 
   void _onScroll() {
@@ -309,6 +604,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
           _feed.loading ||
           _feed.failed ||
           _restoring ||
+          _collectRequest != null ||
           (_suppressTap && _pointers.isNotEmpty)) {
         return;
       }
@@ -469,7 +765,20 @@ class _MediaTimelineState extends State<MediaTimeline> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
+  Widget build(BuildContext context) => PopScope<Object?>(
+    canPop: !widget.active || !_inSelection,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop && widget.active && _inSelection) _clearSelection();
+    },
+    child: Column(
+      children: [
+        if (_inSelection) _selectionToolbar(context),
+        Expanded(child: _timeline()),
+      ],
+    ),
+  );
+
+  Widget _timeline() => ListenableBuilder(
     listenable: _feed,
     builder: (context, _) {
       if (_feed.items.isEmpty) {
@@ -542,16 +851,24 @@ class _MediaTimelineState extends State<MediaTimeline> {
                     return Semantics(
                       key: ValueKey(row.section),
                       header: true,
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.labelLarge,
-                          ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: Row(
+                          children: [
+                            Expanded(child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelLarge,
+                            )),
+                            if (_inSelection)
+                              IconButton(
+                                tooltip: 'Select date group',
+                                visualDensity: VisualDensity.compact,
+                                onPressed: _canSelect ? () => _selectDateGroup(row.section, layout.grouping) : null,
+                                icon: const Icon(Icons.select_all, size: 20),
+                              ),
+                          ],
                         ),
                       ),
                     );
@@ -599,13 +916,14 @@ class _MediaTimelineState extends State<MediaTimeline> {
     key: ValueKey(item.uri),
     label: item.name.isEmpty ? (item.video ? 'Video' : 'Photo') : item.name,
     button: true,
-    onTap: () => _open(item),
+    selected: _inSelection ? _selection.contains(item.identity) : null,
+    onTap: () => _toggle(item),
+    onLongPress: () => _toggle(item, enter: true),
     excludeSemantics: true,
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () {
-        if (!_suppressTap) _open(item);
-      },
+      onTap: () => _toggle(item),
+      onLongPress: () => _toggle(item, enter: true),
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -615,6 +933,29 @@ class _MediaTimelineState extends State<MediaTimeline> {
             item: item,
             edge: edge,
           ),
+          if (_inSelection)
+            PositionedDirectional(
+              top: 5,
+              end: 5,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: _selection.contains(item.identity)
+                      ? Theme.of(context).colorScheme.primary
+                      : Colors.black54,
+                  shape: BoxShape.circle,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(3),
+                  child: Icon(
+                    _selection.contains(item.identity) ? Icons.check : Icons.circle_outlined,
+                    size: 20,
+                    color: _selection.contains(item.identity)
+                        ? Theme.of(context).colorScheme.onPrimary
+                        : Colors.white,
+                  ),
+                ),
+              ),
+            ),
           if (item.video || item.gif)
             PositionedDirectional(
               bottom: 4,

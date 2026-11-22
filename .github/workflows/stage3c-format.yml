@@ -1,0 +1,22 @@
+name: Stage 3C formatting
+on:
+  push:
+    branches: ['codex/stage-3c-media-management']
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.29.3'
+          channel: stable
+          cache: true
+      - run: |
+          dart format lib/media/gallery_client.dart lib/media/gallery_selection.dart lib/media/gallery_widgets.dart lib/app/app.dart lib/screens/photos_screen.dart lib/screens/albums_screen.dart test/widget_test.dart
+          for f in lib/media/gallery_client.dart lib/media/gallery_selection.dart lib/media/gallery_widgets.dart lib/app/app.dart lib/screens/photos_screen.dart lib/screens/albums_screen.dart test/widget_test.dart; do printf 'NUVIAFILE|%s|' "$f"; base64 -w 0 "$f"; printf '\n'; done
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze
+      - run: flutter test

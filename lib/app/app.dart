@@ -82,7 +82,7 @@ class _NuviaShellState extends State<NuviaShell> {
       body: IndexedStack(
         index: selected,
         children: [
-          PhotosScreen(session: _library, preferences: widget.preferences),
+          PhotosScreen(session: _library, preferences: widget.preferences, active: selected == 0),
           AlbumsScreen(
             session: _library,
             density: widget.preferences.density,

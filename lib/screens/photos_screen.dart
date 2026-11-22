@@ -16,10 +16,12 @@ class PhotosScreen extends StatefulWidget {
     super.key,
     required this.session,
     required this.preferences,
+    this.active = true,
   });
 
   final GallerySession session;
   final PreferencesController preferences;
+  final bool active;
 
   @override
   State<PhotosScreen> createState() => _PhotosScreenState();
@@ -172,6 +174,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
                 columns: preferences.galleryColumns,
                 onColumnsChanged: preferences.setGalleryColumns,
                 filter: filter,
+                active: widget.active,
               ),
             ),
           ),
