@@ -18,7 +18,7 @@ import java.util.concurrent.Executors
 internal class GalleryBridge(private val activity: Activity, messenger: BinaryMessenger) {
     private val main = Handler(Looper.getMainLooper())
     private val resolver = activity.contentResolver
-    private val repository = MediaRepository(resolver)
+    private val repository = MediaRepository(resolver, FavoriteStore.get(activity))
     private val access = MediaAccess(activity)
     private val thumbnails = ThumbnailLoader(resolver, main)
     private val workers = Executors.newFixedThreadPool(2)
@@ -130,7 +130,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
                     val sort = requestedSort(call)
                     val item = ViewerMedia.parse(uri.toString(), call.argument<Any>("orderValue"), sort)
                         ?: return invalid(result)
-                    activity.startActivity(ViewerLaunch(sort, requestedAlbum(call), item).intent(activity))
+                    activity.startActivity(ViewerLaunch(sort, requestedAlbum(call), item, requestedFilter(call)).intent(activity))
                     result.success(null)
                 }
             }
@@ -159,14 +159,19 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         if (call.method == "window" && after == null) return invalid(result)
         val reverse = call.argument<Boolean>("before") == true
         val album = requestedAlbum(call)
+        val filter = requestedFilter(call)
+        val reconcile = filter.favorites && after == null && access.status()["mode"] == LibraryAccess.FULL.wire
         val limit = (call.argument<Int>("limit") ?: 80).coerceIn(1, 120)
         queries[request] = signal
         workers.execute {
             val response = runCatching {
+                if (reconcile) {
+                    repository.reconcileFavorites(MediaStore.getExternalVolumeNames(activity), signal)
+                }
                 when (call.method) {
                     "albums" -> repository.albums(kinds, signal)
-                    "window" -> repository.window(kinds, limit, requireNotNull(after), album, signal, sort)
-                    else -> repository.page(kinds, limit, after, album, signal, sort, reverse)
+                    "window" -> repository.window(kinds, limit, requireNotNull(after), album, signal, sort, filter)
+                    else -> repository.page(kinds, limit, after, album, signal, sort, reverse, filter = filter)
                 }
             }
             main.post {
@@ -187,6 +192,12 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
 
     private fun requestedAlbum(call: MethodCall): AlbumKey? =
         call.argument<String>("volume")?.let { AlbumKey(it, call.argument<String>("bucket")) }
+
+    private fun requestedFilter(call: MethodCall) = MediaFilter.fromWire(
+        call.argument<String>("search"), call.argument<String>("type"),
+        call.argument<Number>("from")?.toLong(), call.argument<Number>("until")?.toLong(),
+        call.argument<Boolean>("favorites") == true
+    )
 
     private fun invalid(result: MethodChannel.Result) = result.error("argument", "Invalid request", null)
 

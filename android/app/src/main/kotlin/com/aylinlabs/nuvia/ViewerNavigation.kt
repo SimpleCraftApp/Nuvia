@@ -36,13 +36,19 @@ internal data class ViewerMedia(val uri: String, val key: OrderKey) {
     }
 }
 
-internal data class ViewerLaunch(val sort: GallerySort, val album: AlbumKey?, val initial: ViewerMedia) {
+internal data class ViewerLaunch(
+    val sort: GallerySort,
+    val album: AlbumKey?,
+    val initial: ViewerMedia,
+    val filter: MediaFilter = MediaFilter()
+) {
     fun intent(context: Context) = Intent(context, MediaViewerActivity::class.java).apply {
         data = Uri.parse(initial.uri)
         putExtra("viewerSort", sort.name)
         putExtra("viewerVolume", album?.volume)
         putExtra("viewerBucket", album?.bucket)
         putExtra("viewerItem", initial.bundle())
+        putExtra("viewerFilter", filter.bundle())
     }
 
     companion object {
@@ -51,7 +57,7 @@ internal data class ViewerLaunch(val sort: GallerySort, val album: AlbumKey?, va
                 ?: GallerySort.addedNewest
             val initial = ViewerMedia.restore(intent.getBundleExtra("viewerItem"), sort) ?: return null
             val album = intent.getStringExtra("viewerVolume")?.let { AlbumKey(it, intent.getStringExtra("viewerBucket")) }
-            return ViewerLaunch(sort, album, initial)
+            return ViewerLaunch(sort, album, initial, MediaFilter.read(intent.getBundleExtra("viewerFilter")))
         }
     }
 }
@@ -75,13 +81,14 @@ internal class ViewerNavigation(initial: ViewerMedia) {
     fun neighbor(direction: PageDirection) =
         if (direction == PageDirection.PREVIOUS) previous.firstOrNull() else next.firstOrNull()
 
-    fun move(direction: PageDirection): Boolean {
+    fun move(direction: PageDirection, rememberCurrent: Boolean = true): Boolean {
         val target = neighbor(direction) ?: return false
+        val outgoing = if (rememberCurrent) listOf(current) else emptyList()
         if (direction == PageDirection.NEXT) {
-            previous = (listOf(current) + previous).take(RADIUS)
+            previous = (outgoing + previous).take(RADIUS)
             next = next.drop(1)
         } else {
-            next = (listOf(current) + next).take(RADIUS)
+            next = (outgoing + next).take(RADIUS)
             previous = previous.drop(1)
         }
         current = target

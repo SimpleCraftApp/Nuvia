@@ -92,12 +92,9 @@ void main() {
 
     await tester.tap(find.byTooltip('Search photos'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('Search will be available in a future update.'),
-      findsOneWidget,
-    );
+    expect(find.byType(TextField), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
-    await tester.binding.handlePopRoute();
+    await tester.tap(find.byTooltip('Close search'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings').last);
     await tester.pumpAndSettle();
@@ -137,6 +134,67 @@ void main() {
       expect(find.text('0:12'), findsNothing);
     },
   );
+
+  testWidgets('debounces search and keeps its filters in the viewer', (
+    tester,
+  ) async {
+    final video = media(1, video: true);
+    final pending = Completer<List<MediaItem>>();
+    final gallery =
+        FakeGallery()
+          ..items = [video]
+          ..searchDelay = pending.future
+          ..delayedSearch = 'pending';
+    await tester.pumpWidget(
+      NuviaApp(
+        preferences: PreferencesController(channel: channel),
+        gallery: gallery,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Search photos'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'pending');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(gallery.lastFilter?.search, 'pending');
+    await tester.enterText(find.byType(TextField), '  clip_ 100%  ');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(gallery.lastFilter?.search, 'pending');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(gallery.lastFilter?.search, 'clip_ 100%');
+    expect(gallery.cancelled, isNotEmpty);
+    pending.complete([]);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Videos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey(video.uri)));
+    expect(gallery.openedFilter?.search, 'clip_ 100%');
+    expect(gallery.openedFilter?.type, GalleryMediaType.videos);
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    expect(gallery.lastFilter?.search, '');
+    expect(gallery.lastFilter?.type, GalleryMediaType.videos);
+  });
+
+  testWidgets('opens the Favorites collection in Albums', (tester) async {
+    final favorite = media(1);
+    final gallery = FakeGallery()..items = [favorite];
+    await tester.pumpWidget(
+      NuviaApp(
+        preferences: PreferencesController(channel: channel),
+        gallery: gallery,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Albums').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Favorites'));
+    await tester.pumpAndSettle();
+    expect(gallery.lastFilter, favoriteGalleryItems);
+    await tester.tap(find.byKey(ValueKey(favorite.uri)));
+    expect(gallery.openedFilter, favoriteGalleryItems);
+  });
 
   testWidgets(
     'opens a real album from the source and refreshes after deletion',
@@ -363,6 +421,11 @@ class FakeGallery extends GalleryClient {
   String? opened;
   GallerySort? openedSort;
   AlbumKey? openedAlbum;
+  GalleryFilter? openedFilter;
+  GalleryFilter? lastFilter;
+  final cancelled = <int>[];
+  Future<List<MediaItem>>? searchDelay;
+  String? delayedSearch;
   AlbumKey? album;
   int? lastAfter;
   GallerySort? lastSort;
@@ -382,7 +445,10 @@ class FakeGallery extends GalleryClient {
   @override
   Future<void> clearThumbnails() async {}
   @override
-  Future<void> cancelQuery(int request) async {}
+  Future<void> cancelQuery(int request) async {
+    cancelled.add(request);
+  }
+
   @override
   Future<void> cancelThumbnail(int request) async {}
   @override
@@ -395,7 +461,9 @@ class FakeGallery extends GalleryClient {
     MediaItem item, {
     GallerySort sort = GallerySort.addedNewest,
     AlbumKey? album,
+    GalleryFilter filter = allGalleryItems,
   }) async {
+    openedFilter = filter;
     opened = item.uri;
     openedSort = sort;
     openedAlbum = album;
@@ -408,8 +476,13 @@ class FakeGallery extends GalleryClient {
     AlbumKey? album,
     GallerySort sort = GallerySort.addedNewest,
     bool before = false,
+    GalleryFilter filter = allGalleryItems,
   }) async {
+    lastFilter = filter;
     pageCalls++;
+    if (filter.search == delayedSearch && searchDelay != null) {
+      return searchDelay!;
+    }
     lastAfter = after?.id;
     lastSort = sort;
     this.album = album;
@@ -428,7 +501,9 @@ class FakeGallery extends GalleryClient {
     MediaItem pivot, {
     required GallerySort sort,
     AlbumKey? album,
+    GalleryFilter filter = allGalleryItems,
   }) async {
+    lastFilter = filter;
     windowAnchor = pivot;
     final index = items.indexWhere((item) => item.uri == pivot.uri);
     if (deleteWindowAnchor) items.removeAt(index);

@@ -36,17 +36,18 @@ class ViewerActivityTest {
         } else listOf(Manifest.permission.READ_EXTERNAL_STORAGE)
         permissions.forEach { instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it) }
         val folder = "DCIM/NuviaViewerTest-${System.nanoTime()}/"
-        val first = insert(folder, "a.jpg", false, Color.RED)
-        val middle = insert(folder, "b.mp4", true, null)
-        val last = insert(folder, "c.jpg", false, Color.BLUE)
-        val foreign = insert(folder.replace("DCIM/", "DCIM/Other-"), "aa.jpg", false, Color.GREEN)
+        val first = insert(folder, "a-match.jpg", false, Color.RED)
+        val excluded = insert(folder, "ab-excluded.jpg", false, Color.GREEN)
+        val middle = insert(folder, "b-match.mp4", true, null)
+        val last = insert(folder, "c-match.jpg", false, Color.BLUE)
+        val foreign = insert(folder.replace("DCIM/", "DCIM/Other-"), "aa-match.jpg", false, Color.GREEN)
         try {
             val album = resolver.query(first, arrayOf(MediaStore.MediaColumns.BUCKET_ID), null, null, null)!!.use {
                 assertTrue(it.moveToFirst())
                 AlbumKey(MediaStore.VOLUME_EXTERNAL_PRIMARY, it.getString(0))
             }
-            val item = ViewerMedia.parse(first.toString(), "a.jpg", GallerySort.nameAscending)!!
-            val launch = ViewerLaunch(GallerySort.nameAscending, album, item)
+            val item = ViewerMedia.parse(first.toString(), "a-match.jpg", GallerySort.nameAscending)!!
+            val launch = ViewerLaunch(GallerySort.nameAscending, album, item, MediaFilter(search = "-match"))
             ActivityScenario.launch<MediaViewerActivity>(launch.intent(context)).use { scenario ->
                 await(scenario) { pager(it)?.picture?.drawable != null && canGoForward(it) }
                 scenario.onActivity {
@@ -63,6 +64,9 @@ class ViewerActivityTest {
                 }
                 await(scenario) { pager(it)?.contentDescription == "Photo viewer" && pager(it)?.picture?.drawable != null && canGoBack(it) }
                 scenario.onActivity { assertFalse(canGoForward(it)) }
+                await(scenario) { favoriteButton(it, "Add to Favorites")?.isEnabled == true }
+                scenario.onActivity { assertTrue(favoriteButton(it, "Add to Favorites")!!.performClick()) }
+                await(scenario) { favoriteButton(it, "Remove from Favorites")?.isEnabled == true }
 
                 scenario.moveToState(Lifecycle.State.CREATED)
                 assertEquals(Lifecycle.State.CREATED, scenario.state)
@@ -72,6 +76,10 @@ class ViewerActivityTest {
                 await(scenario) { pager(it)?.picture?.drawable != null && canGoBack(it) }
                 scenario.onActivity { assertFalse(canGoForward(it)) }
 
+                await(scenario) { favoriteButton(it, "Remove from Favorites")?.isEnabled == true }
+                scenario.onActivity { assertTrue(favoriteButton(it, "Remove from Favorites")!!.performClick()) }
+                await(scenario) { favoriteButton(it, "Add to Favorites")?.isEnabled == true }
+
                 instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
                 val deadline = SystemClock.uptimeMillis() + 5000
                 while (scenario.state != Lifecycle.State.DESTROYED && SystemClock.uptimeMillis() < deadline) {
@@ -80,7 +88,7 @@ class ViewerActivityTest {
                 assertEquals(Lifecycle.State.DESTROYED, scenario.state)
             }
         } finally {
-            listOf(first, middle, last, foreign).forEach { resolver.delete(it, null, null) }
+            listOf(first, middle, last, foreign, excluded).forEach { resolver.delete(it, null, null) }
         }
     }
 
@@ -128,6 +136,9 @@ class ViewerActivityTest {
     private fun canGoBack(activity: MediaViewerActivity): Boolean =
         pager(activity)?.createAccessibilityNodeInfo()?.actionList
             ?.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD } == true
+
+    private fun favoriteButton(activity: MediaViewerActivity, description: String): View? =
+        descendants(activity.window.decorView).firstOrNull { it.contentDescription == description }
 
     private fun pager(activity: MediaViewerActivity): ViewerPager? =
         descendants(activity.window.decorView).filterIsInstance<ViewerPager>().firstOrNull()

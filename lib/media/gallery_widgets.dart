@@ -230,6 +230,7 @@ class MediaTimeline extends StatefulWidget {
     this.album,
     this.sort = GallerySort.addedNewest,
     this.grouping = GalleryGrouping.none,
+    this.filter = allGalleryItems,
     this.columns,
     this.onColumnsChanged,
   });
@@ -239,6 +240,7 @@ class MediaTimeline extends StatefulWidget {
   final AlbumKey? album;
   final GallerySort sort;
   final GalleryGrouping grouping;
+  final GalleryFilter filter;
   final int? columns;
   final ValueChanged<int>? onColumnsChanged;
 
@@ -251,6 +253,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
     widget.session,
     widget.album,
     sort: widget.sort,
+    filter: widget.filter,
   );
   final _scroll = ScrollController(keepScrollOffset: false);
   final _pointers = <int, Offset>{};
@@ -272,10 +275,10 @@ class _MediaTimelineState extends State<MediaTimeline> {
   @override
   void didUpdateWidget(MediaTimeline oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.sort != widget.sort) {
+    if (oldWidget.sort != widget.sort || oldWidget.filter != widget.filter) {
       _resetToStart = true;
       _rowFraction = 0;
-      _feed.changeSort(widget.sort);
+      _feed.changeQuery(widget.sort, widget.filter);
     }
   }
 
@@ -432,11 +435,13 @@ class _MediaTimelineState extends State<MediaTimeline> {
 
   void _open(MediaItem item) async {
     _onScroll();
+    FocusManager.instance.primaryFocus?.unfocus();
     try {
       await widget.session.client.open(
         item,
         sort: widget.sort,
         album: widget.album,
+        filter: widget.filter,
       );
     } on Exception {
       if (!mounted) return;
@@ -476,6 +481,20 @@ class _MediaTimelineState extends State<MediaTimeline> {
             message: 'Try again to refresh your library.',
             action: 'Retry',
             onAction: () => widget.session.refresh(verify: true),
+          );
+        }
+        if (widget.filter == favoriteGalleryItems) {
+          return const GalleryEmptyState(
+            icon: Icons.favorite_border,
+            title: 'No favorites yet',
+            message: 'Tap the heart in the media viewer to add a favorite.',
+          );
+        }
+        if (widget.filter != allGalleryItems) {
+          return const GalleryEmptyState(
+            icon: Icons.search,
+            title: 'No matching media',
+            message: 'Try a different search or change your filters.',
           );
         }
         return const GalleryEmptyState(

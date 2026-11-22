@@ -102,7 +102,9 @@ class MediaFeed extends ChangeNotifier {
     this.session,
     this.album, {
     GallerySort sort = GallerySort.addedNewest,
-  }) : _sort = sort {
+    GalleryFilter filter = allGalleryItems,
+  }) : _sort = sort,
+       _filter = filter {
     session.addListener(_sync);
     _sync();
   }
@@ -116,6 +118,7 @@ class MediaFeed extends ChangeNotifier {
   MediaItem? restoreTo;
   int contentVersion = 0;
   GallerySort _sort;
+  GalleryFilter _filter;
   int _revision = -1;
   int? _request;
   bool _disposed = false;
@@ -125,9 +128,10 @@ class MediaFeed extends ChangeNotifier {
   bool get loading => _request != null;
   bool _retryBefore = false;
 
-  void changeSort(GallerySort sort) {
-    if (_sort == sort) return;
+  void changeQuery(GallerySort sort, GalleryFilter filter) {
+    if (_sort == sort && _filter == filter) return;
     _sort = sort;
+    _filter = filter;
     anchor = null;
     atStart = true;
     items.clear();
@@ -188,7 +192,7 @@ class MediaFeed extends ChangeNotifier {
       final client = session.client;
       final (earlier, later) = switch ((target, before)) {
         (final MediaItem pivot, _) => await client
-            .window(request, pivot, sort: _sort, album: album)
+            .window(request, pivot, sort: _sort, album: album, filter: _filter)
             .then((window) => (window.before, window.after)),
         (null, true) => (
           await client.page(
@@ -196,6 +200,7 @@ class MediaFeed extends ChangeNotifier {
             after: items.first,
             album: album,
             sort: _sort,
+            filter: _filter,
             before: true,
           ),
           <MediaItem>[],
@@ -207,6 +212,7 @@ class MediaFeed extends ChangeNotifier {
             after: replace ? null : items.last,
             album: album,
             sort: _sort,
+            filter: _filter,
           ),
         ),
       };

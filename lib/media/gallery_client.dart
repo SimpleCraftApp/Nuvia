@@ -10,6 +10,45 @@ typedef GalleryWindow = ({List<MediaItem> before, List<MediaItem> after});
 
 typedef AlbumKey = ({String volume, String? bucket});
 
+enum GalleryMediaType {
+  all('All media'),
+  photos('Photos'),
+  videos('Videos'),
+  gif('GIFs'),
+  webp('WebP');
+
+  const GalleryMediaType(this.label);
+  final String label;
+}
+
+typedef GalleryFilter =
+    ({
+      String search,
+      GalleryMediaType type,
+      int? from,
+      int? until,
+      AlbumKey? album,
+      bool favorites,
+    });
+
+const GalleryFilter allGalleryItems = (
+  search: '',
+  type: GalleryMediaType.all,
+  from: null,
+  until: null,
+  album: null,
+  favorites: false,
+);
+
+const GalleryFilter favoriteGalleryItems = (
+  search: '',
+  type: GalleryMediaType.all,
+  from: null,
+  until: null,
+  album: null,
+  favorites: true,
+);
+
 class MediaItem {
   MediaItem.fromMap(Map<Object?, Object?> map)
     : uri = map['uri'] as String,
@@ -95,6 +134,7 @@ class GalleryClient {
     GallerySort sort,
     MediaItem? pivot,
     AlbumKey? album,
+    GalleryFilter filter,
   ) => {
     'request': request,
     'limit': pageSize,
@@ -104,8 +144,20 @@ class GalleryClient {
       'orderValue': pivot.orderValue,
       'video': pivot.video,
     },
-    if (album != null) ...{'volume': album.volume, 'bucket': album.bucket},
+    ..._filterArgs(album, filter),
   };
+
+  Map<String, Object?> _filterArgs(AlbumKey? album, GalleryFilter filter) {
+    final folder = album ?? filter.album;
+    return {
+      if (folder != null) ...{'volume': folder.volume, 'bucket': folder.bucket},
+      if (filter.search.isNotEmpty) 'search': filter.search,
+      'type': filter.type.name,
+      if (filter.from != null) 'from': filter.from,
+      if (filter.until != null) 'until': filter.until,
+      if (filter.favorites) 'favorites': true,
+    };
+  }
 
   Future<List<MediaItem>> page(
     int request, {
@@ -113,10 +165,11 @@ class GalleryClient {
     AlbumKey? album,
     GallerySort sort = GallerySort.addedNewest,
     bool before = false,
+    GalleryFilter filter = allGalleryItems,
   }) async {
     final rows = await _methods.invokeListMethod<Map<Object?, Object?>>(
       'page',
-      {..._query(request, sort, after, album), 'before': before},
+      {..._query(request, sort, after, album, filter), 'before': before},
     );
     return (rows ?? []).map(MediaItem.fromMap).toList(growable: false);
   }
@@ -126,10 +179,11 @@ class GalleryClient {
     MediaItem pivot, {
     required GallerySort sort,
     AlbumKey? album,
+    GalleryFilter filter = allGalleryItems,
   }) async {
     final rows = await _methods.invokeMapMethod<String, List<Object?>>(
       'window',
-      _query(request, sort, pivot, album),
+      _query(request, sort, pivot, album, filter),
     );
     List<MediaItem> items(String side) => (rows?[side] ?? [])
         .cast<Map<Object?, Object?>>()
@@ -164,10 +218,11 @@ class GalleryClient {
     MediaItem item, {
     GallerySort sort = GallerySort.addedNewest,
     AlbumKey? album,
+    GalleryFilter filter = allGalleryItems,
   }) => _methods.invokeMethod<void>('open', {
     'uri': item.uri,
     'sort': sort.name,
     'orderValue': item.orderValue,
-    if (album != null) ...{'volume': album.volume, 'bucket': album.bucket},
+    ..._filterArgs(album, filter),
   });
 }
