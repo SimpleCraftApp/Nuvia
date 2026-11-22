@@ -39,14 +39,17 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadPlatform() async {
     try {
       final api = await _channel.invokeMethod<int>('androidApiLevel');
-      if (mounted)
+      if (mounted) {
         setState(() => _platform = 'Android API ${api ?? 'unknown'}');
+      }
     } on PlatformException {
-      if (mounted)
+      if (mounted) {
         setState(() => _platform = 'Android information unavailable');
+      }
     } on MissingPluginException {
-      if (mounted)
+      if (mounted) {
         setState(() => _platform = 'Android information unavailable');
+      }
     }
   }
 
