@@ -160,6 +160,14 @@ class GalleryClient {
   Future<void> cancelThumbnail(int request) =>
       _methods.invokeMethod<void>('cancelThumbnail', {'request': request});
 
-  Future<void> open(MediaItem item) =>
-      _methods.invokeMethod<void>('open', {'uri': item.uri});
+  Future<void> open(
+    MediaItem item, {
+    GallerySort sort = GallerySort.addedNewest,
+    AlbumKey? album,
+  }) => _methods.invokeMethod<void>('open', {
+    'uri': item.uri,
+    'sort': sort.name,
+    'orderValue': item.orderValue,
+    if (album != null) ...{'volume': album.volume, 'bucket': album.bucket},
+  });
 }
