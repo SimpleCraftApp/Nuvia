@@ -25,7 +25,10 @@ class MainActivity : FlutterActivity() {
                             "density" to prefs.getString("density", "comfortable"),
                             "reduceMotion" to prefs.getBoolean("reduceMotion", false),
                             "dynamicColor" to prefs.getBoolean("dynamicColor", false),
-                            "systemAccent" to accent
+                            "systemAccent" to accent,
+                            "gallerySort" to prefs.getString("gallerySort", "addedNewest"),
+                            "galleryGrouping" to prefs.getString("galleryGrouping", "none"),
+                            "galleryColumns" to prefs.getInt("galleryColumns", 3)
                         ))
                     }
                     "savePreference" -> {
@@ -33,7 +36,8 @@ class MainActivity : FlutterActivity() {
                         val value = call.argument<Any>("value")
                         val editor = prefs.edit()
                         when {
-                            key in listOf("appearance", "density") && value is String -> editor.putString(key, value)
+                            key in listOf("appearance", "density", "gallerySort", "galleryGrouping") && value is String -> editor.putString(key, value)
+                            key == "galleryColumns" && value is Int -> editor.putInt(key, value.coerceIn(2, 5))
                             key in listOf("reduceMotion", "dynamicColor") && value is Boolean -> editor.putBoolean(key, value)
                             else -> { result.error("invalid_preference", "Unsupported preference", null); return@setMethodCallHandler }
                         }

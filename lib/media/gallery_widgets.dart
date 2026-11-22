@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,8 @@ import 'package:flutter/material.dart';
 import '../app/preferences.dart';
 import '../widgets/common.dart';
 import 'gallery_client.dart';
+import 'gallery_layout.dart';
+import 'gallery_options.dart';
 import 'gallery_session.dart';
 
 class GalleryGate extends StatelessWidget {
@@ -18,17 +21,19 @@ class GalleryGate extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: session,
     builder: (context, _) {
-      if (session.checking) return const GalleryLoadingState();
-      if (session.failed) {
-        return GalleryStatus(
+      final blocked = session.checking || session.failed || !session.allowed;
+      final Widget? status;
+      if (session.checking) {
+        status = const GalleryLoadingState();
+      } else if (session.failed) {
+        status = GalleryStatus(
           title: 'Gallery is unavailable',
           message: 'Try checking media access again.',
           action: 'Retry',
           onAction: () => session.refresh(verify: true),
         );
-      }
-      if (!session.allowed) {
-        return GalleryStatus(
+      } else if (!session.allowed) {
+        status = GalleryStatus(
           title: 'Allow access to your media',
           message:
               'Nuvia shows the photos and videos you allow on this device.',
@@ -38,22 +43,39 @@ class GalleryGate extends StatelessWidget {
                   : 'Allow access',
           onAction: session.manageAccess,
         );
+      } else {
+        status = null;
       }
-      return Column(
+      return Stack(
+        fit: StackFit.expand,
         children: [
-          if (session.access?.mode == AccessMode.limited)
-            Material(
-              color: Theme.of(context).colorScheme.surfaceContainerLow,
-              child: ListTile(
-                dense: true,
-                leading: const Icon(Icons.info_outline),
-                title: const Text('Limited library access'),
-                onTap: session.manageAccess,
-                trailing: const Icon(Icons.chevron_right),
-                subtitle: const Text('Manage access'),
+          Offstage(
+            offstage: blocked,
+            child: TickerMode(
+              enabled: !blocked,
+              child: Column(
+                children: [
+                  if (!blocked && session.access?.mode == AccessMode.limited)
+                    Material(
+                      color: Theme.of(context).colorScheme.surfaceContainerLow,
+                      child: ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.info_outline),
+                        title: const Text('Limited library access'),
+                        onTap: session.manageAccess,
+                        trailing: const Icon(Icons.chevron_right),
+                        subtitle: const Text('Manage access'),
+                      ),
+                    ),
+                  Expanded(
+                    key: const ValueKey('gallery-content'),
+                    child: child,
+                  ),
+                ],
               ),
             ),
-          Expanded(child: child),
+          ),
+          if (status != null) status,
         ],
       );
     },
@@ -206,23 +228,206 @@ class MediaTimeline extends StatefulWidget {
     required this.session,
     required this.density,
     this.album,
+    this.sort = GallerySort.addedNewest,
+    this.grouping = GalleryGrouping.none,
+    this.columns,
+    this.onColumnsChanged,
   });
 
   final GallerySession session;
   final GalleryDensity density;
   final AlbumKey? album;
+  final GallerySort sort;
+  final GalleryGrouping grouping;
+  final int? columns;
+  final ValueChanged<int>? onColumnsChanged;
 
   @override
   State<MediaTimeline> createState() => _MediaTimelineState();
 }
 
 class _MediaTimelineState extends State<MediaTimeline> {
-  late final MediaFeed _feed = MediaFeed(widget.session, widget.album);
+  late final MediaFeed _feed = MediaFeed(
+    widget.session,
+    widget.album,
+    sort: widget.sort,
+  );
+  final _scroll = ScrollController(keepScrollOffset: false);
+  final _pointers = <int, Offset>{};
+  GalleryLayout? _layout;
+  ScrollHoldController? _hold;
+  double? _pinchDistance;
+  double _rowFraction = 0;
+  int? _pinchColumns;
+  bool _suppressTap = false;
+  bool _restoring = false;
+  bool _resetToStart = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
+
+  @override
+  void didUpdateWidget(MediaTimeline oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.sort != widget.sort) {
+      _resetToStart = true;
+      _rowFraction = 0;
+      _feed.changeSort(widget.sort);
+    }
+  }
 
   @override
   void dispose() {
+    _hold?.cancel();
+    _scroll.dispose();
     _feed.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (_restoring || !_scroll.hasClients || _layout == null) return;
+    final offset = _scroll.offset;
+    final row = _layout!.near(offset);
+    if (row != null) {
+      _feed.anchor = row.items.first;
+      _rowFraction = ((offset - row.offset) / row.extent).clamp(-1, .98);
+    }
+    _feed.atStart = !_feed.previous && offset <= 1;
+    _schedulePaging();
+  }
+
+  void _schedulePaging() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !_scroll.hasClients ||
+          _feed.loading ||
+          _feed.failed ||
+          _restoring ||
+          (_suppressTap && _pointers.isNotEmpty)) {
+        return;
+      }
+      final position = _scroll.position;
+      if (_feed.previous && position.extentBefore < 180) {
+        unawaited(_feed.next(before: true));
+      } else if (_feed.more && position.extentAfter < 420) {
+        unawaited(_feed.next());
+      }
+    });
+  }
+
+  void _pointerDown(PointerDownEvent event, int columns) {
+    if (_pointers.isEmpty) _suppressTap = false;
+    _pointers[event.pointer] = event.position;
+    if (_pointers.length == 2) {
+      setState(() => _suppressTap = true);
+      _pinchDistance = _distance;
+      _pinchColumns = columns;
+      if (_scroll.hasClients) {
+        _hold = _scroll.position.hold(() => _hold = null);
+      }
+    }
+  }
+
+  double get _distance =>
+      (_pointers.values.first - _pointers.values.skip(1).first).distance;
+
+  void _pointerMove(PointerMoveEvent event, int maxColumns) {
+    if (!_pointers.containsKey(event.pointer)) return;
+    _pointers[event.pointer] = event.position;
+    final previous = _pinchDistance;
+    final columns = _pinchColumns;
+    if (_pointers.length != 2 ||
+        previous == null ||
+        columns == null ||
+        previous < 12) {
+      return;
+    }
+    final distance = _distance;
+    final ratio = distance / previous;
+    if (ratio < .8 || ratio > 1.25) {
+      final candidate = (columns + (ratio < .8 ? 1 : -1)).clamp(2, maxColumns);
+      _pinchDistance = distance;
+      _pinchColumns = candidate;
+      if (candidate != columns) widget.onColumnsChanged?.call(candidate);
+    }
+  }
+
+  void _pointerEnd(PointerEvent event) {
+    _pointers.remove(event.pointer);
+    if (_pointers.length == 2) {
+      _pinchDistance = _distance;
+    } else if (_pointers.isEmpty) {
+      _pinchDistance = null;
+      _pinchColumns = null;
+      _hold?.cancel();
+      if (_suppressTap) setState(() {});
+      _schedulePaging();
+    }
+  }
+
+  GalleryLayout _measure(BuildContext context, double width, int columns) {
+    final strings = MaterialLocalizations.of(context);
+    final grouping =
+        widget.sort.isDate ? widget.grouping : GalleryGrouping.none;
+    final height = math.max(
+      34.0,
+      MediaQuery.textScalerOf(context).scale(13) + 18,
+    );
+    final now = DateTime.now();
+    final old = _layout;
+    if (old != null &&
+        old.version == _feed.contentVersion &&
+        old.width == width &&
+        old.columns == columns &&
+        old.grouping == grouping &&
+        old.sort == widget.sort &&
+        old.headerHeight == height &&
+        old.strings == strings &&
+        DateUtils.isSameDay(old.today, now)) {
+      return old;
+    }
+    final dataChanged = old == null || old.version != _feed.contentVersion;
+    final anchor = dataChanged ? _feed.restoreTo : _feed.anchor;
+    final layout = GalleryLayout(
+      items: _feed.items,
+      width: width,
+      columns: columns,
+      grouping: grouping,
+      sort: widget.sort,
+      headerHeight: height,
+      strings: strings,
+      version: _feed.contentVersion,
+      today: now,
+      relativeLabels: Localizations.localeOf(context).languageCode == 'en',
+    );
+    _layout = layout;
+    if (_resetToStart || anchor != null) {
+      final row = layout.byUri[anchor?.uri];
+      final target =
+          _resetToStart || row == null
+              ? 0.0
+              : row.offset + row.extent * _rowFraction;
+      _resetToStart = false;
+      _restoring = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _layout != layout) return;
+        _restoring = false;
+        if (_scroll.hasClients) {
+          final position = _scroll.position;
+          final offset = target.clamp(
+            position.minScrollExtent,
+            position.maxScrollExtent,
+          );
+          if ((_scroll.offset - offset).abs() > .5) _scroll.jumpTo(offset);
+          _onScroll();
+        }
+      });
+    }
+    _schedulePaging();
+    return layout;
   }
 
   void _open(MediaItem item) async {
@@ -258,6 +463,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
     listenable: _feed,
     builder: (context, _) {
       if (_feed.items.isEmpty) {
+        _layout = null;
         if (_feed.loading) return const GalleryLoadingState();
         if (_feed.failed) {
           return GalleryStatus(
@@ -275,120 +481,145 @@ class _MediaTimelineState extends State<MediaTimeline> {
       }
       return LayoutBuilder(
         builder: (context, constraints) {
-          final compact = widget.density == GalleryDensity.compact;
-          final columns = (constraints.maxWidth / (compact ? 88 : 120))
-              .floor()
-              .clamp(compact ? 4 : 3, 10);
+          final width = constraints.maxWidth;
+          final maxColumns = availableColumns(width);
+          final preferred =
+              widget.columns ??
+              (width / (widget.density == GalleryDensity.compact ? 88 : 120))
+                  .floor()
+                  .clamp(widget.density == GalleryDensity.compact ? 4 : 3, 10);
+          final columns =
+              widget.columns == null
+                  ? preferred
+                  : math.min(preferred, maxColumns);
+          final layout = _measure(context, width, columns);
           final pixels =
-              (constraints.maxWidth /
-                      columns *
-                      MediaQuery.devicePixelRatioOf(context))
-                  .ceil();
+              (layout.tile * MediaQuery.devicePixelRatioOf(context)).ceil();
           final edge = ((pixels + 63) ~/ 64 * 64).clamp(96, 384);
-          return NotificationListener<ScrollNotification>(
-            onNotification: (notice) {
-              if (notice.metrics.extentAfter < 500 && !_feed.failed) {
-                unawaited(_feed.next());
-              }
-              return false;
-            },
-            child: CustomScrollView(
-              key: const PageStorageKey('media-timeline'),
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                SliverGrid.builder(
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: columns,
-                    crossAxisSpacing: 2,
-                    mainAxisSpacing: 2,
-                  ),
-                  itemCount: _feed.items.length,
-                  itemBuilder: (context, index) {
-                    final item = _feed.items[index];
-                    if (index + 12 >= _feed.items.length &&
-                        !_feed.loading &&
-                        _feed.more &&
-                        !_feed.failed) {
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (mounted) unawaited(_feed.next());
-                      });
-                    }
+          final view = CustomScrollView(
+            controller: _scroll,
+            key: const PageStorageKey('media-timeline'),
+            physics:
+                _suppressTap && _pointers.isNotEmpty
+                    ? const NeverScrollableScrollPhysics()
+                    : const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverVariedExtentList.builder(
+                itemCount: layout.rows.length,
+                itemExtentBuilder:
+                    (index, _) =>
+                        index < layout.rows.length
+                            ? layout.rows[index].extent
+                            : null,
+                itemBuilder: (context, index) {
+                  final row = layout.rows[index];
+                  final label = row.label;
+                  if (label != null) {
                     return Semantics(
-                      key: ValueKey(item.uri),
-                      label:
-                          item.name.isEmpty
-                              ? (item.video ? 'Video' : 'Photo')
-                              : item.name,
-                      button: true,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => _open(item),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            MediaThumbnail(
-                              key: ValueKey(widget.session.revision),
-                              session: widget.session,
-                              item: item,
-                              edge: edge,
-                            ),
-                            if (item.video || item.gif)
-                              Positioned(
-                                bottom: 4,
-                                right: 4,
-                                child: DecoratedBox(
-                                  decoration: const BoxDecoration(
-                                    color: Colors.black87,
-                                    borderRadius: BorderRadius.all(
-                                      Radius.circular(4),
-                                    ),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 5,
-                                      vertical: 2,
-                                    ),
-                                    child: Text(
-                                      item.video
-                                          ? (item.duration == null
-                                              ? 'Video'
-                                              : _duration(item.duration))
-                                          : 'GIF',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelSmall
-                                          ?.copyWith(color: Colors.white),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
+                      key: ValueKey(row.section),
+                      header: true,
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelLarge,
+                          ),
                         ),
                       ),
                     );
-                  },
+                  }
+                  return Row(
+                    key: ValueKey('row:${row.items.first.uri}'),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final item in row.items) ...[
+                        if (item != row.items.first)
+                          const SizedBox(width: galleryGutter),
+                        SizedBox(
+                          width: layout.tile,
+                          height: layout.tile,
+                          child: _tile(context, item, edge),
+                        ),
+                      ],
+                    ],
+                  );
+                },
+              ),
+              if (_feed.failed)
+                SliverToBoxAdapter(
+                  child: TextButton(
+                    onPressed: _feed.retry,
+                    child: const Text('Retry loading media'),
+                  ),
                 ),
-                if (_feed.loading)
-                  const SliverToBoxAdapter(
-                    child: Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(12),
-                        child: CircularProgressIndicator(),
-                      ),
-                    ),
-                  ),
-                if (_feed.failed)
-                  SliverToBoxAdapter(
-                    child: TextButton(
-                      onPressed: _feed.next,
-                      child: const Text('Retry loading more'),
-                    ),
-                  ),
-              ],
-            ),
+            ],
+          );
+          if (widget.onColumnsChanged == null) return view;
+          return Listener(
+            onPointerDown: (event) => _pointerDown(event, columns),
+            onPointerMove: (event) => _pointerMove(event, maxColumns),
+            onPointerUp: _pointerEnd,
+            onPointerCancel: _pointerEnd,
+            child: view,
           );
         },
       );
     },
+  );
+
+  Widget _tile(BuildContext context, MediaItem item, int edge) => Semantics(
+    key: ValueKey(item.uri),
+    label: item.name.isEmpty ? (item.video ? 'Video' : 'Photo') : item.name,
+    button: true,
+    onTap: () => _open(item),
+    excludeSemantics: true,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        if (!_suppressTap) _open(item);
+      },
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          MediaThumbnail(
+            key: ValueKey(widget.session.revision),
+            session: widget.session,
+            item: item,
+            edge: edge,
+          ),
+          if (item.video || item.gif)
+            PositionedDirectional(
+              bottom: 4,
+              end: 4,
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  color: Colors.black87,
+                  borderRadius: BorderRadius.all(Radius.circular(4)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 2,
+                  ),
+                  child: Text(
+                    item.video
+                        ? (item.duration == null
+                            ? 'Video'
+                            : _duration(item.duration))
+                        : 'GIF',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelSmall?.copyWith(color: Colors.white),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
   );
 }

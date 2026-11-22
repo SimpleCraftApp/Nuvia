@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import 'gallery_client.dart';
+import 'gallery_options.dart';
 
 /// Shared permission and library revision for Photos, Albums and album routes.
 class GallerySession extends ChangeNotifier with WidgetsBindingObserver {
@@ -97,29 +98,56 @@ class GallerySession extends ChangeNotifier with WidgetsBindingObserver {
 /// Generation and request tracking prevent pages from an old query from
 /// being appended after a refresh, permission change or route disposal.
 class MediaFeed extends ChangeNotifier {
-  MediaFeed(this.session, this.album) {
+  MediaFeed(
+    this.session,
+    this.album, {
+    GallerySort sort = GallerySort.addedNewest,
+  }) : _sort = sort {
     session.addListener(_sync);
     _sync();
   }
 
   final GallerySession session;
   final AlbumKey? album;
+  static const windowCapacity = GalleryClient.pageSize * 6;
   final items = <MediaItem>[];
-  final _seen = <String>{};
+  MediaItem? anchor;
+  bool atStart = true;
+  MediaItem? restoreTo;
+  int contentVersion = 0;
+  GallerySort _sort;
   int _revision = -1;
   int? _request;
   bool _disposed = false;
   bool more = true;
+  bool previous = false;
   bool failed = false;
   bool get loading => _request != null;
+  bool _retryBefore = false;
+
+  void changeSort(GallerySort sort) {
+    if (_sort == sort) return;
+    _sort = sort;
+    anchor = null;
+    atStart = true;
+    items.clear();
+    contentVersion++;
+    reload();
+  }
 
   void _sync() {
     if (!session.allowed || session.checking) {
       _cancel();
       _revision = -1;
+      if (!session.allowed && !session.checking) {
+        anchor = null;
+        restoreTo = null;
+        atStart = true;
+      }
       items.clear();
-      _seen.clear();
+      contentVersion++;
       more = true;
+      previous = false;
       failed = false;
       notifyListeners();
     } else if (_revision != session.revision) {
@@ -141,35 +169,89 @@ class MediaFeed extends ChangeNotifier {
     return _read(replace: true);
   }
 
-  Future<void> next() async {
-    if (!loading && more) await _read(replace: items.isEmpty);
+  Future<void> retry() => items.isEmpty ? reload() : next(before: _retryBefore);
+
+  Future<void> next({bool before = false}) async {
+    if (!loading && (before ? previous : more)) {
+      await _read(replace: items.isEmpty, before: before);
+    }
   }
 
-  Future<void> _read({required bool replace}) async {
+  Future<void> _read({required bool replace, bool before = false}) async {
     if (!session.allowed || session.checking || _disposed) return;
     final request = session.requestId();
+    final target = replace && !atStart ? anchor : null;
     _request = request;
     failed = false;
     notifyListeners();
     try {
-      final page = await session.client.page(
-        request,
-        after: replace ? null : items.last,
-        album: album,
-      );
+      final client = session.client;
+      final (earlier, later) = switch ((target, before)) {
+        (final MediaItem pivot, _) => await client
+            .window(request, pivot, sort: _sort, album: album)
+            .then((window) => (window.before, window.after)),
+        (null, true) => (
+          await client.page(
+            request,
+            after: items.first,
+            album: album,
+            sort: _sort,
+            before: true,
+          ),
+          <MediaItem>[],
+        ),
+        (null, false) => (
+          <MediaItem>[],
+          await client.page(
+            request,
+            after: replace ? null : items.last,
+            album: album,
+            sort: _sort,
+          ),
+        ),
+      };
       if (_request != request) return;
+      restoreTo = replace ? target : anchor;
       if (replace) {
         items.clear();
-        _seen.clear();
+        previous = earlier.length == GalleryClient.pageSize;
+        more = later.length == GalleryClient.pageSize;
+      } else if (before) {
+        previous = earlier.length == GalleryClient.pageSize;
+      } else {
+        more = later.length == GalleryClient.pageSize;
       }
-      items.addAll(page.where((item) => _seen.add(item.uri)));
-      more = page.length == GalleryClient.pageSize;
+      final seen = <String>{};
+      final updated =
+          [
+            ...earlier.reversed,
+            ...items,
+            ...later,
+          ].where((item) => seen.add(item.uri)).toList();
+      if (replace && target != null && !seen.contains(target.uri)) {
+        restoreTo = later.firstOrNull ?? earlier.firstOrNull;
+      }
+      final extra = updated.length - windowCapacity;
+      if (extra > 0) {
+        if (before) {
+          updated.removeRange(windowCapacity, updated.length);
+          more = true;
+        } else {
+          updated.removeRange(0, extra);
+          previous = true;
+        }
+      }
+      items
+        ..clear()
+        ..addAll(updated);
+      contentVersion++;
     } on Exception {
       if (_request != request) return;
       failed = true;
+      _retryBefore = before;
       if (replace) {
         items.clear();
-        _seen.clear();
+        contentVersion++;
       }
     } finally {
       if (_request == request) {
