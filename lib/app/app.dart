@@ -91,6 +91,8 @@ class _NuviaShellState extends State<NuviaShell> {
                 child: Semantics(
                   selected: active,
                   button: true,
+                  excludeSemantics: true,
+                  onTap: () => setState(() => selected = index),
                   label: item.$3,
                   child: InkWell(
                     onTap: () => setState(() => selected = index),

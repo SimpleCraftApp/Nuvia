@@ -28,6 +28,8 @@ void main() {
   );
 
   testWidgets('navigation, theme and preferences persist', (tester) async {
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
     final prefs = PreferencesController(channel: channel);
     await prefs.load();
     await tester.pumpWidget(NuviaApp(preferences: prefs));
