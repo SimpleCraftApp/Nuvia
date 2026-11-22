@@ -148,7 +148,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         }
         val signal = CancellationSignal()
         val after = call.argument<Number>("id")?.let {
-            MediaKey(call.argument<Number>("added")?.toLong() ?: 0, it.toLong(), call.argument<Boolean>("video") == true)
+            MediaKey(call.argument<Number>("added")?.toLong(), it.toLong(), call.argument<Boolean>("video") == true)
         }
         val album = call.argument<String>("volume")?.let { AlbumKey(it, call.argument<String>("bucket")) }
         val limit = (call.argument<Int>("limit") ?: 80).coerceIn(1, 120)

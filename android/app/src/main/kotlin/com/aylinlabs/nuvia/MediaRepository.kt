@@ -20,7 +20,7 @@ internal enum class MediaKind(val video: Boolean) {
     }
 }
 
-internal data class MediaKey(val added: Long, val id: Long, val video: Boolean) {
+internal data class MediaKey(val added: Long?, val id: Long, val video: Boolean) {
     fun continuation(kind: MediaKind): String = if (!kind.video && video) "<=" else "<"
 
     companion object {
@@ -112,8 +112,14 @@ internal class MediaRepository(private val resolver: ContentResolver) {
             }
         }
         if (after != null) {
-            clauses += "(${C.DATE_ADDED} < ? OR (${C.DATE_ADDED} = ? AND ${C._ID} ${after.continuation(kind)} ?))"
-            values += listOf(after.added.toString(), after.added.toString(), after.id.toString())
+            val idCondition = "${C._ID} ${after.continuation(kind)} ?"
+            if (after.added == null) {
+                clauses += "(${C.DATE_ADDED} IS NULL AND $idCondition)"
+                values += after.id.toString()
+            } else {
+                clauses += "(${C.DATE_ADDED} < ? OR (${C.DATE_ADDED} = ? AND $idCondition) OR ${C.DATE_ADDED} IS NULL)"
+                values += listOf(after.added.toString(), after.added.toString(), after.id.toString())
+            }
         }
         val args = Bundle().apply {
             if (clauses.isNotEmpty()) {
@@ -121,8 +127,7 @@ internal class MediaRepository(private val resolver: ContentResolver) {
                 putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, values.toTypedArray())
             }
             if (limit != null) {
-                putStringArray(ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf(C.DATE_ADDED, C._ID))
-                putInt(ContentResolver.QUERY_ARG_SORT_DIRECTION, ContentResolver.QUERY_SORT_DIRECTION_DESCENDING)
+                putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, "${C.DATE_ADDED} DESC, ${C._ID} DESC")
                 putInt(ContentResolver.QUERY_ARG_LIMIT, limit)
             }
         }
@@ -135,7 +140,7 @@ internal class MediaRepository(private val resolver: ContentResolver) {
             ?.use(read) ?: error("Media provider unavailable")
     }
 
-    private fun Cursor.key(kind: MediaKind) = MediaKey(number(C.DATE_ADDED) ?: 0, number(C._ID)!!, kind.video)
+    private fun Cursor.key(kind: MediaKind) = MediaKey(number(C.DATE_ADDED), number(C._ID)!!, kind.video)
 
     private fun Cursor.item(kind: MediaKind, key: MediaKey): Map<String, Any?> {
         val volume = string(C.VOLUME_NAME) ?: MediaStore.VOLUME_EXTERNAL

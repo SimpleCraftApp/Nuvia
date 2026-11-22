@@ -10,7 +10,7 @@ class MediaItem {
   MediaItem.fromMap(Map<Object?, Object?> map)
     : uri = map['uri'] as String,
       id = map['id'] as int,
-      added = map['added'] as int,
+      added = map['added'] as int?,
       video = map['video'] as bool,
       name = map['name'] as String? ?? '',
       mime = map['mime'] as String?,
@@ -25,7 +25,7 @@ class MediaItem {
 
   final String uri;
   final int id;
-  final int added;
+  final int? added;
   final bool video;
   final String name;
   final String? mime;
