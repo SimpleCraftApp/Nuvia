@@ -83,7 +83,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Search will arrive with your gallery.'), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
-    await tester.pageBack();
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings').last);
     await tester.pumpAndSettle();
