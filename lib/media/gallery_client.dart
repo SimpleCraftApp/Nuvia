@@ -64,7 +64,8 @@ class GalleryClient {
   static const _events = EventChannel('com.aylinlabs.nuvia/gallery_changes');
   static const pageSize = 80;
 
-  Stream<void> get changes => _events.receiveBroadcastStream().map<void>((_) {});
+  Stream<void> get changes =>
+      _events.receiveBroadcastStream().map<void>((_) {});
 
   Future<GalleryAccess> access({bool request = false}) async {
     final value = await _methods.invokeMapMethod<String, Object?>(
@@ -82,19 +83,27 @@ class GalleryClient {
 
   Future<void> settings() => _methods.invokeMethod<void>('settings');
 
-  Future<void> clearThumbnails() => _methods.invokeMethod<void>('clearThumbnails');
+  Future<void> clearThumbnails() =>
+      _methods.invokeMethod<void>('clearThumbnails');
 
-  Future<List<MediaItem>> page(int request, {MediaItem? after, AlbumKey? album}) async {
-    final rows = await _methods.invokeListMethod<Map<Object?, Object?>>('page', {
-      'request': request,
-      'limit': pageSize,
-      if (after != null) ...{
-        'id': after.id,
-        'added': after.added,
-        'video': after.video,
+  Future<List<MediaItem>> page(
+    int request, {
+    MediaItem? after,
+    AlbumKey? album,
+  }) async {
+    final rows = await _methods.invokeListMethod<Map<Object?, Object?>>(
+      'page',
+      {
+        'request': request,
+        'limit': pageSize,
+        if (after != null) ...{
+          'id': after.id,
+          'added': after.added,
+          'video': after.video,
+        },
+        if (album != null) ...{'volume': album.volume, 'bucket': album.bucket},
       },
-      if (album != null) ...{'volume': album.volume, 'bucket': album.bucket},
-    });
+    );
     return (rows ?? []).map(MediaItem.fromMap).toList(growable: false);
   }
 

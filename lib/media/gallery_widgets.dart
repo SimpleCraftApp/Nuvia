@@ -30,8 +30,12 @@ class GalleryGate extends StatelessWidget {
       if (!session.allowed) {
         return GalleryStatus(
           title: 'Allow access to your media',
-          message: 'Nuvia shows the photos and videos you allow on this device.',
-          action: session.access?.settings == true ? 'Open Settings' : 'Allow access',
+          message:
+              'Nuvia shows the photos and videos you allow on this device.',
+          action:
+              session.access?.settings == true
+                  ? 'Open Settings'
+                  : 'Allow access',
           onAction: session.manageAccess,
         );
       }
@@ -79,7 +83,11 @@ class GalleryStatus extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             const SizedBox(height: 6),
             Text(message, textAlign: TextAlign.center),
             if (action != null) ...[
@@ -94,7 +102,12 @@ class GalleryStatus extends StatelessWidget {
 }
 
 class MediaThumbnail extends StatefulWidget {
-  const MediaThumbnail({super.key, required this.session, required this.item, required this.edge});
+  const MediaThumbnail({
+    super.key,
+    required this.session,
+    required this.item,
+    required this.edge,
+  });
 
   final GallerySession session;
   final MediaItem item;
@@ -130,7 +143,11 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
     _request = request;
     Uint8List? bytes;
     try {
-      bytes = await widget.session.client.thumbnail(request, widget.item, widget.edge);
+      bytes = await widget.session.client.thumbnail(
+        request,
+        widget.item,
+        widget.edge,
+      );
     } on Exception {
       // A missing, inaccessible or unsupported item keeps its fallback icon.
     }
@@ -145,7 +162,9 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
     final pending = _request;
     _request = null;
     if (pending != null) {
-      unawaited(ignoreGalleryError(widget.session.client.cancelThumbnail(pending)));
+      unawaited(
+        ignoreGalleryError(widget.session.client.cancelThumbnail(pending)),
+      );
     }
     final image = _image;
     _image = null;
@@ -162,7 +181,11 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
   Widget build(BuildContext context) {
     final fallback = ColoredBox(
       color: Theme.of(context).colorScheme.surfaceContainer,
-      child: Center(child: Icon(widget.item.video ? Icons.videocam_outlined : Icons.image_outlined)),
+      child: Center(
+        child: Icon(
+          widget.item.video ? Icons.videocam_outlined : Icons.image_outlined,
+        ),
+      ),
     );
     final image = _image;
     if (image == null) return fallback;
@@ -178,7 +201,12 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
 }
 
 class MediaTimeline extends StatefulWidget {
-  const MediaTimeline({super.key, required this.session, required this.density, this.album});
+  const MediaTimeline({
+    super.key,
+    required this.session,
+    required this.density,
+    this.album,
+  });
 
   final GallerySession session;
   final GalleryDensity density;
@@ -202,10 +230,15 @@ class _MediaTimelineState extends State<MediaTimeline> {
       await widget.session.client.open(item);
     } on Exception {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('This item is no longer available.', style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
-        backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'This item is no longer available.',
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+          ),
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+        ),
+      );
       unawaited(widget.session.refresh(verify: true));
     }
   }
@@ -215,7 +248,9 @@ class _MediaTimelineState extends State<MediaTimeline> {
     final hours = seconds ~/ 3600;
     final minutes = (seconds ~/ 60) % 60;
     final tail = (seconds % 60).toString().padLeft(2, '0');
-    return hours > 0 ? '$hours:${minutes.toString().padLeft(2, '0')}:$tail' : '$minutes:$tail';
+    return hours > 0
+        ? '$hours:${minutes.toString().padLeft(2, '0')}:$tail'
+        : '$minutes:$tail';
   }
 
   @override
@@ -241,12 +276,19 @@ class _MediaTimelineState extends State<MediaTimeline> {
       return LayoutBuilder(
         builder: (context, constraints) {
           final compact = widget.density == GalleryDensity.compact;
-          final columns = (constraints.maxWidth / (compact ? 88 : 120)).floor().clamp(compact ? 4 : 3, 10);
-          final pixels = (constraints.maxWidth / columns * MediaQuery.devicePixelRatioOf(context)).ceil();
+          final columns = (constraints.maxWidth / (compact ? 88 : 120))
+              .floor()
+              .clamp(compact ? 4 : 3, 10);
+          final pixels =
+              (constraints.maxWidth /
+                      columns *
+                      MediaQuery.devicePixelRatioOf(context))
+                  .ceil();
           final edge = ((pixels + 63) ~/ 64 * 64).clamp(96, 384);
           return NotificationListener<ScrollNotification>(
             onNotification: (notice) {
-              if (notice.metrics.extentAfter < 500 && !_feed.failed) unawaited(_feed.next());
+              if (notice.metrics.extentAfter < 500 && !_feed.failed)
+                unawaited(_feed.next());
               return false;
             },
             child: CustomScrollView(
@@ -255,19 +297,27 @@ class _MediaTimelineState extends State<MediaTimeline> {
               slivers: [
                 SliverGrid.builder(
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: columns, crossAxisSpacing: 2, mainAxisSpacing: 2,
+                    crossAxisCount: columns,
+                    crossAxisSpacing: 2,
+                    mainAxisSpacing: 2,
                   ),
                   itemCount: _feed.items.length,
                   itemBuilder: (context, index) {
                     final item = _feed.items[index];
-                    if (index + 12 >= _feed.items.length && !_feed.loading && _feed.more && !_feed.failed) {
+                    if (index + 12 >= _feed.items.length &&
+                        !_feed.loading &&
+                        _feed.more &&
+                        !_feed.failed) {
                       WidgetsBinding.instance.addPostFrameCallback((_) {
                         if (mounted) unawaited(_feed.next());
                       });
                     }
                     return Semantics(
                       key: ValueKey(item.uri),
-                      label: item.name.isEmpty ? (item.video ? 'Video' : 'Photo') : item.name,
+                      label:
+                          item.name.isEmpty
+                              ? (item.video ? 'Video' : 'Photo')
+                              : item.name,
                       button: true,
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
@@ -277,18 +327,36 @@ class _MediaTimelineState extends State<MediaTimeline> {
                           children: [
                             MediaThumbnail(
                               key: ValueKey(widget.session.revision),
-                              session: widget.session, item: item, edge: edge,
+                              session: widget.session,
+                              item: item,
+                              edge: edge,
                             ),
                             if (item.video || item.gif)
                               Positioned(
-                                bottom: 4, right: 4,
+                                bottom: 4,
+                                right: 4,
                                 child: DecoratedBox(
-                                  decoration: const BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.all(Radius.circular(4))),
+                                  decoration: const BoxDecoration(
+                                    color: Colors.black87,
+                                    borderRadius: BorderRadius.all(
+                                      Radius.circular(4),
+                                    ),
+                                  ),
                                   child: Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 5,
+                                      vertical: 2,
+                                    ),
                                     child: Text(
-                                      item.video ? (item.duration == null ? 'Video' : _duration(item.duration)) : 'GIF',
-                                      style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Colors.white),
+                                      item.video
+                                          ? (item.duration == null
+                                              ? 'Video'
+                                              : _duration(item.duration))
+                                          : 'GIF',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall
+                                          ?.copyWith(color: Colors.white),
                                     ),
                                   ),
                                 ),
@@ -300,11 +368,21 @@ class _MediaTimelineState extends State<MediaTimeline> {
                   },
                 ),
                 if (_feed.loading)
-                  const SliverToBoxAdapter(child: Center(child: Padding(
-                    padding: EdgeInsets.all(12), child: CircularProgressIndicator(),
-                  ))),
+                  const SliverToBoxAdapter(
+                    child: Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(12),
+                        child: CircularProgressIndicator(),
+                      ),
+                    ),
+                  ),
                 if (_feed.failed)
-                  SliverToBoxAdapter(child: TextButton(onPressed: _feed.next, child: const Text('Retry loading more'))),
+                  SliverToBoxAdapter(
+                    child: TextButton(
+                      onPressed: _feed.next,
+                      child: const Text('Retry loading more'),
+                    ),
+                  ),
               ],
             ),
           );

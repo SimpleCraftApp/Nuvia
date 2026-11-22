@@ -8,7 +8,10 @@ import 'gallery_client.dart';
 class GallerySession extends ChangeNotifier with WidgetsBindingObserver {
   GallerySession(this.client) {
     WidgetsBinding.instance.addObserver(this);
-    _subscription = client.changes.listen((_) => refresh(), onError: (Object _, StackTrace _) {});
+    _subscription = client.changes.listen(
+      (_) => refresh(),
+      onError: (Object _, StackTrace _) {},
+    );
     refresh();
   }
 
@@ -29,7 +32,8 @@ class GallerySession extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
       _suspended = true;
       if (!requesting && access?.mode == AccessMode.limited && !checking) {
         checking = true;
@@ -126,7 +130,8 @@ class MediaFeed extends ChangeNotifier {
   void _cancel() {
     final request = _request;
     _request = null;
-    if (request != null) unawaited(ignoreGalleryError(session.client.cancelQuery(request)));
+    if (request != null)
+      unawaited(ignoreGalleryError(session.client.cancelQuery(request)));
   }
 
   Future<void> reload() {

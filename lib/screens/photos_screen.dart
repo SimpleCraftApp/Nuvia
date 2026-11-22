@@ -26,7 +26,8 @@ class PhotosScreen extends StatelessWidget {
             _FutureAction(
               label: 'Sort and filter',
               icon: Icons.tune_outlined,
-              message: 'More sorting options will be available in a future update.',
+              message:
+                  'More sorting options will be available in a future update.',
             ),
           ],
         ),

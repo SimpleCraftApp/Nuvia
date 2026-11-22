@@ -9,7 +9,12 @@ import '../media/gallery_widgets.dart';
 import '../widgets/common.dart';
 
 class AlbumsScreen extends StatefulWidget {
-  const AlbumsScreen({super.key, required this.session, required this.density, required this.active});
+  const AlbumsScreen({
+    super.key,
+    required this.session,
+    required this.density,
+    required this.active,
+  });
   final GallerySession session;
   final GalleryDensity density;
   final bool active;
@@ -40,7 +45,8 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
   void _cancel() {
     final request = _request;
     _request = null;
-    if (request != null) unawaited(ignoreGalleryError(widget.session.client.cancelQuery(request)));
+    if (request != null)
+      unawaited(ignoreGalleryError(widget.session.client.cancelQuery(request)));
   }
 
   void _sync() {
@@ -89,18 +95,25 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
   }
 
   void _open(DeviceAlbum album) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (context) => Scaffold(
-        appBar: AppBar(title: Text(album.name)),
-        body: SafeArea(
-          top: false,
-          child: GalleryGate(
-            session: widget.session,
-            child: MediaTimeline(session: widget.session, density: widget.density, album: album.key),
-          ),
-        ),
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder:
+            (context) => Scaffold(
+              appBar: AppBar(title: Text(album.name)),
+              body: SafeArea(
+                top: false,
+                child: GalleryGate(
+                  session: widget.session,
+                  child: MediaTimeline(
+                    session: widget.session,
+                    density: widget.density,
+                    album: album.key,
+                  ),
+                ),
+              ),
+            ),
       ),
-    ));
+    );
   }
 
   @override
@@ -130,37 +143,45 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
         message: 'Device albums will appear here automatically.',
       );
     }
-    return LayoutBuilder(builder: (context, constraints) {
-      final compact = widget.density == GalleryDensity.compact;
-      final columns = (constraints.maxWidth / (compact ? 120 : 165)).floor().clamp(2, 8);
-      final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-      return GridView.builder(
-        key: const PageStorageKey('albums-scroll'),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: columns,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 14,
-          mainAxisExtent: (constraints.maxWidth - 28 - (columns - 1) * 12) / columns + 46 * scale,
-        ),
-        itemCount: _albums.length,
-        itemBuilder: (context, index) {
-          final album = _albums[index];
-          return InkWell(
-            key: ValueKey(album.key),
-            onTap: () => _open(album),
-            child: AlbumTile(
-              title: album.name,
-              count: album.count,
-              thumbnail: MediaThumbnail(
-                key: ValueKey(widget.session.revision),
-                session: widget.session, item: album.cover, edge: 320,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = widget.density == GalleryDensity.compact;
+        final columns = (constraints.maxWidth / (compact ? 120 : 165))
+            .floor()
+            .clamp(2, 8);
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        return GridView.builder(
+          key: const PageStorageKey('albums-scroll'),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 14,
+            mainAxisExtent:
+                (constraints.maxWidth - 28 - (columns - 1) * 12) / columns +
+                46 * scale,
+          ),
+          itemCount: _albums.length,
+          itemBuilder: (context, index) {
+            final album = _albums[index];
+            return InkWell(
+              key: ValueKey(album.key),
+              onTap: () => _open(album),
+              child: AlbumTile(
+                title: album.name,
+                count: album.count,
+                thumbnail: MediaThumbnail(
+                  key: ValueKey(widget.session.revision),
+                  session: widget.session,
+                  item: album.cover,
+                  edge: 320,
+                ),
               ),
-            ),
-          );
-        },
-      );
-    });
+            );
+          },
+        );
+      },
+    );
   }
 }
 
@@ -191,7 +212,10 @@ class AlbumTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: Theme.of(context).textTheme.titleSmall,
       ),
-      Text(count == 1 ? '1 item' : '$count items', style: Theme.of(context).textTheme.bodySmall),
+      Text(
+        count == 1 ? '1 item' : '$count items',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
     ],
   );
 }

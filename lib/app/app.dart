@@ -8,7 +8,11 @@ import 'preferences.dart';
 import 'theme.dart';
 
 class NuviaApp extends StatelessWidget {
-  const NuviaApp({super.key, required this.preferences, this.gallery = const GalleryClient()});
+  const NuviaApp({
+    super.key,
+    required this.preferences,
+    this.gallery = const GalleryClient(),
+  });
   final PreferencesController preferences;
   final GalleryClient gallery;
 
@@ -38,7 +42,11 @@ class NuviaApp extends StatelessWidget {
 }
 
 class NuviaShell extends StatefulWidget {
-  const NuviaShell({super.key, required this.preferences, required this.gallery});
+  const NuviaShell({
+    super.key,
+    required this.preferences,
+    required this.gallery,
+  });
   final PreferencesController preferences;
   final GalleryClient gallery;
   @override
@@ -66,7 +74,11 @@ class _NuviaShellState extends State<NuviaShell> {
         index: selected,
         children: [
           PhotosScreen(session: _library, density: widget.preferences.density),
-          AlbumsScreen(session: _library, density: widget.preferences.density, active: selected == 1),
+          AlbumsScreen(
+            session: _library,
+            density: widget.preferences.density,
+            active: selected == 1,
+          ),
           SettingsScreen(preferences: widget.preferences),
         ],
       ),
