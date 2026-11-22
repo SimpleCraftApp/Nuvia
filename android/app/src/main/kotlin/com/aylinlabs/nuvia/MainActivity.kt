@@ -8,10 +8,35 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        val prefs = getSharedPreferences("nuvia_preferences", MODE_PRIVATE)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.aylinlabs.nuvia/platform")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "androidApiLevel" -> result.success(Build.VERSION.SDK_INT)
+                    "loadPreferences" -> {
+                        val accent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            getColor(android.R.color.system_accent1_500).toLong() and 0xffffffffL
+                        } else null
+                        result.success(mapOf(
+                            "appearance" to prefs.getString("appearance", "system"),
+                            "density" to prefs.getString("density", "comfortable"),
+                            "reduceMotion" to prefs.getBoolean("reduceMotion", false),
+                            "dynamicColor" to prefs.getBoolean("dynamicColor", false),
+                            "systemAccent" to accent
+                        ))
+                    }
+                    "savePreference" -> {
+                        val key = call.argument<String>("key")
+                        val value = call.argument<Any>("value")
+                        val editor = prefs.edit()
+                        when {
+                            key in listOf("appearance", "density") && value is String -> editor.putString(key, value)
+                            key in listOf("reduceMotion", "dynamicColor") && value is Boolean -> editor.putBoolean(key, value)
+                            else -> { result.error("invalid_preference", "Unsupported preference", null); return@setMethodCallHandler }
+                        }
+                        editor.apply()
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }
