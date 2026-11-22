@@ -58,7 +58,10 @@ void main() {
     await tester.tap(find.text('Photos').last);
     await tester.pumpAndSettle();
     expect(find.text('Your photos belong here'), findsOneWidget);
-    expect(tester.element(find.text('Your photos belong here')), same(photosElement));
+    expect(
+      tester.element(find.text('Your photos belong here')),
+      same(photosElement),
+    );
     final reloaded = PreferencesController(channel: channel);
     await reloaded.load();
     expect(reloaded.appearance, Appearance.amoled);
