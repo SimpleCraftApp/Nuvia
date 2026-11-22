@@ -29,12 +29,12 @@ void main() {
 
   testWidgets('navigation, theme and preferences persist', (tester) async {
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
     final prefs = PreferencesController(channel: channel);
     await prefs.load();
     await tester.pumpWidget(NuviaApp(preferences: prefs));
     expect(find.text('Your photos belong here'), findsOneWidget);
     expect(find.bySemanticsLabel('Photos'), findsWidgets);
+    semantics.dispose();
     await tester.tap(find.text('Albums').last);
     await tester.pumpAndSettle();
     expect(find.text('Your albums, in one place'), findsOneWidget);
