@@ -129,7 +129,10 @@ class GalleryLoadingState extends StatelessWidget {
         children: [
           const CircularProgressIndicator(),
           const SizedBox(height: 16),
-          Text('Loading your gallery', style: Theme.of(context).textTheme.bodyMedium),
+          Text(
+            'Loading your gallery',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
         ],
       ),
     ),
