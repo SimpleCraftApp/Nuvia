@@ -47,7 +47,11 @@ class PhotosScreen extends StatelessWidget {
 }
 
 class _FutureAction extends StatelessWidget {
-  const _FutureAction({required this.label, required this.icon, required this.message});
+  const _FutureAction({
+    required this.label,
+    required this.icon,
+    required this.message,
+  });
   final String label;
   final IconData icon;
   final String message;
@@ -56,14 +60,18 @@ class _FutureAction extends StatelessWidget {
   Widget build(BuildContext context) => PopupMenuButton<void>(
     tooltip: label,
     icon: Icon(icon),
-    itemBuilder: (context) => [
-      PopupMenuItem<void>(
-        enabled: false,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 220),
-          child: Text(message, style: Theme.of(context).textTheme.bodySmall),
-        ),
-      ),
-    ],
+    itemBuilder:
+        (context) => [
+          PopupMenuItem<void>(
+            enabled: false,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 220),
+              child: Text(
+                message,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ),
+        ],
   );
 }

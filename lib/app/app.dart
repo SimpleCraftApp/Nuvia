@@ -137,8 +137,7 @@ class _NuviaShellState extends State<NuviaShell> {
                                   active
                                       ? scheme.onSurface
                                       : scheme.onSurfaceVariant,
-                              fontWeight:
-                                  FontWeight.w700,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ],

@@ -9,10 +9,7 @@ class AlbumsScreen extends StatelessWidget {
   Widget build(BuildContext context) => SafeArea(
     child: Column(
       children: [
-        const ScreenHeader(
-          title: 'Albums',
-          subtitle: 'Your collections',
-        ),
+        const ScreenHeader(title: 'Albums', subtitle: 'Your collections'),
         Expanded(
           child: CustomScrollView(
             key: const PageStorageKey('albums-scroll'),

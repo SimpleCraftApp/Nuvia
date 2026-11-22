@@ -68,7 +68,9 @@ void main() {
     expect(reloaded.reduceMotion, isTrue);
   });
 
-  testWidgets('small screens show contextual feedback and settings', (tester) async {
+  testWidgets('small screens show contextual feedback and settings', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
