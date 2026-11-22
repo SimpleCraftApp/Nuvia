@@ -11,17 +11,21 @@ void main() {
 
   setUp(() {
     stored = {};
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
-      if (call.method == 'loadPreferences') return stored;
-      if (call.method == 'savePreference') {
-        final args = Map<String, dynamic>.from(call.arguments as Map);
-        stored[args['key'] as String] = args['value'] as Object;
-      }
-      return null;
-    });
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'loadPreferences') return stored;
+          if (call.method == 'savePreference') {
+            final args = Map<String, dynamic>.from(call.arguments as Map);
+            stored[args['key'] as String] = args['value'] as Object;
+          }
+          return null;
+        });
   });
 
-  tearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+  tearDown(
+    () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null),
+  );
 
   testWidgets('navigation, theme and preferences persist', (tester) async {
     final prefs = PreferencesController(channel: channel);
@@ -38,7 +42,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('AMOLED black'));
     await tester.pumpAndSettle();
-    expect(Theme.of(tester.element(find.text('Settings').first)).scaffoldBackgroundColor, Colors.black);
+    expect(
+      Theme.of(
+        tester.element(find.text('Settings').first),
+      ).scaffoldBackgroundColor,
+      Colors.black,
+    );
     expect(stored['appearance'], 'amoled');
     await tester.tap(find.text('Reduce motion'));
     await tester.pumpAndSettle();

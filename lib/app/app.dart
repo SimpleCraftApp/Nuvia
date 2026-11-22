@@ -18,7 +18,11 @@ class NuviaApp extends StatelessWidget {
         title: 'Nuvia',
         debugShowCheckedModeBanner: false,
         theme: NuviaTheme.build(Brightness.light, accent: accent),
-        darkTheme: NuviaTheme.build(Brightness.dark, amoled: preferences.appearance == Appearance.amoled, accent: accent),
+        darkTheme: NuviaTheme.build(
+          Brightness.dark,
+          amoled: preferences.appearance == Appearance.amoled,
+          accent: accent,
+        ),
         themeMode: switch (preferences.appearance) {
           Appearance.system => ThemeMode.system,
           Appearance.light => ThemeMode.light,
@@ -43,54 +47,106 @@ class _NuviaShellState extends State<NuviaShell> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final reduced = widget.preferences.reduceMotion || MediaQuery.disableAnimationsOf(context);
+    final reduced =
+        widget.preferences.reduceMotion ||
+        MediaQuery.disableAnimationsOf(context);
     return Scaffold(
-      body: IndexedStack(index: selected, children: [
-        const PhotosScreen(),
-        AlbumsScreen(density: widget.preferences.density),
-        SettingsScreen(preferences: widget.preferences),
-      ]),
+      body: IndexedStack(
+        index: selected,
+        children: [
+          const PhotosScreen(),
+          AlbumsScreen(density: widget.preferences.density),
+          SettingsScreen(preferences: widget.preferences),
+        ],
+      ),
       bottomNavigationBar: SafeArea(
         top: false,
         child: Container(
           decoration: BoxDecoration(
             color: scheme.surface,
-            border: Border(top: BorderSide(color: scheme.outlineVariant.withValues(alpha: .4))),
-          ),
-          child: Row(children: List.generate(3, (index) {
-            final item = [
-              (Icons.photo_library_outlined, Icons.photo_library_rounded, 'Photos'),
-              (Icons.grid_view_outlined, Icons.grid_view_rounded, 'Albums'),
-              (Icons.tune_outlined, Icons.tune_rounded, 'Settings'),
-            ][index];
-            final active = selected == index;
-            return Expanded(child: Semantics(
-              selected: active, button: true, label: item.$3,
-              child: InkWell(
-                onTap: () => setState(() => selected = index),
-                child: SizedBox(height: 68, child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    AnimatedContainer(
-                      duration: reduced ? Duration.zero : const Duration(milliseconds: 180),
-                      curve: Curves.easeOut,
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: active ? scheme.secondaryContainer : Colors.transparent,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Icon(active ? item.$2 : item.$1, size: 22, color: active ? scheme.onSecondaryContainer : scheme.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(item.$3, style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: active ? scheme.onSurface : scheme.onSurfaceVariant,
-                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                    )),
-                  ],
-                )),
+            border: Border(
+              top: BorderSide(
+                color: scheme.outlineVariant.withValues(alpha: .4),
               ),
-            ));
-          })),
+            ),
+          ),
+          child: Row(
+            children: List.generate(3, (index) {
+              final item =
+                  [
+                    (
+                      Icons.photo_library_outlined,
+                      Icons.photo_library_rounded,
+                      'Photos',
+                    ),
+                    (
+                      Icons.grid_view_outlined,
+                      Icons.grid_view_rounded,
+                      'Albums',
+                    ),
+                    (Icons.tune_outlined, Icons.tune_rounded, 'Settings'),
+                  ][index];
+              final active = selected == index;
+              return Expanded(
+                child: Semantics(
+                  selected: active,
+                  button: true,
+                  label: item.$3,
+                  child: InkWell(
+                    onTap: () => setState(() => selected = index),
+                    child: SizedBox(
+                      height: 68,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          AnimatedContainer(
+                            duration:
+                                reduced
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 180),
+                            curve: Curves.easeOut,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color:
+                                  active
+                                      ? scheme.secondaryContainer
+                                      : Colors.transparent,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Icon(
+                              active ? item.$2 : item.$1,
+                              size: 22,
+                              color:
+                                  active
+                                      ? scheme.onSecondaryContainer
+                                      : scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            item.$3,
+                            style: Theme.of(
+                              context,
+                            ).textTheme.labelSmall?.copyWith(
+                              color:
+                                  active
+                                      ? scheme.onSurface
+                                      : scheme.onSurfaceVariant,
+                              fontWeight:
+                                  active ? FontWeight.w700 : FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
         ),
       ),
     );

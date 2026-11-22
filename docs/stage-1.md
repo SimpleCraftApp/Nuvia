@@ -1,7 +1,7 @@
 # Stage 1 UI
 
-The Android system sans-serif is the initial offline typography. Theme typography is centralised in NuviaTheme so licensed bundled Manrope, Inter, Outfit and Plus Jakarta Sans can be evaluated and integrated in Stage 7. No fonts are downloaded at runtime.
+Manrope is bundled for offline typography under the SIL Open Font License in assets/fonts/OFL.txt. Theme typography is centralised in NuviaTheme for future support of Inter, Outfit, Plus Jakarta Sans and system default. The complete typography picker is deferred to Stage 7.
 
-The Photos screen uses a scroll boundary which can later host a deliberate overscroll gesture. Stage 5 must resolve conflicts with pull-to-refresh, nested scrolling, accessibility and Android gestures. No vault gesture or authentication exists yet.
+Photos uses a scroll boundary that can later host a deliberate overscroll gesture. Stage 5 must resolve conflicts with pull-to-refresh, nested scrolling, accessibility and Android gestures. No vault gesture or authentication exists yet.
 
-Media discovery, search, sorting, album population and media viewing require later stages. GalleryGrid and AlbumTile are presentation-only. The density preference is saved for the future album grid.
+Media discovery, search, sorting, album population and media viewing require later stages. GalleryGrid and AlbumTile are presentation-only. The density preference is saved for a future album grid.
