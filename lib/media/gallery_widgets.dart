@@ -306,8 +306,9 @@ class _MediaTimelineState extends State<MediaTimeline> {
           _feed.loading ||
           _feed.failed ||
           _restoring ||
-          (_suppressTap && _pointers.isNotEmpty))
+          (_suppressTap && _pointers.isNotEmpty)) {
         return;
+      }
       final position = _scroll.position;
       if (_feed.previous && position.extentBefore < 180) {
         unawaited(_feed.next(before: true));
@@ -341,8 +342,9 @@ class _MediaTimelineState extends State<MediaTimeline> {
     if (_pointers.length != 2 ||
         previous == null ||
         columns == null ||
-        previous < 12)
+        previous < 12) {
       return;
+    }
     final distance = _distance;
     final ratio = distance / previous;
     if (ratio < .8 || ratio > 1.25) {

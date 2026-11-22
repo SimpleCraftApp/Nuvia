@@ -49,25 +49,33 @@ internal class MediaRepository(private val resolver: ContentResolver) {
         inclusive: Boolean = false
     ): List<Map<String, Any?>> {
         val order = sort.order(reverse)
-        val candidates = kinds.flatMap { kind ->
-            val columns = baseColumns + metadata + if (kind.video) arrayOf(C.DURATION) else emptyArray()
-            sort.parts().flatMap parts@ { part ->
-                val plan = sort.plan(part, after, kind.video, reverse, inclusive) ?: return@parts emptyList()
-                query(kind, columns, limit, plan, album, signal) { cursor ->
-                    buildList {
-                        while (size < limit && cursor.moveToNext()) {
-                            signal.throwIfCanceled()
-                            val value = part.column?.let {
-                                if (part.name) cursor.string(it) else cursor.number(it)?.times(part.divisor)
+        val (valued, missing) = sort.parts().partition { it.column != null }
+        fun load(parts: List<SortPart>, count: Int): List<Map<String, Any?>> {
+            val candidates = kinds.flatMap { kind ->
+                val columns = baseColumns + metadata + if (kind.video) arrayOf(C.DURATION) else emptyArray()
+                parts.flatMap partQuery@ { part ->
+                    val plan = sort.plan(part, after, kind.video, reverse, inclusive)
+                        ?: return@partQuery emptyList()
+                    query(kind, columns, count, plan, album, signal) { cursor ->
+                        buildList {
+                            while (size < count && cursor.moveToNext()) {
+                                signal.throwIfCanceled()
+                                val value = part.column?.let {
+                                    if (part.name) cursor.string(it) else cursor.number(it)?.times(part.divisor)
+                                }
+                                val key = OrderKey(value, cursor.number(C._ID)!!, kind.video)
+                                add(key to (cursor.item(kind, cursor.key(kind)) + ("orderValue" to value)))
                             }
-                            val key = OrderKey(value, cursor.number(C._ID)!!, kind.video)
-                            add(key to (cursor.item(kind, cursor.key(kind)) + ("orderValue" to value)))
                         }
                     }
                 }
             }
+            return candidates.sortedWith(compareBy(order) { it.first }).take(count).map { it.second }
         }
-        return candidates.sortedWith(compareBy(order) { it.first }).take(limit).map { it.second }
+
+        val (first, second) = if (reverse) missing to valued else valued to missing
+        val rows = load(first, limit)
+        return if (rows.size == limit) rows else rows + load(second, limit - rows.size)
     }
 
     fun window(
