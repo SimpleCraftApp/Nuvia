@@ -1,0 +1,148 @@
+package com.aylinlabs.nuvia
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.RectF
+import android.widget.ImageView
+
+internal class ZoomPicture(
+    context: Context,
+    initial: PhotoFrame,
+    zoom: PhotoZoom,
+    private val onViewportChanged: (ZoomPicture) -> Unit
+) : ImageView(context) {
+    private val transform = PhotoTransform(initial.source, zoom)
+    private val baseMatrix = Matrix()
+    private val rawMatrix = Matrix()
+    private val rawValues = floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 1f)
+    private val tileRect = RectF()
+    private val clipRect = RectF()
+    private val tilePaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private var layer: PhotoLayer? = null
+    private val original = initial
+    var frame = initial
+        private set
+    val state get() = transform.state
+    val zoomed get() = transform.zoomed
+    val atLeftEdge get() = transform.atLeftEdge
+    val atRightEdge get() = transform.atRightEdge
+    var rendererEdge = 2048
+        private set
+    val tileCount get() = layer?.tiles?.size ?: 0
+    val viewport get() = if (transform.ready) PhotoViewport(transform.visible(), transform.scale) else null
+
+    init {
+        scaleType = ScaleType.MATRIX
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        setImageDrawable(initial.drawable)
+    }
+
+    fun zoomBy(factor: Float, before: PhotoPoint, after: PhotoPoint) {
+        transform.zoomBy(factor.toDouble(), before, after)
+        applyTransform()
+    }
+
+    fun panBy(dx: Float, dy: Float) {
+        transform.pan(dx.toDouble(), dy.toDouble())
+        applyTransform()
+    }
+
+    fun doubleTap(x: Float, y: Float) {
+        transform.doubleTap(PhotoPoint(x.toDouble(), y.toDouble()))
+        applyTransform()
+    }
+
+    fun showDetail(detail: PhotoDetail) {
+        when (detail) {
+            is PhotoDetail.Tiles -> layer = detail.layer
+            is PhotoDetail.Frame -> {
+                layer = null
+                frame = detail.photo
+                setImageDrawable(frame.drawable)
+            }
+        }
+        applyTransform(notify = false)
+    }
+
+    fun clearDetail(releaseFrame: Boolean) {
+        layer = null
+        if (releaseFrame && frame !== original) {
+            frame = original
+            setImageDrawable(original.drawable)
+        }
+        applyTransform(notify = false)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        transform.resize(w, h)
+        applyTransform()
+    }
+
+    private fun applyTransform(notify: Boolean = true) {
+        if (!transform.ready) return
+        val shown = drawable ?: return
+        val bounds = transform.bounds
+        baseMatrix.setScale(
+            ((bounds.right - bounds.left) / shown.intrinsicWidth).toFloat(),
+            ((bounds.bottom - bounds.top) / shown.intrinsicHeight).toFloat()
+        )
+        baseMatrix.postTranslate(bounds.left.toFloat(), bounds.top.toFloat())
+        imageMatrix = baseMatrix
+        layer?.let { detail ->
+            fun point(x: Double, y: Double): PhotoPoint {
+                val oriented = detail.orientation.fromRaw(x, y)
+                return PhotoPoint(bounds.left + oriented.x * (bounds.right - bounds.left),
+                    bounds.top + oriented.y * (bounds.bottom - bounds.top))
+            }
+            val a = point(0.0, 0.0)
+            val b = point(1.0, 0.0)
+            val c = point(0.0, 1.0)
+            rawValues[0] = ((b.x - a.x) / detail.raw.width).toFloat()
+            rawValues[1] = ((c.x - a.x) / detail.raw.height).toFloat()
+            rawValues[2] = a.x.toFloat()
+            rawValues[3] = ((b.y - a.y) / detail.raw.width).toFloat()
+            rawValues[4] = ((c.y - a.y) / detail.raw.height).toFloat()
+            rawValues[5] = a.y.toFloat()
+            rawMatrix.setValues(rawValues)
+        }
+        invalidate()
+        if (notify) onViewportChanged(this)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        rendererEdge = minOf(canvas.maximumBitmapWidth, canvas.maximumBitmapHeight).coerceAtLeast(1)
+        val tiles = layer?.tiles.orEmpty()
+        if (tiles.isEmpty()) {
+            super.onDraw(canvas)
+            return
+        }
+        // Exclude the low-resolution layer under the tiles so PNG transparency is composited once.
+        val base = canvas.save()
+        for (tile in tiles) {
+            if (maxOf(tile.bitmap.width, tile.bitmap.height) <= rendererEdge) {
+                rect(tile)
+                rawMatrix.mapRect(clipRect, tileRect)
+                canvas.clipOutRect(clipRect)
+            }
+        }
+        super.onDraw(canvas)
+        canvas.restoreToCount(base)
+        val detail = canvas.save()
+        canvas.concat(rawMatrix)
+        for (tile in tiles) {
+            if (maxOf(tile.bitmap.width, tile.bitmap.height) <= rendererEdge) {
+                rect(tile)
+                canvas.drawBitmap(tile.bitmap, null, tileRect, tilePaint)
+            }
+        }
+        canvas.restoreToCount(detail)
+    }
+
+    private fun rect(tile: DecodedPhotoTile) {
+        val rect = tile.rect
+        tileRect.set(rect.left.toFloat(), rect.top.toFloat(), rect.right.toFloat(), rect.bottom.toFloat())
+    }
+}
