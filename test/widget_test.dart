@@ -33,6 +33,7 @@ void main() {
     await prefs.load();
     await tester.pumpWidget(NuviaApp(preferences: prefs));
     expect(find.text('Your photos belong here'), findsOneWidget);
+    final photosElement = tester.element(find.text('Your photos belong here'));
     expect(find.bySemanticsLabel('Photos'), findsWidgets);
     semantics.dispose();
     await tester.tap(find.text('Albums').last);
@@ -57,6 +58,7 @@ void main() {
     await tester.tap(find.text('Photos').last);
     await tester.pumpAndSettle();
     expect(find.text('Your photos belong here'), findsOneWidget);
+    expect(tester.element(find.text('Your photos belong here')), same(photosElement));
     final reloaded = PreferencesController(channel: channel);
     await reloaded.load();
     expect(reloaded.appearance, Appearance.amoled);
