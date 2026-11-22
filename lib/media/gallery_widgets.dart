@@ -431,8 +431,13 @@ class _MediaTimelineState extends State<MediaTimeline> {
   }
 
   void _open(MediaItem item) async {
+    _onScroll();
     try {
-      await widget.session.client.open(item);
+      await widget.session.client.open(
+        item,
+        sort: widget.sort,
+        album: widget.album,
+      );
     } on Exception {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

@@ -169,6 +169,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(gallery.album, (volume: 'external_primary', bucket: '7'));
       expect(find.byKey(ValueKey(photo.uri)), findsOneWidget);
+      await tester.tap(find.byKey(ValueKey(photo.uri)));
+      expect(gallery.openedAlbum, (volume: 'external_primary', bucket: '7'));
+      expect(gallery.openedSort, GallerySort.addedNewest);
       gallery.items = [];
       gallery.events.add(null);
       await tester.pumpAndSettle();
@@ -239,6 +242,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(gallery.lastSort, GallerySort.nameAscending);
     expect(find.text('Available when sorting by date.'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey(gallery.items.first.uri)));
+    expect(gallery.openedSort, GallerySort.nameAscending);
+    expect(gallery.openedAlbum, isNull);
     final reloaded = PreferencesController(channel: channel);
     await reloaded.load();
     expect(reloaded.galleryColumns, 4);
@@ -353,6 +361,8 @@ class FakeGallery extends GalleryClient {
   List<MediaItem> items = [];
   List<DeviceAlbum> deviceAlbums = [];
   String? opened;
+  GallerySort? openedSort;
+  AlbumKey? openedAlbum;
   AlbumKey? album;
   int? lastAfter;
   GallerySort? lastSort;
@@ -381,8 +391,14 @@ class FakeGallery extends GalleryClient {
   Future<Uint8List?> thumbnail(int request, MediaItem item, int edge) async =>
       null;
   @override
-  Future<void> open(MediaItem item) async {
+  Future<void> open(
+    MediaItem item, {
+    GallerySort sort = GallerySort.addedNewest,
+    AlbumKey? album,
+  }) async {
     opened = item.uri;
+    openedSort = sort;
+    openedAlbum = album;
   }
 
   @override

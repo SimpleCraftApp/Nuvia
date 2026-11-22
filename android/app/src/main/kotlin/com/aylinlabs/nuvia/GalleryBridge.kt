@@ -127,7 +127,10 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
                     val modified = call.argument<Number>("modified")?.toLong() ?: 0
                     thumbnails.load(request, ThumbnailLoader.Key(uri, modified, edge), result)
                 } else {
-                    activity.startActivity(Intent(activity, MediaViewerActivity::class.java).setData(uri))
+                    val sort = requestedSort(call)
+                    val item = ViewerMedia.parse(uri.toString(), call.argument<Any>("orderValue"), sort)
+                        ?: return invalid(result)
+                    activity.startActivity(ViewerLaunch(sort, requestedAlbum(call), item).intent(activity))
                     result.success(null)
                 }
             }
@@ -147,8 +150,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
             return
         }
         val signal = CancellationSignal()
-        val sort = GallerySort.values().firstOrNull { it.name == call.argument<String>("sort") }
-            ?: GallerySort.addedNewest
+        val sort = requestedSort(call)
         val value = call.argument<Any>("orderValue").let { if (it is Number) it.toLong() else it }
         if (!sort.accepts(value)) return invalid(result)
         val after = call.argument<Number>("id")?.let {
@@ -156,7 +158,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         }
         if (call.method == "window" && after == null) return invalid(result)
         val reverse = call.argument<Boolean>("before") == true
-        val album = call.argument<String>("volume")?.let { AlbumKey(it, call.argument<String>("bucket")) }
+        val album = requestedAlbum(call)
         val limit = (call.argument<Int>("limit") ?: 80).coerceIn(1, 120)
         queries[request] = signal
         workers.execute {
@@ -178,6 +180,13 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
             }
         }
     }
+
+    private fun requestedSort(call: MethodCall): GallerySort =
+        GallerySort.values().firstOrNull { it.name == call.argument<String>("sort") }
+            ?: GallerySort.addedNewest
+
+    private fun requestedAlbum(call: MethodCall): AlbumKey? =
+        call.argument<String>("volume")?.let { AlbumKey(it, call.argument<String>("bucket")) }
 
     private fun invalid(result: MethodChannel.Result) = result.error("argument", "Invalid request", null)
 

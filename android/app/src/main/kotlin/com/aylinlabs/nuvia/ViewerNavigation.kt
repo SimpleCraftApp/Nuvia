@@ -1,0 +1,117 @@
+package com.aylinlabs.nuvia
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import kotlin.math.abs
+import kotlin.math.max
+
+internal enum class PageDirection(val dragSign: Float) { PREVIOUS(1f), NEXT(-1f) }
+
+internal data class ViewerMedia(val uri: String, val key: OrderKey) {
+    fun bundle() = Bundle().apply {
+        putString("uri", uri)
+        when (val value = key.value) {
+            is Long -> putLong("number", value)
+            is String -> putString("text", value)
+        }
+    }
+
+    companion object {
+        fun parse(uri: String, value: Any?, sort: GallerySort): ViewerMedia? {
+            val parsed = Uri.parse(uri)
+            val kind = GalleryBridge.mediaKind(parsed) ?: return null
+            val id = parsed.lastPathSegment?.toLongOrNull() ?: return null
+            val normalized = if (value is Number) value.toLong() else value
+            if (!sort.accepts(normalized)) return null
+            return ViewerMedia(uri, OrderKey(normalized, id, kind.video))
+        }
+
+        fun restore(bundle: Bundle?, sort: GallerySort): ViewerMedia? {
+            val uri = bundle?.getString("uri") ?: return null
+            val value = if (bundle.containsKey("number")) bundle.getLong("number") else bundle.getString("text")
+            return parse(uri, value, sort)
+        }
+    }
+}
+
+internal data class ViewerLaunch(val sort: GallerySort, val album: AlbumKey?, val initial: ViewerMedia) {
+    fun intent(context: Context) = Intent(context, MediaViewerActivity::class.java).apply {
+        data = Uri.parse(initial.uri)
+        putExtra("viewerSort", sort.name)
+        putExtra("viewerVolume", album?.volume)
+        putExtra("viewerBucket", album?.bucket)
+        putExtra("viewerItem", initial.bundle())
+    }
+
+    companion object {
+        fun read(intent: Intent): ViewerLaunch? {
+            val sort = GallerySort.values().firstOrNull { it.name == intent.getStringExtra("viewerSort") }
+                ?: GallerySort.addedNewest
+            val initial = ViewerMedia.restore(intent.getBundleExtra("viewerItem"), sort) ?: return null
+            val album = intent.getStringExtra("viewerVolume")?.let { AlbumKey(it, intent.getStringExtra("viewerBucket")) }
+            return ViewerLaunch(sort, album, initial)
+        }
+    }
+}
+
+/** Both lists are closest-first. Replacing a stale query cannot change the current page. */
+internal class ViewerNavigation(initial: ViewerMedia) {
+    var current = initial
+        private set
+
+    private var previous = emptyList<ViewerMedia>()
+    private var next = emptyList<ViewerMedia>()
+
+    fun replaceNeighbors(pivot: ViewerMedia, before: List<ViewerMedia>, after: List<ViewerMedia>) {
+        if (pivot != current) return
+        previous = before.filter { it.uri != pivot.uri }.take(RADIUS)
+        next = after.filter { it.uri != pivot.uri }.take(RADIUS)
+    }
+
+    fun clearNeighbors() = replaceNeighbors(current, emptyList(), emptyList())
+
+    fun neighbor(direction: PageDirection) =
+        if (direction == PageDirection.PREVIOUS) previous.firstOrNull() else next.firstOrNull()
+
+    fun move(direction: PageDirection): Boolean {
+        val target = neighbor(direction) ?: return false
+        if (direction == PageDirection.NEXT) {
+            previous = (listOf(current) + previous).take(RADIUS)
+            next = next.drop(1)
+        } else {
+            next = (listOf(current) + next).take(RADIUS)
+            previous = previous.drop(1)
+        }
+        current = target
+        return true
+    }
+
+    companion object { const val RADIUS = 2 }
+}
+
+internal data class ViewerSwipe(val zoomed: Boolean, val atLeftEdge: Boolean, val atRightEdge: Boolean) {
+    fun direction(dx: Float, dy: Float, slop: Float, pinched: Boolean): PageDirection? {
+        if (pinched || abs(dx) < slop || abs(dx) <= abs(dy) * 1.35f) return null
+        return when {
+            dx < 0 && (!zoomed || atRightEdge) -> PageDirection.NEXT
+            dx > 0 && (!zoomed || atLeftEdge) -> PageDirection.PREVIOUS
+            else -> null
+        }
+    }
+
+    fun commits(direction: PageDirection, dx: Float, width: Int, density: Float): Boolean {
+        val threshold = if (zoomed) max(width * .24f, 84 * density) else max(width * .14f, 48 * density)
+        return dx * direction.dragSign >= threshold
+    }
+}
+
+internal class ViewerWork {
+    private var generation = 0
+    private var foreground = false
+    fun start() { foreground = true }
+    fun newPage(): Int = ++generation
+    fun stop() { foreground = false; generation++ }
+    fun accepts(token: Int): Boolean = foreground && token == generation
+}
