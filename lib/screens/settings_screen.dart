@@ -46,8 +46,9 @@ class SettingsScreen extends StatelessWidget {
                                 value: option,
                                 groupValue: preferences.appearance,
                                 onChanged: (value) {
-                                  if (value != null)
+                                  if (value != null) {
                                     preferences.setAppearance(value);
+                                  }
                                   Navigator.pop(context);
                                 },
                               ),
@@ -91,7 +92,9 @@ class SettingsScreen extends StatelessWidget {
               value: preferences.density,
               underline: const SizedBox.shrink(),
               onChanged: (value) {
-                if (value != null) preferences.setDensity(value);
+                if (value != null) {
+                  preferences.setDensity(value);
+                }
               },
               items: const [
                 DropdownMenuItem(
