@@ -68,6 +68,31 @@ void main() {
     expect(reloaded.reduceMotion, isTrue);
   });
 
+  testWidgets('small screens show contextual feedback and settings', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final prefs = PreferencesController(channel: channel);
+    await prefs.load();
+    await tester.pumpWidget(NuviaApp(preferences: prefs));
+
+    await tester.tap(find.byTooltip('Search photos'));
+    await tester.pumpAndSettle();
+    expect(find.text('Search will arrive with your gallery.'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Album grid'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Compact'));
+    await tester.pumpAndSettle();
+    expect(stored['density'], 'compact');
+    expect(tester.takeException(), isNull);
+  });
+
   test('loads defaults for unknown stored values', () async {
     stored['appearance'] = 'unknown';
     final prefs = PreferencesController(channel: channel);

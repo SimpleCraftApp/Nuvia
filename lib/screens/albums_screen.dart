@@ -11,7 +11,7 @@ class AlbumsScreen extends StatelessWidget {
       children: [
         const ScreenHeader(
           title: 'Albums',
-          subtitle: 'A little more organised',
+          subtitle: 'Your collections',
         ),
         Expanded(
           child: CustomScrollView(
@@ -23,7 +23,7 @@ class AlbumsScreen extends StatelessWidget {
                   icon: Icons.collections_outlined,
                   title: 'Your albums, in one place',
                   message:
-                      'Albums will appear here when device media is connected in a future update.',
+                      'Your device albums will appear here in a future update.',
                 ),
               ),
             ],

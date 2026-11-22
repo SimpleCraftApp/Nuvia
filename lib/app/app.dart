@@ -63,7 +63,7 @@ class _NuviaShellState extends State<NuviaShell> {
         top: false,
         child: Container(
           decoration: BoxDecoration(
-            color: scheme.surface,
+            color: scheme.surfaceContainerLow,
             border: Border(
               top: BorderSide(
                 color: scheme.outlineVariant.withValues(alpha: .4),
@@ -97,7 +97,7 @@ class _NuviaShellState extends State<NuviaShell> {
                   child: InkWell(
                     onTap: () => setState(() => selected = index),
                     child: SizedBox(
-                      height: 68,
+                      height: 64,
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -108,22 +108,22 @@ class _NuviaShellState extends State<NuviaShell> {
                                     : const Duration(milliseconds: 180),
                             curve: Curves.easeOut,
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 18,
+                              horizontal: 12,
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
                               color:
                                   active
-                                      ? scheme.secondaryContainer
+                                      ? scheme.primary.withValues(alpha: .10)
                                       : Colors.transparent,
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(8),
                             ),
                             child: Icon(
                               active ? item.$2 : item.$1,
                               size: 22,
                               color:
                                   active
-                                      ? scheme.onSecondaryContainer
+                                      ? scheme.primary
                                       : scheme.onSurfaceVariant,
                             ),
                           ),
@@ -138,7 +138,7 @@ class _NuviaShellState extends State<NuviaShell> {
                                       ? scheme.onSurface
                                       : scheme.onSurfaceVariant,
                               fontWeight:
-                                  active ? FontWeight.w700 : FontWeight.w500,
+                                  FontWeight.w700,
                             ),
                           ),
                         ],
