@@ -61,11 +61,12 @@ class SearchFavoritesTest {
         val uri = insert("Pictures/Nuvia Favorites ${System.nanoTime()}/", "Favorite.jpg")
         val signal = CancellationSignal()
         val identity = MediaRepository(resolver).favoriteIdentity(uri, signal)!!
-        FavoriteStore(context).use { saved ->
-            saved.set(identity, true)
-            assertTrue(saved.contains(identity))
-        }
+        var deleted = false
         try {
+            FavoriteStore(context).use { saved ->
+                saved.set(identity, true)
+                assertTrue(saved.contains(identity))
+            }
             FavoriteStore(context).use { saved ->
                 assertTrue(saved.contains(identity))
                 val repo = MediaRepository(resolver, saved)
@@ -77,14 +78,16 @@ class SearchFavoritesTest {
                 saved.set(identity, false)
                 assertFalse(saved.contains(identity))
                 saved.set(identity, true)
-                resolver.delete(uri, null, null)
+                val removed = resolver.delete(uri, null, null)
+                deleted = removed > 0
+                assertEquals(1, removed)
                 assertTrue(repo.page(listOf(MediaKind.IMAGE), 10, null, null, signal, GallerySort.addedNewest,
                     filter = filter).none { it["uri"] == uri.toString() })
                 repo.reconcileFavorites(MediaStore.getExternalVolumeNames(context), signal)
                 assertFalse(saved.contains(identity))
             }
         } finally {
-            resolver.delete(uri, null, null)
+            if (!deleted) resolver.delete(uri, null, null)
         }
     }
 

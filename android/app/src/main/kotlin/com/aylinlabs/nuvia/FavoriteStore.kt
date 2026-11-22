@@ -32,9 +32,9 @@ internal data class FavoriteIdentity(val uri: String, val added: Long?, val gene
     }
 }
 
-/** Keeps only identities in private SQLite storage. Media metadata and files stay in MediaStore. */
+/** Keeps device-specific identities in private SQLite storage excluded from Android backup. */
 internal class FavoriteStore internal constructor(context: Context) :
-    SQLiteOpenHelper(context, "nuvia_favorites.db", null, 1) {
+    SQLiteOpenHelper(context, context.noBackupFilesDir.resolve("nuvia_favorites.db").path, null, 1) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE favorites (uri TEXT PRIMARY KEY NOT NULL, added INTEGER, generation INTEGER)")
