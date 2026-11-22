@@ -1,7 +1,7 @@
 name: Android
 on:
   push:
-    branches: [main, 'codex/stage-0-bootstrap']
+    branches: [main, 'codex/stage-0-bootstrap', 'codex/stage-1-ui']
   pull_request:
   workflow_dispatch:
 permissions:
