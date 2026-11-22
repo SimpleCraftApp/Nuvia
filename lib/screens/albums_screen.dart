@@ -117,11 +117,39 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
     );
   }
 
+  void _openFavorites() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => Scaffold(
+          appBar: AppBar(title: const Text('Favorites')),
+          body: SafeArea(
+            top: false,
+            child: GalleryGate(
+              session: widget.session,
+              child: MediaTimeline(
+                session: widget.session,
+                density: widget.density,
+                filter: favoriteGalleryItems,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => SafeArea(
     child: Column(
       children: [
         const ScreenHeader(title: 'Albums', subtitle: 'Your collections'),
+        if (widget.session.allowed && !widget.session.checking)
+          ListTile(
+            leading: const Icon(Icons.favorite_border),
+            title: const Text('Favorites'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _openFavorites,
+          ),
         Expanded(child: GalleryGate(session: widget.session, child: _body())),
       ],
     ),

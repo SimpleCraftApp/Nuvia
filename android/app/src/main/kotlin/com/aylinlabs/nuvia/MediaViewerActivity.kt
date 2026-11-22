@@ -22,6 +22,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -38,8 +39,10 @@ class MediaViewerActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private val mediaJobs = LatestJob()
     private val neighborJobs = LatestJob()
+    private val favoriteJobs = LatestJob()
     private val work = ViewerWork()
-    private val repository by lazy { MediaRepository(contentResolver) }
+    private val favorites by lazy { FavoriteStore.get(this) }
+    private val repository by lazy { MediaRepository(contentResolver, favorites) }
     private val access by lazy { MediaAccess(this) }
     private val systemBars by lazy { ViewerWindow(window) }
     private val previews = object : LruCache<String, Bitmap>(6 * 1024 * 1024) {
@@ -51,6 +54,10 @@ class MediaViewerActivity : Activity() {
     private lateinit var videoControls: LinearLayout
     private lateinit var play: Button
     private lateinit var seek: SeekBar
+    private lateinit var favoriteButton: ImageButton
+    private var favoriteIdentity: FavoriteIdentity? = null
+    private var favoriteMarked = false
+    private var savingFavorite = false
     private var video: VideoView? = null
     private var animatedImage: AnimatedImageDrawable? = null
     private var prepared = false
@@ -130,6 +137,7 @@ class MediaViewerActivity : Activity() {
         if (observing) contentResolver.unregisterContentObserver(observer)
         observing = false
         neighborJobs.cancel()
+        favoriteJobs.cancel()
         if (::pager.isInitialized) {
             releaseCurrent()
             navigation.clearNeighbors()
@@ -152,12 +160,14 @@ class MediaViewerActivity : Activity() {
     override fun onDestroy() {
         mediaJobs.close()
         neighborJobs.close()
+        favoriteJobs.close()
         main.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
 
     private fun move(direction: PageDirection) {
-        if (!resumed || !navigation.move(direction)) return
+        val keepCurrent = !launch.filter.favorites || favoriteMarked
+        if (!resumed || !navigation.move(direction, rememberCurrent = keepCurrent)) return
         seekPosition = 0
         if (navigation.current.key.video) {
             controlsVisible = true
@@ -167,6 +177,7 @@ class MediaViewerActivity : Activity() {
     }
 
     private fun renderCurrent() {
+        clearFavoriteState()
         releaseCurrent()
         token = work.newPage()
         val pageToken = token
@@ -196,6 +207,7 @@ class MediaViewerActivity : Activity() {
         val display = resources.displayMetrics
         val maxEdge = (maxOf(display.widthPixels, display.heightPixels) * 1.5f).roundToInt().coerceIn(1, 3072)
         mediaJobs.run { signal ->
+            val favorite = readFavorite(uri, signal)
             val drawable = if (kind.video) null else decodeImage(uri, maxEdge, signal)
             val available = if (kind.video) canRead(uri, signal) else drawable != null
             main.post {
@@ -205,6 +217,59 @@ class MediaViewerActivity : Activity() {
                         kind.video -> showVideo(uri, pageToken, progress, preview)
                         drawable != null -> showPhoto(drawable)
                         else -> Unit
+                    }
+                    showFavoriteState(favorite)
+                }
+            }
+        }
+    }
+
+    private fun readFavorite(uri: Uri, signal: CancellationSignal): Pair<FavoriteIdentity, Boolean>? = try {
+        repository.favoriteIdentity(uri, signal)?.let { it to favorites.contains(it) }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun clearFavoriteState() {
+        favoriteIdentity = null
+        favoriteMarked = false
+        savingFavorite = false
+    }
+
+    private fun showFavoriteState(state: Pair<FavoriteIdentity, Boolean>?) {
+        favoriteIdentity = state?.first
+        favoriteMarked = state?.second == true
+        updatePlaybackControls()
+    }
+
+    private fun toggleFavorite() {
+        val identity = favoriteIdentity ?: return
+        if (!resumed || savingFavorite || access.kinds().none { it.video == identity.video }) return
+        val pageToken = token
+        val marked = !favoriteMarked
+        savingFavorite = true
+        updatePlaybackControls()
+        favoriteJobs.run { signal ->
+            val saved = try {
+                val current = repository.favoriteIdentity(Uri.parse(identity.uri), signal)
+                if (!signal.isCanceled && current == identity) {
+                    favorites.set(identity, marked)
+                    true
+                } else {
+                    false
+                }
+            } catch (_: Exception) {
+                false
+            }
+            main.post {
+                if (work.accepts(pageToken) && !signal.isCanceled) {
+                    savingFavorite = false
+                    if (saved) {
+                        showFavoriteState(identity to marked)
+                        if (launch.filter.favorites) loadNeighbors()
+                    } else {
+                        android.widget.Toast.makeText(this, "Could not update Favorites", android.widget.Toast.LENGTH_SHORT).show()
+                        updatePlaybackControls()
                     }
                 }
             }
@@ -267,6 +332,7 @@ class MediaViewerActivity : Activity() {
     }
 
     private fun unavailable() {
+        clearFavoriteState()
         releaseCurrent()
         pager.page.addView(TextView(this).apply {
             text = "This item is unavailable or unsupported on this device."
@@ -318,7 +384,10 @@ class MediaViewerActivity : Activity() {
             }
             val neighbors = try {
                 fun read(reverse: Boolean): List<ViewerMedia> =
-                    repository.page(allowed, ViewerNavigation.RADIUS, pivot.key, launch.album, signal, launch.sort, reverse)
+                    repository.page(
+                        allowed, ViewerNavigation.RADIUS, pivot.key, launch.album, signal,
+                        launch.sort, reverse, filter = launch.filter
+                    )
                         .mapNotNull { row ->
                             val uri = row["uri"] as? String ?: return@mapNotNull null
                             ViewerMedia.parse(uri, row["orderValue"], launch.sort)
@@ -374,8 +443,7 @@ class MediaViewerActivity : Activity() {
 
     private fun createVideoControls() = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        setBackgroundColor(0xD9000000.toInt())
+        gravity = Gravity.END or Gravity.CENTER_VERTICAL
         visibility = View.GONE
         play = Button(this@MediaViewerActivity).apply {
             text = "Play"
@@ -407,13 +475,31 @@ class MediaViewerActivity : Activity() {
         }
         addView(play, LinearLayout.LayoutParams(-2, dp(48)))
         addView(seek, LinearLayout.LayoutParams(0, dp(48), 1f))
+        favoriteButton = ImageButton(this@MediaViewerActivity).apply {
+            val background = android.util.TypedValue()
+            theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, background, true)
+            if (background.resourceId != 0) setBackgroundResource(background.resourceId)
+            imageTintList = ColorStateList.valueOf(Color.WHITE)
+            contentDescription = "Add to Favorites"
+            setOnClickListener { toggleFavorite() }
+        }
+        addView(favoriteButton, LinearLayout.LayoutParams(dp(48), dp(48)))
     }
 
     private fun updatePlaybackControls() {
         main.removeCallbacks(tick)
         val player = video
         val active = prepared && resumed && player != null
-        videoControls.visibility = if (controlsVisible && prepared) View.VISIBLE else View.GONE
+        val hasFavorite = favoriteIdentity != null
+        videoControls.visibility = if (controlsVisible && (prepared || hasFavorite)) View.VISIBLE else View.GONE
+        videoControls.setBackgroundColor(if (prepared) 0xD9000000.toInt() else Color.TRANSPARENT)
+        play.visibility = if (prepared) View.VISIBLE else View.GONE
+        seek.visibility = if (prepared) View.VISIBLE else View.GONE
+        favoriteButton.visibility = if (hasFavorite) View.VISIBLE else View.GONE
+        favoriteButton.isEnabled = resumed && hasFavorite && !savingFavorite
+        favoriteButton.isSelected = favoriteMarked
+        favoriteButton.contentDescription = if (favoriteMarked) "Remove from Favorites" else "Add to Favorites"
+        favoriteButton.setImageResource(if (favoriteMarked) R.drawable.viewer_favorite_filled else R.drawable.viewer_favorite_outline)
         play.isEnabled = active
         seek.isEnabled = active
         play.text = if (player?.isPlaying == true) "Pause" else "Play"

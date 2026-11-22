@@ -1,0 +1,18 @@
+name: Stage 3B formatting
+on:
+  push:
+    branches: ['codex/stage-3b-search-filters-favorites']
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.29.3'
+          channel: stable
+      - run: |
+          dart format lib test
+          find lib test -name '*.dart' | sort | while IFS= read -r f; do printf 'NUVIAFILE|%s|' "$f"; base64 -w 0 "$f"; printf '\n'; done
