@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../media/gallery_client.dart';
+import '../media/gallery_session.dart';
 import '../screens/albums_screen.dart';
 import '../screens/photos_screen.dart';
 import '../screens/settings_screen.dart';
@@ -6,8 +8,9 @@ import 'preferences.dart';
 import 'theme.dart';
 
 class NuviaApp extends StatelessWidget {
-  const NuviaApp({super.key, required this.preferences});
+  const NuviaApp({super.key, required this.preferences, this.gallery = const GalleryClient()});
   final PreferencesController preferences;
+  final GalleryClient gallery;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -28,21 +31,29 @@ class NuviaApp extends StatelessWidget {
           Appearance.light => ThemeMode.light,
           Appearance.dark || Appearance.amoled => ThemeMode.dark,
         },
-        home: NuviaShell(preferences: preferences),
+        home: NuviaShell(preferences: preferences, gallery: gallery),
       );
     },
   );
 }
 
 class NuviaShell extends StatefulWidget {
-  const NuviaShell({super.key, required this.preferences});
+  const NuviaShell({super.key, required this.preferences, required this.gallery});
   final PreferencesController preferences;
+  final GalleryClient gallery;
   @override
   State<NuviaShell> createState() => _NuviaShellState();
 }
 
 class _NuviaShellState extends State<NuviaShell> {
   int selected = 0;
+  late final _library = GallerySession(widget.gallery);
+
+  @override
+  void dispose() {
+    _library.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,8 +65,8 @@ class _NuviaShellState extends State<NuviaShell> {
       body: IndexedStack(
         index: selected,
         children: [
-          const PhotosScreen(),
-          AlbumsScreen(density: widget.preferences.density),
+          PhotosScreen(session: _library, density: widget.preferences.density),
+          AlbumsScreen(session: _library, density: widget.preferences.density, active: selected == 1),
           SettingsScreen(preferences: widget.preferences),
         ],
       ),

@@ -1,37 +1,169 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../app/preferences.dart';
+import '../media/gallery_client.dart';
+import '../media/gallery_session.dart';
+import '../media/gallery_widgets.dart';
 import '../widgets/common.dart';
 
-class AlbumsScreen extends StatelessWidget {
-  const AlbumsScreen({super.key, required this.density});
+class AlbumsScreen extends StatefulWidget {
+  const AlbumsScreen({super.key, required this.session, required this.density, required this.active});
+  final GallerySession session;
   final GalleryDensity density;
+  final bool active;
+
+  @override
+  State<AlbumsScreen> createState() => _AlbumsScreenState();
+}
+
+class _AlbumsScreenState extends State<AlbumsScreen> {
+  List<DeviceAlbum> _albums = [];
+  int _revision = -1;
+  int? _request;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.session.addListener(_sync);
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(AlbumsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active != oldWidget.active) _sync();
+  }
+
+  void _cancel() {
+    final request = _request;
+    _request = null;
+    if (request != null) unawaited(ignoreGalleryError(widget.session.client.cancelQuery(request)));
+  }
+
+  void _sync() {
+    final session = widget.session;
+    if (!session.allowed || session.checking) {
+      _cancel();
+      setState(() {
+        _albums = [];
+        _revision = -1;
+        _failed = false;
+      });
+      return;
+    }
+    if (widget.active && _revision != session.revision) unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    _cancel();
+    final session = widget.session;
+    final request = session.requestId();
+    setState(() {
+      _revision = session.revision;
+      _request = request;
+      _failed = false;
+    });
+    try {
+      final albums = await session.client.albums(request);
+      if (mounted && _request == request) setState(() => _albums = albums);
+    } on Exception {
+      if (mounted && _request == request) {
+        setState(() {
+          _albums = [];
+          _failed = true;
+        });
+      }
+    } finally {
+      if (mounted && _request == request) setState(() => _request = null);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.session.removeListener(_sync);
+    _cancel();
+    super.dispose();
+  }
+
+  void _open(DeviceAlbum album) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (context) => Scaffold(
+        appBar: AppBar(title: Text(album.name)),
+        body: SafeArea(
+          top: false,
+          child: GalleryGate(
+            session: widget.session,
+            child: MediaTimeline(session: widget.session, density: widget.density, album: album.key),
+          ),
+        ),
+      ),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) => SafeArea(
     child: Column(
       children: [
         const ScreenHeader(title: 'Albums', subtitle: 'Your collections'),
-        Expanded(
-          child: CustomScrollView(
-            key: const PageStorageKey('albums-scroll'),
-            slivers: const [
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: GalleryEmptyState(
-                  icon: Icons.collections_outlined,
-                  title: 'Your albums, in one place',
-                  message:
-                      'Your device albums will appear here in a future update.',
-                ),
-              ),
-            ],
-          ),
-        ),
+        Expanded(child: GalleryGate(session: widget.session, child: _body())),
       ],
     ),
   );
+
+  Widget _body() {
+    if (_albums.isEmpty) {
+      if (_request != null) return const GalleryLoadingState();
+      if (_failed) {
+        return GalleryStatus(
+          title: 'Could not load albums',
+          message: 'Try again to refresh your albums.',
+          action: 'Retry',
+          onAction: _load,
+        );
+      }
+      return const GalleryEmptyState(
+        icon: Icons.collections_outlined,
+        title: 'No albums yet',
+        message: 'Device albums will appear here automatically.',
+      );
+    }
+    return LayoutBuilder(builder: (context, constraints) {
+      final compact = widget.density == GalleryDensity.compact;
+      final columns = (constraints.maxWidth / (compact ? 120 : 165)).floor().clamp(2, 8);
+      final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+      return GridView.builder(
+        key: const PageStorageKey('albums-scroll'),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: columns,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 14,
+          mainAxisExtent: (constraints.maxWidth - 28 - (columns - 1) * 12) / columns + 46 * scale,
+        ),
+        itemCount: _albums.length,
+        itemBuilder: (context, index) {
+          final album = _albums[index];
+          return InkWell(
+            key: ValueKey(album.key),
+            onTap: () => _open(album),
+            child: AlbumTile(
+              title: album.name,
+              count: album.count,
+              thumbnail: MediaThumbnail(
+                key: ValueKey(widget.session.revision),
+                session: widget.session, item: album.cover, edge: 320,
+              ),
+            ),
+          );
+        },
+      );
+    });
+  }
 }
 
-/// Presentation-only album tile, ready for a future media source.
 class AlbumTile extends StatelessWidget {
   const AlbumTile({
     super.key,
@@ -59,7 +191,7 @@ class AlbumTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: Theme.of(context).textTheme.titleSmall,
       ),
-      Text('$count items', style: Theme.of(context).textTheme.bodySmall),
+      Text(count == 1 ? '1 item' : '$count items', style: Theme.of(context).textTheme.bodySmall),
     ],
   );
 }

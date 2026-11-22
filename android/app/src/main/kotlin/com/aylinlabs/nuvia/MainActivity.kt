@@ -6,8 +6,11 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var gallery: GalleryBridge? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        gallery = GalleryBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         val prefs = getSharedPreferences("nuvia_preferences", MODE_PRIVATE)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.aylinlabs.nuvia/platform")
             .setMethodCallHandler { call, result ->
@@ -40,5 +43,31 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        gallery?.start()
+    }
+
+    override fun onStop() {
+        gallery?.stop()
+        super.onStop()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        gallery?.trim()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        gallery?.permissionsResult(requestCode)
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        gallery?.close()
+        gallery = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 }
