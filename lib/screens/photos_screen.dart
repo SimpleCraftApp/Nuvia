@@ -7,7 +7,11 @@ import '../media/gallery_widgets.dart';
 import '../widgets/common.dart';
 
 class PhotosScreen extends StatelessWidget {
-  const PhotosScreen({super.key, required this.session, required this.preferences});
+  const PhotosScreen({
+    super.key,
+    required this.session,
+    required this.preferences,
+  });
 
   final GallerySession session;
   final PreferencesController preferences;
@@ -55,68 +59,87 @@ class PhotosScreen extends StatelessWidget {
       useSafeArea: true,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) => ListenableBuilder(
-        listenable: preferences,
-        builder: (context, _) {
-          final style = Theme.of(context).textTheme;
-          return SafeArea(
-            top: false,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Organize gallery', style: style.titleLarge),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<GallerySort>(
-                    value: preferences.gallerySort,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Sort by'),
-                    items: [
-                      for (final sort in GallerySort.values)
-                        DropdownMenuItem(value: sort, child: Text(sort.label, overflow: TextOverflow.ellipsis)),
-                    ],
-                    onChanged: (sort) {
-                      if (sort != null) preferences.setGallerySort(sort);
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  Text('Group by', style: style.titleSmall),
-                  if (!preferences.gallerySort.isDate)
-                    const Text('Available when sorting by date.'),
-                  Wrap(
-                    spacing: 8,
+      builder:
+          (context) => ListenableBuilder(
+            listenable: preferences,
+            builder: (context, _) {
+              final style = Theme.of(context).textTheme;
+              return SafeArea(
+                top: false,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      for (final grouping in GalleryGrouping.values)
-                        ChoiceChip(
-                          label: Text(grouping.label),
-                          selected: preferences.gallerySort.isDate && preferences.galleryGrouping == grouping,
-                          onSelected: preferences.gallerySort.isDate ? (_) => preferences.setGalleryGrouping(grouping) : null,
-                        ),
+                      Text('Organize gallery', style: style.titleLarge),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<GallerySort>(
+                        value: preferences.gallerySort,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Sort by'),
+                        items: [
+                          for (final sort in GallerySort.values)
+                            DropdownMenuItem(
+                              value: sort,
+                              child: Text(
+                                sort.label,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (sort) {
+                          if (sort != null) preferences.setGallerySort(sort);
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      Text('Group by', style: style.titleSmall),
+                      if (!preferences.gallerySort.isDate)
+                        const Text('Available when sorting by date.'),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final grouping in GalleryGrouping.values)
+                            ChoiceChip(
+                              label: Text(grouping.label),
+                              selected:
+                                  preferences.gallerySort.isDate &&
+                                  preferences.galleryGrouping == grouping,
+                              onSelected:
+                                  preferences.gallerySort.isDate
+                                      ? (_) => preferences.setGalleryGrouping(
+                                        grouping,
+                                      )
+                                      : null,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text('Grid columns', style: style.titleSmall),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (var count = 2; count <= maxColumns; count++)
+                            ChoiceChip(
+                              label: Text('$count'),
+                              selected:
+                                  preferences.galleryColumns.clamp(
+                                    2,
+                                    maxColumns,
+                                  ) ==
+                                  count,
+                              onSelected:
+                                  (_) => preferences.setGalleryColumns(count),
+                            ),
+                        ],
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  Text('Grid columns', style: style.titleSmall),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (var count = 2; count <= maxColumns; count++)
-                        ChoiceChip(
-                          label: Text('$count'),
-                          selected: preferences.galleryColumns.clamp(2, maxColumns) == count,
-                          onSelected: (_) => preferences.setGalleryColumns(count),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
+                ),
+              );
+            },
+          ),
     );
   }
-
 }
 
 class _FutureAction extends StatelessWidget {

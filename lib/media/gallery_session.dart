@@ -98,7 +98,11 @@ class GallerySession extends ChangeNotifier with WidgetsBindingObserver {
 /// Generation and request tracking prevent pages from an old query from
 /// being appended after a refresh, permission change or route disposal.
 class MediaFeed extends ChangeNotifier {
-  MediaFeed(this.session, this.album, {GallerySort sort = GallerySort.addedNewest}) : _sort = sort {
+  MediaFeed(
+    this.session,
+    this.album, {
+    GallerySort sort = GallerySort.addedNewest,
+  }) : _sort = sort {
     session.addListener(_sync);
     _sync();
   }
@@ -182,9 +186,28 @@ class MediaFeed extends ChangeNotifier {
     try {
       final client = session.client;
       final (earlier, later) = switch ((target, before)) {
-        (final MediaItem pivot, _) => await client.window(request, pivot, sort: _sort, album: album).then((window) => (window.before, window.after)),
-        (null, true) => (await client.page(request, after: items.first, album: album, sort: _sort, before: true), <MediaItem>[]),
-        (null, false) => (<MediaItem>[], await client.page(request, after: replace ? null : items.last, album: album, sort: _sort)),
+        (final MediaItem pivot, _) => await client
+            .window(request, pivot, sort: _sort, album: album)
+            .then((window) => (window.before, window.after)),
+        (null, true) => (
+          await client.page(
+            request,
+            after: items.first,
+            album: album,
+            sort: _sort,
+            before: true,
+          ),
+          <MediaItem>[],
+        ),
+        (null, false) => (
+          <MediaItem>[],
+          await client.page(
+            request,
+            after: replace ? null : items.last,
+            album: album,
+            sort: _sort,
+          ),
+        ),
       };
       if (_request != request) return;
       restoreTo = replace ? target : anchor;
@@ -198,7 +221,12 @@ class MediaFeed extends ChangeNotifier {
         more = later.length == GalleryClient.pageSize;
       }
       final seen = <String>{};
-      final updated = [...earlier.reversed, ...items, ...later].where((item) => seen.add(item.uri)).toList();
+      final updated =
+          [
+            ...earlier.reversed,
+            ...items,
+            ...later,
+          ].where((item) => seen.add(item.uri)).toList();
       if (replace && target != null && !seen.contains(target.uri)) {
         restoreTo = later.firstOrNull ?? earlier.firstOrNull;
       }

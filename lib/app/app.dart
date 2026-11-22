@@ -26,7 +26,10 @@ class NuviaApp extends StatelessWidget {
         title: 'Nuvia',
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         supportedLocales: [
-          ...kMaterialSupportedLanguages.map(Locale.new),
+          const Locale('en'),
+          ...kMaterialSupportedLanguages.where((code) => code != 'en').map(
+            Locale.new,
+          ),
           const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
           const Locale('pt', 'PT'),
         ],

@@ -5,17 +5,24 @@ import 'gallery_options.dart';
 
 const galleryGutter = 2.0;
 
-int availableColumns(double width) => ((width + galleryGutter) ~/ 74).clamp(2, 5);
+int availableColumns(double width) =>
+    ((width + galleryGutter) ~/ 74).clamp(2, 5);
 
 DateTime? galleryDate(MediaItem item, GallerySort order) {
   final taken = item.dateTaken;
   final added = item.added;
-  final timestamp = order.usesCaptureDate && taken != null && taken > 0 && taken <= 253402300799999
-      ? taken
-      : added != null && added > 0 && added <= 253402300799
+  final timestamp =
+      order.usesCaptureDate &&
+              taken != null &&
+              taken > 0 &&
+              taken <= 253402300799999
+          ? taken
+          : added != null && added > 0 && added <= 253402300799
           ? added * 1000
           : null;
-  return timestamp == null ? null : DateTime.fromMillisecondsSinceEpoch(timestamp);
+  return timestamp == null
+      ? null
+      : DateTime.fromMillisecondsSinceEpoch(timestamp);
 }
 
 DateTime? gallerySection(DateTime? date, GalleryGrouping grouping) {
@@ -28,10 +35,20 @@ DateTime? gallerySection(DateTime? date, GalleryGrouping grouping) {
   };
 }
 
-String gallerySectionLabel(MaterialLocalizations strings, DateTime? date, GalleryGrouping grouping, DateTime now) {
+String gallerySectionLabel(
+  MaterialLocalizations strings,
+  DateTime? date,
+  GalleryGrouping grouping,
+  DateTime now, {
+  required bool relativeLabels,
+}) {
   if (date == null) return 'Unknown date';
+  if (grouping == GalleryGrouping.day && relativeLabels) {
+    if (DateUtils.isSameDay(now, date)) return 'Today';
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
+    if (DateUtils.isSameDay(yesterday, date)) return 'Yesterday';
+  }
   return switch (grouping) {
-    GalleryGrouping.day when DateUtils.isSameDay(now, date) => strings.todayLabel,
     GalleryGrouping.day => strings.formatFullDate(date),
     GalleryGrouping.month => strings.formatMonthYear(date),
     GalleryGrouping.year => strings.formatYear(date),
@@ -40,7 +57,13 @@ String gallerySectionLabel(MaterialLocalizations strings, DateTime? date, Galler
 }
 
 class GalleryRow {
-  const GalleryRow(this.offset, this.extent, this.items, {this.label, this.section});
+  const GalleryRow(
+    this.offset,
+    this.extent,
+    this.items, {
+    this.label,
+    this.section,
+  });
   final double offset;
   final double extent;
   final List<MediaItem> items;
@@ -59,27 +82,47 @@ class GalleryLayout {
     required this.strings,
     required this.version,
     required this.today,
+    bool relativeLabels = false,
   }) {
     var offset = 0.0;
     var index = 0;
     while (index < items.length) {
       var end = items.length;
       if (grouping != GalleryGrouping.none) {
-        final section = gallerySection(galleryDate(items[index], sort), grouping);
-        rows.add(GalleryRow(
-          offset, headerHeight, const [],
-          label: gallerySectionLabel(strings, section, grouping, today),
-          section: section,
-        ));
+        final section = gallerySection(
+          galleryDate(items[index], sort),
+          grouping,
+        );
+        rows.add(
+          GalleryRow(
+            offset,
+            headerHeight,
+            const [],
+            label: gallerySectionLabel(
+              strings,
+              section,
+              grouping,
+              today,
+              relativeLabels: relativeLabels,
+            ),
+            section: section,
+          ),
+        );
         offset += headerHeight;
         end = index + 1;
-        while (end < items.length && gallerySection(galleryDate(items[end], sort), grouping) == section) {
+        while (end < items.length &&
+            gallerySection(galleryDate(items[end], sort), grouping) ==
+                section) {
           end++;
         }
       }
       while (index < end) {
         final next = (index + columns).clamp(index + 1, end);
-        final row = GalleryRow(offset, tile + galleryGutter, items.sublist(index, next));
+        final row = GalleryRow(
+          offset,
+          tile + galleryGutter,
+          items.sublist(index, next),
+        );
         rows.add(row);
         for (final item in row.items) {
           byUri[item.uri] = row;

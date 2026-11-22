@@ -90,7 +90,12 @@ class GalleryClient {
   Future<void> clearThumbnails() =>
       _methods.invokeMethod<void>('clearThumbnails');
 
-  Map<String, Object?> _query(int request, GallerySort sort, MediaItem? pivot, AlbumKey? album) => {
+  Map<String, Object?> _query(
+    int request,
+    GallerySort sort,
+    MediaItem? pivot,
+    AlbumKey? album,
+  ) => {
     'request': request,
     'limit': pageSize,
     'sort': sort.name,
@@ -110,16 +115,26 @@ class GalleryClient {
     bool before = false,
   }) async {
     final rows = await _methods.invokeListMethod<Map<Object?, Object?>>(
-      'page', {..._query(request, sort, after, album), 'before': before},
+      'page',
+      {..._query(request, sort, after, album), 'before': before},
     );
     return (rows ?? []).map(MediaItem.fromMap).toList(growable: false);
   }
 
-  Future<GalleryWindow> window(int request, MediaItem pivot, {required GallerySort sort, AlbumKey? album}) async {
+  Future<GalleryWindow> window(
+    int request,
+    MediaItem pivot, {
+    required GallerySort sort,
+    AlbumKey? album,
+  }) async {
     final rows = await _methods.invokeMapMethod<String, List<Object?>>(
-      'window', _query(request, sort, pivot, album),
+      'window',
+      _query(request, sort, pivot, album),
     );
-    List<MediaItem> items(String side) => (rows?[side] ?? []).cast<Map<Object?, Object?>>().map(MediaItem.fromMap).toList(growable: false);
+    List<MediaItem> items(String side) => (rows?[side] ?? [])
+        .cast<Map<Object?, Object?>>()
+        .map(MediaItem.fromMap)
+        .toList(growable: false);
     return (before: items('before'), after: items('after'));
   }
 

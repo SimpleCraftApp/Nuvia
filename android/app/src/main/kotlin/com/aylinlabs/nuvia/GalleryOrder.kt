@@ -11,10 +11,10 @@ internal enum class GallerySort {
             val primary = when {
                 a.value == null -> if (b.value == null) 0 else 1
                 b.value == null -> -1
-                else -> compareValues(a.value, b.value) * if (ascending) 1 else -1
+                else -> comparePrimary(a.value, b.value) * if (ascending) 1 else -1
             }
             if (primary != 0) primary
-            else compareValues(b.id, a.id).takeIf { it != 0 } ?: compareValues(b.video, a.video)
+            else b.id.compareTo(a.id).takeIf { it != 0 } ?: b.video.compareTo(a.video)
         }
         return if (reverse) forward.reversed() else forward
     }
@@ -72,7 +72,7 @@ internal enum class GallerySort {
         else -> value is Long
     }
 
-    private fun compareValues(a: Any, b: Any): Int = when (a) {
+    private fun comparePrimary(a: Any, b: Any): Int = when (a) {
         is Long -> a.compareTo(b as Long)
         is String -> compareNames(a, b as String)
         else -> error("Unexpected sort key")

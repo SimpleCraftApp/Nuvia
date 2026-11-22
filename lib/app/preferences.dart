@@ -38,8 +38,16 @@ class PreferencesController extends ChangeNotifier {
               .where((v) => v.name == values['density'])
               .firstOrNull ??
           GalleryDensity.comfortable;
-      gallerySort = GallerySort.values.where((sort) => sort.name == values['gallerySort']).firstOrNull ?? GallerySort.addedNewest;
-      galleryGrouping = GalleryGrouping.values.where((group) => group.name == values['galleryGrouping']).firstOrNull ?? GalleryGrouping.none;
+      gallerySort =
+          GallerySort.values
+              .where((sort) => sort.name == values['gallerySort'])
+              .firstOrNull ??
+          GallerySort.addedNewest;
+      galleryGrouping =
+          GalleryGrouping.values
+              .where((group) => group.name == values['galleryGrouping'])
+              .firstOrNull ??
+          GalleryGrouping.none;
       final columns = values['galleryColumns'];
       galleryColumns = columns is int ? columns.clamp(2, 5) : 3;
       reduceMotion = values['reduceMotion'] == true;
