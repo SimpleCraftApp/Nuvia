@@ -141,6 +141,7 @@ class MediaFeed extends ChangeNotifier {
       _revision = -1;
       if (!session.allowed && !session.checking) {
         anchor = null;
+        restoreTo = null;
         atStart = true;
       }
       items.clear();

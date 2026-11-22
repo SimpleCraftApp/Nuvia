@@ -463,6 +463,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
     listenable: _feed,
     builder: (context, _) {
       if (_feed.items.isEmpty) {
+        _layout = null;
         if (_feed.loading) return const GalleryLoadingState();
         if (_feed.failed) {
           return GalleryStatus(

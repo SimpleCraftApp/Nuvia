@@ -233,10 +233,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Month'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Date added · Newest first'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Filename · A to Z').last);
+    await tester.pumpAndSettle();
+    expect(gallery.lastSort, GallerySort.nameAscending);
+    expect(find.text('Available when sorting by date.'), findsOneWidget);
     final reloaded = PreferencesController(channel: channel);
     await reloaded.load();
     expect(reloaded.galleryColumns, 4);
     expect(reloaded.galleryGrouping, GalleryGrouping.month);
+    expect(reloaded.gallerySort, GallerySort.nameAscending);
     expect(stored['galleryColumns'], 4);
   });
 
@@ -348,6 +355,7 @@ class FakeGallery extends GalleryClient {
   String? opened;
   AlbumKey? album;
   int? lastAfter;
+  GallerySort? lastSort;
   int pageCalls = 0;
   Future<List<MediaItem>>? delayedPage;
   MediaItem? windowAnchor;
@@ -387,6 +395,7 @@ class FakeGallery extends GalleryClient {
   }) async {
     pageCalls++;
     lastAfter = after?.id;
+    lastSort = sort;
     this.album = album;
     final delayed = delayedPage;
     if (delayed != null) return delayed;
