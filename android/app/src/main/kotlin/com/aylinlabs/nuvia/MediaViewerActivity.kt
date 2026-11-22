@@ -9,6 +9,8 @@ import android.graphics.Color
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.CancellationSignal
@@ -476,9 +478,12 @@ class MediaViewerActivity : Activity() {
         addView(play, LinearLayout.LayoutParams(-2, dp(48)))
         addView(seek, LinearLayout.LayoutParams(0, dp(48), 1f))
         favoriteButton = ImageButton(this@MediaViewerActivity).apply {
-            val background = android.util.TypedValue()
-            theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, background, true)
-            if (background.resourceId != 0) setBackgroundResource(background.resourceId)
+            val circle = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0xB0000000.toInt())
+            }
+            background = RippleDrawable(ColorStateList.valueOf(0x44FFFFFF), circle, null)
+            setImageResource(R.drawable.viewer_favorite_outline)
             imageTintList = ColorStateList.valueOf(Color.WHITE)
             contentDescription = "Add to Favorites"
             setOnClickListener { toggleFavorite() }
@@ -497,9 +502,11 @@ class MediaViewerActivity : Activity() {
         seek.visibility = if (prepared) View.VISIBLE else View.GONE
         favoriteButton.visibility = if (hasFavorite) View.VISIBLE else View.GONE
         favoriteButton.isEnabled = resumed && hasFavorite && !savingFavorite
-        favoriteButton.isSelected = favoriteMarked
-        favoriteButton.contentDescription = if (favoriteMarked) "Remove from Favorites" else "Add to Favorites"
-        favoriteButton.setImageResource(if (favoriteMarked) R.drawable.viewer_favorite_filled else R.drawable.viewer_favorite_outline)
+        if (favoriteButton.isSelected != favoriteMarked) {
+            favoriteButton.isSelected = favoriteMarked
+            favoriteButton.contentDescription = if (favoriteMarked) "Remove from Favorites" else "Add to Favorites"
+            favoriteButton.setImageResource(if (favoriteMarked) R.drawable.viewer_favorite_filled else R.drawable.viewer_favorite_outline)
+        }
         play.isEnabled = active
         seek.isEnabled = active
         play.text = if (player?.isPlaying == true) "Pause" else "Play"

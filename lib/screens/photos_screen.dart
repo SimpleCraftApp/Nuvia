@@ -74,7 +74,14 @@ class _PhotosScreenState extends State<PhotosScreen> {
       search: _search,
       type: _type,
       from: _dates?.start.millisecondsSinceEpoch,
-      until: end == null ? null : DateTime(end.year, end.month, end.day + 1).millisecondsSinceEpoch,
+      until:
+          end == null
+              ? null
+              : DateTime(
+                end.year,
+                end.month,
+                end.day + 1,
+              ).millisecondsSinceEpoch,
       album: _folder,
       favorites: _favorites,
     );
@@ -107,13 +114,14 @@ class _PhotosScreenState extends State<PhotosScreen> {
                         border: const OutlineInputBorder(),
                         isDense: true,
                         counterText: '',
-                        suffixIcon: _searchField.text.isEmpty
-                            ? null
-                            : IconButton(
-                                tooltip: 'Clear search',
-                                icon: const Icon(Icons.close),
-                                onPressed: () => _clearSearch(),
-                              ),
+                        suffixIcon:
+                            _searchField.text.isEmpty
+                                ? null
+                                : IconButton(
+                                  tooltip: 'Clear search',
+                                  icon: const Icon(Icons.close),
+                                  onPressed: () => _clearSearch(),
+                                ),
                       ),
                     ),
                   ),

@@ -103,7 +103,8 @@ class MediaFeed extends ChangeNotifier {
     this.album, {
     GallerySort sort = GallerySort.addedNewest,
     GalleryFilter filter = allGalleryItems,
-  }) : _sort = sort, _filter = filter {
+  }) : _sort = sort,
+       _filter = filter {
     session.addListener(_sync);
     _sync();
   }

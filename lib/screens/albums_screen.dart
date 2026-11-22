@@ -120,20 +120,21 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
   void _openFavorites() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (context) => Scaffold(
-          appBar: AppBar(title: const Text('Favorites')),
-          body: SafeArea(
-            top: false,
-            child: GalleryGate(
-              session: widget.session,
-              child: MediaTimeline(
-                session: widget.session,
-                density: widget.density,
-                filter: favoriteGalleryItems,
+        builder:
+            (context) => Scaffold(
+              appBar: AppBar(title: const Text('Favorites')),
+              body: SafeArea(
+                top: false,
+                child: GalleryGate(
+                  session: widget.session,
+                  child: MediaTimeline(
+                    session: widget.session,
+                    density: widget.density,
+                    filter: favoriteGalleryItems,
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
       ),
     );
   }

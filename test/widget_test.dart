@@ -140,10 +140,11 @@ void main() {
   ) async {
     final video = media(1, video: true);
     final pending = Completer<List<MediaItem>>();
-    final gallery = FakeGallery()
-      ..items = [video]
-      ..searchDelay = pending.future
-      ..delayedSearch = 'pending';
+    final gallery =
+        FakeGallery()
+          ..items = [video]
+          ..searchDelay = pending.future
+          ..delayedSearch = 'pending';
     await tester.pumpWidget(
       NuviaApp(
         preferences: PreferencesController(channel: channel),
@@ -447,6 +448,7 @@ class FakeGallery extends GalleryClient {
   Future<void> cancelQuery(int request) async {
     cancelled.add(request);
   }
+
   @override
   Future<void> cancelThumbnail(int request) async {}
   @override

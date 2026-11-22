@@ -21,14 +21,15 @@ enum GalleryMediaType {
   final String label;
 }
 
-typedef GalleryFilter = ({
-  String search,
-  GalleryMediaType type,
-  int? from,
-  int? until,
-  AlbumKey? album,
-  bool favorites,
-});
+typedef GalleryFilter =
+    ({
+      String search,
+      GalleryMediaType type,
+      int? from,
+      int? until,
+      AlbumKey? album,
+      bool favorites,
+    });
 
 const GalleryFilter allGalleryItems = (
   search: '',

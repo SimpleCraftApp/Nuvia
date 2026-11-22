@@ -74,9 +74,11 @@ class GalleryFilterBar extends StatelessWidget {
             const SizedBox(width: 4),
             InputChip(
               avatar: const Icon(Icons.calendar_today_outlined, size: 16),
-              label: Text(range == null
-                  ? 'Date range'
-                  : '${strings.formatShortDate(range.start)} – ${strings.formatShortDate(range.end)}'),
+              label: Text(
+                range == null
+                    ? 'Date range'
+                    : '${strings.formatShortDate(range.start)} – ${strings.formatShortDate(range.end)}',
+              ),
               onPressed: () => _chooseDates(context),
               onDeleted: range == null ? null : () => onDates(null),
               deleteButtonTooltipMessage: 'Clear date range',
@@ -155,9 +157,17 @@ class _FolderPickerState extends State<_FolderPicker> {
     return SafeArea(
       child: Column(
         children: [
-          ListTile(title: Text('Choose folder', style: Theme.of(context).textTheme.titleLarge)),
+          ListTile(
+            title: Text(
+              'Choose folder',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
           if (_failed)
-            TextButton(onPressed: _load, child: const Text('Retry loading folders'))
+            TextButton(
+              onPressed: _load,
+              child: const Text('Retry loading folders'),
+            )
           else if (_request != null)
             const Expanded(child: Center(child: CircularProgressIndicator()))
           else if (folders.isEmpty)
@@ -175,7 +185,10 @@ class _FolderPickerState extends State<_FolderPicker> {
                           ? 'Internal storage · ${folder.count}'
                           : '${folder.key.volume} · ${folder.count}',
                     ),
-                    trailing: folder.key == widget.selected ? const Icon(Icons.check) : null,
+                    trailing:
+                        folder.key == widget.selected
+                            ? const Icon(Icons.check)
+                            : null,
                     onTap: () => Navigator.pop(context, folder.key),
                   );
                 },
