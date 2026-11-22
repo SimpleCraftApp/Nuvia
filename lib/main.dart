@@ -8,15 +8,15 @@ class NuviaApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Nuvia',
-        theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
-        darkTheme: ThemeData(
-          colorSchemeSeed: Colors.indigo,
-          brightness: Brightness.dark,
-          useMaterial3: true,
-        ),
-        home: const HomeScreen(),
-      );
+    title: 'Nuvia',
+    theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
+    darkTheme: ThemeData(
+      colorSchemeSeed: Colors.indigo,
+      brightness: Brightness.dark,
+      useMaterial3: true,
+    ),
+    home: const HomeScreen(),
+  );
 }
 
 class HomeScreen extends StatefulWidget {
@@ -39,26 +39,32 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadPlatform() async {
     try {
       final api = await _channel.invokeMethod<int>('androidApiLevel');
-      if (mounted) setState(() => _platform = 'Android API ${api ?? 'unknown'}');
+      if (mounted)
+        setState(() => _platform = 'Android API ${api ?? 'unknown'}');
     } on PlatformException {
-      if (mounted) setState(() => _platform = 'Android information unavailable');
+      if (mounted)
+        setState(() => _platform = 'Android information unavailable');
     } on MissingPluginException {
-      if (mounted) setState(() => _platform = 'Android information unavailable');
+      if (mounted)
+        setState(() => _platform = 'Android information unavailable');
     }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Nuvia')),
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Nuvia foundation', style: Theme.of(context).textTheme.headlineSmall),
-              const SizedBox(height: 8),
-              Text(_platform),
-            ],
+    appBar: AppBar(title: const Text('Nuvia')),
+    body: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Nuvia foundation',
+            style: Theme.of(context).textTheme.headlineSmall,
           ),
-        ),
-      );
+          const SizedBox(height: 8),
+          Text(_platform),
+        ],
+      ),
+    ),
+  );
 }

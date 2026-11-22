@@ -24,25 +24,20 @@ jobs:
           flutter-version: '3.29.3'
           channel: stable
           cache: true
-      - name: Generate Android project and overlay source
-        run: |
-          flutter --version
-          java -version
-          flutter create --platforms=android --org com.aylinlabs --project-name nuvia build_project
-          cp -r lib test build_project/
-          cp native/MainActivity.kt build_project/android/app/src/main/kotlin/com/aylinlabs/nuvia/MainActivity.kt
-          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 29/' build_project/android/app/build.gradle.kts
-      - name: Resolve and validate
-        working-directory: build_project
-        run: |
-          flutter pub get
-          dart format --output=none --set-exit-if-changed lib test
-          flutter analyze
-          flutter test
-          flutter build apk --debug
-      - uses: actions/upload-artifact@v4
+      - name: Resolve dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Verify formatting
+        run: dart format --output=none --set-exit-if-changed lib test
+      - name: Analyze
+        run: flutter analyze
+      - name: Test
+        run: flutter test
+      - name: Build debug APK
+        run: flutter build apk --debug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: nuvia-debug-${{ github.sha }}
-          path: build_project/build/app/outputs/flutter-apk/app-debug.apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14

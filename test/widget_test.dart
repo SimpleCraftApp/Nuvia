@@ -10,9 +10,10 @@ void main() {
   testWidgets('shows the foundation and Android version', (tester) async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async => 35);
-    addTearDown(() => TestDefaultBinaryMessengerBinding
-        .instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, null));
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
     await tester.pumpWidget(const NuviaApp());
     await tester.pumpAndSettle();
     expect(find.text('Nuvia foundation'), findsOneWidget);
