@@ -210,9 +210,9 @@ internal class MediaManagement(
     }
 
     private sealed interface LegacyResult {
-        data object Deleted : LegacyResult
-        data object Missing : LegacyResult
-        data object Failed : LegacyResult
+        object Deleted : LegacyResult
+        object Missing : LegacyResult
+        object Failed : LegacyResult
         data class Consent(val sender: IntentSender) : LegacyResult
     }
 
