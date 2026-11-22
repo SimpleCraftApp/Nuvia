@@ -72,6 +72,13 @@ class PhotoGeometryTest {
         assertTrue(constrained.sample > tiles.sample)
         assertTrue(constrained.tiles.size <= 8)
 
+        val zoom = PhotoTransform(source)
+        zoom.resize(1080, 2160)
+        zoom.zoomBy(1000.0, PhotoPoint(540.0, 1080.0))
+        val closeup = photoTiles(source, zoom.visible(), zoom.scale, 24)
+        assertTrue(zoom.scale > 1.0)
+        assertEquals(1, closeup.sample)
+
         val panorama = PhotoSampling.target(PhotoSize(80000, 400), PhotoSize(2160, 1080), 2048, 2_200_000)
         assertEquals(PhotoSize(2048, 10), panorama)
     }

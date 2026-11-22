@@ -28,6 +28,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
 import java.io.File
 
 @RunWith(AndroidJUnit4::class)
@@ -152,9 +153,24 @@ class ViewerActivityTest {
                 scenario.onActivity { doubleTap(requireNotNull(pager(it))) }
                 await(scenario) { pager(it)?.picture?.let { photo -> photo.zoomed && photo.tileCount > 0 } == true }
 
+                lateinit var panned: PhotoZoom
+                scenario.onActivity {
+                    val view = requireNotNull(pager(it))
+                    val picture = requireNotNull(view.picture)
+                    val before = picture.state
+                    dragDown(view)
+                    panned = picture.state
+                    assertTrue(panned.center.y < before.center.y)
+                }
                 scenario.recreate()
                 await(scenario) { pager(it)?.picture?.let { photo -> photo.zoomed && photo.tileCount > 0 } == true }
-                scenario.onActivity { doubleTap(requireNotNull(pager(it))) }
+                scenario.onActivity {
+                    val view = requireNotNull(pager(it))
+                    val restored = requireNotNull(view.picture).state
+                    assertEquals(panned.scale, restored.scale, .001)
+                    assertEquals(panned.center.y, restored.center.y, .001)
+                    doubleTap(view)
+                }
                 await(scenario) { pager(it)?.picture?.zoomed == false && canGoForward(it) }
                 scenario.onActivity { swipeLeft(requireNotNull(pager(it))) }
                 await(scenario) { activity ->
@@ -170,6 +186,40 @@ class ViewerActivityTest {
             }
         } finally {
             listOf(large, corrupt, gif).forEach { resolver.delete(it, null, null) }
+        }
+    }
+
+    @Test
+    fun largePngRegionsKeepScreenshotTransparency() {
+        val bitmap = Bitmap.createBitmap(3072, 1024, Bitmap.Config.ARGB_8888)
+        val bytes = try {
+            Canvas(bitmap).drawRect(1536f, 0f, 3072f, 1024f, Paint().apply { color = Color.GREEN })
+            ByteArrayOutputStream().use {
+                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                it.toByteArray()
+            }
+        } finally {
+            bitmap.recycle()
+        }
+        val uri = insertBytes("Pictures/NuviaPngTest-${System.nanoTime()}/", "large-screenshot.png", "image/png", bytes)
+        try {
+            val decoder = PhotoDecoder(resolver, context.resources)
+            val signal = CancellationSignal()
+            val frame = requireNotNull(decoder.frame(uri, PhotoSize(600, 900), 2048, 2_200_000, signal))
+            assertEquals(PhotoSize(3072, 1024), frame.source)
+            assertTrue(frame.raster.width < frame.source.width)
+            requireNotNull(decoder.openRegion(uri, frame, signal)).use { region ->
+                val tile = requireNotNull(region.decode(PhotoTile(1152, 128, 1920, 896), 2))
+                try {
+                    assertEquals(384, tile.width)
+                    assertEquals(0, Color.alpha(tile.getPixel(40, 100)))
+                    assertEquals(Color.GREEN, tile.getPixel(300, 100))
+                } finally {
+                    tile.recycle()
+                }
+            }
+        } finally {
+            resolver.delete(uri, null, null)
         }
     }
 
@@ -200,6 +250,14 @@ class ViewerActivityTest {
         event(pager, now - 120, now - 105, MotionEvent.ACTION_UP, x, y)
         event(pager, now - 15, now - 15, MotionEvent.ACTION_DOWN, x, y)
         event(pager, now - 15, now, MotionEvent.ACTION_UP, x, y)
+    }
+
+    private fun dragDown(pager: ViewerPager) {
+        val now = SystemClock.uptimeMillis()
+        val x = pager.width * .5f
+        event(pager, now - 200, now - 200, MotionEvent.ACTION_DOWN, x, pager.height * .45f)
+        event(pager, now - 200, now - 80, MotionEvent.ACTION_MOVE, x, pager.height * .62f)
+        event(pager, now - 200, now, MotionEvent.ACTION_UP, x, pager.height * .62f)
     }
 
     private fun swipeLeft(pager: ViewerPager) {

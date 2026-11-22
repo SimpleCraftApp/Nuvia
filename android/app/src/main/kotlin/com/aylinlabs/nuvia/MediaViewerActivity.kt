@@ -361,8 +361,9 @@ class MediaViewerActivity : Activity() {
         val session = detailSession ?: PhotoDetails(photos, Uri.parse(navigation.current.uri), picture.frame)
             .also { detailSession = it }
         val limitMemory = constrained
+        val rendererEdge = picture.rendererEdge
         detailJobs.run { signal ->
-            val detail = session.load(viewport, limitMemory, signal)
+            val detail = session.load(viewport, limitMemory, rendererEdge, signal)
             if (detail != null && !signal.isCanceled) main.post {
                 if (work.accepts(pageToken) && !signal.isCanceled && pager.picture === picture && picture.zoomed) {
                     picture.showDetail(detail)

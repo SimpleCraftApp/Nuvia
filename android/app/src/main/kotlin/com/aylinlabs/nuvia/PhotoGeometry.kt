@@ -24,7 +24,8 @@ internal class PhotoTransform(private val source: PhotoSize, initial: PhotoZoom 
         private set
     val ready get() = width > 0 && height > 0
     private val fit get() = min(width.toDouble() / source.width, height.toDouble() / source.height)
-    val maxZoom get() = (1.0 / fit).coerceIn(4.0, 64.0)
+    // Allow a closer view than 1:1 so a large viewport can show fewer, full-detail tiles.
+    val maxZoom get() = (2.0 / fit).coerceIn(4.0, 64.0)
     val scale get() = fit * state.scale
     val zoomed get() = state.scale > 1.01
     private val imageWidth get() = source.width * scale

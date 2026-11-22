@@ -170,7 +170,7 @@ internal class PhotoDetails(private val decoder: PhotoDecoder, private val uri: 
     private var layer: PhotoLayer? = null
     private var triedFallback = false
 
-    fun load(viewport: PhotoViewport, constrained: Boolean, signal: CancellationSignal): PhotoDetail? {
+    fun load(viewport: PhotoViewport, constrained: Boolean, rendererEdge: Int, signal: CancellationSignal): PhotoDetail? {
         if (!initialized && !signal.isCanceled) {
             val opened = decoder.openRegion(uri, frame, signal)
             if (signal.isCanceled) {
@@ -183,8 +183,9 @@ internal class PhotoDetails(private val decoder: PhotoDecoder, private val uri: 
         if (signal.isCanceled) return null
         val codec = region
         if (codec != null) {
-            val plan = photoTiles(codec.raw, codec.orientation.rawRect(viewport.visible), viewport.scale,
-                if (constrained) 8 else 24)
+            val wideGamut = frame.bitmap?.colorSpace?.isWideGamut == true
+            val maxTiles = (if (constrained) 8 else 24) / (if (wideGamut) 2 else 1)
+            val plan = photoTiles(codec.raw, codec.orientation.rawRect(viewport.visible), viewport.scale, maxTiles)
             val previous = layer
             if (previous != null && previous.plan == plan) return PhotoDetail.Tiles(previous)
             val previousTiles = previous?.takeIf { it.plan.sample == plan.sample }?.tiles?.associateBy { it.rect }.orEmpty()
@@ -206,7 +207,7 @@ internal class PhotoDetails(private val decoder: PhotoDecoder, private val uri: 
             layer = null
         }
         if (triedFallback) return null
-        val edge = if (constrained) 2304 else 3072
+        val edge = minOf(rendererEdge, if (constrained) 2304 else 3072)
         val pixels = if (constrained) 1_800_000 else 3_500_000
         val target = PhotoSampling.target(frame.source, PhotoSize(edge, edge), edge, pixels)
         if (target.pixels <= frame.raster.pixels) {
