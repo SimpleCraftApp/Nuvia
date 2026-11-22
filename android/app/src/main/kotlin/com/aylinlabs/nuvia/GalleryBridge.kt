@@ -86,6 +86,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
 
     fun permissionsResult(requestCode: Int) {
         if (requestCode != REQUEST_ACCESS) return
+        if (access.kinds().isNotEmpty()) start()
         permissionReply?.success(access.status())
         permissionReply = null
     }

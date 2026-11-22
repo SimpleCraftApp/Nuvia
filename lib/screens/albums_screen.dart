@@ -45,8 +45,9 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
   void _cancel() {
     final request = _request;
     _request = null;
-    if (request != null)
+    if (request != null) {
       unawaited(ignoreGalleryError(widget.session.client.cancelQuery(request)));
+    }
   }
 
   void _sync() {

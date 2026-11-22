@@ -287,8 +287,9 @@ class _MediaTimelineState extends State<MediaTimeline> {
           final edge = ((pixels + 63) ~/ 64 * 64).clamp(96, 384);
           return NotificationListener<ScrollNotification>(
             onNotification: (notice) {
-              if (notice.metrics.extentAfter < 500 && !_feed.failed)
+              if (notice.metrics.extentAfter < 500 && !_feed.failed) {
                 unawaited(_feed.next());
+              }
               return false;
             },
             child: CustomScrollView(

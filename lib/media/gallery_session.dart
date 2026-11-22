@@ -76,6 +76,7 @@ class GallerySession extends ChangeNotifier with WidgetsBindingObserver {
       try {
         await client.settings();
       } on Exception {
+        if (_disposed) return;
         failed = true;
         notifyListeners();
       }
@@ -130,8 +131,9 @@ class MediaFeed extends ChangeNotifier {
   void _cancel() {
     final request = _request;
     _request = null;
-    if (request != null)
+    if (request != null) {
       unawaited(ignoreGalleryError(session.client.cancelQuery(request)));
+    }
   }
 
   Future<void> reload() {

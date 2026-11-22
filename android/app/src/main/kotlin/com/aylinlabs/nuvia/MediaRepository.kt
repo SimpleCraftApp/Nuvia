@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.ContentUris
 import android.database.Cursor
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.provider.MediaStore
@@ -125,7 +126,12 @@ internal class MediaRepository(private val resolver: ContentResolver) {
                 putInt(ContentResolver.QUERY_ARG_LIMIT, limit)
             }
         }
-        return resolver.query(kind.collection(MediaStore.VOLUME_EXTERNAL), columns, args, signal)
+        val collection = kind.collection(MediaStore.VOLUME_EXTERNAL)
+        // Android 10's MediaProvider reads the limit from the collection URI.
+        val uri = if (limit != null && Build.VERSION.SDK_INT == 29) {
+            collection.buildUpon().appendQueryParameter("limit", limit.toString()).build()
+        } else collection
+        return resolver.query(uri, columns, args, signal)
             ?.use(read) ?: error("Media provider unavailable")
     }
 
