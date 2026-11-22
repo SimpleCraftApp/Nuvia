@@ -4,11 +4,17 @@ import android.Manifest
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.drawable.AnimatedImageDrawable
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
+import android.os.CancellationSignal
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
@@ -22,6 +28,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class ViewerActivityTest {
@@ -31,10 +38,7 @@ class ViewerActivityTest {
 
     @Test
     fun realAlbumPagingSurvivesBackgroundAndRecreationAndUsesSystemBack() {
-        val permissions = if (Build.VERSION.SDK_INT >= 33) {
-            listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
-        } else listOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-        permissions.forEach { instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it) }
+        grantAccess()
         val folder = "DCIM/NuviaViewerTest-${System.nanoTime()}/"
         val first = insert(folder, "a-match.jpg", false, Color.RED)
         val excluded = insert(folder, "ab-excluded.jpg", false, Color.GREEN)
@@ -89,6 +93,129 @@ class ViewerActivityTest {
             }
         } finally {
             listOf(first, middle, last, foreign, excluded).forEach { resolver.delete(it, null, null) }
+        }
+    }
+
+    @Test
+    fun rotatedLargePhotoGetsVisibleDetailAndKeepsZoomAfterRecreation() {
+        grantAccess()
+        val folder = "DCIM/NuviaDetailTest-${System.nanoTime()}/"
+        val file = File.createTempFile("nuvia-viewer-", ".jpg", context.cacheDir)
+        val bitmap = Bitmap.createBitmap(4096, 1152, Bitmap.Config.ARGB_8888)
+        try {
+            bitmap.eraseColor(Color.RED)
+            Canvas(bitmap).drawRect(2048f, 0f, 4096f, 1152f, Paint().apply { color = Color.BLUE })
+            file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it)) }
+        } finally {
+            bitmap.recycle()
+        }
+        ExifInterface(file.path).apply {
+            setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString())
+            saveAttributes()
+        }
+        val large = try {
+            insertBytes(folder, "a-zoom.jpg", "image/jpeg", file.readBytes())
+        } finally {
+            file.delete()
+        }
+        val corrupt = insertBytes(folder, "b-zoom.jpg", "image/jpeg", "not a JPEG".toByteArray())
+        val gif = insertBytes(folder, "c-zoom.gif", "image/gif", android.util.Base64.decode(
+            "R0lGODlhAgABAIAAAP8AAAAA/yH/C05FVFNDQVBFMi4wAwEAAAAh+QQABQAAACwAAAAAAgABAAACAgQKACH5BAAFAAAALAAAAAACAAEAAAICTAoAOw==",
+            android.util.Base64.DEFAULT
+        ))
+        try {
+            val signal = CancellationSignal()
+            val decoder = PhotoDecoder(resolver, context.resources)
+            val frame = requireNotNull(decoder.frame(large, PhotoSize(600, 900), 2048, 2_200_000, signal))
+            assertEquals(PhotoSize(1152, 4096), frame.source)
+            assertTrue(frame.raster.pixels < frame.source.pixels)
+            requireNotNull(decoder.openRegion(large, frame, signal)).use { region ->
+                assertEquals(PhotoSize(4096, 1152), region.raw)
+                val tile = requireNotNull(region.decode(PhotoTile(3200, 128, 3584, 512), 1))
+                try {
+                    assertEquals(384, tile.width)
+                    assertTrue(Color.blue(tile.getPixel(180, 180)) > 200)
+                } finally {
+                    tile.recycle()
+                }
+            }
+            val cancelled = CancellationSignal().apply { cancel() }
+            assertEquals(null, decoder.frame(large, PhotoSize(600, 900), 2048, 2_200_000, cancelled))
+
+            val album = resolver.query(large, arrayOf(MediaStore.MediaColumns.BUCKET_ID), null, null, null)!!.use {
+                assertTrue(it.moveToFirst())
+                AlbumKey(MediaStore.VOLUME_EXTERNAL_PRIMARY, it.getString(0))
+            }
+            val item = ViewerMedia.parse(large.toString(), "a-zoom.jpg", GallerySort.nameAscending)!!
+            ActivityScenario.launch<MediaViewerActivity>(ViewerLaunch(GallerySort.nameAscending, album, item).intent(context)).use { scenario ->
+                await(scenario) { pager(it)?.picture?.width?.let { w -> w > 0 } == true && canGoForward(it) }
+                scenario.onActivity { doubleTap(requireNotNull(pager(it))) }
+                await(scenario) { pager(it)?.picture?.let { photo -> photo.zoomed && photo.tileCount > 0 } == true }
+
+                scenario.recreate()
+                await(scenario) { pager(it)?.picture?.let { photo -> photo.zoomed && photo.tileCount > 0 } == true }
+                scenario.onActivity { doubleTap(requireNotNull(pager(it))) }
+                await(scenario) { pager(it)?.picture?.zoomed == false && canGoForward(it) }
+                scenario.onActivity { swipeLeft(requireNotNull(pager(it))) }
+                await(scenario) { activity ->
+                    descendants(activity.window.decorView).filterIsInstance<TextView>()
+                        .any { it.text.toString().contains("unavailable or unsupported") } && canGoForward(activity)
+                }
+                scenario.onActivity { swipeLeft(requireNotNull(pager(it))) }
+                await(scenario) { pager(it)?.picture?.drawable is AnimatedImageDrawable }
+                scenario.onActivity { doubleTap(requireNotNull(pager(it))) }
+                await(scenario) { pager(it)?.picture?.let { photo ->
+                    photo.zoomed && photo.tileCount == 0 && photo.drawable is AnimatedImageDrawable
+                } == true }
+            }
+        } finally {
+            listOf(large, corrupt, gif).forEach { resolver.delete(it, null, null) }
+        }
+    }
+
+    private fun grantAccess() {
+        val permissions = if (Build.VERSION.SDK_INT >= 33) {
+            listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
+        } else listOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        permissions.forEach { instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it) }
+    }
+
+    private fun insertBytes(folder: String, name: String, mime: String, data: ByteArray): Uri {
+        val uri = resolver.insert(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        })!!
+        resolver.openOutputStream(uri)!!.use { it.write(data) }
+        resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+        return uri
+    }
+
+    private fun doubleTap(pager: ViewerPager) {
+        val now = SystemClock.uptimeMillis()
+        val x = pager.width * .48f
+        val y = pager.height * .52f
+        event(pager, now - 120, now - 120, MotionEvent.ACTION_DOWN, x, y)
+        event(pager, now - 120, now - 105, MotionEvent.ACTION_UP, x, y)
+        event(pager, now - 15, now - 15, MotionEvent.ACTION_DOWN, x, y)
+        event(pager, now - 15, now, MotionEvent.ACTION_UP, x, y)
+    }
+
+    private fun swipeLeft(pager: ViewerPager) {
+        val now = SystemClock.uptimeMillis()
+        val y = pager.height * .5f
+        event(pager, now - 200, now - 200, MotionEvent.ACTION_DOWN, pager.width * .8f, y)
+        event(pager, now - 200, now - 80, MotionEvent.ACTION_MOVE, pager.width * .4f, y)
+        event(pager, now - 200, now, MotionEvent.ACTION_UP, pager.width * .2f, y)
+    }
+
+    private fun event(pager: ViewerPager, down: Long, time: Long, action: Int, x: Float, y: Float) {
+        val event = MotionEvent.obtain(down, time, action, x, y, 0)
+        try {
+            assertTrue(pager.dispatchTouchEvent(event))
+        } finally {
+            event.recycle()
         }
     }
 

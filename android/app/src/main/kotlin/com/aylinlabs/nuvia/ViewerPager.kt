@@ -2,8 +2,9 @@ package com.aylinlabs.nuvia
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Matrix
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
@@ -38,10 +39,34 @@ internal class ViewerPager(
     private var pinched = false
     private var moved = false
     private var animating = false
+    private var doubleTapped = false
+    private var focus = PhotoPoint(0.0, 0.0)
+    private val taps = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onDown(event: MotionEvent): Boolean = true
+
+        override fun onSingleTapConfirmed(event: MotionEvent): Boolean {
+            if (!animating && !pinched && !moved) performClick()
+            return true
+        }
+
+        override fun onDoubleTap(event: MotionEvent): Boolean {
+            doubleTapped = true
+            return true
+        }
+
+        override fun onDoubleTapEvent(event: MotionEvent): Boolean = true
+    }).apply { setIsLongpressEnabled(false) }
 
     private val scale = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+            focus = PhotoPoint(detector.focusX.toDouble(), detector.focusY.toDouble())
+            return picture != null
+        }
+
         override fun onScale(detector: ScaleGestureDetector): Boolean {
-            picture?.zoomBy(detector.scaleFactor, detector.focusX, detector.focusY)
+            val next = PhotoPoint(detector.focusX.toDouble(), detector.focusY.toDouble())
+            picture?.zoomBy(detector.scaleFactor, focus, next)
+            focus = next
             return true
         }
     }).apply { isQuickScaleEnabled = false }
@@ -75,7 +100,17 @@ internal class ViewerPager(
         panning = false
         pinched = false
         moved = false
+        doubleTapped = false
+        cancelTaps()
         place(0f)
+    }
+
+    private fun cancelTaps() {
+        val time = SystemClock.uptimeMillis()
+        val cancel = MotionEvent.obtain(time, time, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+        taps.onTouchEvent(cancel)
+        scale.onTouchEvent(cancel)
+        cancel.recycle()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -98,10 +133,17 @@ internal class ViewerPager(
                 panning = false
                 pinched = false
                 moved = false
+                doubleTapped = false
+                taps.onTouchEvent(event)
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 pinched = true
+                doubleTapped = false
                 direction = null
+                val cancel = MotionEvent.obtain(event)
+                cancel.action = MotionEvent.ACTION_CANCEL
+                taps.onTouchEvent(cancel)
+                cancel.recycle()
                 place(0f)
             }
             MotionEvent.ACTION_POINTER_UP -> {
@@ -110,6 +152,7 @@ internal class ViewerPager(
                 lastY = event.getY(index)
             }
             MotionEvent.ACTION_MOVE -> if (event.pointerCount == 1 && !scale.isInProgress) {
+                if (!pinched) taps.onTouchEvent(event)
                 drag(event.x, event.y)
             }
             MotionEvent.ACTION_UP -> {
@@ -117,9 +160,15 @@ internal class ViewerPager(
                 if (active != null) {
                     val commit = swipe?.commits(active, event.x - downX, width, resources.displayMetrics.density) == true
                     settle(active.takeIf { commit && canPage(it) })
-                } else if (swipe != null && !moved && !pinched && abs(event.x - downX) < slop && abs(event.y - downY) < slop) {
-                    performClick()
                 }
+                if (!pinched) {
+                    taps.onTouchEvent(event)
+                    if (doubleTapped && !moved && abs(event.x - downX) < slop && abs(event.y - downY) < slop) {
+                        val image = picture
+                        if (image != null) image.doubleTap(event.x, event.y) else performClick()
+                    }
+                }
+                doubleTapped = false
                 swipe = null
                 direction = null
             }
@@ -134,7 +183,7 @@ internal class ViewerPager(
         moved = moved || abs(dx) >= slop || abs(dy) >= slop
         val gesture = swipe ?: return
         if (!panning && direction == null && moved) {
-            direction = gesture.direction(dx, dy, slop, pinched)
+            direction = gesture.direction(dx, dy, slop, pinched || doubleTapped)
             panning = direction == null && gesture.zoomed
         }
         val active = direction
@@ -185,9 +234,20 @@ internal class ViewerPager(
         info.isScrollable = canPage(PageDirection.NEXT) || canPage(PageDirection.PREVIOUS)
         if (canPage(PageDirection.NEXT)) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
         if (canPage(PageDirection.PREVIOUS)) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
+        picture?.let {
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction(
+                R.id.viewer_zoom, if (it.zoomed) "Fit photo to screen" else "Zoom photo"
+            ))
+        }
     }
 
     override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
+        if (action == R.id.viewer_zoom) {
+            val image = picture ?: return false
+            if (animating) return false
+            image.doubleTap(width / 2f, height / 2f)
+            return true
+        }
         val target = when (action) {
             AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> PageDirection.NEXT
             AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> PageDirection.PREVIOUS
@@ -196,59 +256,5 @@ internal class ViewerPager(
         if (!canPage(target) || animating) return false
         settle(target)
         return true
-    }
-}
-
-internal class ZoomPicture(context: Context) : ImageView(context) {
-    private val transform = Matrix()
-    private var zoom = 1f
-    private var offsetX = 0f
-    private var offsetY = 0f
-    val zoomed get() = zoom > 1.01f
-    val atLeftEdge get() = offsetX >= horizontalBound - 1f
-    val atRightEdge get() = offsetX <= -horizontalBound + 1f
-    private val imageWidth get() = (drawable?.intrinsicWidth ?: 1).coerceAtLeast(1)
-    private val imageHeight get() = (drawable?.intrinsicHeight ?: 1).coerceAtLeast(1)
-    private val fit get() = minOf(width.toFloat() / imageWidth, height.toFloat() / imageHeight)
-    private val horizontalBound get() = ((imageWidth * fit * zoom - width) / 2).coerceAtLeast(0f)
-    private val verticalBound get() = ((imageHeight * fit * zoom - height) / 2).coerceAtLeast(0f)
-
-    init {
-        scaleType = ScaleType.MATRIX
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-    }
-
-    fun zoomBy(factor: Float, x: Float, y: Float) {
-        val adjusted = (zoom * factor).coerceIn(1f, 4f)
-        val ratio = adjusted / zoom
-        val focusX = x - width / 2f
-        val focusY = y - height / 2f
-        offsetX = focusX - (focusX - offsetX) * ratio
-        offsetY = focusY - (focusY - offsetY) * ratio
-        zoom = adjusted
-        applyTransform()
-    }
-
-    fun panBy(dx: Float, dy: Float) {
-        offsetX += dx
-        offsetY += dy
-        applyTransform()
-    }
-
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        applyTransform()
-    }
-
-    private fun applyTransform() {
-        offsetX = offsetX.coerceIn(-horizontalBound, horizontalBound)
-        offsetY = offsetY.coerceIn(-verticalBound, verticalBound)
-        val scale = fit * zoom
-        transform.setScale(scale, scale)
-        transform.postTranslate(
-            (width - imageWidth * scale) / 2 + offsetX,
-            (height - imageHeight * scale) / 2 + offsetY
-        )
-        imageMatrix = transform
     }
 }

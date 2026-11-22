@@ -1,0 +1,237 @@
+package com.aylinlabs.nuvia
+
+import android.content.ContentResolver
+import android.content.res.Resources
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
+import android.graphics.ColorSpace
+import android.graphics.ImageDecoder
+import android.graphics.Rect
+import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import android.media.ExifInterface
+import android.net.Uri
+import android.os.CancellationSignal
+import android.os.ParcelFileDescriptor
+import android.util.Size
+
+internal data class PhotoFrame(
+    val drawable: Drawable,
+    val source: PhotoSize,
+    val mime: String,
+    val previewOnly: Boolean = false
+) {
+    val bitmap get() = (drawable as? BitmapDrawable)?.bitmap
+    val raster get() = bitmap?.let { PhotoSize(it.width, it.height) }
+        ?: PhotoSize(drawable.intrinsicWidth, drawable.intrinsicHeight)
+    val canRefine get() = !previewOnly && drawable !is AnimatedImageDrawable && bitmap != null
+}
+
+internal data class ViewerPreview(val bitmap: Bitmap, val frame: PhotoFrame? = null)
+
+internal class PhotoDecoder(private val resolver: ContentResolver, private val resources: Resources) {
+    fun frame(uri: Uri, viewport: PhotoSize, edge: Int, pixels: Int, signal: CancellationSignal,
+        allowRawPreview: Boolean = true
+    ): PhotoFrame? {
+        val frame = attempt {
+            var original: PhotoSize? = null
+            var mime = ""
+            val drawable = ImageDecoder.decodeDrawable(source(uri, signal)) { decoder, info, _ ->
+                signal.throwIfCanceled()
+                val size = PhotoSize(info.size.width, info.size.height)
+                val target = PhotoSampling.target(size, viewport, edge, pixels)
+                decoder.setTargetSize(target.width, target.height)
+                original = size
+                mime = info.mimeType
+            }
+            signal.throwIfCanceled()
+            PhotoFrame(drawable, requireNotNull(original), mime)
+        }
+        if (frame != null || !allowRawPreview || signal.isCanceled) return frame
+        return attempt {
+            val mime = resolver.getType(uri) ?: return@attempt null
+            if (mime !in RAW_PREVIEWS) return@attempt null
+            // RAW support depends on the thumbnail provider and available embedded previews.
+            val bitmap = resolver.loadThumbnail(uri, Size(1024, 1024), signal)
+            PhotoFrame(BitmapDrawable(resources, bitmap), PhotoSize(bitmap.width, bitmap.height), mime, previewOnly = true)
+        }
+    }
+
+    fun preview(uri: Uri, signal: CancellationSignal): ViewerPreview? = attempt {
+        var size: PhotoSize? = null
+        var mime = ""
+        var animated = false
+        val bitmap = ImageDecoder.decodeBitmap(source(uri, signal)) { decoder, info, _ ->
+            signal.throwIfCanceled()
+            val original = PhotoSize(info.size.width, info.size.height)
+            val target = PhotoSampling.target(original, PhotoSize(512, 512), 512, 512 * 512)
+            decoder.setTargetSize(target.width, target.height)
+            size = original
+            mime = info.mimeType
+            animated = info.isAnimated
+        }
+        signal.throwIfCanceled()
+        // Animated containers must reach decodeDrawable even when the cached first frame is full-size.
+        val still = if (!animated && mime == "image/jpeg") {
+            PhotoFrame(BitmapDrawable(resources, bitmap), requireNotNull(size), mime)
+        } else null
+        ViewerPreview(bitmap, still)
+    }
+
+    fun thumbnail(uri: Uri, signal: CancellationSignal): ViewerPreview? = attempt {
+        ViewerPreview(resolver.loadThumbnail(uri, Size(512, 512), signal))
+    }
+
+    fun openRegion(uri: Uri, frame: PhotoFrame, signal: CancellationSignal): PhotoRegion? {
+        if (frame.mime !in REGION_FORMATS || !frame.canRefine) return null
+        return attempt {
+            val descriptor = resolver.openFileDescriptor(uri, "r", signal) ?: return@attempt null
+            PhotoRegion.open(descriptor, frame.source, frame.bitmap?.colorSpace)
+        }
+    }
+
+    private fun source(uri: Uri, signal: CancellationSignal): ImageDecoder.Source =
+        ImageDecoder.createSource {
+            signal.throwIfCanceled()
+            resolver.openAssetFileDescriptor(uri, "r", signal) ?: throw java.io.FileNotFoundException(uri.toString())
+        }
+
+    companion object {
+        private val REGION_FORMATS = setOf("image/jpeg", "image/png")
+        private val RAW_PREVIEWS = setOf("image/x-adobe-dng", "image/x-canon-cr2", "image/x-canon-cr3",
+            "image/x-nikon-nef", "image/x-sony-arw", "image/x-fuji-raf", "image/x-olympus-orf",
+            "image/x-panasonic-rw2", "image/x-pentax-pef", "image/x-samsung-srw")
+    }
+}
+
+/** The region decoder and its descriptor are used and closed on one worker. */
+internal class PhotoRegion private constructor(
+    private val descriptor: ParcelFileDescriptor,
+    private val decoder: BitmapRegionDecoder,
+    val raw: PhotoSize,
+    val orientation: PhotoOrientation,
+    private val colorSpace: ColorSpace?
+) : AutoCloseable {
+    fun decode(tile: PhotoTile, sample: Int): Bitmap? = attempt {
+        decoder.decodeRegion(Rect(tile.left, tile.top, tile.right, tile.bottom), BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+            inPreferredColorSpace = colorSpace?.takeIf { it.model == ColorSpace.Model.RGB }
+        })
+    }
+
+    override fun close() {
+        try {
+            decoder.recycle()
+        } finally {
+            descriptor.close()
+        }
+    }
+
+    companion object {
+        @Suppress("DEPRECATION")
+        fun open(descriptor: ParcelFileDescriptor, oriented: PhotoSize, colorSpace: ColorSpace?): PhotoRegion? {
+            var decoder: BitmapRegionDecoder? = null
+            var keep = false
+            try {
+                val exif = ExifInterface(descriptor.fileDescriptor)
+                val orientation = PhotoOrientation(exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, 1))
+                val instance = BitmapRegionDecoder.newInstance(descriptor.fileDescriptor, false) ?: return null
+                decoder = instance
+                val raw = PhotoSize(instance.width, instance.height)
+                if (orientation.orientedSize(raw) != oriented) return null
+                return PhotoRegion(descriptor, instance, raw, orientation, colorSpace).also { keep = true }
+            } finally {
+                if (!keep) {
+                    decoder?.recycle()
+                    descriptor.close()
+                }
+            }
+        }
+    }
+}
+
+internal data class PhotoViewport(val visible: PhotoRect, val scale: Double)
+internal data class DecodedPhotoTile(val rect: PhotoTile, val bitmap: Bitmap)
+internal data class PhotoLayer(
+    val raw: PhotoSize, val orientation: PhotoOrientation, val plan: PhotoTilePlan, val tiles: List<DecodedPhotoTile>
+)
+
+internal sealed interface PhotoDetail {
+    data class Tiles(val layer: PhotoLayer) : PhotoDetail
+    data class Frame(val photo: PhotoFrame) : PhotoDetail
+}
+
+internal class PhotoDetails(private val decoder: PhotoDecoder, private val uri: Uri, private val frame: PhotoFrame) {
+    private var initialized = false
+    private var region: PhotoRegion? = null
+    private var layer: PhotoLayer? = null
+    private var triedFallback = false
+
+    fun load(viewport: PhotoViewport, constrained: Boolean, signal: CancellationSignal): PhotoDetail? {
+        if (!initialized && !signal.isCanceled) {
+            val opened = decoder.openRegion(uri, frame, signal)
+            if (signal.isCanceled) {
+                opened?.close()
+                return null
+            }
+            region = opened
+            initialized = true
+        }
+        if (signal.isCanceled) return null
+        val codec = region
+        if (codec != null) {
+            val plan = photoTiles(codec.raw, codec.orientation.rawRect(viewport.visible), viewport.scale,
+                if (constrained) 8 else 24)
+            val previous = layer
+            if (previous != null && previous.plan == plan) return PhotoDetail.Tiles(previous)
+            val previousTiles = previous?.takeIf { it.plan.sample == plan.sample }?.tiles?.associateBy { it.rect }.orEmpty()
+            val decoded = ArrayList<DecodedPhotoTile>(plan.tiles.size)
+            for (tile in plan.tiles) {
+                if (signal.isCanceled) return null
+                val reusable = previousTiles[tile]
+                val result = reusable ?: codec.decode(tile, plan.sample)?.let { DecodedPhotoTile(tile, it) }
+                if (result != null) decoded += result
+            }
+            if (signal.isCanceled) return null
+            if (decoded.isNotEmpty()) {
+                val updated = PhotoLayer(codec.raw, codec.orientation, plan, decoded)
+                layer = updated
+                return PhotoDetail.Tiles(updated)
+            }
+            codec.close()
+            region = null
+            layer = null
+        }
+        if (triedFallback) return null
+        val edge = if (constrained) 2304 else 3072
+        val pixels = if (constrained) 1_800_000 else 3_500_000
+        val target = PhotoSampling.target(frame.source, PhotoSize(edge, edge), edge, pixels)
+        if (target.pixels <= frame.raster.pixels) {
+            triedFallback = true
+            return null
+        }
+        val photo = decoder.frame(uri, PhotoSize(edge, edge), edge, pixels, signal, allowRawPreview = false)
+        if (signal.isCanceled) return null
+        triedFallback = true
+        return photo?.takeIf { it.canRefine && it.source == frame.source && it.raster.pixels > frame.raster.pixels }
+            ?.let { PhotoDetail.Frame(it) }
+    }
+
+    fun close() {
+        attempt { region?.close() }
+        region = null
+        layer = null
+    }
+}
+
+/** A decode allocation failure leaves the original preview in place. */
+private inline fun <T> attempt(block: () -> T?): T? = try {
+    block()
+} catch (_: Exception) {
+    null
+} catch (_: OutOfMemoryError) {
+    null
+}
