@@ -32,10 +32,10 @@ class GalleryOrderQueryTest {
                 val forward = paginate(db, sort, false)
                 assertEquals(sort.name, ids.map(Int::toLong), forward.map { it.id })
                 assertEquals(sort.name, fixture.size, forward.toSet().size)
-                assertEquals(sort.name, forward.reversed(), paginate(db, sort, true))
+                assertEquals(sort.name, forward.asReversed(), paginate(db, sort, true))
                 for ((index, anchor) in forward.withIndex()) {
                     assertEquals(forward.drop(index).take(2), page(db, sort, anchor, reverse = false, inclusive = true))
-                    assertEquals(forward.take(index).reversed().take(2), page(db, sort, anchor, reverse = true, inclusive = false))
+                    assertEquals(forward.take(index).asReversed().take(2), page(db, sort, anchor, reverse = true, inclusive = false))
                 }
             }
         }
