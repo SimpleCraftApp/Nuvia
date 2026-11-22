@@ -1,0 +1,48 @@
+name: Android
+on:
+  push:
+    branches: [main, 'codex/stage-0-bootstrap']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.29.3'
+          channel: stable
+          cache: true
+      - name: Generate Android project and overlay source
+        run: |
+          flutter --version
+          java -version
+          flutter create --platforms=android --org com.aylinlabs --project-name nuvia build_project
+          cp -r lib test build_project/
+          cp native/MainActivity.kt build_project/android/app/src/main/kotlin/com/aylinlabs/nuvia/MainActivity.kt
+          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 29/' build_project/android/app/build.gradle.kts
+      - name: Resolve and validate
+        working-directory: build_project
+        run: |
+          flutter pub get
+          dart format --output=none --set-exit-if-changed lib test
+          flutter analyze
+          flutter test
+          flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nuvia-debug-${{ github.sha }}
+          path: build_project/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
