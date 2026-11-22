@@ -17,3 +17,5 @@ jobs:
         run: |
           dart format lib test
           find lib test -name '*.dart' | sort | while IFS= read -r f; do printf 'NUVIAFILE|%s|' "$f"; base64 -w 0 "$f"; printf '\n'; done
+          curl -fsSL 'https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf' -o manrope.ttf
+          printf 'NUVIAFILE|assets/fonts/Manrope.ttf|'; base64 -w 0 manrope.ttf; printf '\n'
