@@ -49,12 +49,36 @@ const GalleryFilter favoriteGalleryItems = (
   favorites: true,
 );
 
+typedef MediaIdentity = ({String uri, int? added, int? generation});
+typedef SelectionPageItem =
+    ({MediaIdentity identity, int id, bool video, Object? orderValue});
+typedef SelectionDates = ({bool capture, int? from, int? until});
+
+enum MediaAction {
+  share(100),
+  trash(2000),
+  delete(2000);
+
+  const MediaAction(this.limit);
+  final int limit;
+}
+
+typedef MediaActionResult =
+    ({
+      String status,
+      List<String> changed,
+      int skipped,
+      int failed,
+      int shared,
+    });
+
 class MediaItem {
   MediaItem.fromMap(Map<Object?, Object?> map)
     : uri = map['uri'] as String,
       id = map['id'] as int,
       orderValue = map['orderValue'],
       added = map['added'] as int?,
+      generation = map['generation'] as int?,
       video = map['video'] as bool,
       name = map['name'] as String? ?? '',
       mime = map['mime'] as String?,
@@ -71,6 +95,12 @@ class MediaItem {
   final int id;
   final Object? orderValue;
   final int? added;
+  final int? generation;
+  MediaIdentity get identity => (
+    uri: uri,
+    added: added,
+    generation: generation,
+  );
   final bool video;
   final String name;
   final String? mime;
@@ -106,6 +136,7 @@ class GalleryClient {
   static const _methods = MethodChannel('com.aylinlabs.nuvia/gallery');
   static const _events = EventChannel('com.aylinlabs.nuvia/gallery_changes');
   static const pageSize = 80;
+  static const selectionPageSize = 800;
 
   Stream<void> get changes =>
       _events.receiveBroadcastStream().map<void>((_) {});
@@ -173,6 +204,89 @@ class GalleryClient {
     );
     return (rows ?? []).map(MediaItem.fromMap).toList(growable: false);
   }
+
+  Future<List<SelectionPageItem>> selectionPage(
+    int request, {
+    SelectionPageItem? after,
+    AlbumKey? album,
+    required GalleryFilter filter,
+    SelectionDates? section,
+  }) async {
+    final rows = await _methods.invokeListMethod<Map<Object?, Object?>>(
+      'selectionPage',
+      {
+        'request': request,
+        ..._filterArgs(album, filter),
+        if (after != null) ...{
+          'id': after.id,
+          'video': after.video,
+          'orderValue': after.orderValue,
+        },
+        if (section != null) ...{
+          'section': true,
+          'sectionCapture': section.capture,
+          'sectionFrom': section.from,
+          'sectionUntil': section.until,
+        },
+      },
+    );
+    return (rows ?? [])
+        .map(
+          (row) => (
+            identity: (
+              uri: row['uri'] as String,
+              added: row['added'] as int?,
+              generation: row['generation'] as int?,
+            ),
+            id: row['id'] as int,
+            video: row['video'] as bool,
+            orderValue: row['orderValue'],
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  Future<bool> supportsTrash() async {
+    final value = await _methods.invokeMapMethod<String, Object?>(
+      'mediaActions',
+    );
+    return value?['trash'] == true;
+  }
+
+  Future<MediaActionResult> manageMedia(
+    int request,
+    MediaAction action,
+    List<MediaIdentity> items,
+  ) async {
+    final value = await _methods.invokeMapMethod<String, Object?>(
+      'manageMedia',
+      {
+        'request': request,
+        'action': action.name,
+        'items': [
+          for (final item in items)
+            {
+              'uri': item.uri,
+              'added': item.added,
+              'generation': item.generation,
+            },
+        ],
+      },
+    );
+    return (
+      status: value!['status'] as String,
+      changed: (value['changed'] as List<Object?>).cast<String>(),
+      skipped: value['skipped'] as int,
+      failed: value['failed'] as int,
+      shared: value['shared'] as int,
+    );
+  }
+
+  Future<bool> cancelMediaAction(int request) async =>
+      await _methods.invokeMethod<bool>('cancelMediaAction', {
+        'request': request,
+      }) ??
+      false;
 
   Future<GalleryWindow> window(
     int request,

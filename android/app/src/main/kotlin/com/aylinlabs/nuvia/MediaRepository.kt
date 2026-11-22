@@ -37,6 +37,7 @@ internal class MediaRepository(
     private val favorites: FavoriteStore? = null
 ) {
     private val baseColumns = arrayOf(C._ID, C.DATE_ADDED, C.VOLUME_NAME, C.BUCKET_ID, C.BUCKET_DISPLAY_NAME)
+    private val identityColumns = FavoriteIdentity.columns()
     private val metadata = arrayOf(
         C.DISPLAY_NAME, C.MIME_TYPE, C.DATE_TAKEN, C.DATE_MODIFIED, C.WIDTH, C.HEIGHT, C.SIZE, C.ORIENTATION
     )
@@ -50,18 +51,20 @@ internal class MediaRepository(
         sort: GallerySort,
         reverse: Boolean = false,
         inclusive: Boolean = false,
-        filter: MediaFilter = MediaFilter()
+        filter: MediaFilter = MediaFilter(),
+        identitiesOnly: Boolean = false,
+        section: Selection? = null
     ): List<Map<String, Any?>> {
         val allowed = kinds.filter(filter.type::allows)
         if (!filter.favorites) {
-            return orderedPage(allowed, limit, after, album, signal, sort, reverse, inclusive, filter)
+            return orderedPage(allowed, limit, after, album, signal, sort, reverse, inclusive, filter, identitiesOnly, section)
         }
 
         val comparator = sort.order(reverse)
         var result = emptyList<Map<String, Any?>>()
         favorites?.forEachBatch { entries ->
             signal.throwIfCanceled()
-            val batch = orderedPage(allowed, limit, after, album, signal, sort, reverse, inclusive, filter, entries)
+            val batch = orderedPage(allowed, limit, after, album, signal, sort, reverse, inclusive, filter, identitiesOnly, section, entries)
             result = (result + batch).sortedWith(compareBy(comparator) {
                 OrderKey(it["orderValue"], it.getValue("id") as Long, it.getValue("video") as Boolean)
             }).take(limit)
@@ -72,7 +75,8 @@ internal class MediaRepository(
     private fun orderedPage(
         kinds: List<MediaKind>, limit: Int, after: OrderKey?, album: AlbumKey?,
         signal: CancellationSignal, sort: GallerySort, reverse: Boolean, inclusive: Boolean,
-        filter: MediaFilter, favoriteBatch: List<FavoriteIdentity>? = null
+        filter: MediaFilter, identitiesOnly: Boolean, section: Selection?,
+        favoriteBatch: List<FavoriteIdentity>? = null
     ): List<Map<String, Any?>> {
         val order = sort.order(reverse)
         val (valued, missing) = sort.parts().partition { it.column != null }
@@ -80,8 +84,9 @@ internal class MediaRepository(
             val candidates = kinds.flatMap kindQuery@ { kind ->
                 val entries = favoriteBatch?.filter { it.video == kind.video }
                 if (entries?.isEmpty() == true) return@kindQuery emptyList()
-                val restrictions = filter.selection() + listOfNotNull(entries?.let(::favoriteSelection))
-                val columns = baseColumns + metadata + if (kind.video) arrayOf(C.DURATION) else emptyArray()
+                val restrictions = filter.selection() + listOfNotNull(section, entries?.let(::favoriteSelection))
+                val columns = if (identitiesOnly) identityColumns else
+                    (baseColumns + identityColumns + metadata + if (kind.video) arrayOf(C.DURATION) else emptyArray()).distinct().toTypedArray()
                 parts.flatMap partQuery@ { part ->
                     val plan = sort.plan(part, after, kind.video, reverse, inclusive)
                         ?: return@partQuery emptyList()
@@ -93,7 +98,8 @@ internal class MediaRepository(
                                     if (part.name) cursor.string(it) else cursor.number(it)?.times(part.divisor)
                                 }
                                 val key = OrderKey(value, cursor.number(C._ID)!!, kind.video)
-                                add(key to (cursor.item(kind, cursor.key(kind)) + ("orderValue" to value)))
+                                val item = if (identitiesOnly) cursor.identityItem(kind) else cursor.item(kind, cursor.key(kind))
+                                add(key to (item + ("orderValue" to value)))
                             }
                         }
                     }
@@ -153,6 +159,7 @@ internal class MediaRepository(
         album: AlbumKey?,
         signal: CancellationSignal,
         restrictions: List<Selection> = emptyList(),
+        includeTrashed: Boolean = false,
         read: (Cursor) -> T
     ): T {
         val clauses = mutableListOf<String>()
@@ -176,6 +183,9 @@ internal class MediaRepository(
             values += restriction.args
         }
         val args = Bundle().apply {
+            if (includeTrashed && Build.VERSION.SDK_INT >= 30) {
+                putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
+            }
             if (clauses.isNotEmpty()) {
                 putString(ContentResolver.QUERY_ARG_SQL_SELECTION, clauses.joinToString(" AND "))
                 putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, values.toTypedArray())
@@ -223,6 +233,27 @@ internal class MediaRepository(
         }
     }
 
+    /** Resolve exact creation identities through the currently authorized MediaStore collections. */
+    fun batchStatus(
+        kinds: List<MediaKind>, identities: List<FavoriteIdentity>, signal: CancellationSignal,
+        includeTrashed: Boolean = false
+    ): Map<FavoriteIdentity, Boolean> = buildMap {
+        val columns = if (includeTrashed && Build.VERSION.SDK_INT >= 30) {
+            identityColumns + C.IS_TRASHED
+        } else identityColumns
+        for (kind in kinds) {
+            identities.filter { it.video == kind.video }.chunked(64).forEach { batch ->
+                query(kind, columns, null, null, null, signal, listOf(favoriteSelection(batch)), includeTrashed) { cursor ->
+                    while (cursor.moveToNext()) {
+                        signal.throwIfCanceled()
+                        val identity = cursor.identity(kind)
+                        put(identity, cursor.number(C.IS_TRASHED) == 1L)
+                    }
+                }
+            }
+        }
+    }
+
     private fun favoriteSelection(entries: List<FavoriteIdentity>): Selection {
         val args = mutableListOf<String>()
         fun match(column: String, value: Long?): String {
@@ -239,6 +270,18 @@ internal class MediaRepository(
         return Selection(clauses.joinToString(" OR ", "(", ")"), args)
     }
 
+    private fun Cursor.identity(kind: MediaKind): FavoriteIdentity {
+        val volume = string(C.VOLUME_NAME) ?: MediaStore.VOLUME_EXTERNAL
+        val uri = ContentUris.withAppendedId(kind.collection(volume), number(C._ID)!!)
+        return FavoriteIdentity.read(uri.toString(), this)
+    }
+
+    private fun Cursor.identityItem(kind: MediaKind): Map<String, Any?> {
+        val item = identity(kind)
+        return mapOf("uri" to item.uri, "added" to item.added, "generation" to item.generation,
+            "id" to number(C._ID), "video" to kind.video)
+    }
+
     private fun Cursor.key(kind: MediaKind) = MediaKey(number(C.DATE_ADDED), number(C._ID)!!, kind.video)
 
     private fun Cursor.item(kind: MediaKind, key: MediaKey): Map<String, Any?> {
@@ -246,6 +289,7 @@ internal class MediaRepository(
         return mapOf(
             "uri" to ContentUris.withAppendedId(kind.collection(volume), key.id).toString(),
             "id" to key.id, "added" to key.added, "video" to kind.video,
+            "generation" to number(C.GENERATION_ADDED),
             "name" to string(C.DISPLAY_NAME), "mime" to string(C.MIME_TYPE),
             "modified" to number(C.DATE_MODIFIED), "taken" to number(C.DATE_TAKEN),
             "width" to number(C.WIDTH), "height" to number(C.HEIGHT), "size" to number(C.SIZE),

@@ -91,6 +91,50 @@ class SearchFavoritesTest {
         }
     }
 
+    @Test
+    fun managementRevalidatesIdentityAndBuildsAndroidConsentForTestMedia() {
+        val folder = "Pictures/Nuvia Management ${System.nanoTime()}/"
+        val uri = insert(folder, "Selection test.jpg")
+        try {
+            val repo = MediaRepository(resolver)
+            val signal = CancellationSignal()
+            val identity = repo.favoriteIdentity(uri, signal)!!
+            val added = requireNotNull(identity.added)
+            val restricted = repo.page(
+                listOf(MediaKind.IMAGE), 800, null, album(uri), signal, GallerySort.addedNewest,
+                filter = MediaFilter(search = "Selection test"), identitiesOnly = true,
+                section = SelectionDates(false, added * 1000, added * 1000 + 1000).selection()
+            ).single()
+            assertEquals(uri.toString(), restricted["uri"])
+            assertEquals(identity.generation, restricted["generation"])
+            val stale = identity.copy(added = added + 1000)
+            assertEquals(mapOf(identity to false), repo.batchStatus(listOf(MediaKind.IMAGE), listOf(identity, stale), signal))
+            assertTrue(repo.batchStatus(listOf(MediaKind.VIDEO), listOf(identity), signal).isEmpty())
+
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                val trash = MediaStore.createTrashRequest(resolver, listOf(uri), true)
+                val delete = MediaStore.createDeleteRequest(resolver, listOf(uri))
+                assertTrue(trash.creatorPackage?.isNotBlank() == true)
+                assertTrue(delete.creatorPackage?.isNotBlank() == true)
+                assertEquals(mapOf(identity to false),
+                    repo.batchStatus(listOf(MediaKind.IMAGE), listOf(identity), signal, includeTrashed = true))
+            }
+
+            val share = mediaShareIntent(listOf(uri, uri), listOf(false, true))
+            assertEquals(android.content.Intent.ACTION_SEND_MULTIPLE, share.action)
+            assertEquals("*/*", share.type)
+            assertTrue(share.flags and android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+            assertEquals(2, share.clipData!!.itemCount)
+            assertEquals(uri, share.clipData!!.getItemAt(0).uri)
+            assertEquals(listOf(identity), confirmedChanges(MediaAction.trash,
+                listOf(identity, stale), mapOf(identity to true), true, setOf(identity.volume)))
+            assertTrue(confirmedChanges(MediaAction.delete,
+                listOf(identity), emptyMap(), false, setOf(identity.volume)).isEmpty())
+        } finally {
+            resolver.delete(uri, null, null)
+        }
+    }
+
     private fun album(uri: Uri): AlbumKey =
         resolver.query(uri, arrayOf(C.VOLUME_NAME, C.BUCKET_ID), null, null, null)!!.use {
             assertTrue(it.moveToFirst())
