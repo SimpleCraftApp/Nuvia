@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
+import '../app/preferences.dart';
+import '../media/gallery_session.dart';
+import '../media/gallery_widgets.dart';
 import '../widgets/common.dart';
 
 class PhotosScreen extends StatelessWidget {
-  const PhotosScreen({super.key});
+  const PhotosScreen({super.key, required this.session, required this.density});
+
+  final GallerySession session;
+  final GalleryDensity density;
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -15,30 +21,20 @@ class PhotosScreen extends StatelessWidget {
             _FutureAction(
               label: 'Search photos',
               icon: Icons.search_outlined,
-              message: 'Search will arrive with your gallery.',
+              message: 'Search will be available in a future update.',
             ),
             _FutureAction(
               label: 'Sort and filter',
               icon: Icons.tune_outlined,
-              message: 'Sorting will arrive with your gallery.',
+              message:
+                  'More sorting options will be available in a future update.',
             ),
           ],
         ),
         Expanded(
-          child: CustomScrollView(
-            key: const PageStorageKey('photos-scroll'),
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: GalleryEmptyState(
-                  icon: Icons.photo_library_outlined,
-                  title: 'Your photos belong here',
-                  message:
-                      'Your device photos and videos will appear here in a future update.',
-                ),
-              ),
-            ],
+          child: GalleryGate(
+            session: session,
+            child: MediaTimeline(session: session, density: density),
           ),
         ),
       ],

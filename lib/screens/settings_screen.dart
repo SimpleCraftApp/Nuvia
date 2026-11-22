@@ -141,9 +141,7 @@ class SettingsScreen extends StatelessWidget {
               iconColor: scheme.onSurfaceVariant,
               leading: const Icon(Icons.grid_view_outlined),
               title: const Text('Album grid'),
-              subtitle: Text(
-                '${_densityName(preferences.density)} · for future albums',
-              ),
+              subtitle: Text(_densityName(preferences.density)),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _showDensityPicker(context),
             ),

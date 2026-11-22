@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nuvia/app/app.dart';
 import 'package:nuvia/app/preferences.dart';
+import 'package:nuvia/media/gallery_client.dart';
+import 'package:nuvia/media/gallery_session.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -31,14 +35,17 @@ void main() {
     final semantics = tester.ensureSemantics();
     final prefs = PreferencesController(channel: channel);
     await prefs.load();
-    await tester.pumpWidget(NuviaApp(preferences: prefs));
-    expect(find.text('Your photos belong here'), findsOneWidget);
-    final photosElement = tester.element(find.text('Your photos belong here'));
+    await tester.pumpWidget(
+      NuviaApp(preferences: prefs, gallery: FakeGallery()),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('No photos or videos yet'), findsOneWidget);
+    final photosElement = tester.element(find.text('No photos or videos yet'));
     expect(find.bySemanticsLabel('Photos'), findsWidgets);
     semantics.dispose();
     await tester.tap(find.text('Albums').last);
     await tester.pumpAndSettle();
-    expect(find.text('Your albums, in one place'), findsOneWidget);
+    expect(find.text('No albums yet'), findsOneWidget);
     await tester.tap(find.text('Settings').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Theme'));
@@ -57,9 +64,9 @@ void main() {
     expect(stored['reduceMotion'], true);
     await tester.tap(find.text('Photos').last);
     await tester.pumpAndSettle();
-    expect(find.text('Your photos belong here'), findsOneWidget);
+    expect(find.text('No photos or videos yet'), findsOneWidget);
     expect(
-      tester.element(find.text('Your photos belong here')),
+      tester.element(find.text('No photos or videos yet')),
       same(photosElement),
     );
     final reloaded = PreferencesController(channel: channel);
@@ -77,11 +84,16 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final prefs = PreferencesController(channel: channel);
     await prefs.load();
-    await tester.pumpWidget(NuviaApp(preferences: prefs));
+    await tester.pumpWidget(
+      NuviaApp(preferences: prefs, gallery: FakeGallery()),
+    );
 
     await tester.tap(find.byTooltip('Search photos'));
     await tester.pumpAndSettle();
-    expect(find.text('Search will arrive with your gallery.'), findsOneWidget);
+    expect(
+      find.text('Search will be available in a future update.'),
+      findsOneWidget,
+    );
     expect(find.byType(SnackBar), findsNothing);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -95,10 +107,175 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'requests access, shows authorized media and reacts to revocation',
+    (tester) async {
+      final gallery = FakeGallery()..mode = AccessMode.none;
+      addTearDown(gallery.events.close);
+      gallery.items = [media(2, video: true), media(1)];
+      final prefs = PreferencesController(channel: channel);
+      await tester.pumpWidget(NuviaApp(preferences: prefs, gallery: gallery));
+      await tester.pumpAndSettle();
+      expect(find.text('Allow access to your media'), findsOneWidget);
+      expect(gallery.pageCalls, 0);
+      await tester.tap(find.text('Allow access'));
+      await tester.pumpAndSettle();
+      expect(find.text('Limited library access'), findsOneWidget);
+      expect(find.text('0:12'), findsOneWidget);
+      expect(find.byIcon(Icons.videocam_outlined), findsOneWidget);
+      final video = find.byWidgetPredicate(
+        (widget) => widget.key == ValueKey(gallery.items.first.uri),
+      );
+      await tester.tap(video);
+      expect(gallery.opened, gallery.items.first.uri);
+      gallery.mode = AccessMode.none;
+      gallery.events.add(null);
+      await tester.pumpAndSettle();
+      expect(find.text('Allow access to your media'), findsOneWidget);
+      expect(find.text('0:12'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'opens a real album from the source and refreshes after deletion',
+    (tester) async {
+      final photo = media(1);
+      final gallery =
+          FakeGallery()
+            ..items = [photo]
+            ..deviceAlbums = [
+              DeviceAlbum.fromMap({
+                'volume': 'external_primary',
+                'bucket': '7',
+                'name': 'Camera',
+                'count': 1,
+                'cover': mediaRow(1),
+              }),
+            ];
+      addTearDown(gallery.events.close);
+      await tester.pumpWidget(
+        NuviaApp(
+          preferences: PreferencesController(channel: channel),
+          gallery: gallery,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Albums').last);
+      await tester.pumpAndSettle();
+      expect(find.text('1 item'), findsOneWidget);
+      await tester.tap(find.text('Camera'));
+      await tester.pumpAndSettle();
+      expect(gallery.album, (volume: 'external_primary', bucket: '7'));
+      expect(find.byKey(ValueKey(photo.uri)), findsOneWidget);
+      gallery.items = [];
+      gallery.events.add(null);
+      await tester.pumpAndSettle();
+      expect(find.text('No photos or videos yet'), findsOneWidget);
+    },
+  );
+
+  testWidgets('pages with a stable cursor and ignores a stale response', (
+    tester,
+  ) async {
+    final gallery =
+        FakeGallery()..items = [for (var i = 85; i > 0; i--) media(i)];
+    final session = GallerySession(gallery);
+    await tester.pump();
+    final feed = MediaFeed(session, null);
+    await tester.pump();
+    expect(feed.items.length, 80);
+    await feed.next();
+    expect(gallery.lastAfter, 6);
+    expect(
+      feed.items.map((row) => row.id),
+      orderedEquals([for (var i = 85; i > 0; i--) i]),
+    );
+    final stale = Completer<List<MediaItem>>();
+    gallery.delayedPage = stale.future;
+    final old = feed.reload();
+    gallery.delayedPage = null;
+    gallery.items = [media(99)];
+    await session.refresh();
+    await tester.pump();
+    stale.complete([media(42)]);
+    await old;
+    expect(feed.items.single.id, 99);
+    feed.dispose();
+    session.dispose();
+    await gallery.events.close();
+  });
+
   test('loads defaults for unknown stored values', () async {
     stored['appearance'] = 'unknown';
     final prefs = PreferencesController(channel: channel);
     await prefs.load();
     expect(prefs.appearance, Appearance.system);
   });
+}
+
+Map<Object?, Object?> mediaRow(int id, {bool video = false}) => {
+  'uri':
+      'content://media/external_primary/${video ? 'video' : 'images'}/media/$id',
+  'id': id,
+  'added': 10,
+  'video': video,
+  'name': video ? 'Clip $id' : 'Photo $id',
+  'duration': video ? 12000 : null,
+};
+
+MediaItem media(int id, {bool video = false}) =>
+    MediaItem.fromMap(mediaRow(id, video: video));
+
+class FakeGallery extends GalleryClient {
+  AccessMode mode = AccessMode.full;
+  final events = StreamController<void>.broadcast(sync: true);
+  List<MediaItem> items = [];
+  List<DeviceAlbum> deviceAlbums = [];
+  String? opened;
+  AlbumKey? album;
+  int? lastAfter;
+  int pageCalls = 0;
+  Future<List<MediaItem>>? delayedPage;
+
+  @override
+  Stream<void> get changes => events.stream;
+  @override
+  Future<GalleryAccess> access({bool request = false}) async {
+    if (request) mode = AccessMode.limited;
+    return (mode: mode, settings: false);
+  }
+
+  @override
+  Future<void> clearThumbnails() async {}
+  @override
+  Future<void> cancelQuery(int request) async {}
+  @override
+  Future<void> cancelThumbnail(int request) async {}
+  @override
+  Future<List<DeviceAlbum>> albums(int request) async => deviceAlbums;
+  @override
+  Future<Uint8List?> thumbnail(int request, MediaItem item, int edge) async =>
+      null;
+  @override
+  Future<void> open(MediaItem item) async {
+    opened = item.uri;
+  }
+
+  @override
+  Future<List<MediaItem>> page(
+    int request, {
+    MediaItem? after,
+    AlbumKey? album,
+  }) async {
+    pageCalls++;
+    lastAfter = after?.id;
+    this.album = album;
+    final delayed = delayedPage;
+    if (delayed != null) return delayed;
+    final index =
+        after == null
+            ? 0
+            : items.indexWhere((item) => item.uri == after.uri) + 1;
+    return items.skip(index).take(GalleryClient.pageSize).toList();
+  }
 }
