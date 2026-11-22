@@ -393,92 +393,125 @@ void main() {
     },
   );
 
-  test('selection uses creation identities and adds a range within the current window', () {
-    final entries = [media(3), media(2, video: true), media(1)];
-    final selection = GallerySelection()..toggle(entries.first.identity);
-    expect(selection.addRange(entries, entries.last), isTrue);
-    expect(selection.batch(10), entries.map((item) => item.identity));
-    final replaced = (uri: entries.first.uri, added: 11, generation: 30);
-    expect(selection.contains(replaced), isFalse);
-    selection.toggle(replaced);
-    expect(selection.count, 3);
-    expect(selection.contains(entries.first.identity), isFalse);
-    expect(selection.addRange(entries, entries.last), isFalse);
-    selection.removeAll([replaced.uri]);
-    expect(selection.count, 2);
-  });
+  test(
+    'selection uses creation identities and adds a range within the current window',
+    () {
+      final entries = [media(3), media(2, video: true), media(1)];
+      final selection = GallerySelection()..toggle(entries.first.identity);
+      expect(selection.addRange(entries, entries.last), isTrue);
+      expect(selection.batch(10), entries.map((item) => item.identity));
+      final replaced = (uri: entries.first.uri, added: 11, generation: 30);
+      expect(selection.contains(replaced), isFalse);
+      selection.toggle(replaced);
+      expect(selection.count, 3);
+      expect(selection.contains(entries.first.identity), isFalse);
+      expect(selection.addRange(entries, entries.last), isFalse);
+      selection.removeAll([replaced.uri]);
+      expect(selection.count, 2);
+    },
+  );
 
-  testWidgets('select all uses the full filter and Android back clears selection', (tester) async {
-    final gallery = FakeGallery()
-      ..items = [media(1, video: true)]
-      ..selectionItems = List.generate(GalleryClient.selectionPageSize + 1, (i) => media(i + 1, video: true));
-    addTearDown(gallery.events.close);
-    await tester.pumpWidget(NuviaApp(
-      preferences: PreferencesController(channel: channel),
-      gallery: gallery,
-    ));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Videos'));
-    await tester.pumpAndSettle();
-    final tile = find.byKey(ValueKey(gallery.items.first.uri));
-    await tester.longPress(tile);
-    await tester.pumpAndSettle();
-    expect(find.text('1 selected'), findsOneWidget);
-    expect(gallery.opened, isNull);
-    await tester.tap(find.byTooltip('Selection options'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Select all matching items'));
-    await tester.pumpAndSettle();
-    expect(gallery.selectionFilters.map((filter) => filter.type), [GalleryMediaType.videos, GalleryMediaType.videos]);
-    expect(find.text('${GalleryClient.selectionPageSize + 1} selected'), findsOneWidget);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Clear selection'), findsNothing);
-    await tester.tap(tile);
-    expect(gallery.opened, gallery.items.first.uri);
-  });
-
-  testWidgets('batch deletion awaits app confirmation and keeps unconfirmed items selected', (tester) async {
-    final gallery = FakeGallery()..items = [media(2), media(1)];
-    addTearDown(gallery.events.close);
-    await tester.pumpWidget(NuviaApp(
-      preferences: PreferencesController(channel: channel),
-      gallery: gallery,
-    ));
-    await tester.pumpAndSettle();
-    await tester.longPress(find.byKey(ValueKey(gallery.items.first.uri)));
-    await tester.tap(find.byKey(ValueKey(gallery.items.last.uri)));
-    await tester.pumpAndSettle();
-    Future<void> chooseDelete() async {
-      await tester.tap(find.byTooltip('Trash or delete selected'));
+  testWidgets(
+    'select all uses the full filter and Android back clears selection',
+    (tester) async {
+      final gallery =
+          FakeGallery()
+            ..items = [media(1, video: true)]
+            ..selectionItems = List.generate(
+              GalleryClient.selectionPageSize + 1,
+              (i) => media(i + 1, video: true),
+            );
+      addTearDown(gallery.events.close);
+      await tester.pumpWidget(
+        NuviaApp(
+          preferences: PreferencesController(channel: channel),
+          gallery: gallery,
+        ),
+      );
       await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Videos'));
+      await tester.pumpAndSettle();
+      final tile = find.byKey(ValueKey(gallery.items.first.uri));
+      await tester.longPress(tile);
+      await tester.pumpAndSettle();
+      expect(find.text('1 selected'), findsOneWidget);
+      expect(gallery.opened, isNull);
+      await tester.tap(find.byTooltip('Selection options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Select all matching items'));
+      await tester.pumpAndSettle();
+      expect(gallery.selectionFilters.map((filter) => filter.type), [
+        GalleryMediaType.videos,
+        GalleryMediaType.videos,
+      ]);
+      expect(
+        find.text('${GalleryClient.selectionPageSize + 1} selected'),
+        findsOneWidget,
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Clear selection'), findsNothing);
+      await tester.tap(tile);
+      expect(gallery.opened, gallery.items.first.uri);
+    },
+  );
+
+  testWidgets(
+    'batch deletion awaits app confirmation and keeps unconfirmed items selected',
+    (tester) async {
+      final gallery = FakeGallery()..items = [media(2), media(1)];
+      addTearDown(gallery.events.close);
+      await tester.pumpWidget(
+        NuviaApp(
+          preferences: PreferencesController(channel: channel),
+          gallery: gallery,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.longPress(find.byKey(ValueKey(gallery.items.first.uri)));
+      await tester.tap(find.byKey(ValueKey(gallery.items.last.uri)));
+      await tester.pumpAndSettle();
+      Future<void> chooseDelete() async {
+        await tester.tap(find.byTooltip('Trash or delete selected'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Delete permanently'));
+        await tester.pumpAndSettle();
+      }
+
+      await chooseDelete();
+      expect(gallery.actions, isEmpty);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(gallery.actions, isEmpty);
+      expect(find.text('2 selected'), findsOneWidget);
+
+      gallery.actionResult = (
+        status: 'cancelled',
+        changed: [],
+        skipped: 0,
+        failed: 0,
+        shared: 0,
+      );
+      await chooseDelete();
       await tester.tap(find.text('Delete permanently'));
       await tester.pumpAndSettle();
-    }
+      expect(gallery.actions.single.$1, MediaAction.delete);
+      expect(gallery.actions.single.$2.length, 2);
+      expect(find.text('2 selected'), findsOneWidget);
 
-    await chooseDelete();
-    expect(gallery.actions, isEmpty);
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(gallery.actions, isEmpty);
-    expect(find.text('2 selected'), findsOneWidget);
-
-    gallery.actionResult = (status: 'cancelled', changed: [], skipped: 0, failed: 0, shared: 0);
-    await chooseDelete();
-    await tester.tap(find.text('Delete permanently'));
-    await tester.pumpAndSettle();
-    expect(gallery.actions.single.$1, MediaAction.delete);
-    expect(gallery.actions.single.$2.length, 2);
-    expect(find.text('2 selected'), findsOneWidget);
-
-    gallery.actionResult = (
-      status: 'completed', changed: [gallery.items.first.uri], skipped: 0, failed: 1, shared: 0,
-    );
-    await chooseDelete();
-    await tester.tap(find.text('Delete permanently'));
-    await tester.pumpAndSettle();
-    expect(find.text('1 selected'), findsOneWidget);
-  });
+      gallery.actionResult = (
+        status: 'completed',
+        changed: [gallery.items.first.uri],
+        skipped: 0,
+        failed: 1,
+        shared: 0,
+      );
+      await chooseDelete();
+      await tester.tap(find.text('Delete permanently'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 selected'), findsOneWidget);
+    },
+  );
 
   test('loads defaults for unknown stored values', () async {
     stored['appearance'] = 'unknown';
@@ -508,7 +541,13 @@ class FakeGallery extends GalleryClient {
   List<MediaItem> selectionItems = [];
   final selectionFilters = <GalleryFilter>[];
   final actions = <(MediaAction, List<MediaIdentity>)>[];
-  MediaActionResult actionResult = (status: 'completed', changed: [], skipped: 0, failed: 0, shared: 0);
+  MediaActionResult actionResult = (
+    status: 'completed',
+    changed: [],
+    skipped: 0,
+    failed: 0,
+    shared: 0,
+  );
   List<DeviceAlbum> deviceAlbums = [];
   String? opened;
   GallerySort? openedSort;
@@ -592,7 +631,9 @@ class FakeGallery extends GalleryClient {
 
   @override
   Future<MediaActionResult> manageMedia(
-    int request, MediaAction action, List<MediaIdentity> items,
+    int request,
+    MediaAction action,
+    List<MediaIdentity> items,
   ) async {
     actions.add((action, items));
     return actionResult;
@@ -607,10 +648,22 @@ class FakeGallery extends GalleryClient {
     SelectionDates? section,
   }) async {
     selectionFilters.add(filter);
-    final start = after == null ? 0 : selectionItems.indexWhere((item) => item.id == after.id) + 1;
-    return selectionItems.skip(start).take(GalleryClient.selectionPageSize).map(
-      (item) => (identity: item.identity, id: item.id, video: item.video, orderValue: item.orderValue),
-    ).toList();
+    final start =
+        after == null
+            ? 0
+            : selectionItems.indexWhere((item) => item.id == after.id) + 1;
+    return selectionItems
+        .skip(start)
+        .take(GalleryClient.selectionPageSize)
+        .map(
+          (item) => (
+            identity: item.identity,
+            id: item.id,
+            video: item.video,
+            orderValue: item.orderValue,
+          ),
+        )
+        .toList();
   }
 
   @override

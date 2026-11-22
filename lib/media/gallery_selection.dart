@@ -27,7 +27,9 @@ class GallerySelection {
   }
 
   bool addRange(List<MediaItem> window, MediaItem endpoint) {
-    final start = window.indexWhere((item) => item.uri == anchor && contains(item.identity));
+    final start = window.indexWhere(
+      (item) => item.uri == anchor && contains(item.identity),
+    );
     final end = window.indexWhere((item) => item.uri == endpoint.uri);
     if (start < 0 || end < 0) return false;
     final first = start < end ? start : end;
@@ -37,7 +39,8 @@ class GallerySelection {
     return true;
   }
 
-  List<MediaIdentity> batch(int limit) => _items.values.take(limit).toList(growable: false);
+  List<MediaIdentity> batch(int limit) =>
+      _items.values.take(limit).toList(growable: false);
 
   void removeAll(Iterable<String> uris) {
     for (final uri in uris) {

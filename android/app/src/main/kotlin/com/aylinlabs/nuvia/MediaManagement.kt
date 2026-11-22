@@ -58,8 +58,11 @@ internal class MediaManagement(
         active = op
         op.kinds = access.kinds()
         op.permissionMode = access.status()["mode"]
-        work(op, { repository.batchStatus(op.kinds, items, op.signal) }) { rows ->
-            op.available = items.filter { rows[it] == false }
+        work(op, {
+            val rows = repository.batchStatus(op.kinds, items, op.signal)
+            items.filter { rows[it] == false && (action != MediaAction.share || canRead(it, op.signal)) }
+        }) { available ->
+            op.available = available
             op.skipped = items.size - op.available.size
             when {
                 !canProceed(op) -> finish(op, "cancelled")
@@ -106,6 +109,15 @@ internal class MediaManagement(
     private fun canProceed(op: Operation): Boolean =
         (visible || op.approved) && !op.signal.isCanceled &&
             op.kinds == access.kinds() && op.permissionMode == access.status()["mode"]
+
+    private fun canRead(item: FavoriteIdentity, signal: CancellationSignal): Boolean = try {
+        signal.throwIfCanceled()
+        activity.contentResolver.openFileDescriptor(Uri.parse(item.uri), "r", signal)?.use { true } == true
+    } catch (_: java.io.FileNotFoundException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
 
     private fun share(op: Operation) {
         val uris = op.available.map { Uri.parse(it.uri) }

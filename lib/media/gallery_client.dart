@@ -50,21 +50,27 @@ const GalleryFilter favoriteGalleryItems = (
 );
 
 typedef MediaIdentity = ({String uri, int? added, int? generation});
-typedef SelectionPageItem = ({
-  MediaIdentity identity, int id, bool video, Object? orderValue,
-});
+typedef SelectionPageItem =
+    ({MediaIdentity identity, int id, bool video, Object? orderValue});
 typedef SelectionDates = ({bool capture, int? from, int? until});
 
 enum MediaAction {
-  share(100), trash(2000), delete(2000);
+  share(100),
+  trash(2000),
+  delete(2000);
 
   const MediaAction(this.limit);
   final int limit;
 }
 
-typedef MediaActionResult = ({
-  String status, List<String> changed, int skipped, int failed, int shared,
-});
+typedef MediaActionResult =
+    ({
+      String status,
+      List<String> changed,
+      int skipped,
+      int failed,
+      int shared,
+    });
 
 class MediaItem {
   MediaItem.fromMap(Map<Object?, Object?> map)
@@ -90,7 +96,11 @@ class MediaItem {
   final Object? orderValue;
   final int? added;
   final int? generation;
-  MediaIdentity get identity => (uri: uri, added: added, generation: generation);
+  MediaIdentity get identity => (
+    uri: uri,
+    added: added,
+    generation: generation,
+  );
   final bool video;
   final String name;
   final String? mime;
@@ -208,38 +218,61 @@ class GalleryClient {
         'request': request,
         ..._filterArgs(album, filter),
         if (after != null) ...{
-          'id': after.id, 'video': after.video, 'orderValue': after.orderValue,
+          'id': after.id,
+          'video': after.video,
+          'orderValue': after.orderValue,
         },
         if (section != null) ...{
-          'section': true, 'sectionCapture': section.capture,
-          'sectionFrom': section.from, 'sectionUntil': section.until,
+          'section': true,
+          'sectionCapture': section.capture,
+          'sectionFrom': section.from,
+          'sectionUntil': section.until,
         },
       },
     );
-    return (rows ?? []).map((row) => (
-      identity: (
-        uri: row['uri'] as String, added: row['added'] as int?, generation: row['generation'] as int?,
-      ),
-      id: row['id'] as int, video: row['video'] as bool, orderValue: row['orderValue'],
-    )).toList(growable: false);
+    return (rows ?? [])
+        .map(
+          (row) => (
+            identity: (
+              uri: row['uri'] as String,
+              added: row['added'] as int?,
+              generation: row['generation'] as int?,
+            ),
+            id: row['id'] as int,
+            video: row['video'] as bool,
+            orderValue: row['orderValue'],
+          ),
+        )
+        .toList(growable: false);
   }
 
   Future<bool> supportsTrash() async {
-    final value = await _methods.invokeMapMethod<String, Object?>('mediaActions');
+    final value = await _methods.invokeMapMethod<String, Object?>(
+      'mediaActions',
+    );
     return value?['trash'] == true;
   }
 
   Future<MediaActionResult> manageMedia(
-    int request, MediaAction action, List<MediaIdentity> items,
+    int request,
+    MediaAction action,
+    List<MediaIdentity> items,
   ) async {
-    final value = await _methods.invokeMapMethod<String, Object?>('manageMedia', {
-      'request': request,
-      'action': action.name,
-      'items': [
-        for (final item in items)
-          {'uri': item.uri, 'added': item.added, 'generation': item.generation},
-      ],
-    });
+    final value = await _methods.invokeMapMethod<String, Object?>(
+      'manageMedia',
+      {
+        'request': request,
+        'action': action.name,
+        'items': [
+          for (final item in items)
+            {
+              'uri': item.uri,
+              'added': item.added,
+              'generation': item.generation,
+            },
+        ],
+      },
+    );
     return (
       status: value!['status'] as String,
       changed: (value['changed'] as List<Object?>).cast<String>(),
@@ -250,7 +283,10 @@ class GalleryClient {
   }
 
   Future<bool> cancelMediaAction(int request) async =>
-      await _methods.invokeMethod<bool>('cancelMediaAction', {'request': request}) ?? false;
+      await _methods.invokeMethod<bool>('cancelMediaAction', {
+        'request': request,
+      }) ??
+      false;
 
   Future<GalleryWindow> window(
     int request,

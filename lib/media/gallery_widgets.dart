@@ -277,7 +277,8 @@ class _MediaTimelineState extends State<MediaTimeline> {
   bool _selectingRange = false;
   bool get _busy => _collectRequest != null || _actionRequest != null;
   bool get _inSelection => !_selection.isEmpty || _busy;
-  bool get _canSelect => widget.session.allowed && !widget.session.checking && !_busy;
+  bool get _canSelect =>
+      widget.session.allowed && !widget.session.checking && !_busy;
 
   @override
   void initState() {
@@ -351,7 +352,9 @@ class _MediaTimelineState extends State<MediaTimeline> {
         _feedback('Finish or cancel the current Android action.');
       }
     } on Exception {
-      if (mounted && _actionRequest == request) _feedback('Could not cancel this action.');
+      if (mounted && _actionRequest == request) {
+        _feedback('Could not cancel this action.');
+      }
     }
   }
 
@@ -388,19 +391,29 @@ class _MediaTimelineState extends State<MediaTimeline> {
     try {
       while (mounted && _collectRequest == request) {
         final page = await session.client.selectionPage(
-          request, after: cursor, album: album, filter: filter, section: section,
+          request,
+          after: cursor,
+          album: album,
+          filter: filter,
+          section: section,
         );
         if (!mounted || _collectRequest != request) return;
         for (final row in page) {
           gathered[row.identity.uri] = row.identity;
         }
         if (page.length < GalleryClient.selectionPageSize) {
-          setState(() => _selection.addAll(gathered.values, replace: section == null));
-          if (gathered.isEmpty) _feedback('No accessible items match this selection.');
+          setState(
+            () => _selection.addAll(gathered.values, replace: section == null),
+          );
+          if (gathered.isEmpty) {
+            _feedback('No accessible items match this selection.');
+          }
           return;
         }
         final next = page.last;
-        if (next == cursor) throw const FormatException('Media pagination did not advance');
+        if (next == cursor) {
+          throw const FormatException('Media pagination did not advance');
+        }
         cursor = next;
         setState(() => _scanned = gathered.length);
       }
@@ -427,26 +440,37 @@ class _MediaTimelineState extends State<MediaTimeline> {
     final action = await showModalBottomSheet<MediaAction>(
       context: context,
       useSafeArea: true,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.delete_outline),
-              title: const Text('Move to system trash'),
-              enabled: trash,
-              subtitle: trash ? null : const Text('System trash requires Android 11 or newer.'),
-              onTap: trash ? () => Navigator.pop(context, MediaAction.trash) : null,
+      builder:
+          (context) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.delete_outline),
+                  title: const Text('Move to system trash'),
+                  enabled: trash,
+                  subtitle:
+                      trash
+                          ? null
+                          : const Text(
+                            'System trash requires Android 11 or newer.',
+                          ),
+                  onTap:
+                      trash
+                          ? () => Navigator.pop(context, MediaAction.trash)
+                          : null,
+                ),
+                ListTile(
+                  leading: const Icon(Icons.delete_forever_outlined),
+                  title: const Text('Delete permanently'),
+                  subtitle: const Text(
+                    'Recovery is unavailable after permanent deletion.',
+                  ),
+                  onTap: () => Navigator.pop(context, MediaAction.delete),
+                ),
+              ],
             ),
-            ListTile(
-              leading: const Icon(Icons.delete_forever_outlined),
-              title: const Text('Delete permanently'),
-              subtitle: const Text('Recovery is unavailable after permanent deletion.'),
-              onTap: () => Navigator.pop(context, MediaAction.delete),
-            ),
-          ],
-        ),
-      ),
+          ),
     );
     if (mounted && action != null) await _runAction(action);
   }
@@ -454,7 +478,9 @@ class _MediaTimelineState extends State<MediaTimeline> {
   Future<void> _runAction(MediaAction action) async {
     if (!_canSelect || _selection.isEmpty) return;
     if (_selection.count > action.limit) {
-      _feedback('This action supports up to ${action.limit} items. Select a smaller set.');
+      _feedback(
+        'This action supports up to ${action.limit} items. Select a smaller set.',
+      );
       return;
     }
     final batch = _selection.batch(action.limit);
@@ -462,24 +488,37 @@ class _MediaTimelineState extends State<MediaTimeline> {
     if (action != MediaAction.share) {
       final confirmed = await showDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: Text(trash ? 'Move selected media to trash?' : 'Permanently delete selected media?'),
-          content: Text(
-            trash
-              ? '${batch.length} selected items will be moved to Android’s system trash. Recovery depends on your device’s gallery app.'
-              : '${batch.length} selected items will be removed from this device. This cannot be undone. Android may ask you to confirm.',
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(trash ? 'Move to trash' : 'Delete permanently'),
+        builder:
+            (context) => AlertDialog(
+              title: Text(
+                trash
+                    ? 'Move selected media to trash?'
+                    : 'Permanently delete selected media?',
+              ),
+              content: Text(
+                trash
+                    ? '${batch.length} selected items will be moved to Android’s system trash. Recovery depends on your device’s gallery app.'
+                    : '${batch.length} selected items will be removed from this device. This cannot be undone. Android may ask you to confirm.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text(trash ? 'Move to trash' : 'Delete permanently'),
+                ),
+              ],
             ),
-          ],
-        ),
       );
-      if (!mounted || confirmed != true || !_canSelect ||
-          batch.length != _selection.count || !batch.every(_selection.contains)) return;
+      if (!mounted ||
+          confirmed != true ||
+          !_canSelect ||
+          batch.length != _selection.count ||
+          !batch.every(_selection.contains)) {
+        return;
+      }
     }
     final request = widget.session.requestId();
     setState(() {
@@ -487,19 +526,28 @@ class _MediaTimelineState extends State<MediaTimeline> {
       _selectingRange = false;
     });
     try {
-      final result = await widget.session.client.manageMedia(request, action, batch);
+      final result = await widget.session.client.manageMedia(
+        request,
+        action,
+        batch,
+      );
       if (!mounted) return;
       setState(() => _selection.removeAll(result.changed));
       final changed = result.changed.length;
       final summary = <String>[
-        if (result.status == 'shared') 'Share sheet opened for ${result.shared} items',
+        if (result.status == 'shared')
+          'Share sheet opened for ${result.shared} items',
         if (changed > 0) trash ? '$changed moved to trash' : '$changed deleted',
         if (result.status == 'cancelled') 'Action cancelled',
         if (result.skipped > 0) '${result.skipped} unavailable',
-        if (result.failed > 0) '${result.failed} could not be completed or verified',
+        if (result.failed > 0)
+          '${result.failed} could not be completed or verified',
       ];
-      _feedback(summary.isEmpty ? 'No media was changed.' : '${summary.join(' · ')}.');
-      if (action != MediaAction.share && (changed > 0 || result.failed > 0 || result.skipped > 0)) {
+      _feedback(
+        summary.isEmpty ? 'No media was changed.' : '${summary.join(' · ')}.',
+      );
+      if (action != MediaAction.share &&
+          (changed > 0 || result.failed > 0 || result.skipped > 0)) {
         unawaited(widget.session.refresh(verify: true));
       }
     } on Exception {
@@ -510,41 +558,63 @@ class _MediaTimelineState extends State<MediaTimeline> {
   }
 
   void _feedback(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Widget _selectionToolbar(BuildContext context) {
     final progress = _collectRequest != null;
-    final label = progress
-        ? (_scanned == 0 ? 'Selecting…' : 'Selecting… $_scanned found')
-        : _actionRequest != null
+    final label =
+        progress
+            ? (_scanned == 0 ? 'Selecting…' : 'Selecting… $_scanned found')
+            : _actionRequest != null
             ? 'Preparing media action…'
             : _selectingRange
-                ? 'Tap the last item in the range'
-                : '${_selection.count} selected';
+            ? 'Tap the last item in the range'
+            : '${_selection.count} selected';
     return Material(
       color: Theme.of(context).colorScheme.surfaceContainerHigh,
       child: Row(
         children: [
           IconButton(
             tooltip: _busy ? 'Cancel operation' : 'Clear selection',
-            onPressed: progress
-                ? () {
-                    _cancelCollect();
-                    setState(() {});
-                  }
-                : _clearSelection,
+            onPressed:
+                progress
+                    ? () {
+                      _cancelCollect();
+                      setState(() {});
+                    }
+                    : _clearSelection,
             icon: const Icon(Icons.close),
           ),
-          Expanded(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall)),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
           if (_busy)
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16),
-              child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+              child: SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
             )
           else ...[
-            IconButton(tooltip: 'Share selected', onPressed: () => _runAction(MediaAction.share), icon: const Icon(Icons.share_outlined)),
-            IconButton(tooltip: 'Trash or delete selected', onPressed: _manage, icon: const Icon(Icons.delete_outline)),
+            IconButton(
+              tooltip: 'Share selected',
+              onPressed: () => _runAction(MediaAction.share),
+              icon: const Icon(Icons.share_outlined),
+            ),
+            IconButton(
+              tooltip: 'Trash or delete selected',
+              onPressed: _manage,
+              icon: const Icon(Icons.delete_outline),
+            ),
             PopupMenuButton<String>(
               tooltip: 'Selection options',
               onSelected: (value) {
@@ -554,14 +624,22 @@ class _MediaTimelineState extends State<MediaTimeline> {
                   setState(() => _selectingRange = true);
                 }
               },
-              itemBuilder: (context) => [
-                const PopupMenuItem(value: 'all', child: Text('Select all matching items')),
-                PopupMenuItem(
-                  value: 'range',
-                  enabled: _feed.items.any((item) => item.uri == _selection.anchor && _selection.contains(item.identity)),
-                  child: const Text('Select range in this window'),
-                ),
-              ],
+              itemBuilder:
+                  (context) => [
+                    const PopupMenuItem(
+                      value: 'all',
+                      child: Text('Select all matching items'),
+                    ),
+                    PopupMenuItem(
+                      value: 'range',
+                      enabled: _feed.items.any(
+                        (item) =>
+                            item.uri == _selection.anchor &&
+                            _selection.contains(item.identity),
+                      ),
+                      child: const Text('Select range in this window'),
+                    ),
+                  ],
             ),
           ],
         ],
@@ -570,19 +648,28 @@ class _MediaTimelineState extends State<MediaTimeline> {
   }
 
   void _selectDateGroup(DateTime? start, GalleryGrouping grouping) {
-    final end = start == null
-        ? null
-        : switch (grouping) {
-            GalleryGrouping.day => DateTime(start.year, start.month, start.day + 1),
-            GalleryGrouping.month => DateTime(start.year, start.month + 1),
-            GalleryGrouping.year => DateTime(start.year + 1),
-            GalleryGrouping.none => start,
-          };
-    unawaited(_collect(section: (
-      capture: widget.sort.usesCaptureDate,
-      from: start?.millisecondsSinceEpoch,
-      until: end?.millisecondsSinceEpoch,
-    )));
+    final end =
+        start == null
+            ? null
+            : switch (grouping) {
+              GalleryGrouping.day => DateTime(
+                start.year,
+                start.month,
+                start.day + 1,
+              ),
+              GalleryGrouping.month => DateTime(start.year, start.month + 1),
+              GalleryGrouping.year => DateTime(start.year + 1),
+              GalleryGrouping.none => start,
+            };
+    unawaited(
+      _collect(
+        section: (
+          capture: widget.sort.usesCaptureDate,
+          from: start?.millisecondsSinceEpoch,
+          until: end?.millisecondsSinceEpoch,
+        ),
+      ),
+    );
   }
 
   void _onScroll() {
@@ -855,17 +942,25 @@ class _MediaTimelineState extends State<MediaTimeline> {
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                         child: Row(
                           children: [
-                            Expanded(child: Text(
-                              label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.labelLarge,
-                            )),
+                            Expanded(
+                              child: Text(
+                                label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.labelLarge,
+                              ),
+                            ),
                             if (_inSelection)
                               IconButton(
                                 tooltip: 'Select date group',
                                 visualDensity: VisualDensity.compact,
-                                onPressed: _canSelect ? () => _selectDateGroup(row.section, layout.grouping) : null,
+                                onPressed:
+                                    _canSelect
+                                        ? () => _selectDateGroup(
+                                          row.section,
+                                          layout.grouping,
+                                        )
+                                        : null,
                                 icon: const Icon(Icons.select_all, size: 20),
                               ),
                           ],
@@ -939,19 +1034,23 @@ class _MediaTimelineState extends State<MediaTimeline> {
               end: 5,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: _selection.contains(item.identity)
-                      ? Theme.of(context).colorScheme.primary
-                      : Colors.black54,
+                  color:
+                      _selection.contains(item.identity)
+                          ? Theme.of(context).colorScheme.primary
+                          : Colors.black54,
                   shape: BoxShape.circle,
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(3),
                   child: Icon(
-                    _selection.contains(item.identity) ? Icons.check : Icons.circle_outlined,
+                    _selection.contains(item.identity)
+                        ? Icons.check
+                        : Icons.circle_outlined,
                     size: 20,
-                    color: _selection.contains(item.identity)
-                        ? Theme.of(context).colorScheme.onPrimary
-                        : Colors.white,
+                    color:
+                        _selection.contains(item.identity)
+                            ? Theme.of(context).colorScheme.onPrimary
+                            : Colors.white,
                   ),
                 ),
               ),
