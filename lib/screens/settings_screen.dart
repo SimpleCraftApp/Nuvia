@@ -85,8 +85,8 @@ class SettingsScreen extends StatelessWidget {
             title: const Text('Album grid'),
             subtitle: Text(
               preferences.density == GalleryDensity.compact
-                  ? 'Compact'
-                  : 'Comfortable',
+                  ? 'Compact · applies when albums are available'
+                  : 'Comfortable · applies when albums are available',
             ),
             trailing: DropdownButton<GalleryDensity>(
               value: preferences.density,

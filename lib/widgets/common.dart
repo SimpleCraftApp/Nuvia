@@ -115,3 +115,36 @@ class GalleryGrid extends StatelessWidget {
     itemBuilder: itemBuilder,
   );
 }
+
+/// Shared loading presentation for a future asynchronous media source.
+class GalleryLoadingState extends StatelessWidget {
+  const GalleryLoadingState({super.key});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Loading gallery',
+    child: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const CircularProgressIndicator(),
+          const SizedBox(height: 16),
+          Text('Loading your gallery', style: Theme.of(context).textTheme.bodyMedium),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Displays a supplied thumbnail without loading or decoding original media.
+class MediaTile extends StatelessWidget {
+  const MediaTile({super.key, required this.thumbnail, required this.label});
+  final Widget thumbnail;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: label,
+    child: ClipRect(child: SizedBox.expand(child: thumbnail)),
+  );
+}
