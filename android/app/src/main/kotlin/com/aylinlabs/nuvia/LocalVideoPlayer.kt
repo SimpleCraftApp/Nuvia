@@ -120,10 +120,9 @@ internal class LocalVideoPlayer(
     }
 
     init {
-        player.setAudioAttributes(AudioAttributes.DEFAULT, true)
         player.setHandleAudioBecomingNoisy(true)
         player.playWhenReady = false
-        player.volume = if (settings.muted) 0f else 1f
+        applyAudio()
         player.setPlaybackSpeed(settings.speed)
         view.player = player
         resize(settings.fit)
@@ -198,8 +197,15 @@ internal class LocalVideoPlayer(
     fun toggleMute() {
         if (closed || failed) return
         settings = settings.copy(muted = !settings.muted)
-        player.volume = if (settings.muted) 0f else 1f
+        applyAudio()
         onChanged()
+    }
+
+    private fun applyAudio() {
+        if (settings.muted) player.volume = 0f
+        // Muted videos do not take audio focus away from another app.
+        player.setAudioAttributes(AudioAttributes.DEFAULT, !settings.muted)
+        if (!settings.muted) player.volume = 1f
     }
 
     fun resize(fit: VideoFit) {

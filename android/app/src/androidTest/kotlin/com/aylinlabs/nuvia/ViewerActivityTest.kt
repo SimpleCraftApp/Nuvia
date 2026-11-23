@@ -245,7 +245,9 @@ class ViewerActivityTest {
             val item = requireNotNull(ViewerMedia.parse(clip.toString(), "a-clip.mkv", GallerySort.nameAscending))
             val launch = ViewerLaunch(GallerySort.nameAscending, album, item)
             ActivityScenario.launch<MediaViewerActivity>(launch.intent(context)).use { scenario ->
-                await(scenario, "initial ready and next photo") { playerView(it)?.player?.playbackState == Player.STATE_READY && canGoForward(it) }
+                await(scenario, "initial ready and next photo") {
+                    it.hasWindowFocus() && playerView(it)?.player?.playbackState == Player.STATE_READY && canGoForward(it)
+                }
                 scenario.onActivity {
                     val state = requireNotNull(playerView(it)?.player)
                     assertFalse("Opening a video should not play it", state.playWhenReady)
@@ -260,6 +262,11 @@ class ViewerActivityTest {
                 SystemClock.sleep(350)
                 scenario.onActivity { doubleTap(requireNotNull(pager(it)), .2f) }
                 await(scenario, "double-tap backward") { (playerView(it)?.player?.currentPosition ?: Long.MAX_VALUE) < 1000 }
+
+                scenario.onActivity { assertTrue(requireNotNull(favoriteButton(it, "Play")).performClick()) }
+                await(scenario, "audible playback started") { playerView(it)?.player?.isPlaying == true }
+                scenario.onActivity { assertTrue(requireNotNull(favoriteButton(it, "Pause")).performClick()) }
+                await(scenario, "audio paused") { playerView(it)?.player?.playWhenReady == false }
 
                 scenario.onActivity {
                     val bar = requireNotNull(favoriteButton(it, "Seek video"))
@@ -293,7 +300,9 @@ class ViewerActivityTest {
                 clickVideoOptions(scenario)
                 chooseDialogItem("Aspect ratio")
                 chooseDialogItem("Crop to fill")
-                await(scenario, "crop resize mode") { playerView(it)?.resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM }
+                await(scenario, "crop resize mode") {
+                    it.hasWindowFocus() && playerView(it)?.resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                }
 
                 scenario.onActivity { assertTrue(requireNotNull(favoriteButton(it, "Play")).performClick()) }
                 await(scenario, "playback started") { playerView(it)?.player?.isPlaying == true }
@@ -473,7 +482,9 @@ class ViewerActivityTest {
             val labels = descendants(it.window.decorView).filterIsInstance<TextView>()
                 .filter { view -> view.isShown }.map { view -> view.text }.take(8).toList()
             observed = "player=${player?.playbackState}, time=${player?.currentPosition}, " +
-                "duration=${player?.duration}, next=${canGoForward(it)}, labels=$labels"
+                "duration=${player?.duration}, requested=${player?.playWhenReady}, " +
+                "suppression=${player?.playbackSuppressionReason}, focused=${it.hasWindowFocus()}, " +
+                "next=${canGoForward(it)}, labels=$labels"
         }
         throw AssertionError("Timed out at $step ($observed)")
     }
