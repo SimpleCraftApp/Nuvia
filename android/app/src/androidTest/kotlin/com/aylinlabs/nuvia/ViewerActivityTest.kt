@@ -245,7 +245,7 @@ class ViewerActivityTest {
             val item = requireNotNull(ViewerMedia.parse(clip.toString(), "a-clip.mkv", GallerySort.nameAscending))
             val launch = ViewerLaunch(GallerySort.nameAscending, album, item)
             ActivityScenario.launch<MediaViewerActivity>(launch.intent(context)).use { scenario ->
-                await(scenario) { playerView(it)?.player?.playbackState == Player.STATE_READY && canGoForward(it) }
+                await(scenario, "initial ready and next photo") { playerView(it)?.player?.playbackState == Player.STATE_READY && canGoForward(it) }
                 scenario.onActivity {
                     val state = requireNotNull(playerView(it)?.player)
                     assertFalse("Opening a video should not play it", state.playWhenReady)
@@ -256,10 +256,10 @@ class ViewerActivityTest {
                     assertFalse(state.currentTracks.isTypeSelected(C.TRACK_TYPE_TEXT))
                     doubleTap(requireNotNull(pager(it)), .8f)
                 }
-                await(scenario) { (playerView(it)?.player?.currentPosition ?: 0) >= 9_000 }
+                await(scenario, "double-tap forward") { (playerView(it)?.player?.currentPosition ?: 0) >= 9_000 }
                 SystemClock.sleep(350)
                 scenario.onActivity { doubleTap(requireNotNull(pager(it)), .2f) }
-                await(scenario) { (playerView(it)?.player?.currentPosition ?: Long.MAX_VALUE) < 1000 }
+                await(scenario, "double-tap backward") { (playerView(it)?.player?.currentPosition ?: Long.MAX_VALUE) < 1000 }
 
                 scenario.onActivity {
                     val bar = requireNotNull(favoriteButton(it, "Seek video"))
@@ -271,7 +271,7 @@ class ViewerActivityTest {
                     assertTrue(requireNotNull(favoriteButton(it, "Playback speed, 1×")).performClick())
                 }
                 chooseDialogItem("1.5×")
-                await(scenario) {
+                await(scenario, "speed, mute and scrub") {
                     playerView(it)?.player?.let { player ->
                         player.playbackParameters.speed == 1.5f && player.volume == 0f && player.currentPosition > 4000
                     } == true
@@ -280,7 +280,7 @@ class ViewerActivityTest {
                 clickVideoOptions(scenario)
                 chooseDialogItem("Audio tracks")
                 chooseDialogItem("French · 2")
-                await(scenario) { playerView(it)?.player?.trackSelectionParameters?.overrides?.values?.any { override ->
+                await(scenario, "French audio selection") { playerView(it)?.player?.trackSelectionParameters?.overrides?.values?.any { override ->
                     override.mediaTrackGroup.type == C.TRACK_TYPE_AUDIO &&
                         override.mediaTrackGroup.getFormat(override.trackIndices.first()).language in listOf("fra", "fr", "fre")
                 } == true }
@@ -288,16 +288,16 @@ class ViewerActivityTest {
                 clickVideoOptions(scenario)
                 chooseDialogItem("Subtitles")
                 chooseDialogItem("English · 1")
-                await(scenario) { playerView(it)?.player?.currentTracks?.isTypeSelected(C.TRACK_TYPE_TEXT) == true }
+                await(scenario, "embedded subtitle selection") { playerView(it)?.player?.currentTracks?.isTypeSelected(C.TRACK_TYPE_TEXT) == true }
 
                 clickVideoOptions(scenario)
                 chooseDialogItem("Aspect ratio")
                 chooseDialogItem("Crop to fill")
-                await(scenario) { playerView(it)?.resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM }
+                await(scenario, "crop resize mode") { playerView(it)?.resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM }
 
                 scenario.onActivity { assertTrue(requireNotNull(favoriteButton(it, "Play")).performClick()) }
-                await(scenario) { playerView(it)?.player?.isPlaying == true }
-                await(scenario) { favoriteButton(it, "Pause")?.isShown == false }
+                await(scenario, "playback started") { playerView(it)?.player?.isPlaying == true }
+                await(scenario, "controls hid while playing") { favoriteButton(it, "Pause")?.isShown == false }
                 scenario.onActivity {
                     assertTrue(requireNotNull(pager(it)).performClick())
                     assertTrue(requireNotNull(favoriteButton(it, "Pause")).isShown)
@@ -312,9 +312,9 @@ class ViewerActivityTest {
                 scenario.moveToState(Lifecycle.State.CREATED)
                 scenario.onActivity { assertEquals("Backgrounding detaches the video surface", null, outgoing.player) }
                 scenario.moveToState(Lifecycle.State.RESUMED)
-                await(scenario) { playerView(it)?.player?.playbackState == Player.STATE_READY }
+                await(scenario, "foreground ready") { playerView(it)?.player?.playbackState == Player.STATE_READY }
                 scenario.recreate()
-                await(scenario) {
+                await(scenario, "restored tracks after recreation") {
                     playerView(it)?.player?.let { player ->
                         player.playbackState == Player.STATE_READY &&
                             player.currentTracks.isTypeSelected(C.TRACK_TYPE_TEXT)
@@ -334,19 +334,19 @@ class ViewerActivityTest {
                     })
                     swipeLeft(requireNotNull(pager(it)))
                 }
-                await(scenario) { pager(it)?.picture?.drawable != null && canGoBack(it) }
+                await(scenario, "photo after swipe") { pager(it)?.picture?.drawable != null && canGoBack(it) }
                 scenario.onActivity {
                     assertEquals(null, outgoing.player)
                     assertEquals(null, playerView(it))
                     assertTrue(requireNotNull(pager(it)).performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, null))
                 }
-                await(scenario) {
+                await(scenario, "video after back swipe") {
                     playerView(it)?.player?.let { player -> player.playbackState == Player.STATE_READY && !player.playWhenReady } == true
                 }
                 clickVideoOptions(scenario)
                 chooseDialogItem("Subtitles")
                 chooseDialogItem("Off")
-                await(scenario) { playerView(it)?.player?.trackSelectionParameters?.disabledTrackTypes?.contains(C.TRACK_TYPE_TEXT) == true }
+                await(scenario, "subtitles off") { playerView(it)?.player?.trackSelectionParameters?.disabledTrackTypes?.contains(C.TRACK_TYPE_TEXT) == true }
             }
         } finally {
             listOf(clip, photo).forEach { resolver.delete(it, null, null) }
@@ -455,7 +455,11 @@ class ViewerActivityTest {
         return uri
     }
 
-    private fun await(scenario: ActivityScenario<MediaViewerActivity>, condition: (MediaViewerActivity) -> Boolean) {
+    private fun await(
+        scenario: ActivityScenario<MediaViewerActivity>,
+        step: String = "viewer state",
+        condition: (MediaViewerActivity) -> Boolean
+    ) {
         val deadline = SystemClock.uptimeMillis() + 10000
         do {
             var satisfied = false
@@ -463,7 +467,15 @@ class ViewerActivityTest {
             if (satisfied) return
             SystemClock.sleep(50)
         } while (SystemClock.uptimeMillis() < deadline)
-        throw AssertionError("Viewer state did not arrive")
+        var observed = ""
+        scenario.onActivity {
+            val player = playerView(it)?.player
+            val labels = descendants(it.window.decorView).filterIsInstance<TextView>()
+                .filter { view -> view.isShown }.map { view -> view.text }.take(8).toList()
+            observed = "player=${player?.playbackState}, time=${player?.currentPosition}, " +
+                "duration=${player?.duration}, next=${canGoForward(it)}, labels=$labels"
+        }
+        throw AssertionError("Timed out at $step ($observed)")
     }
 
     private fun canGoForward(activity: MediaViewerActivity): Boolean =
