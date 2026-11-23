@@ -77,7 +77,7 @@ class MediaPipelineReliabilityTest {
     fun albumReadsShareOneScanAndDiscardThePreviousAccessScope() {
         val reads = AtomicInteger()
         val queries = GalleryQueries(main)
-        val catalog = AlbumCatalog(queries) { kinds, _ ->
+        val catalog = AlbumCatalog(queries, main) { kinds, _ ->
             reads.incrementAndGet()
             listOf(mapOf("count" to kinds.size))
         }
@@ -111,6 +111,41 @@ class MediaPipelineReliabilityTest {
             await(refreshed)
             assertEquals(3, reads.get())
         } finally {
+            onMain { catalog.invalidate(); queries.close() }
+        }
+    }
+
+    @Test
+    fun refreshRejoinsAnAlbumScanAndDoesNotCacheAChangedSnapshot() {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val reads = AtomicInteger()
+        val queries = GalleryQueries(main)
+        val catalog = AlbumCatalog(queries, main) { _, _ ->
+            reads.incrementAndGet()
+            started.countDown()
+            await(release)
+            emptyList()
+        }
+        val kinds = listOf(MediaKind.IMAGE)
+        val replacement = CountDownLatch(1)
+        val refreshed = CountDownLatch(1)
+        try {
+            onMain { catalog.load(1, kinds) {} }
+            await(started)
+            onMain {
+                catalog.invalidateContents()
+                catalog.cancel(1)
+                catalog.load(2, kinds) { if (it?.isSuccess == true) replacement.countDown() }
+            }
+            release.countDown()
+            await(replacement)
+            assertEquals(1, reads.get())
+            onMain { catalog.load(3, kinds) { if (it?.isSuccess == true) refreshed.countDown() } }
+            await(refreshed)
+            assertEquals(2, reads.get())
+        } finally {
+            release.countDown()
             onMain { catalog.invalidate(); queries.close() }
         }
     }

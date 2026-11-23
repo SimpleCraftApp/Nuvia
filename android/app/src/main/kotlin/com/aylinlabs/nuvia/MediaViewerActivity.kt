@@ -443,7 +443,8 @@ class MediaViewerActivity : Activity() {
             setOnPreparedListener(null)
             setOnCompletionListener(null)
             setOnErrorListener(null)
-            stopPlayback()
+            // VideoView's release path also works when its player never reached Prepared.
+            suspend()
         }
         video = null
         prepared = false

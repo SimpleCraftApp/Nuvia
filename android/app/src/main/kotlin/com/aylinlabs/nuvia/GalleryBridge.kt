@@ -21,7 +21,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
     private val access = MediaAccess(activity)
     private val thumbnails = ThumbnailLoader(resolver, main)
     private val queries = GalleryQueries(main)
-    private val albums = AlbumCatalog(queries, repository::albums)
+    private val albums = AlbumCatalog(queries, main, repository::albums)
     private val actionWorker = Executors.newSingleThreadExecutor()
     private val management = MediaManagement(activity, repository, access, actionWorker, main, ::invalidate)
     private val changes = MediaChanges(resolver, main, ::invalidate)
@@ -68,8 +68,8 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
 
     private fun invalidate() {
         thumbnails.clear()
-        albums.invalidate()
-        queries.cancelAll()
+        if (access.status()["mode"] == LibraryAccess.FULL.wire) albums.invalidateContents() else albums.invalidate()
+        queries.cancelAll { it > 0 }
         sink?.success(true)
     }
 

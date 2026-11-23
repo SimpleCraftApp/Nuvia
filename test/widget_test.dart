@@ -219,6 +219,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Folder'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Folder'));
     await tester.pumpAndSettle();
     expect(find.text('Test folder'), findsOneWidget);

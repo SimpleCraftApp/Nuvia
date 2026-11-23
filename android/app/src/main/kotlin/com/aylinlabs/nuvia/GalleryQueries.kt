@@ -50,7 +50,7 @@ internal class GalleryQueries(main: Handler, capacity: Int = 16) {
         pending.cancel()
     }
 
-    fun cancelAll() = requests.keys.toList().forEach(::cancel)
+    fun cancelAll(include: (Int) -> Boolean = { true }) = requests.keys.filter(include).forEach(::cancel)
 
     fun close() {
         cancelAll()
@@ -63,14 +63,18 @@ internal typealias DeviceAlbums = List<Map<String, Any?>>
 /** Shares one current catalog among Albums and the folder picker. Holds only one access scope. */
 internal class AlbumCatalog(
     private val queries: GalleryQueries,
+    private val main: Handler,
     private val read: (List<MediaKind>, CancellationSignal) -> DeviceAlbums
 ) {
     private var scope = emptyList<MediaKind>()
     private var snapshot: DeviceAlbums? = null
     private var scanInFlight = false
+    private var dirty = false
+    private val cancelIdle = Runnable { if (clients.isEmpty()) queries.cancel(ALBUM_SCAN) }
     private val clients = mutableMapOf<Int, (Result<DeviceAlbums>?) -> Unit>()
 
     fun load(id: Int, kinds: List<MediaKind>, reply: (Result<DeviceAlbums>?) -> Unit) {
+        main.removeCallbacks(cancelIdle)
         if (scope != kinds) {
             invalidate()
             scope = kinds
@@ -86,9 +90,10 @@ internal class AlbumCatalog(
         clients.put(id, reply)?.invoke(null)
         if (scanInFlight) return
         scanInFlight = true
+        dirty = false
         queries.submit(ALBUM_SCAN, { signal -> read(kinds, signal) }) { response ->
             scanInFlight = false
-            snapshot = response?.getOrNull()
+            snapshot = if (dirty) null else response?.getOrNull()
             val waiting = clients.values.toList()
             clients.clear()
             waiting.forEach { it(response) }
@@ -97,11 +102,18 @@ internal class AlbumCatalog(
 
     fun cancel(id: Int) {
         clients.remove(id)?.invoke(null)
-        if (scanInFlight && clients.isEmpty()) queries.cancel(ALBUM_SCAN)
+        // A refresh can replace its request on the next Flutter frame.
+        if (scanInFlight && clients.isEmpty()) main.postDelayed(cancelIdle, 200)
+    }
+
+    fun invalidateContents() {
+        snapshot = null
+        dirty = true
     }
 
     fun invalidate() {
-        snapshot = null
+        main.removeCallbacks(cancelIdle)
+        invalidateContents()
         queries.cancel(ALBUM_SCAN)
     }
 
