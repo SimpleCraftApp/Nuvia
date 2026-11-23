@@ -49,7 +49,12 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: ./android/gradlew -p android :app:connectedDebugAndroidTest
+          script: |
+            if ! ./android/gradlew -p android :app:connectedDebugAndroidTest; then
+              rg -A 24 --glob 'TEST-*.xml' '<failure' build/app/outputs/androidTest-results || true
+              adb logcat -b crash -d -v threadtime || true
+              exit 1
+            fi
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

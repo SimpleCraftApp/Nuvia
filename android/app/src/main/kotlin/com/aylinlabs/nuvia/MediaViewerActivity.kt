@@ -465,7 +465,7 @@ class MediaViewerActivity : Activity() {
         neighborsReady = false
         val currentKind = if (pivot.key.video) MediaKind.VIDEO else MediaKind.IMAGE
         if (revalidate) {
-            navigation.clearNeighbors()
+            // Drop pixels immediately. Replace metadata once the provider has answered.
             previews.evictAll()
             updatePreviews()
         }

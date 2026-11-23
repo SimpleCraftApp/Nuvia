@@ -54,23 +54,29 @@ class ViewerActivityTest {
             val item = ViewerMedia.parse(first.toString(), "a-match.jpg", GallerySort.nameAscending)!!
             val launch = ViewerLaunch(GallerySort.nameAscending, album, item, MediaFilter(search = "-match"))
             ActivityScenario.launch<MediaViewerActivity>(launch.intent(context)).use { scenario ->
-                await(scenario) { pager(it)?.picture?.drawable != null && canGoForward(it) }
+                await(scenario) { it ->
+                    val view = pager(it)
+                    view?.picture?.drawable != null && canGoForward(it) &&
+                        view.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null)
+                }
                 scenario.onActivity {
-                    assertFalse(descendants(it.window.decorView).filterIsInstance<TextView>().any { label -> label.text == "Back" })
-                    assertTrue(pager(it)!!.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null))
+                    assertFalse("The viewer uses system Back",
+                        descendants(it.window.decorView).filterIsInstance<TextView>().any { label -> label.text == "Back" })
                 }
                 await(scenario) { pager(it)?.contentDescription == "Video viewer" && canGoForward(it) }
                 await(scenario) { activity ->
                     descendants(activity.window.decorView).filterIsInstance<TextView>()
                         .any { it.text.toString().contains("unavailable or unsupported") }
                 }
-                scenario.onActivity {
-                    assertTrue(pager(it)!!.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null))
+                await(scenario) {
+                    canGoForward(it) && pager(it)?.performAccessibilityAction(
+                        AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null
+                    ) == true
                 }
                 await(scenario) { pager(it)?.contentDescription == "Photo viewer" && pager(it)?.picture?.drawable != null && canGoBack(it) }
-                scenario.onActivity { assertFalse(canGoForward(it)) }
+                scenario.onActivity { assertFalse("The final in-scope item has no next page", canGoForward(it)) }
                 await(scenario) { favoriteButton(it, "Add to Favorites")?.isEnabled == true }
-                scenario.onActivity { assertTrue(favoriteButton(it, "Add to Favorites")!!.performClick()) }
+                scenario.onActivity { assertTrue("Add Favorite handles the click", favoriteButton(it, "Add to Favorites")!!.performClick()) }
                 await(scenario) { favoriteButton(it, "Remove from Favorites")?.isEnabled == true }
 
                 scenario.moveToState(Lifecycle.State.CREATED)
@@ -82,7 +88,7 @@ class ViewerActivityTest {
                 scenario.onActivity { assertFalse(canGoForward(it)) }
 
                 await(scenario) { favoriteButton(it, "Remove from Favorites")?.isEnabled == true }
-                scenario.onActivity { assertTrue(favoriteButton(it, "Remove from Favorites")!!.performClick()) }
+                scenario.onActivity { assertTrue("Remove Favorite handles the click", favoriteButton(it, "Remove from Favorites")!!.performClick()) }
                 await(scenario) { favoriteButton(it, "Add to Favorites")?.isEnabled == true }
 
                 instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
