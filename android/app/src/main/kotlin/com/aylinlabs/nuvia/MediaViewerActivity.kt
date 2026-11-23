@@ -3,6 +3,7 @@ package com.aylinlabs.nuvia
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.AlertDialog
 import android.content.ComponentCallbacks2
 import android.content.res.ColorStateList
 import android.database.ContentObserver
@@ -18,23 +19,24 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.util.LruCache
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
+import android.view.accessibility.AccessibilityManager
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.SeekBar
 import android.widget.TextView
-import android.widget.VideoView
+import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
 import java.util.concurrent.Future
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
+@UnstableApi
 class MediaViewerActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private val mediaJobs = LatestJob()
@@ -64,24 +66,24 @@ class MediaViewerActivity : Activity() {
     private lateinit var launch: ViewerLaunch
     private lateinit var navigation: ViewerNavigation
     private lateinit var pager: ViewerPager
-    private lateinit var videoControls: LinearLayout
-    private lateinit var play: Button
-    private lateinit var seek: SeekBar
+    private lateinit var videoControls: VideoViewerControls
     private lateinit var favoriteButton: ImageButton
     private var favoriteIdentity: FavoriteIdentity? = null
     private var favoriteMarked = false
     private var savingFavorite = false
-    private var video: VideoView? = null
+    private var video: LocalVideoPlayer? = null
+    private var videoState = VideoPlaybackState()
+    private var videoDialog: AlertDialog? = null
+    private var seekHint: View? = null
     private var animatedImage: AnimatedImageDrawable? = null
-    private var prepared = false
     private var resumed = false
     private var observing = false
-    private var scrubbing = false
     private var controlsVisible = false
-    private var seekPosition = 0
     private var token = 0
     private val refresh = Runnable { loadNeighbors(revalidate = true) }
     private val tick = Runnable { updatePlaybackControls() }
+    private val hideControls = Runnable { if (mayHideControls()) setControlsVisible(false) }
+    private val hideSeekHint = Runnable { clearSeekHint() }
     private val observer = object : ContentObserver(main) {
         override fun onChange(selfChange: Boolean) {
             main.removeCallbacks(refresh)
@@ -99,7 +101,7 @@ class MediaViewerActivity : Activity() {
         launch = open
         val current = ViewerMedia.restore(savedInstanceState?.getBundle("media"), open.sort) ?: open.initial
         navigation = ViewerNavigation(current)
-        seekPosition = savedInstanceState?.getInt("seek") ?: 0
+        videoState = VideoPlaybackState.restore(savedInstanceState?.getBundle("video"))
         if (savedInstanceState != null) {
             savedZoom = PhotoZoom(savedInstanceState.getDouble("photoZoom", 1.0),
                 PhotoPoint(savedInstanceState.getDouble("photoCenterX", .5), savedInstanceState.getDouble("photoCenterY", .5)))
@@ -108,10 +110,9 @@ class MediaViewerActivity : Activity() {
         val reduced = getSharedPreferences("nuvia_preferences", MODE_PRIVATE).getBoolean("reduceMotion", false) ||
             !ValueAnimator.areAnimatorsEnabled()
         pager = ViewerPager(this, reduced, { navigation.neighbor(it) != null }, ::move) {
-            controlsVisible = !controlsVisible
-            systemBars.showControls(controlsVisible)
-            updatePlaybackControls()
+            setControlsVisible(!controlsVisible)
         }
+        pager.onVideoDoubleTap = ::seekOnDoubleTap
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         root.addView(pager, FrameLayout.LayoutParams(-1, -1))
         videoControls = createVideoControls()
@@ -134,6 +135,7 @@ class MediaViewerActivity : Activity() {
         resumed = true
         if (!::pager.isInitialized) return
         systemBars.showControls(controlsVisible)
+        video?.setForeground(true)
         animatedImage?.start()
         pager.picture?.let(::queuePhotoDetail)
         updatePlaybackControls()
@@ -141,13 +143,15 @@ class MediaViewerActivity : Activity() {
 
     override fun onPause() {
         resumed = false
-        rememberPlaybackPosition()
+        rememberVideo()
         rememberZoom()
         main.removeCallbacks(loadDetail)
         detailJobs.cancel()
-        video?.pause()
+        video?.setForeground(false)
         animatedImage?.stop()
         main.removeCallbacks(tick)
+        main.removeCallbacks(hideControls)
+        clearSeekHint()
         if (::pager.isInitialized) pager.cancelInteraction()
         super.onPause()
     }
@@ -170,9 +174,9 @@ class MediaViewerActivity : Activity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         if (::navigation.isInitialized) {
-            rememberPlaybackPosition()
+            rememberVideo()
             outState.putBundle("media", navigation.current.bundle())
-            outState.putInt("seek", seekPosition)
+            outState.putBundle("video", videoState.bundle())
             outState.putBoolean("controls", controlsVisible)
             rememberZoom()
             outState.putDouble("photoZoom", savedZoom.scale)
@@ -183,6 +187,7 @@ class MediaViewerActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (::pager.isInitialized) releaseCurrent()
         mediaJobs.close()
         neighborJobs.close()
         favoriteJobs.close()
@@ -195,7 +200,7 @@ class MediaViewerActivity : Activity() {
     private fun move(direction: PageDirection) {
         val keepCurrent = !launch.filter.favorites || favoriteMarked
         if (!resumed || !navigation.move(direction, rememberCurrent = keepCurrent)) return
-        seekPosition = 0
+        videoState = VideoPlaybackState()
         savedZoom = PhotoZoom()
         if (navigation.current.key.video) {
             controlsVisible = true
@@ -246,7 +251,7 @@ class MediaViewerActivity : Activity() {
                 }
                 reusable ?: photos.frame(uri, viewport, baseEdge, basePixels, signal)
             }
-            val available = if (kind.video) canRead(uri, signal) else photo != null
+            val available = kind.video || photo != null
             val favorite = if (signal.isCanceled) null else readFavorite(uri, signal)
             main.post {
                 if (work.accepts(pageToken) && !signal.isCanceled) {
@@ -403,63 +408,115 @@ class MediaViewerActivity : Activity() {
     }
 
     private fun showVideo(uri: Uri, pageToken: Int, progress: View, preview: ImageView?) {
-        val player = object : VideoView(this) {
-            override fun onTouchEvent(event: MotionEvent): Boolean = false
-        }.apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
-        video = player
-        pager.page.addView(player, 0, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
-        player.setOnPreparedListener {
-            if (video === player && work.accepts(pageToken)) {
-                prepared = true
-                if (preview != null) pager.page.removeView(preview)
-                pager.page.removeView(progress)
-                player.seekTo(seekPosition.coerceIn(1, player.duration.coerceAtLeast(1)))
-                updatePlaybackControls()
+        var session: LocalVideoPlayer? = null
+        fun current() = session != null && video === session && work.accepts(pageToken)
+        try {
+            val player = LocalVideoPlayer(this, videoState,
+                onChanged = {
+                    if (current()) {
+                        progress.visibility = if (session?.ui()?.buffering == true) View.VISIBLE else View.GONE
+                        updatePlaybackControls()
+                    }
+                },
+                onFirstFrame = {
+                    if (current() && preview != null) pager.page.removeView(preview)
+                },
+                onFailure = { message ->
+                    if (current()) {
+                        rememberVideo()
+                        unavailable(message, retry = true)
+                    }
+                })
+            session = player
+            video = player
+            pager.page.addView(player.view, 0, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+            if (progress.parent == null) {
+                pager.page.addView(progress, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))
             }
+            progress.contentDescription = "Buffering video"
+            player.setForeground(resumed)
+            player.open(uri)
+            updatePlaybackControls()
+        } catch (_: RuntimeException) {
+            unavailable("Could not start video playback.", retry = true)
+        } catch (_: OutOfMemoryError) {
+            unavailable("Video playback ran out of memory.", retry = true)
         }
-        player.setOnCompletionListener { updatePlaybackControls() }
-        player.setOnErrorListener { _, _, _ ->
-            if (video === player && work.accepts(pageToken)) unavailable()
-            true
-        }
-        player.setVideoURI(uri)
     }
 
-    private fun unavailable() {
+    private fun unavailable(message: String = VIDEO_UNAVAILABLE, retry: Boolean = false) {
         clearFavoriteState()
         releaseCurrent()
-        pager.page.addView(TextView(this).apply {
-            text = "This item is unavailable or unsupported on this device."
-            setTextColor(Color.WHITE)
+        pager.page.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(24), dp(16), dp(24), dp(16))
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            addView(TextView(this@MediaViewerActivity).apply {
+                text = message
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            }, LinearLayout.LayoutParams(-1, -2))
+            if (retry) addView(Button(this@MediaViewerActivity, null, android.R.attr.borderlessButtonStyle).apply {
+                text = "Retry playback"
+                setOnClickListener { if (resumed) renderCurrent() }
+            }, LinearLayout.LayoutParams(-2, dp(48)))
         }, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
         updatePlaybackControls()
     }
 
     private fun releaseCurrent() {
         main.removeCallbacks(tick)
+        main.removeCallbacks(hideControls)
+        clearSeekHint()
         mediaJobs.cancel()
         releaseDetails()
         animatedImage?.stop()
         animatedImage = null
-        video?.apply {
-            setOnPreparedListener(null)
-            setOnCompletionListener(null)
-            setOnErrorListener(null)
-            stopPlayback()
-        }
+        videoDialog?.setOnDismissListener(null)
+        videoDialog?.dismiss()
+        videoDialog = null
+        val player = video
         video = null
-        prepared = false
-        scrubbing = false
+        player?.close()
         pager.picture?.setImageDrawable(null)
         pager.picture = null
         pager.page.removeAllViews()
     }
 
-    private fun rememberPlaybackPosition() {
-        if (prepared && !scrubbing) seekPosition = video?.currentPosition ?: seekPosition
+    private fun rememberVideo() {
+        video?.let { videoState = it.snapshot() }
+    }
+
+    private fun seekOnDoubleTap(fraction: Float): Boolean {
+        val player = video ?: return false
+        val delta = videoJump(fraction)
+        if (delta == 0L) return false
+        if (player.jump(delta)) {
+            clearSeekHint()
+            val hint = TextView(this).apply {
+                text = if (delta < 0) "−10 s" else "+10 s"
+                setTextColor(Color.WHITE)
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                setBackgroundColor(0xB0000000.toInt())
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            val side = if (delta < 0) Gravity.LEFT else Gravity.RIGHT
+            pager.page.addView(hint, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_VERTICAL or side).apply {
+                leftMargin = dp(32)
+                rightMargin = dp(32)
+            })
+            seekHint = hint
+            main.postDelayed(hideSeekHint, 650L)
+            updatePlaybackControls(resetHide = true)
+        }
+        return true
+    }
+
+    private fun clearSeekHint() {
+        main.removeCallbacks(hideSeekHint)
+        seekHint?.let { pager.page.removeView(it) }
+        seekHint = null
     }
 
     private fun loadNeighbors(revalidate: Boolean = false) {
@@ -536,41 +593,8 @@ class MediaViewerActivity : Activity() {
         }
     }
 
-    private fun createVideoControls() = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.END or Gravity.CENTER_VERTICAL
-        visibility = View.GONE
-        play = Button(this@MediaViewerActivity).apply {
-            text = "Play"
-            setOnClickListener {
-                val player = video ?: return@setOnClickListener
-                if (!prepared || !resumed) return@setOnClickListener
-                if (player.isPlaying) player.pause() else player.start()
-                updatePlaybackControls()
-            }
-        }
-        seek = SeekBar(this@MediaViewerActivity).apply {
-            contentDescription = "Seek video"
-            progressTintList = ColorStateList.valueOf(Color.WHITE)
-            thumbTintList = ColorStateList.valueOf(Color.WHITE)
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onStartTrackingTouch(bar: SeekBar) { scrubbing = true }
-                override fun onStopTrackingTouch(bar: SeekBar) {
-                    scrubbing = false
-                    updatePlaybackControls()
-                }
-
-                override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
-                    if (fromUser && prepared) {
-                        seekPosition = progress
-                        video?.seekTo(progress)
-                    }
-                }
-            })
-        }
-        addView(play, LinearLayout.LayoutParams(-2, dp(48)))
-        addView(seek, LinearLayout.LayoutParams(0, dp(48), 1f))
-        favoriteButton = ImageButton(this@MediaViewerActivity).apply {
+    private fun createVideoControls(): VideoViewerControls {
+        favoriteButton = ImageButton(this).apply {
             val circle = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(0xB0000000.toInt())
@@ -579,35 +603,116 @@ class MediaViewerActivity : Activity() {
             setImageResource(R.drawable.viewer_favorite_outline)
             imageTintList = ColorStateList.valueOf(Color.WHITE)
             contentDescription = "Add to Favorites"
-            setOnClickListener { toggleFavorite() }
+            setOnClickListener {
+                toggleFavorite()
+                updatePlaybackControls(resetHide = true)
+            }
         }
-        addView(favoriteButton, LinearLayout.LayoutParams(dp(48), dp(48)))
+        return VideoViewerControls(this, favoriteButton,
+            onPlay = { video?.togglePlay(); updatePlaybackControls(resetHide = true) },
+            onMute = { video?.toggleMute(); updatePlaybackControls(resetHide = true) },
+            onSpeed = ::showSpeed,
+            onOptions = ::showVideoOptions,
+            onSeek = { video?.seek(it); updatePlaybackControls(resetHide = true) },
+            onScrubbing = { updatePlaybackControls(resetHide = true) }
+        )
     }
 
-    private fun updatePlaybackControls() {
+    private fun setControlsVisible(visible: Boolean) {
+        controlsVisible = visible
+        systemBars.showControls(visible)
+        updatePlaybackControls(resetHide = true)
+    }
+
+    private fun mayHideControls(): Boolean = resumed && controlsVisible && !videoControls.scrubbing &&
+        videoDialog == null && video?.ui()?.playing == true &&
+        !getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled
+
+    private fun updatePlaybackControls(resetHide: Boolean = false) {
         main.removeCallbacks(tick)
         val player = video
-        val active = prepared && resumed && player != null
+        val state = player?.ui()
         val hasFavorite = favoriteIdentity != null
-        videoControls.visibility = if (controlsVisible && (prepared || hasFavorite)) View.VISIBLE else View.GONE
-        videoControls.setBackgroundColor(if (prepared) 0xD9000000.toInt() else Color.TRANSPARENT)
-        play.visibility = if (prepared) View.VISIBLE else View.GONE
-        seek.visibility = if (prepared) View.VISIBLE else View.GONE
-        favoriteButton.visibility = if (hasFavorite) View.VISIBLE else View.GONE
+        videoControls.render(state, controlsVisible, resumed, hasFavorite)
+        player?.placeSubtitles(controlsVisible)
         favoriteButton.isEnabled = resumed && hasFavorite && !savingFavorite
         if (favoriteButton.isSelected != favoriteMarked) {
             favoriteButton.isSelected = favoriteMarked
             favoriteButton.contentDescription = if (favoriteMarked) "Remove from Favorites" else "Add to Favorites"
             favoriteButton.setImageResource(if (favoriteMarked) R.drawable.viewer_favorite_filled else R.drawable.viewer_favorite_outline)
         }
-        play.isEnabled = active
-        seek.isEnabled = active
-        play.text = if (player?.isPlaying == true) "Pause" else "Play"
-        if (prepared && player != null && !scrubbing) {
-            seek.max = player.duration.coerceAtLeast(1)
-            seek.progress = player.currentPosition
+        val autoHide = mayHideControls()
+        if (!autoHide || resetHide) main.removeCallbacks(hideControls)
+        if (autoHide && !main.hasCallbacks(hideControls)) main.postDelayed(hideControls, 3200L)
+        if (resumed && controlsVisible && state?.playing == true) main.postDelayed(tick, 250)
+    }
+
+    private fun showSpeed() {
+        val player = video ?: return
+        showVideoDialog(player, "Playback speed", videoSpeeds.map(::videoSpeedLabel).toTypedArray(),
+            videoSpeeds.indexOf(player.ui().speed)) { player.speed(videoSpeeds[it]) }
+    }
+
+    private fun showVideoOptions() {
+        val player = video ?: return
+        showVideoDialog(player, "Video options", arrayOf("Aspect ratio", "Audio tracks", "Subtitles")) { option ->
+            when (option) {
+                0 -> {
+                    val modes = VideoFit.values()
+                    showVideoDialog(player, "Aspect ratio", modes.map { it.label }.toTypedArray(),
+                        modes.indexOf(player.snapshot().fit)) { player.resize(modes[it]) }
+                }
+                1 -> showTracks(player, C.TRACK_TYPE_AUDIO)
+                2 -> showTracks(player, C.TRACK_TYPE_TEXT)
+            }
         }
-        if (active && controlsVisible && player?.isPlaying == true) main.postDelayed(tick, 250)
+    }
+
+    private fun showTracks(player: LocalVideoPlayer, type: Int) {
+        val audio = type == C.TRACK_TYPE_AUDIO
+        val title = if (audio) "Audio tracks" else "Subtitles"
+        val tracks = player.tracks(type)
+        if (tracks.isEmpty()) {
+            showVideoDialog(player, title, emptyArray())
+            return
+        }
+        val saved = player.snapshot()
+        val selected = if (audio) saved.audio else saved.subtitles
+        val choices = (listOf(if (audio) "Automatic" else "Off") + tracks.map { it.label }).toTypedArray()
+        showVideoDialog(player, title, choices, tracks.indexOfFirst { it.key == selected } + 1) {
+            player.selectTrack(type, tracks.getOrNull(it - 1)?.key)
+        }
+    }
+
+    private fun showVideoDialog(
+        player: LocalVideoPlayer,
+        title: String,
+        options: Array<String>,
+        checked: Int = -1,
+        choose: (Int) -> Unit = {}
+    ) {
+        if (!resumed || video !== player) return
+        val builder = AlertDialog.Builder(this).setTitle(title)
+        val select = android.content.DialogInterface.OnClickListener { dialog, index ->
+            dialog.dismiss()
+            if (resumed && video === player) choose(index)
+        }
+        when {
+            options.isEmpty() -> builder.setMessage("No supported tracks available.").setPositiveButton("OK", null)
+            checked >= 0 -> builder.setSingleChoiceItems(options, checked, select).setNegativeButton("Cancel", null)
+            else -> builder.setItems(options, select)
+        }
+        videoDialog?.dismiss()
+        val dialog = builder.create()
+        videoDialog = dialog
+        dialog.setOnDismissListener {
+            if (videoDialog === dialog) {
+                videoDialog = null
+                updatePlaybackControls(resetHide = true)
+            }
+        }
+        dialog.show()
+        updatePlaybackControls(resetHide = true)
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()

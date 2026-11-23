@@ -27,6 +27,7 @@ internal class ViewerPager(
     private val next = preview()
     val page = FrameLayout(context)
     var picture: ZoomPicture? = null
+    var onVideoDoubleTap: ((Float) -> Boolean)? = null
 
     private val slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
     private var downX = 0f
@@ -165,7 +166,8 @@ internal class ViewerPager(
                     taps.onTouchEvent(event)
                     if (doubleTapped && !moved && abs(event.x - downX) < slop && abs(event.y - downY) < slop) {
                         val image = picture
-                        if (image != null) image.doubleTap(event.x, event.y) else performClick()
+                        if (image != null) image.doubleTap(event.x, event.y)
+                        else if (width == 0 || onVideoDoubleTap?.invoke(event.x / width) != true) performClick()
                     }
                 }
                 doubleTapped = false

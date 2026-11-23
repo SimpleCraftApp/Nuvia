@@ -10,6 +10,7 @@ import android.graphics.drawable.AnimatedImageDrawable
 import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.SystemClock
 import android.provider.MediaStore
@@ -19,6 +20,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.TextView
+import androidx.media3.common.C
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -31,6 +37,7 @@ import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
 import java.io.File
 
+@UnstableApi
 @RunWith(AndroidJUnit4::class)
 class ViewerActivityTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -223,6 +230,150 @@ class ViewerActivityTest {
         }
     }
 
+    @Test
+    fun localMedia3VideoSupportsControlsTracksAndPausedRestoration() {
+        grantAccess()
+        val folder = "DCIM/NuviaMedia3Test-${System.nanoTime()}/"
+        val fixture = instrumentation.context.assets.open("nuvia-player-fixture.mkv").use { it.readBytes() }
+        val clip = insertBytes(folder, "a-clip.mkv", "video/x-matroska", fixture)
+        val photo = insert(folder, "b-photo.jpg", false, Color.BLUE)
+        try {
+            val album = resolver.query(clip, arrayOf(MediaStore.MediaColumns.BUCKET_ID), null, null, null)!!.use {
+                assertTrue(it.moveToFirst())
+                AlbumKey(MediaStore.VOLUME_EXTERNAL_PRIMARY, it.getString(0))
+            }
+            val item = requireNotNull(ViewerMedia.parse(clip.toString(), "a-clip.mkv", GallerySort.nameAscending))
+            val launch = ViewerLaunch(GallerySort.nameAscending, album, item)
+            ActivityScenario.launch<MediaViewerActivity>(launch.intent(context)).use { scenario ->
+                await(scenario) { playerView(it)?.player?.playbackState == Player.STATE_READY && canGoForward(it) }
+                scenario.onActivity {
+                    val state = requireNotNull(playerView(it)?.player)
+                    assertFalse("Opening a video should not play it", state.playWhenReady)
+                    assertTrue(state.duration >= 15_000L)
+                    assertEquals(96, state.videoSize.width)
+                    assertEquals(54, state.videoSize.height)
+                    assertTrue(state.currentTracks.isTypeSupported(C.TRACK_TYPE_TEXT))
+                    assertFalse(state.currentTracks.isTypeSelected(C.TRACK_TYPE_TEXT))
+                    doubleTap(requireNotNull(pager(it)), .8f)
+                }
+                await(scenario) { (playerView(it)?.player?.currentPosition ?: 0) >= 9_000 }
+                SystemClock.sleep(350)
+                scenario.onActivity { doubleTap(requireNotNull(pager(it)), .2f) }
+                await(scenario) { (playerView(it)?.player?.currentPosition ?: Long.MAX_VALUE) < 1000 }
+
+                scenario.onActivity {
+                    val bar = requireNotNull(favoriteButton(it, "Seek video"))
+                    assertTrue(bar.performAccessibilityAction(
+                        AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id,
+                        Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 270f) }
+                    ))
+                    assertTrue(requireNotNull(favoriteButton(it, "Mute")).performClick())
+                    assertTrue(requireNotNull(favoriteButton(it, "Playback speed, 1×")).performClick())
+                }
+                chooseDialogItem("1.5×")
+                await(scenario) {
+                    playerView(it)?.player?.let { player ->
+                        player.playbackParameters.speed == 1.5f && player.volume == 0f && player.currentPosition > 4000
+                    } == true
+                }
+
+                clickVideoOptions(scenario)
+                chooseDialogItem("Audio tracks")
+                chooseDialogItem("French · 2")
+                await(scenario) { playerView(it)?.player?.trackSelectionParameters?.overrides?.values?.any { override ->
+                    override.mediaTrackGroup.type == C.TRACK_TYPE_AUDIO &&
+                        override.mediaTrackGroup.getFormat(override.trackIndices.first()).language in listOf("fra", "fr", "fre")
+                } == true }
+
+                clickVideoOptions(scenario)
+                chooseDialogItem("Subtitles")
+                chooseDialogItem("English · 1")
+                await(scenario) { playerView(it)?.player?.currentTracks?.isTypeSelected(C.TRACK_TYPE_TEXT) == true }
+
+                clickVideoOptions(scenario)
+                chooseDialogItem("Aspect ratio")
+                chooseDialogItem("Crop to fill")
+                await(scenario) { playerView(it)?.resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM }
+
+                scenario.onActivity { assertTrue(requireNotNull(favoriteButton(it, "Play")).performClick()) }
+                await(scenario) { playerView(it)?.player?.isPlaying == true }
+                await(scenario) { favoriteButton(it, "Pause")?.isShown == false }
+                scenario.onActivity {
+                    assertTrue(requireNotNull(pager(it)).performClick())
+                    assertTrue(requireNotNull(favoriteButton(it, "Pause")).isShown)
+                }
+
+                lateinit var outgoing: PlayerView
+                var position = 0L
+                scenario.onActivity {
+                    outgoing = requireNotNull(playerView(it))
+                    position = requireNotNull(outgoing.player).currentPosition
+                }
+                scenario.moveToState(Lifecycle.State.CREATED)
+                scenario.onActivity { assertEquals("Backgrounding detaches the video surface", null, outgoing.player) }
+                scenario.moveToState(Lifecycle.State.RESUMED)
+                await(scenario) { playerView(it)?.player?.playbackState == Player.STATE_READY }
+                scenario.recreate()
+                await(scenario) {
+                    playerView(it)?.player?.let { player ->
+                        player.playbackState == Player.STATE_READY &&
+                            player.currentTracks.isTypeSelected(C.TRACK_TYPE_TEXT)
+                    } == true && canGoForward(it)
+                }
+
+                scenario.onActivity {
+                    outgoing = requireNotNull(playerView(it))
+                    val restored = requireNotNull(outgoing.player)
+                    assertFalse(restored.playWhenReady)
+                    assertTrue(kotlin.math.abs(restored.currentPosition - position) < 1500)
+                    assertEquals(1.5f, restored.playbackParameters.speed, .001f)
+                    assertEquals(0f, restored.volume, .001f)
+                    assertEquals(AspectRatioFrameLayout.RESIZE_MODE_ZOOM, outgoing.resizeMode)
+                    assertTrue(restored.trackSelectionParameters.overrides.values.any { override ->
+                        override.mediaTrackGroup.type == C.TRACK_TYPE_AUDIO
+                    })
+                    swipeLeft(requireNotNull(pager(it)))
+                }
+                await(scenario) { pager(it)?.picture?.drawable != null && canGoBack(it) }
+                scenario.onActivity {
+                    assertEquals(null, outgoing.player)
+                    assertEquals(null, playerView(it))
+                    assertTrue(requireNotNull(pager(it)).performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, null))
+                }
+                await(scenario) {
+                    playerView(it)?.player?.let { player -> player.playbackState == Player.STATE_READY && !player.playWhenReady } == true
+                }
+                clickVideoOptions(scenario)
+                chooseDialogItem("Subtitles")
+                chooseDialogItem("Off")
+                await(scenario) { playerView(it)?.player?.trackSelectionParameters?.disabledTrackTypes?.contains(C.TRACK_TYPE_TEXT) == true }
+            }
+        } finally {
+            listOf(clip, photo).forEach { resolver.delete(it, null, null) }
+        }
+    }
+
+    private fun playerView(activity: MediaViewerActivity): PlayerView? =
+        descendants(activity.window.decorView).filterIsInstance<PlayerView>().firstOrNull()
+
+    private fun clickVideoOptions(scenario: ActivityScenario<MediaViewerActivity>) {
+        scenario.onActivity { assertTrue(requireNotNull(favoriteButton(it, "Video options")).performClick()) }
+    }
+
+    private fun chooseDialogItem(label: String) {
+        val deadline = SystemClock.uptimeMillis() + 5000
+        do {
+            val matches = instrumentation.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(label).orEmpty()
+            for (node in matches) {
+                if (node.text?.toString() != label) continue
+                if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK) ||
+                    node.parent?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return
+            }
+            SystemClock.sleep(50)
+        } while (SystemClock.uptimeMillis() < deadline)
+        throw AssertionError("Menu item did not respond: $label")
+    }
+
     private fun grantAccess() {
         val permissions = if (Build.VERSION.SDK_INT >= 33) {
             listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
@@ -231,7 +382,8 @@ class ViewerActivityTest {
     }
 
     private fun insertBytes(folder: String, name: String, mime: String, data: ByteArray): Uri {
-        val uri = resolver.insert(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), ContentValues().apply {
+        val kind = if (mime.startsWith("video/")) MediaKind.VIDEO else MediaKind.IMAGE
+        val uri = resolver.insert(kind.collection(MediaStore.VOLUME_EXTERNAL_PRIMARY), ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
             put(MediaStore.MediaColumns.MIME_TYPE, mime)
             put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
@@ -242,9 +394,9 @@ class ViewerActivityTest {
         return uri
     }
 
-    private fun doubleTap(pager: ViewerPager) {
+    private fun doubleTap(pager: ViewerPager, fraction: Float = .48f) {
         val now = SystemClock.uptimeMillis()
-        val x = pager.width * .48f
+        val x = pager.width * fraction
         val y = pager.height * .52f
         event(pager, now - 120, now - 120, MotionEvent.ACTION_DOWN, x, y)
         event(pager, now - 120, now - 105, MotionEvent.ACTION_UP, x, y)
