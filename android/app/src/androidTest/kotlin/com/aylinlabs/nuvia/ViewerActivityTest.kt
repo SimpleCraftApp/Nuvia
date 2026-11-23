@@ -162,6 +162,12 @@ class ViewerActivityTest {
                     panned = picture.state
                     assertTrue(panned.center.y < before.center.y)
                 }
+                scenario.onActivity {
+                    @Suppress("DEPRECATION")
+                    it.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
+                    assertEquals(0, pager(it)?.picture?.tileCount)
+                    assertTrue(pager(it)?.picture?.drawable != null)
+                }
                 scenario.recreate()
                 await(scenario) { pager(it)?.picture?.let { photo -> photo.zoomed && photo.tileCount > 0 } == true }
                 scenario.onActivity {

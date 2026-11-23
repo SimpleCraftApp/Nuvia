@@ -114,12 +114,14 @@ internal class PhotoRegion private constructor(
     val orientation: PhotoOrientation,
     private val colorSpace: ColorSpace?
 ) : AutoCloseable {
-    fun decode(tile: PhotoTile, sample: Int): Bitmap? = attempt {
+    fun decode(tile: PhotoTile, sample: Int): Bitmap? = try {
         decoder.decodeRegion(Rect(tile.left, tile.top, tile.right, tile.bottom), BitmapFactory.Options().apply {
             inSampleSize = sample
             inPreferredConfig = Bitmap.Config.ARGB_8888
             inPreferredColorSpace = colorSpace?.takeIf { it.model == ColorSpace.Model.RGB }
         })
+    } catch (_: Exception) {
+        null
     }
 
     override fun close() {
@@ -193,7 +195,14 @@ internal class PhotoDetails(private val decoder: PhotoDecoder, private val uri: 
             for (tile in plan.tiles) {
                 if (signal.isCanceled) return null
                 val reusable = previousTiles[tile]
-                val result = reusable ?: codec.decode(tile, plan.sample)?.let { DecodedPhotoTile(tile, it) }
+                val result = try {
+                    reusable ?: codec.decode(tile, plan.sample)?.let { DecodedPhotoTile(tile, it) }
+                } catch (_: OutOfMemoryError) {
+                    // Retain the preview and stop allocating detail for this source.
+                    close()
+                    triedFallback = true
+                    return null
+                }
                 if (result != null) decoded += result
             }
             if (signal.isCanceled) return null
@@ -202,9 +211,7 @@ internal class PhotoDetails(private val decoder: PhotoDecoder, private val uri: 
                 layer = updated
                 return PhotoDetail.Tiles(updated)
             }
-            codec.close()
-            region = null
-            layer = null
+            close()
         }
         if (triedFallback) return null
         val edge = minOf(rendererEdge, if (constrained) 2304 else 3072)

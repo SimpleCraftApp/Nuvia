@@ -197,6 +197,38 @@ void main() {
     expect(gallery.openedFilter, favoriteGalleryItems);
   });
 
+  testWidgets('clears the open folder picker when access is revoked', (
+    tester,
+  ) async {
+    final gallery =
+        FakeGallery()
+          ..deviceAlbums = [
+            DeviceAlbum.fromMap({
+              'volume': 'external_primary',
+              'bucket': '7',
+              'name': 'Test folder',
+              'count': 1,
+              'cover': mediaRow(1),
+            }),
+          ];
+    addTearDown(gallery.events.close);
+    await tester.pumpWidget(
+      NuviaApp(
+        preferences: PreferencesController(channel: channel),
+        gallery: gallery,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Folder'));
+    await tester.pumpAndSettle();
+    expect(find.text('Test folder'), findsOneWidget);
+    gallery.mode = AccessMode.none;
+    gallery.events.add(null);
+    await tester.pumpAndSettle();
+    expect(find.text('Test folder'), findsNothing);
+    expect(find.text('No accessible folders'), findsOneWidget);
+  });
+
   testWidgets(
     'opens a real album from the source and refreshes after deletion',
     (tester) async {

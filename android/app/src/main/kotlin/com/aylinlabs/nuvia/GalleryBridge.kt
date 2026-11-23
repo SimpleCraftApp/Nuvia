@@ -2,9 +2,7 @@ package com.aylinlabs.nuvia
 
 import android.app.Activity
 import android.content.Intent
-import android.database.ContentObserver
 import android.net.Uri
-import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
@@ -14,6 +12,7 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 internal class GalleryBridge(private val activity: Activity, messenger: BinaryMessenger) {
     private val main = Handler(Looper.getMainLooper())
@@ -21,21 +20,15 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
     private val repository = MediaRepository(resolver, FavoriteStore.get(activity))
     private val access = MediaAccess(activity)
     private val thumbnails = ThumbnailLoader(resolver, main)
-    private val workers = Executors.newFixedThreadPool(2)
-    private val management = MediaManagement(activity, repository, access, workers, main, ::invalidate)
-    private val queries = mutableMapOf<Int, CancellationSignal>()
+    private val queries = GalleryQueries(main)
+    private val albums = AlbumCatalog(queries, repository::albums)
+    private val actionWorker = Executors.newSingleThreadExecutor()
+    private val management = MediaManagement(activity, repository, access, actionWorker, main, ::invalidate)
+    private val changes = MediaChanges(resolver, main, ::invalidate)
     private val methods = MethodChannel(messenger, "com.aylinlabs.nuvia/gallery")
     private val events = EventChannel(messenger, "com.aylinlabs.nuvia/gallery_changes")
     private var sink: EventChannel.EventSink? = null
     private var permissionReply: MethodChannel.Result? = null
-    private var observing = false
-    private val changed = Runnable { invalidate() }
-    private val observer = object : ContentObserver(main) {
-        override fun onChange(selfChange: Boolean) {
-            main.removeCallbacks(changed)
-            main.postDelayed(changed, 200)
-        }
-    }
 
     init {
         methods.setMethodCallHandler(::handle)
@@ -47,25 +40,15 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
 
     fun start() {
         management.visible = true
-        if (observing) return
-        try {
-            for (kind in MediaKind.values()) {
-                resolver.registerContentObserver(kind.collection(MediaStore.VOLUME_EXTERNAL), true, observer)
-            }
-            resolver.registerContentObserver(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL), true, observer)
-            observing = true
-        } catch (_: SecurityException) {
-            resolver.unregisterContentObserver(observer)
-        }
+        if (access.kinds().isNotEmpty()) changes.start()
     }
 
     fun stop() {
         management.stop()
-        if (observing) resolver.unregisterContentObserver(observer)
-        observing = false
-        main.removeCallbacks(changed)
+        changes.stop()
         thumbnails.clear()
-        queries.values.forEach { it.cancel() }
+        albums.invalidate()
+        queries.cancelAll()
     }
 
     fun close() {
@@ -77,14 +60,16 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         permissionReply?.success(access.status())
         permissionReply = null
         thumbnails.close()
-        workers.shutdownNow()
+        queries.close()
+        actionWorker.shutdownNow()
     }
 
     fun trim() = thumbnails.trim()
 
     private fun invalidate() {
         thumbnails.clear()
-        queries.values.forEach { it.cancel() }
+        albums.invalidate()
+        queries.cancelAll()
         sink?.success(true)
     }
 
@@ -101,7 +86,11 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "access" -> result.success(access.status())
-            "clearThumbnails" -> { thumbnails.clear(); result.success(null) }
+            "clearThumbnails" -> {
+                thumbnails.clear()
+                albums.invalidate()
+                result.success(null)
+            }
             "requestAccess" -> {
                 if (permissionReply != null) {
                     result.error("busy", "A permission request is already open", null)
@@ -109,6 +98,8 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
                 }
                 permissionReply = result
                 thumbnails.clear()
+                albums.invalidate()
+                queries.cancelAll()
                 access.rememberRequest()
                 activity.requestPermissions(access.permissions, REQUEST_ACCESS)
             }
@@ -121,7 +112,10 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
             "manageMedia" -> manageMedia(call, result)
             "cancelMediaAction" -> result.success(call.argument<Int>("request")?.let(management::cancel) == true)
             "cancelQuery" -> {
-                call.argument<Int>("request")?.let { queries.remove(it)?.cancel() }
+                call.argument<Int>("request")?.takeIf { it > 0 }?.let {
+                    albums.cancel(it)
+                    queries.cancel(it)
+                }
                 result.success(null)
             }
             "thumbnail", "open" -> {
@@ -153,13 +147,16 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
     }
 
     private fun loadQuery(call: MethodCall, result: MethodChannel.Result) {
-        val request = call.argument<Int>("request") ?: return invalid(result)
+        val request = call.argument<Int>("request")?.takeIf { it > 0 } ?: return invalid(result)
         val kinds = access.kinds()
         if (kinds.isEmpty()) {
             result.error("access", "Media permission is required", null)
             return
         }
-        val signal = CancellationSignal()
+        if (call.method == "albums") {
+            albums.load(request, kinds) { respond(result, it) }
+            return
+        }
         val selecting = call.method == "selectionPage"
         val sort = if (selecting) GallerySort.addedNewest else requestedSort(call)
         val value = call.argument<Any>("orderValue").let { if (it is Number) it.toLong() else it }
@@ -182,28 +179,24 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
             }
             SelectionDates(call.argument<Boolean>("sectionCapture") == true, from, until).selection()
         } else null
-        queries[request] = signal
-        workers.execute {
-            val response = runCatching {
-                if (reconcile) {
-                    repository.reconcileFavorites(MediaStore.getExternalVolumeNames(activity), signal)
-                }
-                when (call.method) {
-                    "albums" -> repository.albums(kinds, signal)
-                    "window" -> repository.window(kinds, limit, requireNotNull(after), album, signal, sort, filter)
-                    else -> repository.page(kinds, limit, after, album, signal, sort, reverse,
-                        filter = filter, identitiesOnly = selecting, section = section)
-                }
+        queries.submit(request, { signal ->
+            if (reconcile) repository.reconcileFavorites(MediaStore.getExternalVolumeNames(activity), signal)
+            when (call.method) {
+                "window" -> repository.window(kinds, limit, requireNotNull(after), album, signal, sort, filter)
+                else -> repository.page(kinds, limit, after, album, signal, sort, reverse,
+                    filter = filter, identitiesOnly = selecting, section = section)
             }
-            main.post {
-                if (queries[request] === signal) queries.remove(request)
-                when {
-                    signal.isCanceled -> result.error("cancelled", "Query invalidated", null)
-                    response.isSuccess -> result.success(response.getOrNull())
-                    response.exceptionOrNull() is SecurityException -> result.error("access", "Media permission changed", null)
-                    else -> result.error("query", "Could not read media", null)
-                }
-            }
+        }) { respond(result, it) }
+    }
+
+    private fun respond(result: MethodChannel.Result, response: Result<Any?>?) {
+        val failure = response?.exceptionOrNull()
+        when {
+            response == null -> result.error("cancelled", "Query invalidated", null)
+            response.isSuccess -> result.success(response.getOrNull())
+            failure is SecurityException -> result.error("access", "Media permission changed", null)
+            failure is RejectedExecutionException -> result.error("busy", "Media query queue is full. Try again.", null)
+            else -> result.error("query", "Could not read media", null)
         }
     }
 
@@ -214,12 +207,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         if (rows.isEmpty() || rows.size > action.maxItems) return invalid(result)
         val items = rows.map { row ->
             val uri = (row["uri"] as? String)?.let(Uri::parse) ?: return invalid(result)
-            val kind = mediaKind(uri) ?: return invalid(result)
-            val volume = uri.pathSegments[0]
-            if (!volume.matches(Regex("[a-zA-Z0-9_-]{1,80}")) ||
-                android.content.ContentUris.withAppendedId(kind.collection(volume), uri.lastPathSegment!!.toLong()) != uri) {
-                return invalid(result)
-            }
+            if (mediaKind(uri) == null) return invalid(result)
             FavoriteIdentity(uri.toString(), (row["added"] as? Number)?.toLong(), (row["generation"] as? Number)?.toLong())
         }
         if (items.distinctBy { it.uri }.size != items.size) return invalid(result)
@@ -243,15 +231,18 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
 
     companion object {
         private const val REQUEST_ACCESS = 731
+        private val volumeName = Regex("[a-zA-Z0-9_-]{1,80}")
         fun mediaKind(uri: Uri): MediaKind? {
             val parts = uri.pathSegments
             if (uri.scheme != "content" || uri.authority != "media" || parts.size != 4 ||
-                parts[2] != "media" || parts[3].toLongOrNull() == null) return null
-            return when (parts[1]) {
+                parts[2] != "media" || !volumeName.matches(parts[0])) return null
+            val id = parts[3].toLongOrNull()?.takeIf { it > 0 } ?: return null
+            val kind = when (parts[1]) {
                 "images" -> MediaKind.IMAGE
                 "video" -> MediaKind.VIDEO
-                else -> null
+                else -> return null
             }
+            return kind.takeIf { android.content.ContentUris.withAppendedId(it.collection(parts[0]), id) == uri }
         }
     }
 }

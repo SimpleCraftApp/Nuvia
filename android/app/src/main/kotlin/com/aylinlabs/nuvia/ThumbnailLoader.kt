@@ -16,16 +16,23 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 /** Calls and cache bookkeeping are confined to the Android main thread. */
-internal class ThumbnailLoader(private val resolver: ContentResolver, private val main: Handler) {
+internal class ThumbnailLoader(
+    private val main: Handler,
+    private val read: (Key, CancellationSignal) -> Bitmap
+) {
+    constructor(resolver: ContentResolver, main: Handler) : this(main, { key, signal ->
+        resolver.loadThumbnail(key.uri, Size(key.edge, key.edge), signal)
+    })
     data class Key(val uri: Uri, val modified: Long, val edge: Int)
 
-    private class Work {
+    private class Work(val cacheEpoch: Int) {
         val signal = CancellationSignal()
         val clients = mutableMapOf<Int, MethodChannel.Result>()
         var future: Future<*>? = null
     }
 
     private val workers = ThreadPoolExecutor(3, 3, 0L, TimeUnit.MILLISECONDS, ArrayBlockingQueue(48))
+    private var cacheEpoch = 0
     private val requests = mutableMapOf<Int, Key>()
     private val pending = mutableMapOf<Key, Work>()
     private val cache = object : LruCache<Key, ByteArray>(8 * 1024 * 1024) {
@@ -36,13 +43,14 @@ internal class ThumbnailLoader(private val resolver: ContentResolver, private va
         cache.get(key)?.let { result.success(it); return }
         requests[id] = key
         pending[key]?.let { it.clients[id] = result; return }
-        val work = Work()
+        val work = Work(cacheEpoch)
         work.clients[id] = result
         pending[key] = work
         try {
             work.future = workers.submit {
                 val bytes = try {
-                    val bitmap = resolver.loadThumbnail(key.uri, Size(key.edge, key.edge), work.signal)
+                    work.signal.throwIfCanceled()
+                    val bitmap = read(key, work.signal)
                     try {
                         work.signal.throwIfCanceled()
                         ByteArrayOutputStream().use {
@@ -52,6 +60,9 @@ internal class ThumbnailLoader(private val resolver: ContentResolver, private va
                         bitmap.recycle()
                     }
                 } catch (_: Exception) {
+                    null
+                } catch (_: OutOfMemoryError) {
+                    // FutureTask otherwise swallows the error and leaves every client waiting.
                     null
                 }
                 main.post {
@@ -65,7 +76,7 @@ internal class ThumbnailLoader(private val resolver: ContentResolver, private va
 
     private fun complete(key: Key, work: Work, bytes: ByteArray?) {
         pending.remove(key)
-        if (bytes != null) cache.put(key, bytes)
+        if (bytes != null && work.cacheEpoch == cacheEpoch) cache.put(key, bytes)
         work.clients.forEach { (id, result) ->
             requests.remove(id)
             result.success(bytes)
@@ -87,10 +98,13 @@ internal class ThumbnailLoader(private val resolver: ContentResolver, private va
 
     fun clear() {
         requests.keys.toList().forEach(::cancel)
-        cache.evictAll()
+        trim()
     }
 
-    fun trim() = cache.evictAll()
+    fun trim() {
+        cacheEpoch++
+        cache.evictAll()
+    }
 
     fun close() {
         clear()

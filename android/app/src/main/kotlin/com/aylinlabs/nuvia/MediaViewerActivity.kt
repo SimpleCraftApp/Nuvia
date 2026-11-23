@@ -5,7 +5,6 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.content.ComponentCallbacks2
 import android.content.res.ColorStateList
-import android.database.ContentObserver
 import android.graphics.Color
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.GradientDrawable
@@ -15,7 +14,6 @@ import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
-import android.provider.MediaStore
 import android.util.LruCache
 import android.view.Gravity
 import android.view.MotionEvent
@@ -75,19 +73,14 @@ class MediaViewerActivity : Activity() {
     private var animatedImage: AnimatedImageDrawable? = null
     private var prepared = false
     private var resumed = false
-    private var observing = false
+    private var neighborsReady = false
+    private var canPreload = false
+    private val changes by lazy { MediaChanges(contentResolver, main) { loadNeighbors(revalidate = true) } }
     private var scrubbing = false
     private var controlsVisible = false
     private var seekPosition = 0
     private var token = 0
-    private val refresh = Runnable { loadNeighbors(revalidate = true) }
     private val tick = Runnable { updatePlaybackControls() }
-    private val observer = object : ContentObserver(main) {
-        override fun onChange(selfChange: Boolean) {
-            main.removeCallbacks(refresh)
-            main.postDelayed(refresh, 200)
-        }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -125,7 +118,7 @@ class MediaViewerActivity : Activity() {
         super.onStart()
         if (!::pager.isInitialized) return
         work.start()
-        registerObserver()
+        changes.start()
         renderCurrent()
     }
 
@@ -154,9 +147,7 @@ class MediaViewerActivity : Activity() {
 
     override fun onStop() {
         work.stop()
-        main.removeCallbacks(refresh)
-        if (observing) contentResolver.unregisterContentObserver(observer)
-        observing = false
+        changes.stop()
         neighborJobs.cancel()
         favoriteJobs.cancel()
         if (::pager.isInitialized) {
@@ -209,6 +200,7 @@ class MediaViewerActivity : Activity() {
         releaseCurrent()
         token = work.newPage()
         val pageToken = token
+        canPreload = false
         val current = navigation.current
         val uri = Uri.parse(current.uri)
         val kind = if (current.key.video) MediaKind.VIDEO else MediaKind.IMAGE
@@ -262,6 +254,8 @@ class MediaViewerActivity : Activity() {
                         }
                     }
                     showFavoriteState(favorite)
+                    canPreload = true
+                    preloadNeighbors()
                 }
             }
         }
@@ -394,6 +388,7 @@ class MediaViewerActivity : Activity() {
     private fun trimPhotos() {
         trimmed = true
         neighborJobs.cancel()
+        neighborsReady = false
         releaseDetails()
         previews.evictAll()
         if (::pager.isInitialized) {
@@ -466,6 +461,7 @@ class MediaViewerActivity : Activity() {
         val pivot = navigation.current
         val pageToken = token
         val allowed = access.kinds()
+        neighborsReady = false
         val currentKind = if (pivot.key.video) MediaKind.VIDEO else MediaKind.IMAGE
         if (revalidate) {
             navigation.clearNeighbors()
@@ -496,21 +492,30 @@ class MediaViewerActivity : Activity() {
                 if (work.accepts(pageToken) && !signal.isCanceled) {
                     if (neighbors == null) navigation.clearNeighbors()
                     else navigation.replaceNeighbors(pivot, neighbors.first, neighbors.second)
+                    neighborsReady = true
                     updatePreviews()
+                    preloadNeighbors()
                 }
             }
-            if (neighbors != null) {
-                for (item in listOfNotNull(neighbors.first.firstOrNull(), neighbors.second.firstOrNull())) {
-                    if (signal.isCanceled) break
-                    if (previews.get(item.uri) != null) continue
-                    val uri = Uri.parse(item.uri)
-                    val preview = if (item.key.video) photos.thumbnail(uri, signal)
-                        else photos.preview(uri, signal) ?: photos.thumbnail(uri, signal)
-                    if (preview != null) main.post {
-                        if (work.accepts(pageToken) && !signal.isCanceled && previews.get(item.uri) == null) {
-                            previews.put(item.uri, preview)
-                            updatePreviews()
-                        }
+        }
+    }
+
+    private fun preloadNeighbors() {
+        if (!canPreload || !neighborsReady) return
+        val items = PageDirection.values().mapNotNull(navigation::neighbor)
+            .filter { previews.get(it.uri) == null }
+        if (items.isEmpty()) return
+        val pageToken = token
+        neighborJobs.run { signal ->
+            for (item in items) {
+                if (signal.isCanceled) return@run
+                val uri = Uri.parse(item.uri)
+                val preview = if (item.key.video) photos.thumbnail(uri, signal)
+                    else photos.preview(uri, signal) ?: photos.thumbnail(uri, signal)
+                if (preview != null) main.post {
+                    if (work.accepts(pageToken) && !signal.isCanceled && previews.get(item.uri) == null) {
+                        previews.put(item.uri, preview)
+                        updatePreviews()
                     }
                 }
             }
@@ -521,18 +526,6 @@ class MediaViewerActivity : Activity() {
         for (direction in PageDirection.values()) {
             val item = navigation.neighbor(direction)
             pager.setPreview(direction, item?.let { previews.get(it.uri)?.bitmap })
-        }
-    }
-
-    private fun registerObserver() {
-        try {
-            for (kind in MediaKind.values()) {
-                contentResolver.registerContentObserver(kind.collection(MediaStore.VOLUME_EXTERNAL), true, observer)
-            }
-            contentResolver.registerContentObserver(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL), true, observer)
-            observing = true
-        } catch (_: SecurityException) {
-            contentResolver.unregisterContentObserver(observer)
         }
     }
 
