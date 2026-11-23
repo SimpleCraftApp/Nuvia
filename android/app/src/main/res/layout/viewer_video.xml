@@ -4,6 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:importantForAccessibility="noHideDescendants"
+    app:player_layout_id="@layout/viewer_video_content"
     app:surface_type="surface_view"
     app:use_controller="false"
     app:show_buffering="never" />

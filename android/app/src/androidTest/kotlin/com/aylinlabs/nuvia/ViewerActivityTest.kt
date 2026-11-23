@@ -263,19 +263,19 @@ class ViewerActivityTest {
                 scenario.onActivity { doubleTap(requireNotNull(pager(it)), .2f) }
                 await(scenario, "double-tap backward") { (playerView(it)?.player?.currentPosition ?: Long.MAX_VALUE) < 1000 }
 
-                scenario.onActivity { assertTrue(requireNotNull(favoriteButton(it, "Play")).performClick()) }
+                scenario.onActivity { assertTrue(requireNotNull(videoControl(it, "Play")).performClick()) }
                 await(scenario, "audible playback started") { playerView(it)?.player?.isPlaying == true }
-                scenario.onActivity { assertTrue(requireNotNull(favoriteButton(it, "Pause")).performClick()) }
+                scenario.onActivity { assertTrue(requireNotNull(videoControl(it, "Pause")).performClick()) }
                 await(scenario, "audio paused") { playerView(it)?.player?.playWhenReady == false }
 
                 scenario.onActivity {
-                    val bar = requireNotNull(favoriteButton(it, "Seek video"))
+                    val bar = requireNotNull(videoControl(it, "Seek video"))
                     assertTrue(bar.performAccessibilityAction(
                         AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id,
                         Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 270f) }
                     ))
-                    assertTrue(requireNotNull(favoriteButton(it, "Mute")).performClick())
-                    assertTrue(requireNotNull(favoriteButton(it, "Playback speed, 1×")).performClick())
+                    assertTrue(requireNotNull(videoControl(it, "Mute")).performClick())
+                    assertTrue(requireNotNull(videoControl(it, "Playback speed, 1×")).performClick())
                 }
                 chooseDialogItem("1.5×")
                 await(scenario, "speed, mute and scrub") {
@@ -304,12 +304,12 @@ class ViewerActivityTest {
                     it.hasWindowFocus() && playerView(it)?.resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                 }
 
-                scenario.onActivity { assertTrue(requireNotNull(favoriteButton(it, "Play")).performClick()) }
+                scenario.onActivity { assertTrue(requireNotNull(videoControl(it, "Play")).performClick()) }
                 await(scenario, "playback started") { playerView(it)?.player?.isPlaying == true }
-                await(scenario, "controls hid while playing") { favoriteButton(it, "Pause")?.isShown == false }
+                await(scenario, "controls hid while playing") { videoControl(it, "Pause")?.isShown == false }
                 scenario.onActivity {
                     assertTrue(requireNotNull(pager(it)).performClick())
-                    assertTrue(requireNotNull(favoriteButton(it, "Pause")).isShown)
+                    assertTrue(requireNotNull(videoControl(it, "Pause")).isShown)
                 }
 
                 lateinit var outgoing: PlayerView
@@ -362,11 +362,15 @@ class ViewerActivityTest {
         }
     }
 
+    private fun videoControl(activity: MediaViewerActivity, label: String): View? =
+        descendants(activity.window.decorView).filterIsInstance<VideoViewerControls>().firstOrNull()
+            ?.let { panel -> descendants(panel).firstOrNull { it.contentDescription == label } }
+
     private fun playerView(activity: MediaViewerActivity): PlayerView? =
         descendants(activity.window.decorView).filterIsInstance<PlayerView>().firstOrNull()
 
     private fun clickVideoOptions(scenario: ActivityScenario<MediaViewerActivity>) {
-        scenario.onActivity { assertTrue(requireNotNull(favoriteButton(it, "Video options")).performClick()) }
+        scenario.onActivity { assertTrue(requireNotNull(videoControl(it, "Video options")).performClick()) }
     }
 
     private fun chooseDialogItem(label: String) {
