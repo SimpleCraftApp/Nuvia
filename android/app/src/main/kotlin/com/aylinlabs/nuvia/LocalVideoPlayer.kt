@@ -1,0 +1,297 @@
+package com.aylinlabs.nuvia
+
+import android.content.Context
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.view.LayoutInflater
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.ContentDataSource
+import androidx.media3.datasource.DataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import java.util.Locale
+
+internal const val VIDEO_UNAVAILABLE = "This item is unavailable or unsupported on this device."
+
+internal data class VideoUiState(
+    val position: Long,
+    val duration: Long,
+    val playing: Boolean,
+    val wantsPlayback: Boolean,
+    val ended: Boolean,
+    val buffering: Boolean,
+    val canSeek: Boolean,
+    val hasAudio: Boolean,
+    val muted: Boolean,
+    val speed: Float
+)
+
+internal data class VideoTrack(val key: String, val label: String, val group: Tracks.Group, val index: Int)
+
+/** Owns a single progressive, content-only Media3 session and its rendering surface. Main thread only. */
+@UnstableApi
+internal class LocalVideoPlayer(
+    context: Context,
+    initial: VideoPlaybackState,
+    private val onChanged: () -> Unit,
+    private val onFirstFrame: () -> Unit,
+    private val onFailure: (String) -> Unit
+) : AutoCloseable {
+    private val main = Handler(Looper.getMainLooper())
+    private val app = context.applicationContext
+    val view: PlayerView = (LayoutInflater.from(context).inflate(R.layout.viewer_video, null) as PlayerView).apply {
+        useController = false
+        keepScreenOn = false
+        subtitleView?.setUserDefaultStyle()
+        subtitleView?.setUserDefaultTextSize()
+    }
+    private val selector = DefaultTrackSelector(app).apply {
+        setParameters(buildUponParameters()
+            .setExceedRendererCapabilitiesIfNecessary(false)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true))
+    }
+    private val renderers = DefaultRenderersFactory(app)
+        .setEnableDecoderFallback(false)
+        .setMediaCodecSelector { mime, secure, tunneling ->
+            val codecs = MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunneling)
+            if (mime.startsWith("video/")) codecs.sortedByDescending { it.hardwareAccelerated } else codecs
+        }
+    private val player = ExoPlayer.Builder(app, renderers)
+        .setTrackSelector(selector)
+        .setMediaSourceFactory(ProgressiveMediaSource.Factory(DataSource.Factory { ContentDataSource(app) }))
+        .build()
+
+    private var settings = initial
+    private var foreground = false
+    private var started = false
+    private var closed = false
+    private var failed = false
+    private var firstFrame = false
+    private var watchdogPending = false
+    private val watchdog = Runnable {
+        watchdogPending = false
+        if (foreground && !closed && waitingForVideo()) fail("Playback stalled. Try again.")
+    }
+    private val listener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (closed || failed) return
+            if (player.playbackState == Player.STATE_READY && !player.currentTracks.isEmpty &&
+                !player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)) {
+                fail(VIDEO_UNAVAILABLE)
+                return
+            }
+            if (events.contains(Player.EVENT_TRACKS_CHANGED)) applyTracks()
+            view.keepScreenOn = foreground && player.playWhenReady &&
+                player.playbackState in Player.STATE_BUFFERING..Player.STATE_READY
+            updateWatchdog()
+            onChanged()
+        }
+
+        override fun onRenderedFirstFrame() {
+            if (closed || failed) return
+            firstFrame = true
+            onFirstFrame()
+            updateWatchdog()
+            onChanged()
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            fail(when (error.errorCode) {
+                PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND, PlaybackException.ERROR_CODE_IO_NO_PERMISSION ->
+                    "This video is no longer accessible."
+                PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, PlaybackException.ERROR_CODE_DECODING_FAILED ->
+                    "The device could not decode this video."
+                else -> VIDEO_UNAVAILABLE
+            })
+        }
+    }
+
+    init {
+        player.setHandleAudioBecomingNoisy(true)
+        player.playWhenReady = false
+        applyAudio()
+        player.setPlaybackSpeed(settings.speed)
+        view.player = player
+        resize(settings.fit)
+        player.addListener(listener)
+    }
+
+    fun open(uri: Uri) {
+        check(!closed && !started)
+        require(GalleryBridge.mediaKind(uri) == MediaKind.VIDEO)
+        started = true
+        player.setMediaItem(MediaItem.fromUri(uri), settings.position)
+        player.prepare()
+        updateWatchdog()
+    }
+
+    fun setForeground(value: Boolean) {
+        if (closed || failed) return
+        foreground = value
+        if (!value) {
+            player.pause()
+            view.keepScreenOn = false
+        }
+        updateWatchdog()
+    }
+
+    fun ui(): VideoUiState {
+        val state = player.playbackState
+        val duration = player.duration.takeIf { it > 0 } ?: -1L
+        return VideoUiState(position = player.currentPosition.coerceAtLeast(0), duration = duration,
+            playing = player.isPlaying, wantsPlayback = player.playWhenReady, ended = state == Player.STATE_ENDED,
+            buffering = waitingForVideo(), canSeek = duration > 0 && player.isCurrentMediaItemSeekable,
+            hasAudio = player.currentTracks.isTypeSupported(C.TRACK_TYPE_AUDIO), muted = settings.muted,
+            speed = settings.speed)
+    }
+
+    fun snapshot(): VideoPlaybackState {
+        // A completed clip reopens paused at the start so Play can replay it.
+        val position = if (player.playbackState == Player.STATE_ENDED) 0L else player.currentPosition.coerceAtLeast(0)
+        return settings.copy(position = position)
+    }
+
+    fun togglePlay() {
+        if (!foreground || closed || failed) return
+        if (player.playWhenReady && player.playbackState != Player.STATE_ENDED) {
+            player.pause()
+        } else {
+            if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
+            player.play()
+        }
+    }
+
+    fun seek(position: Long): Boolean {
+        if (!foreground || closed || failed || !ui().canSeek) return false
+        player.seekTo(position.coerceIn(0, player.duration))
+        onChanged()
+        return true
+    }
+
+    fun jump(delta: Long): Boolean {
+        val position = player.currentPosition.coerceAtLeast(0)
+        val target = if (delta > 0 && position > Long.MAX_VALUE - delta) Long.MAX_VALUE else position + delta
+        return seek(target)
+    }
+
+    fun speed(value: Float) {
+        if (closed || failed || value !in videoSpeeds) return
+        settings = settings.copy(speed = value)
+        player.setPlaybackSpeed(value)
+        onChanged()
+    }
+
+    fun toggleMute() {
+        if (closed || failed) return
+        settings = settings.copy(muted = !settings.muted)
+        applyAudio()
+        onChanged()
+    }
+
+    private fun applyAudio() {
+        if (settings.muted) player.volume = 0f
+        // Muted videos do not take audio focus away from another app.
+        player.setAudioAttributes(AudioAttributes.DEFAULT, !settings.muted)
+        if (!settings.muted) player.volume = 1f
+    }
+
+    fun resize(fit: VideoFit) {
+        settings = settings.copy(fit = fit)
+        view.resizeMode = when (fit) {
+            VideoFit.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+            VideoFit.CROP -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+        }
+    }
+
+    fun placeSubtitles(controlsVisible: Boolean) {
+        view.subtitleView?.setBottomPaddingFraction(if (controlsVisible) .20f else .08f)
+    }
+
+    fun tracks(type: Int): List<VideoTrack> = buildList {
+        for (group in player.currentTracks.groups) {
+            if (group.type != type) continue
+            for (index in 0 until group.length) {
+                if (!group.isTrackSupported(index)) continue
+                val format = group.getTrackFormat(index)
+                val name = format.label?.takeIf { it.isNotBlank() }
+                    ?: format.language?.takeUnless { it.isBlank() || it == "und" }?.let { language ->
+                        Locale.forLanguageTag(language).getDisplayLanguage(Locale.getDefault()).ifBlank { language }
+                    }
+                val number = size + 1
+                add(VideoTrack("${group.mediaTrackGroup.id}:$index",
+                    if (name == null) "Track $number" else "$name · $number", group, index))
+            }
+        }
+    }
+
+    fun selectTrack(type: Int, key: String?) {
+        if (closed || failed || (key != null && tracks(type).none { it.key == key })) return
+        settings = when (type) {
+            C.TRACK_TYPE_AUDIO -> settings.copy(audio = key)
+            C.TRACK_TYPE_TEXT -> settings.copy(subtitles = key)
+            else -> return
+        }
+        applyTracks()
+        onChanged()
+    }
+
+    private fun applyTracks() {
+        val audio = settings.audio?.let { key -> tracks(C.TRACK_TYPE_AUDIO).find { it.key == key } }
+        val text = settings.subtitles?.let { key -> tracks(C.TRACK_TYPE_TEXT).find { it.key == key } }
+        val current = player.trackSelectionParameters
+        val replacement = current.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, text == null)
+            .apply {
+                for (track in listOfNotNull(audio, text)) {
+                    setOverrideForType(TrackSelectionOverride(track.group.mediaTrackGroup, track.index))
+                }
+            }.build()
+        if (current != replacement) player.trackSelectionParameters = replacement
+    }
+
+    private fun waitingForVideo(): Boolean = started && (player.playbackState == Player.STATE_BUFFERING ||
+        (!firstFrame && player.playbackState == Player.STATE_READY))
+
+    private fun updateWatchdog() {
+        val waiting = foreground && waitingForVideo() && !closed && !failed
+        if (waiting && !watchdogPending) {
+            watchdogPending = true
+            main.postDelayed(watchdog, 20_000L)
+        } else if (!waiting && watchdogPending) {
+            watchdogPending = false
+            main.removeCallbacks(watchdog)
+        }
+    }
+
+    private fun fail(message: String) {
+        if (closed || failed) return
+        failed = true
+        main.removeCallbacks(watchdog)
+        onFailure(message)
+    }
+
+    override fun close() {
+        if (closed) return
+        closed = true
+        main.removeCallbacks(watchdog)
+        view.keepScreenOn = false
+        player.removeListener(listener)
+        view.player = null
+        player.release()
+    }
+}
