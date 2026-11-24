@@ -526,6 +526,16 @@ void main() {
       NuviaApp(preferences: prefs, gallery: FakeGallery(), privacy: privacy),
     );
     await tester.pumpAndSettle();
+    Future<void> openPrivacy() async {
+      await tester.drag(
+        find.byKey(const PageStorageKey('settings-scroll')),
+        const Offset(0, -180),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Private Vault'));
+      await tester.pumpAndSettle();
+    }
+
     final empty = find.text('No photos or videos yet');
     await tester.dragFrom(tester.getCenter(empty), const Offset(0, 150));
     expect(privacy.routes, isEmpty);
@@ -539,8 +549,7 @@ void main() {
     privacy.next = VaultEntrance.hidden;
     await tester.tap(find.text('Settings').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Private Vault'));
-    await tester.pumpAndSettle();
+    await openPrivacy();
     await tester.tap(find.text('Albums').last);
     await tester.pumpAndSettle();
     expect(find.text('Private'), findsNothing);
@@ -561,8 +570,7 @@ void main() {
     privacy.next = VaultEntrance.both;
     await tester.tap(find.text('Settings').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Private Vault'));
-    await tester.pumpAndSettle();
+    await openPrivacy();
     await tester.tap(find.text('Albums').last);
     await tester.pumpAndSettle();
     expect(find.text('Private'), findsOneWidget);

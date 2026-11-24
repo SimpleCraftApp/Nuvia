@@ -136,20 +136,6 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ),
-          if (onPrivacySettings != null) ...[
-            _section(context, 'PRIVACY & SECURITY'),
-            Material(
-              color: scheme.surfaceContainerLow,
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-                leading: const Icon(Icons.lock_outline),
-                title: const Text('Private Vault'),
-                subtitle: const Text('Entrance and authentication'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: onPrivacySettings,
-              ),
-            ),
-          ],
           _section(context, 'GALLERY'),
           Material(
             color: scheme.surfaceContainerLow,
@@ -165,6 +151,20 @@ class SettingsScreen extends StatelessWidget {
               onTap: () => _showDensityPicker(context),
             ),
           ),
+          if (onPrivacySettings != null) ...[
+            _section(context, 'PRIVACY & SECURITY'),
+            Material(
+              color: scheme.surfaceContainerLow,
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                leading: const Icon(Icons.lock_outline),
+                title: const Text('Private Vault'),
+                subtitle: const Text('Entrance and authentication'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: onPrivacySettings,
+              ),
+            ),
+          ],
         ],
       ),
     );
