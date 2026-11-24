@@ -39,6 +39,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileDescriptor
 
 @UnstableApi
 @RunWith(AndroidJUnit4::class)
@@ -514,9 +515,20 @@ class ViewerActivityTest {
             val corrupt = reader.read(malformed, false, false, null, signal)
             assertNotNull(corrupt)
             assertTrue(requireNotNull(corrupt).details.sections.flatMap { it.rows }.any { it.label == "Filename" })
-            val cancelled = CancellationSignal().apply { cancel() }
-            assertTrue(runCatching { reader.read(photo, false, false, null, cancelled) }
+            val opens = mutableListOf<FileDescriptor>()
+            val canceled = CancellationSignal()
+            val checkedReader = MediaDetailsReader(resolver, openPhotoAsset = { uri, request ->
+                requireNotNull(resolver.openAssetFileDescriptor(uri, "r", request)).also { asset ->
+                    opens += asset.fileDescriptor
+                    if (request === canceled) request.cancel()
+                }
+            })
+            assertNotNull(checkedReader.read(photo, false, false, null, signal))
+            assertNotNull(checkedReader.read(malformed, false, false, null, signal))
+            assertTrue(runCatching { checkedReader.read(photo, false, false, null, canceled) }
                 .exceptionOrNull() is android.os.OperationCanceledException)
+            assertEquals(3, opens.size)
+            assertTrue(opens.none { it.valid() })
         } finally {
             listOf(photo, clip, malformed).forEach { resolver.delete(it, null, null) }
         }

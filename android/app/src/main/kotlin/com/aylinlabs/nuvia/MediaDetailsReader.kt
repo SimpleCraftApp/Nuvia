@@ -1,6 +1,7 @@
 package com.aylinlabs.nuvia
 
 import android.content.ContentResolver
+import android.content.res.AssetFileDescriptor
 import android.database.Cursor
 import android.media.MediaCodecInfo.CodecProfileLevel
 import android.media.MediaExtractor
@@ -30,7 +31,10 @@ internal data class DetailsSnapshot(val index: DetailsIndex, val locationAllowed
 /** Exact-item metadata reads. This code never decodes a frame or modifies the media. */
 internal class MediaDetailsReader(
     private val resolver: ContentResolver,
-    private val format: MediaDetailsFormat = MediaDetailsFormat()
+    private val format: MediaDetailsFormat = MediaDetailsFormat(),
+    private val openPhotoAsset: (Uri, CancellationSignal) -> AssetFileDescriptor? = { uri, signal ->
+        resolver.openAssetFileDescriptor(uri, "r", signal)
+    }
 ) {
     fun read(uri: Uri, video: Boolean, locationAllowed: Boolean, previous: DetailsSnapshot?, signal: CancellationSignal): DetailsSnapshot? {
         signal.throwIfCanceled()
@@ -107,7 +111,8 @@ internal class MediaDetailsReader(
     }
 
     private fun exif(uri: Uri, signal: CancellationSignal): Exif? =
-        resolver.openAssetFileDescriptor(uri, "r", signal)?.use { asset ->
+        openPhotoAsset(uri, signal)?.use { asset ->
+            signal.throwIfCanceled()
             asset.createInputStream().use { input -> Exif(input) }
         }
 

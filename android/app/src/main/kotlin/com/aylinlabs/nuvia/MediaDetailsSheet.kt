@@ -57,7 +57,7 @@ internal class MediaDetailsSheet(
             super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(available, MeasureSpec.AT_MOST))
         }
     }.apply { addView(content, FrameLayout.LayoutParams(-1, -2)) }
-    private val dialog = Dialog(activity, if (dark) android.R.style.Theme_Material_Dialog_NoActionBar
+    private val dialog: Dialog = Dialog(activity, if (dark) android.R.style.Theme_Material_Dialog_NoActionBar
         else android.R.style.Theme_Material_Light_Dialog_NoActionBar).apply {
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         setCancelable(true)
@@ -88,7 +88,9 @@ internal class MediaDetailsSheet(
         dialog.window?.setLayout(minOf(activity.resources.displayMetrics.widthPixels, dp(600)), -2)
     }
 
-    fun dismiss() = dialog.dismiss()
+    fun dismiss() {
+        dialog.dismiss()
+    }
 
     fun loading() {
         content.removeAllViews()
