@@ -119,17 +119,21 @@ internal class ZoomPicture(
             super.onDraw(canvas)
             return
         }
-        // Exclude the low-resolution layer under the tiles so PNG transparency is composited once.
-        val base = canvas.save()
-        for (tile in tiles) {
-            if (maxOf(tile.bitmap.width, tile.bitmap.height) <= rendererEdge) {
-                rect(tile)
-                rawMatrix.mapRect(clipRect, tileRect)
-                canvas.clipOutRect(clipRect)
+        if (frame.mime == "image/jpeg") {
+            super.onDraw(canvas)
+        } else {
+            // Exclude the low-resolution layer so transparent PNG regions are composited once.
+            val base = canvas.save()
+            for (tile in tiles) {
+                if (maxOf(tile.bitmap.width, tile.bitmap.height) <= rendererEdge) {
+                    rect(tile)
+                    rawMatrix.mapRect(clipRect, tileRect)
+                    canvas.clipOutRect(clipRect)
+                }
             }
+            super.onDraw(canvas)
+            canvas.restoreToCount(base)
         }
-        super.onDraw(canvas)
-        canvas.restoreToCount(base)
         val detail = canvas.save()
         canvas.concat(rawMatrix)
         for (tile in tiles) {

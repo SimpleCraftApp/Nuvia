@@ -140,7 +140,14 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
                     val sort = requestedSort(call)
                     val item = ViewerMedia.parse(uri.toString(), call.argument<Any>("orderValue"), sort)
                         ?: return invalid(result)
-                    activity.startActivity(ViewerLaunch(sort, requestedAlbum(call), item, requestedFilter(call)).intent(activity))
+                    val intent = ViewerLaunch(sort, requestedAlbum(call), item, requestedFilter(call)).intent(activity)
+                    val edge = call.argument<Int>("thumbnailEdge")
+                    val modified = call.argument<Number>("modified")?.toLong()
+                    if (edge != null && modified != null) {
+                        val key = ThumbnailLoader.Key(uri, modified, edge.coerceIn(96, 384))
+                        thumbnails.cached(key)?.let { ViewerLaunchPreview.attach(intent, it) }
+                    }
+                    ViewerWindow.open(activity, intent)
                     result.success(null)
                 }
             }

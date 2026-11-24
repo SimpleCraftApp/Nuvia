@@ -2,7 +2,9 @@ package com.aylinlabs.nuvia
 
 import android.Manifest
 import android.content.ClipboardManager
+import android.content.ComponentCallbacks2
 import android.content.ContentValues
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Canvas
@@ -366,6 +368,172 @@ class ViewerActivityTest {
         }
     }
 
+    @Test
+    fun launchPreviewIsSingleUseAndBelongsToTheOpeningUri() {
+        val uri = Uri.parse("content://media/external_primary/images/media/123")
+        val bytes = byteArrayOf(1, 2, 3)
+        instrumentation.runOnMainSync {
+            val launch = Intent().setData(uri)
+            ViewerLaunchPreview.attach(launch, bytes)
+            val unrelated = Intent(launch).setData(Uri.parse("content://media/external_primary/images/media/124"))
+            assertNull(ViewerLaunchPreview.take(unrelated))
+            assertTrue(ViewerLaunchPreview.take(launch) === bytes)
+            assertNull(ViewerLaunchPreview.take(launch))
+            ViewerLaunchPreview.attach(launch, ByteArray(128 * 1024))
+            assertNull(ViewerLaunchPreview.take(launch))
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun rapidMixedPagingPreservesNavigationUnderMemoryPressureAndReleasesVideo() {
+        grantAccess()
+        val prefs = context.getSharedPreferences("nuvia_preferences", android.content.Context.MODE_PRIVATE)
+        val previousMotion = prefs.all["reduceMotion"] as? Boolean
+        prefs.edit().putBoolean("reduceMotion", true).apply()
+        val folder = "DCIM/NuviaRapid-${System.nanoTime()}/"
+        val clip = insertBytes(folder, "a-clip.mkv", "video/x-matroska",
+            instrumentation.context.assets.open("nuvia-player-fixture.mkv").use { it.readBytes() })
+        val first = insert(folder, "b-photo.jpg", false, Color.RED)
+        val last = insert(folder, "c-photo.jpg", false, Color.BLUE, width = 80)
+        val fixtures = mutableListOf(clip, first, last)
+        try {
+            val album = resolver.query(clip, arrayOf(MediaStore.MediaColumns.BUCKET_ID), null, null, null)!!.use {
+                assertTrue(it.moveToFirst())
+                AlbumKey(MediaStore.VOLUME_EXTERNAL_PRIMARY, it.getString(0))
+            }
+            val sort = GallerySort.nameAscending
+            val item = requireNotNull(ViewerMedia.parse(clip.toString(), "a-clip.mkv", sort))
+            val launch = ViewerLaunch(sort, album, item)
+            ActivityScenario.launch<MediaViewerActivity>(launch.intent(context)).use { scenario ->
+                await(scenario, "clip ready and next photo") {
+                    playerView(it)?.player?.playbackState == Player.STATE_READY && canGoForward(it)
+                }
+                lateinit var originalSurface: PlayerView
+                scenario.onActivity { activity ->
+                    originalSurface = requireNotNull(playerView(activity))
+                    val pager = requireNotNull(pager(activity))
+                    activity.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
+                    swipeLeft(pager)
+                    swipeLeft(pager)
+                    assertNull(originalSurface.player)
+                    assertFalse(originalSurface.isAttachedToWindow)
+                }
+                await(scenario, "second photo after rapid swipes") {
+                    pager(it)?.picture?.frame?.source == PhotoSize(80, 40)
+                }
+                scenario.onActivity { activity ->
+                    val pager = requireNotNull(pager(activity))
+                    repeat(2) {
+                        assertTrue(pager.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, null))
+                    }
+                }
+                await(scenario, "fresh player after returning to video") {
+                    playerView(it)?.let { surface ->
+                        surface !== originalSurface && surface.player?.playbackState == Player.STATE_READY
+                    } == true
+                }
+                val removed = resolver.delete(clip, null, null)
+                if (removed > 0) fixtures.remove(clip)
+                assertEquals(1, removed)
+                await(scenario, "deleted clip released and paging retained") { playerView(it) == null && canGoForward(it) }
+            }
+        } finally {
+            try {
+                fixtures.forEach { resolver.delete(it, null, null) }
+            } finally {
+                prefs.edit().apply {
+                    if (previousMotion == null) remove("reduceMotion") else putBoolean("reduceMotion", previousMotion)
+                }.apply()
+            }
+        }
+    }
+
+    @Test
+    fun recordViewerReadinessAcrossRepeatedOpensAndMixedPages() {
+        grantAccess()
+        val folder = "DCIM/NuviaViewerPerf-${System.nanoTime()}/"
+        val bitmap = Bitmap.createBitmap(3200, 1800, Bitmap.Config.ARGB_8888)
+        val jpeg = try {
+            bitmap.eraseColor(Color.BLUE)
+            Canvas(bitmap).drawRect(800f, 450f, 2400f, 1350f, Paint().apply { color = Color.GREEN })
+            ByteArrayOutputStream().use { output ->
+                assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG, 95, output))
+                output.toByteArray()
+            }
+        } finally {
+            bitmap.recycle()
+        }
+        val photo = insertBytes(folder, "a-preview.jpg", "image/jpeg", jpeg)
+        val clip = insertBytes(folder, "b-clip.mkv", "video/x-matroska",
+            instrumentation.context.assets.open("nuvia-player-fixture.mkv").use { it.readBytes() })
+        try {
+            val album = resolver.query(photo, arrayOf(MediaStore.MediaColumns.BUCKET_ID), null, null, null)!!.use {
+                assertTrue(it.moveToFirst())
+                AlbumKey(MediaStore.VOLUME_EXTERNAL_PRIMARY, it.getString(0))
+            }
+            val sort = GallerySort.nameAscending
+            val photoLaunch = ViewerLaunch(sort, album, requireNotNull(ViewerMedia.parse(photo.toString(), "a-preview.jpg", sort)))
+            val videoLaunch = ViewerLaunch(sort, album, requireNotNull(ViewerMedia.parse(clip.toString(), "b-clip.mkv", sort)))
+            val photoOpen = mutableListOf<Long>()
+            val videoOpen = mutableListOf<Long>()
+            val photoToVideo = mutableListOf<Long>()
+            val videoToPhoto = mutableListOf<Long>()
+            fun now() = SystemClock.uptimeMillis()
+            fun videoReady(activity: MediaViewerActivity) = playerView(activity)?.player?.playbackState == Player.STATE_READY
+            repeat(5) {
+                val startPhoto = now()
+                ActivityScenario.launch<MediaViewerActivity>(photoLaunch.intent(context)).use { scenario ->
+                    awaitReadiness(scenario, "photo surface") { pager(it)?.picture?.isShown == true }
+                    photoOpen += now() - startPhoto
+                    awaitReadiness(scenario, "next video page", ::canGoForward)
+                    var startSwitch = 0L
+                    scenario.onActivity { activity ->
+                        startSwitch = now()
+                        assertTrue(requireNotNull(pager(activity)).performAccessibilityAction(
+                            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null))
+                    }
+                    awaitReadiness(scenario, "video ready after paging", ::videoReady)
+                    photoToVideo += now() - startSwitch
+                }
+
+                val startVideo = now()
+                ActivityScenario.launch<MediaViewerActivity>(videoLaunch.intent(context)).use { scenario ->
+                    awaitReadiness(scenario, "video ready after open", ::videoReady)
+                    videoOpen += now() - startVideo
+                    awaitReadiness(scenario, "previous photo page", ::canGoBack)
+                    var startSwitch = 0L
+                    scenario.onActivity { activity ->
+                        startSwitch = now()
+                        assertTrue(requireNotNull(pager(activity)).performAccessibilityAction(
+                            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, null))
+                    }
+                    awaitReadiness(scenario, "photo ready after paging") { pager(it)?.picture?.isShown == true }
+                    videoToPhoto += now() - startSwitch
+                }
+            }
+            android.util.Log.i("NuviaViewerPerf",
+                "milliseconds photoOpen=$photoOpen videoReady=$videoOpen photoToVideo=$photoToVideo videoToPhoto=$videoToPhoto")
+        } finally {
+            listOf(photo, clip).forEach { resolver.delete(it, null, null) }
+        }
+    }
+
+    private fun awaitReadiness(
+        scenario: ActivityScenario<MediaViewerActivity>,
+        label: String,
+        condition: (MediaViewerActivity) -> Boolean
+    ) {
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        do {
+            var ready = false
+            scenario.onActivity { ready = condition(it) }
+            if (ready) return
+            SystemClock.sleep(16)
+        } while (SystemClock.uptimeMillis() < deadline)
+        throw AssertionError("Timed out waiting for $label")
+    }
+
     private fun videoControl(activity: MediaViewerActivity, label: String): View? =
         descendants(activity.window.decorView).filterIsInstance<VideoViewerControls>().firstOrNull()
             ?.let { panel -> descendants(panel).firstOrNull { it.contentDescription == label } }
@@ -589,7 +757,7 @@ class ViewerActivityTest {
         }
     }
 
-    private fun insert(folder: String, name: String, video: Boolean, color: Int?): Uri {
+    private fun insert(folder: String, name: String, video: Boolean, color: Int?, width: Int = 64): Uri {
         val collection = if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
             else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val uri = resolver.insert(collection, ContentValues().apply {
@@ -602,7 +770,7 @@ class ViewerActivityTest {
             if (color == null) {
                 output.write("deliberately unsupported video".toByteArray())
             } else {
-                val bitmap = Bitmap.createBitmap(64, 40, Bitmap.Config.ARGB_8888)
+                val bitmap = Bitmap.createBitmap(width, 40, Bitmap.Config.ARGB_8888)
                 try {
                     bitmap.eraseColor(color)
                     assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, output))

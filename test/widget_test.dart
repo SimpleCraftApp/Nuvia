@@ -128,6 +128,7 @@ void main() {
       );
       await tester.tap(video);
       expect(gallery.opened, gallery.items.first.uri);
+      expect(gallery.openedThumbnailEdge, inInclusiveRange(96, 384));
       gallery.mode = AccessMode.none;
       gallery.events.add(null);
       await tester.pumpAndSettle();
@@ -550,6 +551,7 @@ class FakeGallery extends GalleryClient {
   );
   List<DeviceAlbum> deviceAlbums = [];
   String? opened;
+  int? openedThumbnailEdge;
   GallerySort? openedSort;
   AlbumKey? openedAlbum;
   GalleryFilter? openedFilter;
@@ -593,9 +595,11 @@ class FakeGallery extends GalleryClient {
     GallerySort sort = GallerySort.addedNewest,
     AlbumKey? album,
     GalleryFilter filter = allGalleryItems,
+    int? thumbnailEdge,
   }) async {
     openedFilter = filter;
     opened = item.uri;
+    openedThumbnailEdge = thumbnailEdge;
     openedSort = sort;
     openedAlbum = album;
   }

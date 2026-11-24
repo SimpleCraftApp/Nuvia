@@ -43,9 +43,7 @@ internal class MediaDetailsSheet(
     private val ink = if (dark) 0xFFF3F3F2.toInt() else 0xFF232626.toInt()
     private val secondary = if (dark) 0xFFB2B6B7.toInt() else 0xFF555C5B.toInt()
     private val divider = if (dark) 0xFF303435.toInt() else 0xFFE4E6E3.toInt()
-    private val font = runCatching {
-        Typeface.createFromAsset(activity.assets, "flutter_assets/assets/fonts/Manrope.ttf")
-    }.getOrDefault(Typeface.DEFAULT)
+    private val font = ViewerWindow.typeface(activity)
     private val bold = Typeface.create(font, 700, false)
     private val content = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
     private val expanded = mutableSetOf<String>()

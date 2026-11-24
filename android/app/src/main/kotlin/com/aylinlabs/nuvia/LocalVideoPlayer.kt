@@ -81,6 +81,7 @@ internal class LocalVideoPlayer(
     private var failed = false
     private var firstFrame = false
     private var watchdogPending = false
+    private var subtitlesAboveControls: Boolean? = null
     private val watchdog = Runnable {
         watchdogPending = false
         if (foreground && !closed && waitingForVideo()) fail("Playback stalled. Try again.")
@@ -120,13 +121,18 @@ internal class LocalVideoPlayer(
     }
 
     init {
-        player.setHandleAudioBecomingNoisy(true)
-        player.playWhenReady = false
-        applyAudio()
-        player.setPlaybackSpeed(settings.speed)
-        view.player = player
-        resize(settings.fit)
-        player.addListener(listener)
+        try {
+            player.setHandleAudioBecomingNoisy(true)
+            player.playWhenReady = false
+            applyAudio()
+            player.setPlaybackSpeed(settings.speed)
+            view.player = player
+            resize(settings.fit)
+            player.addListener(listener)
+        } catch (error: Throwable) {
+            runCatching { close() }.exceptionOrNull()?.let(error::addSuppressed)
+            throw error
+        }
     }
 
     fun open(uri: Uri) {
@@ -221,6 +227,8 @@ internal class LocalVideoPlayer(
     }
 
     fun placeSubtitles(controlsVisible: Boolean) {
+        if (subtitlesAboveControls == controlsVisible) return
+        subtitlesAboveControls = controlsVisible
         view.subtitleView?.setBottomPaddingFraction(if (controlsVisible) .20f else .08f)
     }
 
@@ -294,8 +302,11 @@ internal class LocalVideoPlayer(
         closed = true
         main.removeCallbacks(watchdog)
         view.keepScreenOn = false
-        player.removeListener(listener)
-        view.player = null
-        player.release()
+        try {
+            player.removeListener(listener)
+            view.player = null
+        } finally {
+            player.release()
+        }
     }
 }

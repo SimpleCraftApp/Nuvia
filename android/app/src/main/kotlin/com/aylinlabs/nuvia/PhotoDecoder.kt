@@ -59,6 +59,16 @@ internal class PhotoDecoder(private val resolver: ContentResolver, private val r
         }
     }
 
+    fun launchPreview(jpeg: ByteArray, signal: CancellationSignal): Bitmap? = attempt {
+        signal.throwIfCanceled()
+        val bitmap = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)
+        if (signal.isCanceled) {
+            bitmap?.recycle()
+            return@attempt null
+        }
+        bitmap
+    }
+
     fun preview(uri: Uri, signal: CancellationSignal): ViewerPreview? = attempt {
         var size: PhotoSize? = null
         var mime = ""
@@ -191,12 +201,17 @@ internal class PhotoDetails(private val decoder: PhotoDecoder, private val uri: 
             val previousTiles = previous?.takeIf { it.plan.sample == plan.sample }?.tiles?.associateBy { it.rect }.orEmpty()
             val decoded = ArrayList<DecodedPhotoTile>(plan.tiles.size)
             for (tile in plan.tiles) {
-                if (signal.isCanceled) return null
+                if (signal.isCanceled) break
                 val reusable = previousTiles[tile]
                 val result = reusable ?: codec.decode(tile, plan.sample)?.let { DecodedPhotoTile(tile, it) }
                 if (result != null) decoded += result
             }
-            if (signal.isCanceled) return null
+            if (signal.isCanceled) {
+                for (tile in decoded) {
+                    if (previousTiles[tile.rect]?.bitmap !== tile.bitmap) tile.bitmap.recycle()
+                }
+                return null
+            }
             if (decoded.isNotEmpty()) {
                 val updated = PhotoLayer(codec.raw, codec.orientation, plan, decoded)
                 layer = updated

@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -59,6 +61,37 @@ internal data class ViewerLaunch(
             val album = intent.getStringExtra("viewerVolume")?.let { AlbumKey(it, intent.getStringExtra("viewerBucket")) }
             return ViewerLaunch(sort, album, initial, MediaFilter.read(intent.getBundleExtra("viewerFilter")))
         }
+    }
+}
+
+/** One short-lived cover shared by the gallery and viewer on the main thread. */
+internal object ViewerLaunchPreview {
+    private const val TOKEN = "viewerPreviewToken"
+    private const val MAX_BYTES = 96 * 1024
+    private data class Cover(val token: Long, val uri: Uri, val jpeg: ByteArray)
+
+    private val main = Handler(Looper.getMainLooper())
+    private val expire = Runnable { cover = null }
+    private var cover: Cover? = null
+    private var nextToken = 0L
+
+    fun attach(intent: Intent, jpeg: ByteArray) {
+        val uri = intent.data ?: return
+        if (jpeg.isEmpty() || jpeg.size > MAX_BYTES) return
+        val token = ++nextToken
+        cover = Cover(token, uri, jpeg)
+        intent.putExtra(TOKEN, token)
+        main.removeCallbacks(expire)
+        main.postDelayed(expire, 3_000)
+    }
+
+    fun take(intent: Intent): ByteArray? {
+        val token = intent.getLongExtra(TOKEN, 0L)
+        intent.removeExtra(TOKEN)
+        val match = cover?.takeIf { it.token == token && it.uri == intent.data } ?: return null
+        main.removeCallbacks(expire)
+        cover = null
+        return match.jpeg
     }
 }
 

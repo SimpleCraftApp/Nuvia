@@ -26,6 +26,7 @@ internal class VideoViewerControls(
     onScrubbing: () -> Unit
 ) : LinearLayout(context) {
     private var duration = -1L
+    private var showingVideo: Boolean? = null
     var scrubbing = false
         private set
     private val position = timeLabel()
@@ -63,6 +64,7 @@ internal class VideoViewerControls(
         minWidth = 0
         minimumWidth = 0
         textSize = 14f
+        typeface = ViewerWindow.typeface(context)
         setTextColor(Color.WHITE)
         setPadding(dp(8), 0, dp(8), 0)
         setOnClickListener { onSpeed() }
@@ -93,10 +95,14 @@ internal class VideoViewerControls(
 
     fun render(video: VideoUiState?, visible: Boolean, active: Boolean, hasFavorite: Boolean) {
         visibility = if (visible) VISIBLE else GONE
-        isClickable = video != null
-        setBackgroundColor(if (video == null) Color.TRANSPARENT else 0xD9000000.toInt())
-        val videoVisibility = if (video == null) GONE else VISIBLE
-        for (control in listOf<View>(timeline, play, mute, speed, options)) control.visibility = videoVisibility
+        val videoPresent = video != null
+        if (showingVideo != videoPresent) {
+            showingVideo = videoPresent
+            isClickable = videoPresent
+            setBackgroundColor(if (videoPresent) 0xD9000000.toInt() else Color.TRANSPARENT)
+            val videoVisibility = if (videoPresent) VISIBLE else GONE
+            for (control in listOf<View>(timeline, play, mute, speed, options)) control.visibility = videoVisibility
+        }
         favorite.visibility = if (hasFavorite) VISIBLE else GONE
         details.isEnabled = active
         if (video == null) {

@@ -358,10 +358,10 @@ class _MediaTimelineState extends State<MediaTimeline> {
     }
   }
 
-  void _toggle(MediaItem item, {bool enter = false}) {
+  void _toggle(MediaItem item, int edge, {bool enter = false}) {
     if (_suppressTap || !_canSelect) return;
     if (!_inSelection && !enter) {
-      _open(item);
+      _open(item, edge);
       return;
     }
     FocusManager.instance.primaryFocus?.unfocus();
@@ -816,7 +816,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
     return layout;
   }
 
-  void _open(MediaItem item) async {
+  void _open(MediaItem item, int edge) async {
     _onScroll();
     FocusManager.instance.primaryFocus?.unfocus();
     try {
@@ -825,6 +825,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
         sort: widget.sort,
         album: widget.album,
         filter: widget.filter,
+        thumbnailEdge: edge,
       );
     } on Exception {
       if (!mounted) return;
@@ -1012,13 +1013,13 @@ class _MediaTimelineState extends State<MediaTimeline> {
     label: item.name.isEmpty ? (item.video ? 'Video' : 'Photo') : item.name,
     button: true,
     selected: _inSelection ? _selection.contains(item.identity) : null,
-    onTap: () => _toggle(item),
-    onLongPress: () => _toggle(item, enter: true),
+    onTap: () => _toggle(item, edge),
+    onLongPress: () => _toggle(item, edge, enter: true),
     excludeSemantics: true,
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => _toggle(item),
-      onLongPress: () => _toggle(item, enter: true),
+      onTap: () => _toggle(item, edge),
+      onLongPress: () => _toggle(item, edge, enter: true),
       child: Stack(
         fit: StackFit.expand,
         children: [

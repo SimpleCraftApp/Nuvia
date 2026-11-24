@@ -333,8 +333,13 @@ class GalleryClient {
     GallerySort sort = GallerySort.addedNewest,
     AlbumKey? album,
     GalleryFilter filter = allGalleryItems,
+    int? thumbnailEdge,
   }) => _methods.invokeMethod<void>('open', {
     'uri': item.uri,
+    if (thumbnailEdge != null) ...{
+      'modified': item.modified,
+      'thumbnailEdge': thumbnailEdge,
+    },
     'sort': sort.name,
     'orderValue': item.orderValue,
     ..._filterArgs(album, filter),
