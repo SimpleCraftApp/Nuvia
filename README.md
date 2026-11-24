@@ -37,7 +37,7 @@ Choose the system, light, dark or AMOLED theme, with Manrope typography, an opti
 
 Gallery discovery, search, playback and metadata inspection run on the device. Favorites store media references in a local SQLite database without copying the original files. Nuvia uses Android’s scoped-storage APIs and supports selected-media access on Android 14 and later.
 
-Photo coordinates appear only when the file contains GPS data and Android permits access. The media details sheet offers a separate opt-in for photo location permission. The Private Vault and application authentication are planned features.
+Photo coordinates appear only when the file contains GPS data and Android permits access. The media details sheet offers a separate opt-in for photo location permission. Private Vault supports a separate Nuvia PIN or pattern, a configurable entry, and an authenticated empty gallery. See the [Stage 5A security design](docs/stage-5a-security.md) for credential handling and limitations. Private-media storage and app-wide App Lock remain planned.
 
 ## Download a debug build
 
@@ -82,7 +82,7 @@ flutter build apk --debug
 
 The APK is written to `build/app/outputs/flutter-apk/app-debug.apk`.
 
-After the debug build, run the native tests from the repository root. The instrumentation tests require a connected Android device or emulator. CI uses an Android 15 (API 35) emulator.
+After the debug build, run the native tests from the repository root. The instrumentation tests require a connected Android device or emulator. CI runs instrumentation on Android 15 (API 35) and Android 16 (API 36) emulators.
 
 ```bash
 ./android/gradlew -p android :app:testDebugUnitTest
@@ -108,10 +108,10 @@ On Windows PowerShell, use `.\android\gradlew.bat` in place of `./android/gradle
 | 4B | Media3 video playback |
 | 4C | Media metadata and details |
 | 4D | Viewer transitions, paging and resource management |
+| 5A | Privacy settings, configurable Vault entry and independent authentication |
 
 ### Planned work
 
-- **5A** — Privacy settings, Vault entry and independent PIN or pattern authentication.
 - **5B** — Authenticated encryption and key management.
 - **5C** — Private albums, encrypted media and metadata, and original-quality import and export.
 - **5D** — Nuvia App Lock and screen privacy controls.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import '../media/gallery_client.dart';
@@ -6,6 +8,7 @@ import '../screens/albums_screen.dart';
 import '../screens/photos_screen.dart';
 import '../screens/settings_screen.dart';
 import 'preferences.dart';
+import 'privacy.dart';
 import 'theme.dart';
 
 class NuviaApp extends StatelessWidget {
@@ -13,9 +16,11 @@ class NuviaApp extends StatelessWidget {
     super.key,
     required this.preferences,
     this.gallery = const GalleryClient(),
+    this.privacy = const PrivacyClient(),
   });
   final PreferencesController preferences;
   final GalleryClient gallery;
+  final PrivacyClient privacy;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -44,7 +49,11 @@ class NuviaApp extends StatelessWidget {
           Appearance.light => ThemeMode.light,
           Appearance.dark || Appearance.amoled => ThemeMode.dark,
         },
-        home: NuviaShell(preferences: preferences, gallery: gallery),
+        home: NuviaShell(
+          preferences: preferences,
+          gallery: gallery,
+          privacy: privacy,
+        ),
       );
     },
   );
@@ -55,9 +64,11 @@ class NuviaShell extends StatefulWidget {
     super.key,
     required this.preferences,
     required this.gallery,
+    required this.privacy,
   });
   final PreferencesController preferences;
   final GalleryClient gallery;
+  final PrivacyClient privacy;
   @override
   State<NuviaShell> createState() => _NuviaShellState();
 }
@@ -65,10 +76,18 @@ class NuviaShell extends StatefulWidget {
 class _NuviaShellState extends State<NuviaShell> {
   int selected = 0;
   late final _library = GallerySession(widget.gallery);
+  late final _privacy = VaultEntryController(widget.privacy);
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_privacy.refresh());
+  }
 
   @override
   void dispose() {
     _library.dispose();
+    _privacy.dispose();
     super.dispose();
   }
 
@@ -79,21 +98,38 @@ class _NuviaShellState extends State<NuviaShell> {
         widget.preferences.reduceMotion ||
         MediaQuery.disableAnimationsOf(context);
     return Scaffold(
-      body: IndexedStack(
-        index: selected,
-        children: [
-          PhotosScreen(
-            session: _library,
-            preferences: widget.preferences,
-            active: selected == 0,
-          ),
-          AlbumsScreen(
-            session: _library,
-            density: widget.preferences.density,
-            active: selected == 1,
-          ),
-          SettingsScreen(preferences: widget.preferences),
-        ],
+      body: ListenableBuilder(
+        listenable: _privacy,
+        builder:
+            (context, _) => IndexedStack(
+              index: selected,
+              children: [
+                PhotosScreen(
+                  session: _library,
+                  preferences: widget.preferences,
+                  active: selected == 0,
+                  onVaultPull:
+                      _privacy.entrance.enablesPull
+                          ? () => unawaited(_privacy.open(hidden: true))
+                          : null,
+                ),
+                AlbumsScreen(
+                  session: _library,
+                  density: widget.preferences.density,
+                  active: selected == 1,
+                  onOpenVault:
+                      _privacy.entrance.showsFolder
+                          ? () => unawaited(_privacy.open())
+                          : null,
+                ),
+                SettingsScreen(
+                  preferences: widget.preferences,
+                  onPrivacySettings: () => unawaited(
+                    _privacy.open(settings: true),
+                  ),
+                ),
+              ],
+            ),
       ),
       bottomNavigationBar: SafeArea(
         top: false,
