@@ -396,6 +396,7 @@ class ViewerActivityTest {
             instrumentation.context.assets.open("nuvia-player-fixture.mkv").use { it.readBytes() })
         val first = insert(folder, "b-photo.jpg", false, Color.RED)
         val last = insert(folder, "c-photo.jpg", false, Color.BLUE, width = 80)
+        val fixtures = mutableListOf(clip, first, last)
         try {
             val album = resolver.query(clip, arrayOf(MediaStore.MediaColumns.BUCKET_ID), null, null, null)!!.use {
                 assertTrue(it.moveToFirst())
@@ -432,14 +433,19 @@ class ViewerActivityTest {
                         surface !== originalSurface && surface.player?.playbackState == Player.STATE_READY
                     } == true
                 }
-                assertEquals(1, resolver.delete(clip, null, null))
+                val removed = resolver.delete(clip, null, null)
+                if (removed > 0) fixtures.remove(clip)
+                assertEquals(1, removed)
                 await(scenario, "deleted clip released and paging retained") { playerView(it) == null && canGoForward(it) }
             }
         } finally {
-            listOf(clip, first, last).forEach { resolver.delete(it, null, null) }
-            prefs.edit().apply {
-                if (previousMotion == null) remove("reduceMotion") else putBoolean("reduceMotion", previousMotion)
-            }.apply()
+            try {
+                fixtures.forEach { resolver.delete(it, null, null) }
+            } finally {
+                prefs.edit().apply {
+                    if (previousMotion == null) remove("reduceMotion") else putBoolean("reduceMotion", previousMotion)
+                }.apply()
+            }
         }
     }
 
