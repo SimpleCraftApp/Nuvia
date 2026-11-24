@@ -598,6 +598,38 @@ void main() {
     },
   );
 
+  testWidgets('vault pull respects scroll and selection', (tester) async {
+    final privacy = FakePrivacy()..mode = VaultEntrance.hidden;
+    final gallery = FakeGallery();
+    gallery.items = List.generate(45, (i) => media(i + 1));
+    final prefs = PreferencesController(channel: channel);
+    await prefs.load();
+    await tester.pumpWidget(
+      NuviaApp(preferences: prefs, gallery: gallery, privacy: privacy),
+    );
+    await tester.pumpAndSettle();
+    final timeline = find.byKey(const PageStorageKey('media-timeline'));
+    Offset origin() => tester.getTopLeft(timeline) + const Offset(40, 24);
+
+    await tester.dragFrom(origin(), const Offset(0, 160));
+    await tester.pumpAndSettle();
+    expect(privacy.routes, ['hidden']);
+
+    await tester.longPress(find.byKey(ValueKey(gallery.items.first.uri)));
+    await tester.pumpAndSettle();
+    await tester.dragFrom(origin(), const Offset(0, 160));
+    await tester.pumpAndSettle();
+    expect(privacy.routes, ['hidden']);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    await tester.dragFrom(origin(), const Offset(0, -480));
+    await tester.pumpAndSettle();
+    await tester.dragFrom(origin(), const Offset(0, 160));
+    await tester.pumpAndSettle();
+    expect(privacy.routes, ['hidden']);
+  });
+
   test('loads defaults for unknown stored values', () async {
     stored['appearance'] = 'unknown';
     final prefs = PreferencesController(channel: channel);

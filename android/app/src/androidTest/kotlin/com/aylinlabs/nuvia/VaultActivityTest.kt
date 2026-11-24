@@ -74,6 +74,14 @@ class VaultActivityTest {
                 assertNotNull(views(activity.window.decorView).filterIsInstance<TextView>()
                     .firstOrNull { it.text == "Confirm 6-digit PIN" })
                 assertFalse(button(activity, "Continue").isEnabled)
+                for (digit in "085717") button(activity, digit.toString()).performClick()
+                assertTrue(button(activity, "Continue").performClick())
+                assertTrue(views(activity.window.decorView).filterIsInstance<TextView>()
+                    .any { it.text.toString().startsWith("The entries didn’t match") })
+                button(activity, "Choose another method").performClick()
+                button(activity, "4-digit PIN").performClick()
+                for (digit in "0936") button(activity, digit.toString()).performClick()
+                assertTrue(button(activity, "Continue").isEnabled)
             }
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
             val until = SystemClock.uptimeMillis() + 5000

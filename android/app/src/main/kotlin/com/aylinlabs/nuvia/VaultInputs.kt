@@ -176,8 +176,8 @@ internal class VaultPatternPad(
 
     private inner class Board(context: Context, private val hideTrail: Boolean) : FrameLayout(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = style.accent
-            strokeWidth = style.dp(3).toFloat()
+            color = this@VaultPatternPad.style.accent
+            strokeWidth = this@VaultPatternPad.style.dp(3).toFloat()
             strokeCap = Paint.Cap.ROUND
         }
         private val touchExploration = context.getSystemService(AccessibilityManager::class.java)
