@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="MediaDetailsMotion">
+        <item name="android:windowEnterAnimation">@anim/media_details_enter</item>
+        <item name="android:windowExitAnimation">@anim/media_details_exit</item>
+    </style>
+</resources>

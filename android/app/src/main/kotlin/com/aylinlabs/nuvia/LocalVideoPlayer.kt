@@ -164,6 +164,10 @@ internal class LocalVideoPlayer(
         return settings.copy(position = position)
     }
 
+    fun pauseForDetails() {
+        if (!closed && !failed) player.pause()
+    }
+
     fun togglePlay() {
         if (!foreground || closed || failed) return
         if (player.playWhenReady && player.playbackState != Player.STATE_ENDED) {

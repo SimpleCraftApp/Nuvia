@@ -1,6 +1,7 @@
 package com.aylinlabs.nuvia
 
 import android.Manifest
+import android.content.ClipboardManager
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -31,6 +32,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -385,6 +388,138 @@ class ViewerActivityTest {
             SystemClock.sleep(50)
         } while (SystemClock.uptimeMillis() < deadline)
         throw AssertionError("Menu item did not respond: $label")
+    }
+
+    @Test
+    fun detailsSheetCopiesTheCurrentFilenameAndBackRestoresScopedNavigation() {
+        grantAccess()
+        val folder = "DCIM/NuviaDetailsSheet-${System.nanoTime()}/"
+        val first = insert(folder, "a-details.jpg", false, Color.RED)
+        val second = insert(folder, "b-details.jpg", false, Color.BLUE)
+        try {
+            val album = resolver.query(first, arrayOf(MediaStore.MediaColumns.BUCKET_ID), null, null, null)!!.use {
+                assertTrue(it.moveToFirst())
+                AlbumKey(MediaStore.VOLUME_EXTERNAL_PRIMARY, it.getString(0))
+            }
+            val item = requireNotNull(ViewerMedia.parse(first.toString(), "a-details.jpg", GallerySort.nameAscending))
+            val launch = ViewerLaunch(GallerySort.nameAscending, album, item)
+            ActivityScenario.launch<MediaViewerActivity>(launch.intent(context)).use { scenario ->
+                await(scenario) { pager(it)?.picture?.drawable != null && canGoForward(it) }
+                scenario.onActivity { requireNotNull(pager(it)).performClick() }
+                await(scenario) { videoControl(it, "Media details")?.isShown == true }
+                scenario.onActivity { assertTrue(requireNotNull(videoControl(it, "Media details")).performClick()) }
+
+                clickDetailsValue("a-details.jpg")
+                scenario.onActivity {
+                    val clip = it.getSystemService(ClipboardManager::class.java).primaryClip
+                    assertEquals("a-details.jpg", clip?.getItemAt(0)?.text?.toString())
+                    assertFalse("A modal sheet blocks the viewer's paging action",
+                        requireNotNull(pager(it)).performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null))
+                }
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                await(scenario) { canGoForward(it) }
+                assertEquals(Lifecycle.State.RESUMED, scenario.state)
+                scenario.onActivity {
+                    assertTrue(requireNotNull(pager(it)).performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null))
+                }
+                await(scenario) { pager(it)?.picture?.drawable != null && canGoBack(it) && !canGoForward(it) }
+                scenario.onActivity { assertTrue(requireNotNull(videoControl(it, "Media details")).performClick()) }
+                clickDetailsValue("b-details.jpg")
+                scenario.onActivity {
+                    val clip = it.getSystemService(ClipboardManager::class.java).primaryClip
+                    assertEquals("b-details.jpg", clip?.getItemAt(0)?.text?.toString())
+                }
+            }
+        } finally {
+            listOf(first, second).forEach { resolver.delete(it, null, null) }
+        }
+    }
+
+    private fun clickDetailsValue(filename: String) {
+        val deadline = SystemClock.uptimeMillis() + 7000
+        do {
+            val matches = instrumentation.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(filename).orEmpty()
+            for (node in matches) {
+                val row = if (node.contentDescription?.toString()?.contains("Tap to copy") == true) node else node.parent
+                if (row?.contentDescription?.toString()?.contains("Tap to copy") == true &&
+                    row.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                    instrumentation.waitForIdleSync()
+                    return
+                }
+            }
+            SystemClock.sleep(50)
+        } while (SystemClock.uptimeMillis() < deadline)
+        throw AssertionError("Unable to copy the visible filename")
+    }
+
+    @Test
+    fun metadataReadsSyntheticExifAndVideoTracksAndRejectsStaleLocationScope() {
+        grantAccess()
+        instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.ACCESS_MEDIA_LOCATION)
+        val folder = "DCIM/NuviaMetadata-${System.nanoTime()}/"
+        val file = File.createTempFile("nuvia-metadata-", ".jpg", context.cacheDir)
+        val photo = try {
+            val bitmap = Bitmap.createBitmap(96, 64, Bitmap.Config.ARGB_8888)
+            try {
+                file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it)) }
+            } finally {
+                bitmap.recycle()
+            }
+            androidx.exifinterface.media.ExifInterface(file).apply {
+                setAttribute(androidx.exifinterface.media.ExifInterface.TAG_MAKE, "Nuvia Test Camera")
+                setAttribute(androidx.exifinterface.media.ExifInterface.TAG_MODEL, "Synthetic Model")
+                setAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL, "2025:09:03 17:06:05")
+                setAttribute(androidx.exifinterface.media.ExifInterface.TAG_OFFSET_TIME_ORIGINAL, "+05:30")
+                setAttribute(androidx.exifinterface.media.ExifInterface.TAG_EXPOSURE_TIME, "1/125")
+                setLatLong(12.5, -45.25)
+                saveAttributes()
+            }
+            insertBytes(folder, "test-details.jpg", "image/jpeg", file.readBytes())
+        } finally {
+            file.delete()
+        }
+        val clip = insertBytes(folder, "test-details.mkv", "video/x-matroska",
+            instrumentation.context.assets.open("nuvia-player-fixture.mkv").use { it.readBytes() })
+        val malformed = insertBytes(folder, "bad-details.jpg", "image/jpeg", "invalid JPEG".toByteArray())
+        try {
+            val reader = MediaDetailsReader(resolver, MediaDetailsFormat(java.util.Locale.US, java.time.ZoneOffset.UTC))
+            val signal = CancellationSignal()
+            val restricted = requireNotNull(reader.read(photo, false, false, null, signal))
+            val photoValues = restricted.details.sections.flatMap { it.rows }.associate { it.label to it.value }
+            assertEquals("Nuvia Test Camera", photoValues["Manufacturer"])
+            assertEquals("Synthetic Model", photoValues["Camera model"])
+            assertTrue(photoValues.getValue("Captured").endsWith("UTC+05:30"))
+            assertEquals("1/125 s", photoValues["Exposure time"])
+            assertEquals("96 × 64 px", photoValues["Pixel dimensions"])
+            assertNull(photoValues["Coordinates"])
+            assertNull(photoValues["Lens"])
+            assertEquals(PhotoLocation.LOCKED, restricted.details.location)
+            val authorized = requireNotNull(reader.read(photo, false, true, restricted, signal))
+            assertEquals(PhotoLocation.AVAILABLE, authorized.details.location)
+            assertEquals("12.500000, -45.250000",
+                authorized.details.sections.flatMap { it.rows }.single { it.sensitive }.value)
+            val revoked = requireNotNull(reader.read(photo, false, false, authorized, signal))
+            assertTrue(revoked.details.sections.flatMap { it.rows }.none { it.sensitive })
+            assertTrue(reader.read(photo, false, false, revoked, signal) === revoked)
+
+            val video = requireNotNull(reader.read(clip, true, false, null, signal))
+            val videoRows = video.details.sections.flatMap { it.rows }
+            assertTrue(videoRows.any { it.label == "Video codec" && it.value == "H.264 / AVC" })
+            assertTrue(videoRows.any { it.label == "Resolution" && it.value == "96 × 54 px" })
+            assertTrue(videoRows.count { it.label == "Audio codec" && it.value == "AAC" } == 2)
+            assertTrue(videoRows.any { it.label == "Sample rate" && it.value == "48,000 Hz" })
+            assertNull(video.details.location)
+            assertTrue(videoRows.none { it.label == "HDR" })
+
+            val corrupt = reader.read(malformed, false, false, null, signal)
+            assertNotNull(corrupt)
+            assertTrue(requireNotNull(corrupt).details.sections.flatMap { it.rows }.any { it.label == "Filename" })
+            val cancelled = CancellationSignal().apply { cancel() }
+            assertTrue(runCatching { reader.read(photo, false, false, null, cancelled) }
+                .exceptionOrNull() is android.os.OperationCanceledException)
+        } finally {
+            listOf(photo, clip, malformed).forEach { resolver.delete(it, null, null) }
+        }
     }
 
     private fun grantAccess() {

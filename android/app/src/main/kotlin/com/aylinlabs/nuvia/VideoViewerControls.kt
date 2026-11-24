@@ -17,6 +17,7 @@ import kotlin.math.roundToInt
 internal class VideoViewerControls(
     context: Context,
     private val favorite: ImageButton,
+    private val details: ImageButton,
     onPlay: () -> Unit,
     onMute: () -> Unit,
     onSpeed: () -> Unit,
@@ -83,19 +84,21 @@ internal class VideoViewerControls(
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             addView(play, LayoutParams(dp(48), dp(48)))
             addView(mute, LayoutParams(dp(48), dp(48)))
-            addView(speed, LayoutParams(dp(58), dp(48)))
+            addView(speed, LayoutParams(dp(52), dp(48)))
             addView(options, LayoutParams(dp(48), dp(48)))
             addView(favorite, LayoutParams(dp(48), dp(48)))
+            addView(details, LayoutParams(dp(48), dp(48)))
         }, LayoutParams(-1, dp(48)))
     }
 
     fun render(video: VideoUiState?, visible: Boolean, active: Boolean, hasFavorite: Boolean) {
-        visibility = if (visible && (video != null || hasFavorite)) VISIBLE else GONE
+        visibility = if (visible) VISIBLE else GONE
         isClickable = video != null
         setBackgroundColor(if (video == null) Color.TRANSPARENT else 0xD9000000.toInt())
         val videoVisibility = if (video == null) GONE else VISIBLE
         for (control in listOf<View>(timeline, play, mute, speed, options)) control.visibility = videoVisibility
         favorite.visibility = if (hasFavorite) VISIBLE else GONE
+        details.isEnabled = active
         if (video == null) {
             scrubbing = false
             return
