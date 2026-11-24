@@ -1,7 +1,6 @@
 package com.aylinlabs.nuvia
 
 import android.Manifest
-import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.AlertDialog
@@ -9,6 +8,7 @@ import android.content.ComponentCallbacks2
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.database.ContentObserver
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.GradientDrawable
@@ -32,8 +32,8 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Future
-import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
@@ -43,6 +43,7 @@ class MediaViewerActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private val mediaJobs = LatestJob()
     private val neighborJobs = LatestJob()
+    private val previewJobs = LatestJob()
     private val favoriteJobs = LatestJob()
     private val detailJobs = LatestJob()
     private val metadataJobs = LatestJob()
@@ -52,7 +53,11 @@ class MediaViewerActivity : Activity() {
     private var requestingPhotoLocation = false
     private var reducedMotion = false
     private val photos by lazy { PhotoDecoder(contentResolver, resources) }
-    private var detailSession: PhotoDetails? = null
+    private data class PhotoSession(val generation: Int, val details: PhotoDetails)
+    private var detailSession: PhotoSession? = null // Owned by the detail worker.
+    private var detailGeneration = 0
+    private var detailRequested = false
+    private var detailWorkerStarted = false
     private var savedZoom = PhotoZoom()
     private var trimmed = false
     private val constrainedDevice by lazy {
@@ -88,6 +93,12 @@ class MediaViewerActivity : Activity() {
     private var observing = false
     private var controlsVisible = false
     private var token = 0
+    private var launchPreview: ByteArray? = null
+    private var presentationReady = false
+    private var cover: ImageView? = null
+    private var loading: ProgressBar? = null
+    private val showLoading = Runnable { loading?.visibility = View.VISIBLE }
+    private val preloadNeighbors = Runnable { loadAdjacentPreviews() }
     private val refresh = Runnable {
         detailsSnapshot = null
         detailsSheet?.let(::loadMediaDetails)
@@ -119,8 +130,10 @@ class MediaViewerActivity : Activity() {
                 PhotoPoint(savedInstanceState.getDouble("photoCenterX", .5), savedInstanceState.getDouble("photoCenterY", .5)))
         }
         controlsVisible = savedInstanceState?.getBoolean("controls") ?: current.key.video
-        reducedMotion = getSharedPreferences("nuvia_preferences", MODE_PRIVATE).getBoolean("reduceMotion", false) ||
-            !ValueAnimator.areAnimatorsEnabled()
+        val suppliedPreview = ViewerLaunchPreview.take(intent)
+        if (savedInstanceState == null && current == open.initial) launchPreview = suppliedPreview
+        reducedMotion = ViewerWindow.reducedMotion(this)
+        systemBars.configureClose(this, reducedMotion)
         pager = ViewerPager(this, reducedMotion, { detailsSheet == null && navigation.neighbor(it) != null }, ::move) {
             setControlsVisible(!controlsVisible)
         }
@@ -132,6 +145,11 @@ class MediaViewerActivity : Activity() {
         systemBars.configure(root, videoControls)
         setContentView(root)
         root.requestApplyInsets()
+    }
+
+    override fun finish() {
+        super.finish()
+        if (::pager.isInitialized) systemBars.configureLegacyClose(this, reducedMotion)
     }
 
     override fun onStart() {
@@ -150,6 +168,7 @@ class MediaViewerActivity : Activity() {
         video?.setForeground(true)
         animatedImage?.start()
         pager.picture?.let(::queuePhotoDetail)
+        schedulePreviews()
         updatePlaybackControls()
     }
 
@@ -159,8 +178,8 @@ class MediaViewerActivity : Activity() {
         detailsSnapshot = null
         rememberVideo()
         rememberZoom()
-        main.removeCallbacks(loadDetail)
-        detailJobs.cancel()
+        releaseDetails()
+        cancelPreviews()
         video?.setForeground(false)
         animatedImage?.stop()
         main.removeCallbacks(tick)
@@ -204,10 +223,10 @@ class MediaViewerActivity : Activity() {
         if (::pager.isInitialized) releaseCurrent()
         mediaJobs.close()
         neighborJobs.close()
+        previewJobs.close()
         favoriteJobs.close()
         metadataJobs.close()
-        releaseDetails()
-        detailJobs.close()
+        detailJobs.close(if (detailWorkerStarted) ::closePhotoSession else null)
         main.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
@@ -236,57 +255,98 @@ class MediaViewerActivity : Activity() {
         pager.contentDescription = if (kind.video) "Video viewer" else "Photo viewer"
         updatePlaybackControls()
         updatePreviews()
+        val initialCover = launchPreview.takeIf { current == launch.initial }
+        launchPreview = null
         if (kind !in access.kinds()) {
             loadNeighbors()
             unavailable()
             return
         }
         val cached = previews.get(current.uri)
-        val preview = cached?.let {
-            ImageView(this).apply {
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                setImageBitmap(it.bitmap)
-                pager.page.addView(this, FrameLayout.LayoutParams(-1, -1))
-            }
-        }
-        val progress = ProgressBar(this).apply {
-            contentDescription = "Loading media"
+        presentationReady = false
+        loading = ProgressBar(this).apply {
+            contentDescription = if (kind.video) "Buffering video" else "Loading photo"
             indeterminateTintList = ColorStateList.valueOf(Color.WHITE)
+            visibility = View.GONE
+            pager.page.addView(this, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))
         }
-        if (preview == null) pager.page.addView(progress, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))
+        cached?.let { showCover(it.bitmap) }
+        updateLoading(true)
+        if (kind.video && !showVideo(uri, pageToken)) {
+            loadNeighbors()
+            return
+        }
+
         val display = resources.displayMetrics
         val viewport = PhotoSize((pager.width.takeIf { it > 0 } ?: display.widthPixels).coerceAtLeast(1),
             (pager.height.takeIf { it > 0 } ?: display.heightPixels).coerceAtLeast(1))
         val baseEdge = if (constrained) 1600 else 2048
         val basePixels = if (constrained) 1_100_000 else 2_200_000
         mediaJobs.run { signal ->
-            val photo = if (kind.video || signal.isCanceled) null else {
+            if (cached == null && initialCover != null) {
+                photos.launchPreview(initialCover, signal)?.let { bitmap ->
+                    main.post {
+                        if (work.accepts(pageToken) && !signal.isCanceled && !presentationReady) showCover(bitmap)
+                    }
+                }
+            }
+            if (!kind.video && !signal.isCanceled) {
                 val reusable = cached?.frame?.takeIf {
                     val target = PhotoSampling.target(it.source, viewport, baseEdge, basePixels)
                     it.raster.width >= target.width && it.raster.height >= target.height && canRead(uri, signal)
                 }
-                reusable ?: photos.frame(uri, viewport, baseEdge, basePixels, signal)
-            }
-            val available = kind.video || photo != null
-            val favorite = if (signal.isCanceled) null else readFavorite(uri, signal)
-            main.post {
-                if (work.accepts(pageToken) && !signal.isCanceled) {
-                    when {
-                        !available -> unavailable()
-                        kind.video -> showVideo(uri, pageToken, progress, preview)
-                        photo != null -> {
-                            val bitmap = photo.bitmap
-                            if (photo.canRefine && bitmap != null && bitmap.allocationByteCount <= previews.maxSize() / 2) {
-                                previews.put(current.uri, ViewerPreview(bitmap, photo))
-                            }
-                            showPhoto(photo)
+                val photo = reusable ?: photos.frame(uri, viewport, baseEdge, basePixels, signal)
+                main.post {
+                    if (!work.accepts(pageToken) || signal.isCanceled) return@post
+                    if (photo == null) {
+                        unavailable()
+                    } else {
+                        val bitmap = photo.bitmap
+                        if (!trimmed && photo.canRefine && bitmap != null && bitmap.allocationByteCount <= previews.maxSize() / 2) {
+                            previews.put(current.uri, ViewerPreview(bitmap, photo))
                         }
+                        showPhoto(photo)
                     }
-                    showFavoriteState(favorite)
                 }
+                if (photo == null) return@run
+            }
+            if (signal.isCanceled) return@run
+            val favorite = readFavorite(uri, signal)
+            main.post {
+                if (work.accepts(pageToken) && !signal.isCanceled && !savingFavorite) showFavoriteState(favorite)
             }
         }
         loadNeighbors()
+    }
+
+    private fun showCover(bitmap: Bitmap) {
+        val image = cover ?: ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            val index = if (video != null) 1 else 0
+            pager.page.addView(this, index, FrameLayout.LayoutParams(-1, -1))
+            cover = this
+        }
+        image.setImageBitmap(bitmap)
+        updateLoading(false)
+    }
+
+    private fun updateLoading(buffering: Boolean) {
+        val progress = loading ?: return
+        if (buffering && cover == null) {
+            if (progress.visibility != View.VISIBLE && !main.hasCallbacks(showLoading)) main.postDelayed(showLoading, 130)
+        } else {
+            main.removeCallbacks(showLoading)
+            if (progress.visibility != View.GONE) progress.visibility = View.GONE
+        }
+    }
+
+    private fun markPresentationReady() {
+        presentationReady = true
+        cover?.let { pager.page.removeView(it) }
+        cover = null
+        updateLoading(false)
+        schedulePreviews()
     }
 
     private fun readFavorite(uri: Uri, signal: CancellationSignal): Pair<FavoriteIdentity, Boolean>? = try {
@@ -348,6 +408,8 @@ class MediaViewerActivity : Activity() {
     }
 
     private fun showPhoto(frame: PhotoFrame) {
+        markPresentationReady()
+        loading = null
         pager.page.removeAllViews()
         val picture = ZoomPicture(this, frame, savedZoom, ::queuePhotoDetail)
         pager.picture = picture
@@ -370,7 +432,8 @@ class MediaViewerActivity : Activity() {
             picture.clearDetail(releaseFrame = false)
             return
         }
-        // Keep pinch and pan synchronous. Refine the latest viewport after a brief quiet period.
+        // Only the most recent viewport may publish tiles after the gesture settles.
+        detailJobs.cancel()
         main.postDelayed(loadDetail, 65)
     }
 
@@ -379,12 +442,19 @@ class MediaViewerActivity : Activity() {
         val viewport = picture.viewport ?: return
         val pageToken = token
         if (!resumed || !work.accepts(pageToken)) return
-        val session = detailSession ?: PhotoDetails(photos, Uri.parse(navigation.current.uri), picture.frame)
-            .also { detailSession = it }
+        val generation = detailGeneration
+        val uri = Uri.parse(navigation.current.uri)
+        val frame = picture.frame
         val limitMemory = constrained
         val rendererEdge = picture.rendererEdge
+        detailRequested = true
+        detailWorkerStarted = true
         detailJobs.run { signal ->
-            val detail = session.load(viewport, limitMemory, rendererEdge, signal)
+            val session = detailSession?.takeIf { it.generation == generation } ?: run {
+                closePhotoSession()
+                PhotoSession(generation, PhotoDetails(photos, uri, frame)).also { detailSession = it }
+            }
+            val detail = session.details.load(viewport, limitMemory, rendererEdge, signal)
             if (detail != null && !signal.isCanceled) main.post {
                 if (work.accepts(pageToken) && !signal.isCanceled && pager.picture === picture && picture.zoomed) {
                     picture.showDetail(detail)
@@ -395,16 +465,24 @@ class MediaViewerActivity : Activity() {
 
     private fun releaseDetails() {
         main.removeCallbacks(loadDetail)
-        detailJobs.cancel()
-        val old = detailSession
+        if (!detailRequested) return
+        detailRequested = false
+        detailGeneration++
+        // If another viewport replaces this job, it closes the obsolete session before decoding.
+        detailJobs.run { closePhotoSession() }
+    }
+
+    private fun closePhotoSession() {
+        detailSession?.details?.close()
         detailSession = null
-        if (old != null) detailJobs.afterCurrent { old.close() }
     }
 
     @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) trimPhotos()
+        if (level != ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN && level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            trimPhotos()
+        }
     }
 
     override fun onLowMemory() {
@@ -414,7 +492,7 @@ class MediaViewerActivity : Activity() {
 
     private fun trimPhotos() {
         trimmed = true
-        neighborJobs.cancel()
+        cancelPreviews()
         releaseDetails()
         previews.evictAll()
         if (::pager.isInitialized) {
@@ -423,19 +501,19 @@ class MediaViewerActivity : Activity() {
         }
     }
 
-    private fun showVideo(uri: Uri, pageToken: Int, progress: View, preview: ImageView?) {
+    private fun showVideo(uri: Uri, pageToken: Int): Boolean {
         var session: LocalVideoPlayer? = null
         fun current() = session != null && video === session && work.accepts(pageToken)
         try {
             val player = LocalVideoPlayer(this, videoState,
                 onChanged = {
                     if (current()) {
-                        progress.visibility = if (session?.ui()?.buffering == true) View.VISIBLE else View.GONE
+                        updateLoading(session?.ui()?.buffering == true)
                         updatePlaybackControls()
                     }
                 },
                 onFirstFrame = {
-                    if (current() && preview != null) pager.page.removeView(preview)
+                    if (current()) markPresentationReady()
                 },
                 onFailure = { message ->
                     if (current()) {
@@ -446,18 +524,16 @@ class MediaViewerActivity : Activity() {
             session = player
             video = player
             pager.page.addView(player.view, 0, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
-            if (progress.parent == null) {
-                pager.page.addView(progress, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))
-            }
-            progress.contentDescription = "Buffering video"
             player.setForeground(resumed)
             player.open(uri)
             updatePlaybackControls()
+            return true
         } catch (_: RuntimeException) {
             unavailable("Could not start video playback.", retry = true)
         } catch (_: OutOfMemoryError) {
             unavailable("Video playback ran out of memory.", retry = true)
         }
+        return false
     }
 
     private fun unavailable(message: String = VIDEO_UNAVAILABLE, retry: Boolean = false) {
@@ -466,12 +542,14 @@ class MediaViewerActivity : Activity() {
         detailsSnapshot = null
         metadataJobs.cancel()
         detailsSheet?.unavailable()
+        markPresentationReady()
         pager.page.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(24), dp(16), dp(24), dp(16))
             addView(TextView(this@MediaViewerActivity).apply {
                 text = message
+                typeface = ViewerWindow.typeface(context)
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
                 accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -486,6 +564,10 @@ class MediaViewerActivity : Activity() {
 
     private fun releaseCurrent(closeDetails: Boolean = true) {
         if (closeDetails) dismissMediaDetails()
+        cancelPreviews()
+        main.removeCallbacks(showLoading)
+        loading = null
+        cover = null
         main.removeCallbacks(tick)
         main.removeCallbacks(hideControls)
         clearSeekHint()
@@ -545,6 +627,7 @@ class MediaViewerActivity : Activity() {
         val allowed = access.kinds()
         val currentKind = if (pivot.key.video) MediaKind.VIDEO else MediaKind.IMAGE
         if (revalidate) {
+            cancelPreviews()
             navigation.clearNeighbors()
             previews.evictAll()
             updatePreviews()
@@ -574,20 +657,38 @@ class MediaViewerActivity : Activity() {
                     if (neighbors == null) navigation.clearNeighbors()
                     else navigation.replaceNeighbors(pivot, neighbors.first, neighbors.second)
                     updatePreviews()
+                    schedulePreviews()
                 }
             }
-            if (neighbors != null) {
-                for (item in listOfNotNull(neighbors.first.firstOrNull(), neighbors.second.firstOrNull())) {
-                    if (signal.isCanceled) break
-                    if (previews.get(item.uri) != null) continue
-                    val uri = Uri.parse(item.uri)
-                    val preview = if (item.key.video) photos.thumbnail(uri, signal)
-                        else photos.preview(uri, signal) ?: photos.thumbnail(uri, signal)
-                    if (preview != null) main.post {
-                        if (work.accepts(pageToken) && !signal.isCanceled && previews.get(item.uri) == null) {
-                            previews.put(item.uri, preview)
-                            updatePreviews()
-                        }
+        }
+    }
+
+    private fun schedulePreviews() {
+        if (!resumed || !presentationReady || trimmed || detailsSheet != null) return
+        if (!main.hasCallbacks(preloadNeighbors)) main.postDelayed(preloadNeighbors, 80)
+    }
+
+    private fun cancelPreviews() {
+        main.removeCallbacks(preloadNeighbors)
+        previewJobs.cancel()
+    }
+
+    private fun loadAdjacentPreviews() {
+        val pageToken = token
+        if (!resumed || !presentationReady || trimmed || detailsSheet != null || !work.accepts(pageToken)) return
+        val items = listOfNotNull(navigation.neighbor(PageDirection.NEXT), navigation.neighbor(PageDirection.PREVIOUS))
+            .filter { previews.get(it.uri) == null }
+        if (items.isEmpty()) return
+        previewJobs.run { signal ->
+            for (item in items) {
+                if (signal.isCanceled) break
+                val uri = Uri.parse(item.uri)
+                val preview = if (item.key.video) photos.thumbnail(uri, signal)
+                    else photos.preview(uri, signal) ?: photos.thumbnail(uri, signal)
+                if (preview != null && !signal.isCanceled) main.post {
+                    if (work.accepts(pageToken) && !signal.isCanceled && previews.get(item.uri) == null) {
+                        previews.put(item.uri, preview)
+                        updatePreviews()
                     }
                 }
             }
@@ -655,8 +756,8 @@ class MediaViewerActivity : Activity() {
         updatePlaybackControls(resetHide = true)
     }
 
-    private fun mayHideControls(): Boolean = resumed && controlsVisible && !videoControls.scrubbing &&
-        videoDialog == null && detailsSheet == null && video?.ui()?.playing == true &&
+    private fun mayHideControls(playing: Boolean = video?.ui()?.playing == true): Boolean =
+        resumed && controlsVisible && !videoControls.scrubbing && videoDialog == null && detailsSheet == null && playing &&
         !getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled
 
     private fun updatePlaybackControls(resetHide: Boolean = false) {
@@ -672,7 +773,7 @@ class MediaViewerActivity : Activity() {
             favoriteButton.contentDescription = if (favoriteMarked) "Remove from Favorites" else "Add to Favorites"
             favoriteButton.setImageResource(if (favoriteMarked) R.drawable.viewer_favorite_filled else R.drawable.viewer_favorite_outline)
         }
-        val autoHide = mayHideControls()
+        val autoHide = mayHideControls(state?.playing == true)
         if (!autoHide || resetHide) main.removeCallbacks(hideControls)
         if (autoHide && !main.hasCallbacks(hideControls)) main.postDelayed(hideControls, 3200L)
         if (resumed && controlsVisible && state?.playing == true) main.postDelayed(tick, 250)
@@ -750,6 +851,7 @@ class MediaViewerActivity : Activity() {
         if (!resumed || detailsSheet != null) return
         val item = navigation.current
         pager.cancelInteraction()
+        cancelPreviews()
         video?.pauseForDetails()
         videoDialog?.dismiss()
         var opened: MediaDetailsSheet? = null
@@ -760,6 +862,7 @@ class MediaViewerActivity : Activity() {
                 if (detailsSheet === opened) {
                     detailsSheet = null
                     metadataJobs.cancel()
+                    schedulePreviews()
                     updatePlaybackControls(resetHide = true)
                 }
             })
@@ -843,7 +946,7 @@ class MediaViewerActivity : Activity() {
 
     /** One pending job per worker, with stale results discarded even if decoding is already running. */
     private class LatestJob {
-        private val executor = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue())
+        private val executor = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, ArrayBlockingQueue(1))
         private var signal: CancellationSignal? = null
         private var task: Future<*>? = null
 
@@ -862,12 +965,9 @@ class MediaViewerActivity : Activity() {
             executor.purge()
         }
 
-        fun afterCurrent(action: () -> Unit) {
-            executor.execute(action)
-        }
-
-        fun close() {
+        fun close(cleanup: (() -> Unit)? = null) {
             cancel()
+            if (cleanup != null) executor.execute { cleanup() }
             executor.shutdown()
         }
     }

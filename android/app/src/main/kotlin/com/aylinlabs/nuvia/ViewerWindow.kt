@@ -1,5 +1,11 @@
 package com.aylinlabs.nuvia
 
+import android.animation.ValueAnimator
+import android.app.Activity
+import android.app.ActivityOptions
+import android.content.Context
+import android.content.Intent
+import android.graphics.Typeface
 import android.os.Build
 import android.view.View
 import android.view.Window
@@ -10,6 +16,21 @@ import kotlin.math.roundToInt
 
 @Suppress("DEPRECATION")
 internal class ViewerWindow(private val window: Window) {
+    fun configureClose(activity: Activity, reducedMotion: Boolean) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE,
+                if (reducedMotion) 0 else R.anim.viewer_window_hold,
+                if (reducedMotion) 0 else R.anim.viewer_window_exit)
+        }
+    }
+
+    fun configureLegacyClose(activity: Activity, reducedMotion: Boolean) {
+        if (Build.VERSION.SDK_INT < 34) {
+            activity.overridePendingTransition(if (reducedMotion) 0 else R.anim.viewer_window_hold,
+                if (reducedMotion) 0 else R.anim.viewer_window_exit)
+        }
+    }
+
     fun configure(root: View, controls: View) {
         window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -56,6 +77,26 @@ internal class ViewerWindow(private val window: Window) {
             val immersive = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or
                 View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
             window.decorView.systemUiVisibility = if (show) layout else layout or immersive
+        }
+    }
+
+    companion object {
+        private var manrope: Typeface? = null
+
+        fun typeface(context: Context): Typeface = manrope ?: runCatching {
+            Typeface.createFromAsset(context.assets, "flutter_assets/assets/fonts/Manrope.ttf")
+        }.getOrDefault(Typeface.DEFAULT).also { manrope = it }
+
+        fun reducedMotion(activity: Activity): Boolean =
+            activity.getSharedPreferences("nuvia_preferences", Activity.MODE_PRIVATE).getBoolean("reduceMotion", false) ||
+                !ValueAnimator.areAnimatorsEnabled()
+
+        fun open(activity: Activity, intent: Intent) {
+            val reduced = reducedMotion(activity)
+            val options = ActivityOptions.makeCustomAnimation(activity,
+                if (reduced) 0 else R.anim.viewer_window_enter,
+                if (reduced) 0 else R.anim.viewer_window_hold)
+            activity.startActivity(intent, options.toBundle())
         }
     }
 }

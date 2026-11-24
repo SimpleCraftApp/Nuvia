@@ -32,6 +32,8 @@ internal class ThumbnailLoader(private val resolver: ContentResolver, private va
         override fun sizeOf(key: Key, value: ByteArray) = value.size + 256
     }
 
+    fun cached(key: Key): ByteArray? = cache.get(key)
+
     fun load(id: Int, key: Key, result: MethodChannel.Result) {
         cache.get(key)?.let { result.success(it); return }
         requests[id] = key

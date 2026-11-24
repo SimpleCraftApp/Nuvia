@@ -1,7 +1,11 @@
 package com.aylinlabs.nuvia
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.GestureDetector
@@ -14,6 +18,7 @@ import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import kotlin.math.abs
+import kotlin.math.roundToLong
 
 /** Displays one active media surface and lightweight previews beside it. */
 internal class ViewerPager(
@@ -39,14 +44,16 @@ internal class ViewerPager(
     private var panning = false
     private var pinched = false
     private var moved = false
-    private var animating = false
+    private var settling: ValueAnimator? = null
+    private var settlingTarget: PageDirection? = null
+    private val settleCurve = DecelerateInterpolator()
     private var doubleTapped = false
     private var focus = PhotoPoint(0.0, 0.0)
     private val taps = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(event: MotionEvent): Boolean = true
 
         override fun onSingleTapConfirmed(event: MotionEvent): Boolean {
-            if (!animating && !pinched && !moved) performClick()
+            if (settling == null && !pinched && !moved) performClick()
             return true
         }
 
@@ -84,18 +91,16 @@ internal class ViewerPager(
     private fun preview() = ImageView(context).apply {
         scaleType = ImageView.ScaleType.FIT_CENTER
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        visibility = INVISIBLE
     }
 
     fun setPreview(direction: PageDirection, bitmap: Bitmap?) {
         val view = if (direction == PageDirection.PREVIOUS) previous else next
-        view.setImageBitmap(bitmap)
+        if ((view.drawable as? BitmapDrawable)?.bitmap !== bitmap) view.setImageBitmap(bitmap)
     }
 
     fun cancelInteraction() {
-        page.animate().cancel()
-        previous.animate().cancel()
-        next.animate().cancel()
-        animating = false
+        finishSettle(commit = false)
         swipe = null
         direction = null
         panning = false
@@ -120,7 +125,10 @@ internal class ViewerPager(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (animating) return true
+        if (settling != null) {
+            if (event.actionMasked != MotionEvent.ACTION_DOWN) return true
+            finishSettle(commit = true)
+        }
         scale.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -203,26 +211,43 @@ internal class ViewerPager(
         page.translationX = offset
         previous.translationX = offset - width
         next.translationX = offset + width
+        val showPrevious = if (offset > 0f) VISIBLE else INVISIBLE
+        val showNext = if (offset < 0f) VISIBLE else INVISIBLE
+        if (previous.visibility != showPrevious) previous.visibility = showPrevious
+        if (next.visibility != showNext) next.visibility = showNext
     }
 
     private fun settle(target: PageDirection?) {
+        settlingTarget = target
         if (reducedMotion || width == 0) {
-            if (target != null) onPage(target)
-            place(0f)
+            finishSettle(commit = true)
             return
         }
         val destination = (target?.dragSign ?: 0f) * width
-        animating = true
-        fun animateTo(view: View, position: Float) = view.animate()
-            .translationX(position).setDuration(if (target == null) 130 else 180)
-            .setInterpolator(DecelerateInterpolator())
-        animateTo(previous, destination - width).start()
-        animateTo(next, destination + width).start()
-        animateTo(page, destination).withEndAction {
-            animating = false
-            if (target != null) onPage(target)
-            place(0f)
-        }.start()
+        val remaining = (abs(destination - page.translationX) / width).coerceIn(0f, 1f)
+        val animator = ValueAnimator.ofFloat(page.translationX, destination).apply {
+            duration = if (target == null) 130 else (90 + 90 * remaining).roundToLong()
+            interpolator = settleCurve
+            addUpdateListener { place(it.animatedValue as Float) }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (settling === animation) finishSettle(commit = true)
+                }
+            })
+        }
+        settling = animator
+        animator.start()
+    }
+
+    private fun finishSettle(commit: Boolean) {
+        val animator = settling
+        val target = settlingTarget
+        settling = null
+        settlingTarget = null
+        animator?.removeAllListeners()
+        animator?.cancel()
+        if (commit && target != null && canPage(target)) onPage(target)
+        place(0f)
     }
 
     override fun performClick(): Boolean {
@@ -246,7 +271,7 @@ internal class ViewerPager(
     override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
         if (action == R.id.viewer_zoom) {
             val image = picture ?: return false
-            if (animating) return false
+            if (settling != null) return false
             image.doubleTap(width / 2f, height / 2f)
             return true
         }
@@ -255,7 +280,7 @@ internal class ViewerPager(
             AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> PageDirection.PREVIOUS
             else -> return super.performAccessibilityAction(action, arguments)
         }
-        if (!canPage(target) || animating) return false
+        if (!canPage(target) || settling != null) return false
         settle(target)
         return true
     }
