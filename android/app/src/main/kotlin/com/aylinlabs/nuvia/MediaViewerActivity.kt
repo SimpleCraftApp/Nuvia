@@ -95,6 +95,7 @@ class MediaViewerActivity : Activity() {
     private var token = 0
     private var launchPreview: ByteArray? = null
     private var presentationReady = false
+    private var previewInFlight = false
     private var cover: ImageView? = null
     private var loading: ProgressBar? = null
     private val showLoading = Runnable { loading?.visibility = View.VISIBLE }
@@ -663,22 +664,30 @@ class MediaViewerActivity : Activity() {
         }
     }
 
+    private fun canPreload(): Boolean = resumed && !trimmed && detailsSheet == null &&
+        (presentationReady || video != null)
+
     private fun schedulePreviews() {
-        if (!resumed || !presentationReady || trimmed || detailsSheet != null) return
-        if (!main.hasCallbacks(preloadNeighbors)) main.postDelayed(preloadNeighbors, 80)
+        if (!canPreload() || previewInFlight || main.hasCallbacks(preloadNeighbors)) return
+        main.postDelayed(preloadNeighbors, if (presentationReady) 80L else 0L)
     }
 
     private fun cancelPreviews() {
         main.removeCallbacks(preloadNeighbors)
         previewJobs.cancel()
+        previewInFlight = false
     }
 
     private fun loadAdjacentPreviews() {
         val pageToken = token
-        if (!resumed || !presentationReady || trimmed || detailsSheet != null || !work.accepts(pageToken)) return
-        val items = listOfNotNull(navigation.neighbor(PageDirection.NEXT), navigation.neighbor(PageDirection.PREVIOUS))
+        if (!canPreload() || previewInFlight || !work.accepts(pageToken)) return
+        val ready = presentationReady
+        val candidates = listOfNotNull(navigation.neighbor(PageDirection.NEXT), navigation.neighbor(PageDirection.PREVIOUS))
             .filter { previews.get(it.uri) == null }
+        // While Media3 prepares, a single nearby still can be warmed without opening a second video.
+        val items = if (ready) candidates else candidates.filter { !it.key.video }.take(1)
         if (items.isEmpty()) return
+        previewInFlight = true
         previewJobs.run { signal ->
             for (item in items) {
                 if (signal.isCanceled) break
@@ -690,6 +699,12 @@ class MediaViewerActivity : Activity() {
                         previews.put(item.uri, preview)
                         updatePreviews()
                     }
+                }
+            }
+            main.post {
+                if (work.accepts(pageToken) && !signal.isCanceled) {
+                    previewInFlight = false
+                    if (presentationReady && !ready) schedulePreviews()
                 }
             }
         }
