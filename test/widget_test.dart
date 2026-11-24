@@ -523,11 +523,7 @@ void main() {
     final prefs = PreferencesController(channel: channel);
     await prefs.load();
     await tester.pumpWidget(
-      NuviaApp(
-        preferences: prefs,
-        gallery: FakeGallery(),
-        privacy: privacy,
-      ),
+      NuviaApp(preferences: prefs, gallery: FakeGallery(), privacy: privacy),
     );
     await tester.pumpAndSettle();
     final empty = find.text('No photos or videos yet');
@@ -572,24 +568,27 @@ void main() {
     expect(find.text('Private'), findsOneWidget);
   });
 
-  test('vault pull rejects non-top, short, sideways and multi-touch gestures', () {
-    final pull = VaultPull();
-    const start = Offset(40, 100);
-    const end = Offset(45, 250);
-    pull.down(1, start, eligible: false);
-    expect(pull.up(1, end, eligible: true), isFalse);
-    pull.down(1, start, eligible: true);
-    expect(pull.up(1, const Offset(40, 190), eligible: true), isFalse);
-    pull.down(1, start, eligible: true);
-    pull.move(1, const Offset(120, 120));
-    expect(pull.up(1, end, eligible: true), isFalse);
-    pull.down(1, start, eligible: true);
-    pull.down(2, start, eligible: true);
-    expect(pull.up(2, end, eligible: true), isFalse);
-    expect(pull.up(1, end, eligible: true), isFalse);
-    pull.down(1, start, eligible: true);
-    expect(pull.up(1, end, eligible: true), isTrue);
-  });
+  test(
+    'vault pull rejects non-top, short, sideways and multi-touch gestures',
+    () {
+      final pull = VaultPull();
+      const start = Offset(40, 100);
+      const end = Offset(45, 250);
+      pull.down(1, start, eligible: false);
+      expect(pull.up(1, end, eligible: true), isFalse);
+      pull.down(1, start, eligible: true);
+      expect(pull.up(1, const Offset(40, 190), eligible: true), isFalse);
+      pull.down(1, start, eligible: true);
+      pull.move(1, const Offset(120, 120));
+      expect(pull.up(1, end, eligible: true), isFalse);
+      pull.down(1, start, eligible: true);
+      pull.down(2, start, eligible: true);
+      expect(pull.up(2, end, eligible: true), isFalse);
+      expect(pull.up(1, end, eligible: true), isFalse);
+      pull.down(1, start, eligible: true);
+      expect(pull.up(1, end, eligible: true), isTrue);
+    },
+  );
 
   test('loads defaults for unknown stored values', () async {
     stored['appearance'] = 'unknown';
@@ -782,7 +781,13 @@ class FakePrivacy extends PrivacyClient {
 
   @override
   Future<void> open({bool settings = false, bool hidden = false}) async {
-    routes.add(settings ? 'settings' : hidden ? 'hidden' : 'folder');
+    routes.add(
+      settings
+          ? 'settings'
+          : hidden
+          ? 'hidden'
+          : 'folder',
+    );
     if (settings && next != null) mode = next!;
   }
 }

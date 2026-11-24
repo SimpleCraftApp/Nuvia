@@ -888,7 +888,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
           : _feed.items.isEmpty && !_feed.loading);
 
   Widget _vaultSurface(BuildContext context, Widget timeline) {
-    if (widget.onVaultPull == null) return timeline;
+    if (widget.onVaultPull == null) return Listener(child: timeline);
     final safeTop = MediaQuery.viewPaddingOf(context).top;
     return Listener(
       behavior: HitTestBehavior.opaque,
