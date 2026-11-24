@@ -65,7 +65,11 @@ internal class PrivacyBridge(private val activity: Activity, messenger: BinaryMe
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "entryMode" -> VaultService.get(activity).dispatch(operation = { status() }) { reply ->
-                    if (!closed) result.success(reply.profile.options.entrance.wire)
+                    if (!closed) {
+                        result.success(reply.profile.options.entrance.wire.takeIf {
+                            reply.outcome != VaultOutcome.UNAVAILABLE
+                        })
+                    }
                 }
                 "openVault", "privacySettings", "openHiddenVault" -> {
                     if (opening != null || activity.isFinishing || !activity.hasWindowFocus()) {

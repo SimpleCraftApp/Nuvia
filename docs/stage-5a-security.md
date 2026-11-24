@@ -22,7 +22,7 @@ The first two failures allow an immediate retry. Subsequent consecutive failures
 
 Sessions start locked and live only in the native process. Leaving the Vault or recreating its Activity ends the session. Screen-off ends the session regardless of the background policy. When the Activity stops, the policy locks immediately or allows a 30-second, one-minute or five-minute background window. The native authority checks the deadline before displaying content again. Pausing or locking invalidates in-flight unlock results. Failed attempts that finish after pausing still update the throttle.
 
-The default Folder mode adds a UI-only Private entry to Albums. Hidden gesture mode accepts a single downward pull of at least 112 logical pixels from the absolute top of the unfiltered Photos timeline, on release. Both mode enables both entrances. Privacy & Security remains an authenticated route to the vault, including when the gallery lacks media access.
+The default Folder mode adds a UI-only Private entry to Albums. Hidden gesture mode accepts a single downward pull of at least 112 logical pixels from the absolute top of the unfiltered Photos timeline, on release. Both mode enables both entrances. Flutter waits for the native mode before presenting either shortcut. Privacy & Security remains an authenticated route to the vault, including when the gallery lacks media access.
 
 ## Threat model and later stages
 

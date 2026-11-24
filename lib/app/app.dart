@@ -109,7 +109,7 @@ class _NuviaShellState extends State<NuviaShell> {
                   preferences: widget.preferences,
                   active: selected == 0,
                   onVaultPull:
-                      _privacy.entrance.enablesPull
+                      _privacy.enablesPull
                           ? () => unawaited(_privacy.open(hidden: true))
                           : null,
                 ),
@@ -118,7 +118,7 @@ class _NuviaShellState extends State<NuviaShell> {
                   density: widget.preferences.density,
                   active: selected == 1,
                   onOpenVault:
-                      _privacy.entrance.showsFolder
+                      _privacy.showsFolder
                           ? () => unawaited(_privacy.open())
                           : null,
                 ),

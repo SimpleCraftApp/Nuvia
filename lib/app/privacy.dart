@@ -15,12 +15,14 @@ class PrivacyClient {
 
   static const _channel = MethodChannel('com.aylinlabs.nuvia/privacy');
 
-  Future<VaultEntrance> entrance() async {
+  Future<VaultEntrance?> entrance() async {
     final mode = await _channel.invokeMethod<String>('entryMode');
-    return VaultEntrance.values.firstWhere(
-      (entrance) => entrance.name == mode,
-      orElse: () => VaultEntrance.folder,
-    );
+    return switch (mode) {
+      'folder' => VaultEntrance.folder,
+      'hidden' => VaultEntrance.hidden,
+      'both' => VaultEntrance.both,
+      _ => null,
+    };
   }
 
   Future<void> open({bool settings = false, bool hidden = false}) =>
@@ -37,15 +39,17 @@ class VaultEntryController extends ChangeNotifier {
   VaultEntryController(this.client);
 
   final PrivacyClient client;
-  VaultEntrance entrance = VaultEntrance.folder;
+  VaultEntrance? _entrance;
+  bool get showsFolder => _entrance?.showsFolder == true;
+  bool get enablesPull => _entrance?.enablesPull == true;
   bool _opening = false;
   bool _disposed = false;
 
   Future<void> refresh() async {
     try {
       final next = await client.entrance();
-      if (_disposed || entrance == next) return;
-      entrance = next;
+      if (_disposed || _entrance == next) return;
+      _entrance = next;
       notifyListeners();
     } on Exception {
       // Keep the last known presentation when the platform is unavailable.
@@ -53,7 +57,7 @@ class VaultEntryController extends ChangeNotifier {
   }
 
   Future<void> open({bool settings = false, bool hidden = false}) async {
-    if (_disposed || _opening || (hidden && !entrance.enablesPull)) return;
+    if (_disposed || _opening || (hidden && !enablesPull)) return;
     _opening = true;
     try {
       await client.open(settings: settings, hidden: hidden);

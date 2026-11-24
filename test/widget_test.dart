@@ -630,6 +630,23 @@ void main() {
     expect(privacy.routes, ['hidden']);
   });
 
+  testWidgets('a pending vault mode keeps the folder hidden', (tester) async {
+    final initial = Completer<VaultEntrance>();
+    final privacy = FakePrivacy(initial: initial.future);
+    final prefs = PreferencesController(channel: channel);
+    await prefs.load();
+    await tester.pumpWidget(
+      NuviaApp(preferences: prefs, gallery: FakeGallery(), privacy: privacy),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Albums').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Private'), findsNothing);
+    initial.complete(VaultEntrance.hidden);
+    await tester.pumpAndSettle();
+    expect(find.text('Private'), findsNothing);
+  });
+
   test('loads defaults for unknown stored values', () async {
     stored['appearance'] = 'unknown';
     final prefs = PreferencesController(channel: channel);
@@ -812,12 +829,18 @@ class FakeGallery extends GalleryClient {
 }
 
 class FakePrivacy extends PrivacyClient {
+  FakePrivacy({this.initial});
+
+  final Future<VaultEntrance>? initial;
   VaultEntrance mode = VaultEntrance.folder;
   VaultEntrance? next;
   final routes = <String>[];
 
   @override
-  Future<VaultEntrance> entrance() async => mode;
+  Future<VaultEntrance> entrance() async {
+    final pending = initial;
+    return pending == null ? mode : await pending;
+  }
 
   @override
   Future<void> open({bool settings = false, bool hidden = false}) async {
