@@ -1,10 +1,12 @@
 package com.aylinlabs.nuvia
 
+import android.Manifest
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.AlertDialog
 import android.content.ComponentCallbacks2
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.database.ContentObserver
 import android.graphics.Color
@@ -43,6 +45,12 @@ class MediaViewerActivity : Activity() {
     private val neighborJobs = LatestJob()
     private val favoriteJobs = LatestJob()
     private val detailJobs = LatestJob()
+    private val metadataJobs = LatestJob()
+    private val metadata by lazy { MediaDetailsReader(contentResolver) }
+    private var detailsSheet: MediaDetailsSheet? = null
+    private var detailsSnapshot: DetailsSnapshot? = null
+    private var requestingPhotoLocation = false
+    private var reducedMotion = false
     private val photos by lazy { PhotoDecoder(contentResolver, resources) }
     private var detailSession: PhotoDetails? = null
     private var savedZoom = PhotoZoom()
@@ -80,7 +88,11 @@ class MediaViewerActivity : Activity() {
     private var observing = false
     private var controlsVisible = false
     private var token = 0
-    private val refresh = Runnable { loadNeighbors(revalidate = true) }
+    private val refresh = Runnable {
+        detailsSnapshot = null
+        detailsSheet?.let(::loadMediaDetails)
+        loadNeighbors(revalidate = true)
+    }
     private val tick = Runnable { updatePlaybackControls() }
     private val hideControls = Runnable { if (mayHideControls()) setControlsVisible(false) }
     private val hideSeekHint = Runnable { clearSeekHint() }
@@ -107,9 +119,9 @@ class MediaViewerActivity : Activity() {
                 PhotoPoint(savedInstanceState.getDouble("photoCenterX", .5), savedInstanceState.getDouble("photoCenterY", .5)))
         }
         controlsVisible = savedInstanceState?.getBoolean("controls") ?: current.key.video
-        val reduced = getSharedPreferences("nuvia_preferences", MODE_PRIVATE).getBoolean("reduceMotion", false) ||
+        reducedMotion = getSharedPreferences("nuvia_preferences", MODE_PRIVATE).getBoolean("reduceMotion", false) ||
             !ValueAnimator.areAnimatorsEnabled()
-        pager = ViewerPager(this, reduced, { navigation.neighbor(it) != null }, ::move) {
+        pager = ViewerPager(this, reducedMotion, { detailsSheet == null && navigation.neighbor(it) != null }, ::move) {
             setControlsVisible(!controlsVisible)
         }
         pager.onVideoDoubleTap = ::seekOnDoubleTap
@@ -143,6 +155,8 @@ class MediaViewerActivity : Activity() {
 
     override fun onPause() {
         resumed = false
+        if (!requestingPhotoLocation) dismissMediaDetails()
+        detailsSnapshot = null
         rememberVideo()
         rememberZoom()
         main.removeCallbacks(loadDetail)
@@ -191,6 +205,7 @@ class MediaViewerActivity : Activity() {
         mediaJobs.close()
         neighborJobs.close()
         favoriteJobs.close()
+        metadataJobs.close()
         releaseDetails()
         detailJobs.close()
         main.removeCallbacksAndMessages(null)
@@ -199,7 +214,7 @@ class MediaViewerActivity : Activity() {
 
     private fun move(direction: PageDirection) {
         val keepCurrent = !launch.filter.favorites || favoriteMarked
-        if (!resumed || !navigation.move(direction, rememberCurrent = keepCurrent)) return
+        if (!resumed || detailsSheet != null || !navigation.move(direction, rememberCurrent = keepCurrent)) return
         videoState = VideoPlaybackState()
         savedZoom = PhotoZoom()
         if (navigation.current.key.video) {
@@ -210,6 +225,7 @@ class MediaViewerActivity : Activity() {
     }
 
     private fun renderCurrent() {
+        detailsSnapshot = null
         clearFavoriteState()
         releaseCurrent()
         token = work.newPage()
@@ -446,7 +462,10 @@ class MediaViewerActivity : Activity() {
 
     private fun unavailable(message: String = VIDEO_UNAVAILABLE, retry: Boolean = false) {
         clearFavoriteState()
-        releaseCurrent()
+        releaseCurrent(closeDetails = false)
+        detailsSnapshot = null
+        metadataJobs.cancel()
+        detailsSheet?.unavailable()
         pager.page.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -465,7 +484,8 @@ class MediaViewerActivity : Activity() {
         updatePlaybackControls()
     }
 
-    private fun releaseCurrent() {
+    private fun releaseCurrent(closeDetails: Boolean = true) {
+        if (closeDetails) dismissMediaDetails()
         main.removeCallbacks(tick)
         main.removeCallbacks(hideControls)
         clearSeekHint()
@@ -608,7 +628,18 @@ class MediaViewerActivity : Activity() {
                 updatePlaybackControls(resetHide = true)
             }
         }
-        return VideoViewerControls(this, favoriteButton,
+        val information = ImageButton(this).apply {
+            val circle = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0xB0000000.toInt())
+            }
+            background = RippleDrawable(ColorStateList.valueOf(0x44FFFFFF), circle, null)
+            setImageResource(R.drawable.viewer_media_details)
+            imageTintList = ColorStateList.valueOf(Color.WHITE)
+            contentDescription = "Media details"
+            setOnClickListener { openMediaDetails() }
+        }
+        return VideoViewerControls(this, favoriteButton, information,
             onPlay = { video?.togglePlay(); updatePlaybackControls(resetHide = true) },
             onMute = { video?.toggleMute(); updatePlaybackControls(resetHide = true) },
             onSpeed = ::showSpeed,
@@ -625,7 +656,7 @@ class MediaViewerActivity : Activity() {
     }
 
     private fun mayHideControls(): Boolean = resumed && controlsVisible && !videoControls.scrubbing &&
-        videoDialog == null && video?.ui()?.playing == true &&
+        videoDialog == null && detailsSheet == null && video?.ui()?.playing == true &&
         !getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled
 
     private fun updatePlaybackControls(resetHide: Boolean = false) {
@@ -714,6 +745,99 @@ class MediaViewerActivity : Activity() {
         dialog.show()
         updatePlaybackControls(resetHide = true)
     }
+
+    private fun openMediaDetails() {
+        if (!resumed || detailsSheet != null) return
+        val item = navigation.current
+        pager.cancelInteraction()
+        video?.pauseForDetails()
+        videoDialog?.dismiss()
+        var opened: MediaDetailsSheet? = null
+        val sheet = MediaDetailsSheet(this, reducedMotion, ::requestPhotoLocation,
+            canCopy = { sensitive -> detailsSheet != null && detailsSheet === opened &&
+                navigation.current == item && canReadDetails(item) && (!sensitive || hasPhotoLocation()) },
+            onDismiss = {
+                if (detailsSheet === opened) {
+                    detailsSheet = null
+                    metadataJobs.cancel()
+                    updatePlaybackControls(resetHide = true)
+                }
+            })
+        opened = sheet
+        detailsSheet = sheet
+        sheet.loading()
+        sheet.show()
+        loadMediaDetails(sheet)
+        updatePlaybackControls(resetHide = true)
+    }
+
+    private fun canReadDetails(item: ViewerMedia): Boolean =
+        (if (item.key.video) MediaKind.VIDEO else MediaKind.IMAGE) in access.kinds()
+
+    private fun hasPhotoLocation(): Boolean =
+        checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    private fun loadMediaDetails(sheet: MediaDetailsSheet) {
+        val item = navigation.current
+        if (!canReadDetails(item)) {
+            metadataJobs.cancel()
+            detailsSnapshot = null
+            sheet.unavailable()
+            return
+        }
+        val pageToken = token
+        val location = !item.key.video && hasPhotoLocation()
+        val previous = detailsSnapshot
+        sheet.loading()
+        metadataJobs.run { signal ->
+            val snapshot = runCatching {
+                metadata.read(Uri.parse(item.uri), item.key.video, location, previous, signal)
+            }.getOrNull()
+            main.post {
+                if (signal.isCanceled || detailsSheet !== sheet || !work.accepts(pageToken) || navigation.current != item) {
+                    return@post
+                }
+                if (!canReadDetails(item)) {
+                    detailsSnapshot = null
+                    sheet.unavailable()
+                } else if (location && !hasPhotoLocation()) {
+                    detailsSnapshot = null
+                    loadMediaDetails(sheet)
+                } else {
+                    detailsSnapshot = snapshot
+                    if (snapshot == null) sheet.unavailable() else sheet.render(snapshot.details)
+                }
+            }
+        }
+    }
+
+    private fun dismissMediaDetails() {
+        metadataJobs.cancel()
+        val sheet = detailsSheet
+        detailsSheet = null
+        sheet?.dismiss()
+    }
+
+    private fun requestPhotoLocation() {
+        val sheet = detailsSheet ?: return
+        if (requestingPhotoLocation || navigation.current.key.video || !resumed) return
+        if (hasPhotoLocation()) {
+            loadMediaDetails(sheet)
+            return
+        }
+        requestingPhotoLocation = true
+        requestPermissions(arrayOf(Manifest.permission.ACCESS_MEDIA_LOCATION), PHOTO_LOCATION_REQUEST)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != PHOTO_LOCATION_REQUEST) return
+        requestingPhotoLocation = false
+        detailsSnapshot = null
+        detailsSheet?.let(::loadMediaDetails)
+    }
+
+    private companion object { const val PHOTO_LOCATION_REQUEST = 810 }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 
