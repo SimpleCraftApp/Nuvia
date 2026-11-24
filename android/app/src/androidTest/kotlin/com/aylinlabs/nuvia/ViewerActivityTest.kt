@@ -366,6 +366,91 @@ class ViewerActivityTest {
         }
     }
 
+    @Test
+    fun recordViewerReadinessAcrossRepeatedOpensAndMixedPages() {
+        grantAccess()
+        val folder = "DCIM/NuviaViewerPerf-${System.nanoTime()}/"
+        val bitmap = Bitmap.createBitmap(3200, 1800, Bitmap.Config.ARGB_8888)
+        val jpeg = try {
+            bitmap.eraseColor(Color.BLUE)
+            Canvas(bitmap).drawRect(800f, 450f, 2400f, 1350f, Paint().apply { color = Color.GREEN })
+            ByteArrayOutputStream().use { output ->
+                assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG, 95, output))
+                output.toByteArray()
+            }
+        } finally {
+            bitmap.recycle()
+        }
+        val photo = insertBytes(folder, "a-preview.jpg", "image/jpeg", jpeg)
+        val clip = insertBytes(folder, "b-clip.mkv", "video/x-matroska",
+            instrumentation.context.assets.open("nuvia-player-fixture.mkv").use { it.readBytes() })
+        try {
+            val album = resolver.query(photo, arrayOf(MediaStore.MediaColumns.BUCKET_ID), null, null, null)!!.use {
+                assertTrue(it.moveToFirst())
+                AlbumKey(MediaStore.VOLUME_EXTERNAL_PRIMARY, it.getString(0))
+            }
+            val sort = GallerySort.nameAscending
+            val photoLaunch = ViewerLaunch(sort, album, requireNotNull(ViewerMedia.parse(photo.toString(), "a-preview.jpg", sort)))
+            val videoLaunch = ViewerLaunch(sort, album, requireNotNull(ViewerMedia.parse(clip.toString(), "b-clip.mkv", sort)))
+            val photoOpen = mutableListOf<Long>()
+            val videoOpen = mutableListOf<Long>()
+            val photoToVideo = mutableListOf<Long>()
+            val videoToPhoto = mutableListOf<Long>()
+            fun now() = SystemClock.uptimeMillis()
+            fun videoReady(activity: MediaViewerActivity) = playerView(activity)?.player?.playbackState == Player.STATE_READY
+            repeat(5) {
+                val startPhoto = now()
+                ActivityScenario.launch<MediaViewerActivity>(photoLaunch.intent(context)).use { scenario ->
+                    awaitReadiness(scenario, "photo surface") { pager(it)?.picture?.isShown == true }
+                    photoOpen += now() - startPhoto
+                    awaitReadiness(scenario, "next video page", ::canGoForward)
+                    var startSwitch = 0L
+                    scenario.onActivity { activity ->
+                        startSwitch = now()
+                        assertTrue(requireNotNull(pager(activity)).performAccessibilityAction(
+                            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null))
+                    }
+                    awaitReadiness(scenario, "video ready after paging", ::videoReady)
+                    photoToVideo += now() - startSwitch
+                }
+
+                val startVideo = now()
+                ActivityScenario.launch<MediaViewerActivity>(videoLaunch.intent(context)).use { scenario ->
+                    awaitReadiness(scenario, "video ready after open", ::videoReady)
+                    videoOpen += now() - startVideo
+                    awaitReadiness(scenario, "previous photo page", ::canGoBack)
+                    var startSwitch = 0L
+                    scenario.onActivity { activity ->
+                        startSwitch = now()
+                        assertTrue(requireNotNull(pager(activity)).performAccessibilityAction(
+                            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, null))
+                    }
+                    awaitReadiness(scenario, "photo ready after paging") { pager(it)?.picture?.isShown == true }
+                    videoToPhoto += now() - startSwitch
+                }
+            }
+            android.util.Log.i("NuviaViewerPerf",
+                "milliseconds photoOpen=$photoOpen videoReady=$videoOpen photoToVideo=$photoToVideo videoToPhoto=$videoToPhoto")
+        } finally {
+            listOf(photo, clip).forEach { resolver.delete(it, null, null) }
+        }
+    }
+
+    private fun awaitReadiness(
+        scenario: ActivityScenario<MediaViewerActivity>,
+        label: String,
+        condition: (MediaViewerActivity) -> Boolean
+    ) {
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        do {
+            var ready = false
+            scenario.onActivity { ready = condition(it) }
+            if (ready) return
+            SystemClock.sleep(16)
+        } while (SystemClock.uptimeMillis() < deadline)
+        throw AssertionError("Timed out waiting for $label")
+    }
+
     private fun videoControl(activity: MediaViewerActivity, label: String): View? =
         descendants(activity.window.decorView).filterIsInstance<VideoViewerControls>().firstOrNull()
             ?.let { panel -> descendants(panel).firstOrNull { it.contentDescription == label } }
