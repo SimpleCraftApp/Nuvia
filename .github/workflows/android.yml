@@ -24,6 +24,9 @@ jobs:
           sudo rm -rf -- /usr/share/dotnet /usr/local/.ghcup /opt/ghc /usr/share/swift /opt/hostedtoolcache/CodeQL
           df -h /
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -51,6 +54,13 @@ jobs:
       - name: Test native media logic
         working-directory: android
         run: ./gradlew :app:testDebugUnitTest :app:assembleDebugAndroidTest
+      - name: Build signing fixtures for signing changes
+        if: matrix.api == 35 && github.event_name == 'pull_request'
+        run: |
+          changes=$(git diff --name-only HEAD^1 HEAD -- android/app/build.gradle.kts .github/workflows/android.yml .github/scripts/development-apk.sh)
+          if [[ -n "$changes" ]]; then
+            bash .github/scripts/development-apk.sh fixture
+          fi
       - name: Enable hardware acceleration for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -73,14 +83,42 @@ jobs:
             adb shell dumpsys power | grep -E 'mWakefulness|Display Power' || true;
             adb logcat -d -v threadtime -s ExoPlayerImplInternal:E MediaFocusControl:W AudioFocusManager:W AndroidRuntime:E NuviaViewerPerf:I || true;
             exit 1; fi;
-            adb logcat -d -s NuviaViewerPerf:I NuviaVaultPerf:I
+            adb logcat -d -s NuviaViewerPerf:I NuviaVaultPerf:I || exit 1;
+            if [ -n "$NUVIA_UPDATE_FIXTURE_DIR" ]; then bash .github/scripts/development-apk.sh smoke-install; fi
       - name: Measure debug APK
         run: stat --printf="Debug APK size %s bytes\\n" build/app/outputs/flutter-apk/app-debug.apk
-      - name: Upload APK
-        if: matrix.api == 35
+  distribute:
+    name: Sign and publish development APK
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: build
+    timeout-minutes: 25
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.29.3'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: Build and verify signed development APK
+        env:
+          NUVIA_DEV_KEYSTORE_BASE64: ${{ secrets.NUVIA_DEV_KEYSTORE_BASE64 }}
+          NUVIA_DEV_STORE_PASSWORD: ${{ secrets.NUVIA_DEV_STORE_PASSWORD }}
+          NUVIA_DEV_KEY_ALIAS: ${{ secrets.NUVIA_DEV_KEY_ALIAS }}
+          NUVIA_DEV_KEY_PASSWORD: ${{ secrets.NUVIA_DEV_KEY_PASSWORD }}
+          NUVIA_DEV_CERT_SHA256: ${{ vars.NUVIA_DEV_CERT_SHA256 }}
+        run: bash .github/scripts/development-apk.sh publish
+      - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: nuvia-debug-${{ github.sha }}
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: nuvia-development-${{ github.run_number }}-${{ github.sha }}
+          path: ${{ runner.temp }}/nuvia-distribution/nuvia-development.apk
           if-no-files-found: error
           retention-days: 14

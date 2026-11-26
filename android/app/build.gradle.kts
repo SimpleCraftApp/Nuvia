@@ -5,6 +5,11 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val developmentSigningRequired = providers.environmentVariable("NUVIA_DEVELOPMENT_SIGNING").orNull == "1"
+fun developmentSigningValue(name: String): String =
+    providers.environmentVariable(name).orNull?.takeIf { it.isNotBlank() }
+        ?: error("Missing development signing input: $name")
+
 android {
     namespace = "com.aylinlabs.nuvia"
     compileSdk = flutter.compileSdkVersion
@@ -31,12 +36,14 @@ android {
         versionName = flutter.versionName
     }
 
-    buildTypes {
-        release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+    if (developmentSigningRequired) {
+        val development = signingConfigs.create("development") {
+            storeFile = file(developmentSigningValue("NUVIA_DEV_KEYSTORE_PATH"))
+            storePassword = developmentSigningValue("NUVIA_DEV_STORE_PASSWORD")
+            keyAlias = developmentSigningValue("NUVIA_DEV_KEY_ALIAS")
+            keyPassword = developmentSigningValue("NUVIA_DEV_KEY_PASSWORD")
         }
+        buildTypes.getByName("debug").signingConfig = development
     }
 }
 
