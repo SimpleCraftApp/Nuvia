@@ -37,7 +37,7 @@ Choose the system, light, dark or AMOLED theme, with Manrope typography, an opti
 
 Gallery discovery, search, playback and metadata inspection run on the device. Favorites store media references in a local SQLite database without copying the original files. Nuvia uses Android’s scoped-storage APIs and supports selected-media access on Android 14 and later.
 
-Photo coordinates appear only when the file contains GPS data and Android permits access. The media details sheet offers a separate opt-in for photo location permission. Private Vault supports a separate Nuvia PIN or pattern, a configurable entry, and an authenticated empty gallery. See the [Stage 5A security design](docs/stage-5a-security.md) for credential handling and limitations. The [native storage engine](docs/stage-5b-vault-storage.md) supports encrypted objects and metadata. The gallery has no private-media import or playback interface yet.
+Photo coordinates appear only when the file contains GPS data and Android permits access. The media details sheet offers a separate opt-in for photo location permission. Private Vault supports a separate Nuvia PIN or pattern, a configurable entry, and an authenticated private gallery. See the [Stage 5A security design](docs/stage-5a-security.md) for credential handling and limitations. The [native storage engine](docs/stage-5b-vault-storage.md) supports encrypted objects and metadata. [Private Photos and Albums](docs/stage-5c-private-gallery.md) support verified local import and export, nested albums, and authenticated image and video viewing. Keep an independent backup before using experimental original removal.
 
 ## Download a debug build
 
@@ -111,10 +111,10 @@ On Windows PowerShell, use `.\android\gradlew.bat` in place of `./android/gradle
 | 4D | Viewer transitions, paging and resource management |
 | 5A | Privacy settings, configurable Vault entry and independent authentication |
 | 5B | Session-authorized encrypted storage, integrity verification and transaction recovery |
+| 5C | Encrypted private gallery, nested albums, verified media transfers and private playback |
 
 ### Planned work
 
-- **5C** — Private albums, encrypted media and metadata, and original-quality import and export.
 - **5D** — Nuvia App Lock and screen privacy controls.
 - **5E** — Optional biometrics, encrypted backup and recovery.
 - **5F** — Security hardening and validation.

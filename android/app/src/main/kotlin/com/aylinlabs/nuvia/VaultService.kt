@@ -66,6 +66,23 @@ internal class PrivacyBridge(private val activity: Activity, messenger: BinaryMe
     init {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
+                "vault", "vaultMove" -> {
+                    val rows = (call.arguments as? List<*>)?.filterIsInstance<Map<*, *>>().orEmpty()
+                    if (opening != null || rows.size !in 1..100 || !activity.hasWindowFocus()) result.success(null)
+                    else {
+                        val uris = rows.map { it["uri"] as? String ?: "" }
+                        if (uris.any { android.net.Uri.parse(it).authority != "media" }) result.success(null)
+                        else {
+                            opening = result
+                            try { activity.startActivityForResult(Intent(activity,VaultActivity::class.java)
+                                .putExtra("vaultMoveRequested",call.method == "vaultMove")
+                                .putStringArrayListExtra("vaultSources", ArrayList(uris))
+                                .putExtra("vaultGenerations", rows.map { (it["generation"] as? Number)?.toLong() ?: -1L }.toLongArray())
+                                .putExtra("vaultAdded", rows.map { (it["added"] as? Number)?.toLong() ?: -1L }.toLongArray()),REQUEST) }
+                            catch (_: RuntimeException) { activityResult(REQUEST) }
+                        }
+                    }
+                }
                 "entryMode" -> VaultService.get(activity).dispatch(operation = { status() }) { reply ->
                     if (!closed) {
                         result.success(reply.profile.options.entrance.wire.takeIf {

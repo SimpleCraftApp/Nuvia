@@ -35,13 +35,26 @@ class VaultActivity : Activity() {
     private var viewEpoch = 0
     private var active = false
     private var busy = false
-    private var shellAlbums = false
+    private var gallery: PrivateGallery? = null
+    private var picked = emptyList<String>()
+    private var pickedAlbum: java.util.UUID? = null
+    private var removal: List<Original> = emptyList()
+    private var consentReturned = false
+    private var pickerOutstanding = false
+    private var moveRequested = false
+    private var expected = emptyMap<String, Pair<Long?,Long?>>()
+    private fun clearGallery() {
+        gallery?.close()
+        gallery = null
+    }
     private var countdown: Runnable? = null
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != Intent.ACTION_SCREEN_OFF) return
             session.pause()
             session.lock()
+            clearGallery()
+            removal = emptyList()
             abandonInput()
             if (active) progress()
         }
@@ -51,12 +64,21 @@ class VaultActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         session.lock()
+        if (savedInstanceState == null) {
+            moveRequested = intent.getBooleanExtra("vaultMoveRequested",false)
+            picked = intent.getStringArrayListExtra("vaultSources").orEmpty().take(100)
+            val gen = intent.getLongArrayExtra("vaultGenerations")
+            val added = intent.getLongArrayExtra("vaultAdded")
+            expected = picked.mapIndexed { index, uri -> uri to (gen?.getOrNull(index)?.takeIf { it >= 0 } to added?.getOrNull(index)?.takeIf { it >= 0 }) }.toMap()
+        }
         target = if (intent.getBooleanExtra(EXTRAS_SETTINGS, false)) Target.SETTINGS else Target.SHELL
         setSecure(true)
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         if (ViewerWindow.reducedMotion(this)) window.setWindowAnimations(0)
         window.statusBarColor = style.surface
         window.navigationBarColor = style.surface
+        if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(
+            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { if (gallery?.back() != true) finish() }
         val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screen, filter, Context.RECEIVER_NOT_EXPORTED)
         else registerReceiver(screen, filter)
@@ -86,6 +108,8 @@ class VaultActivity : Activity() {
         setSecure(true)
         active = false
         session.pause()
+        clearGallery()
+        progress()
         abandonInput()
         super.onPause()
     }
@@ -102,6 +126,7 @@ class VaultActivity : Activity() {
     }
 
     override fun onDestroy() {
+        clearGallery()
         session.lock()
         unregisterReceiver(screen)
         abandonInput()
@@ -282,7 +307,7 @@ class VaultActivity : Activity() {
                 } else {
                     note("Screenshot protection is on. Vault screenshot preferences are available on Android 13 and later.")
                 }
-                note("A lost credential or device key has no reset path. Future encrypted media will require an encrypted backup for recovery.")
+                note("A lost credential or device key has no reset path. Uninstalling Nuvia or losing the device key can permanently prevent access to private media. There is no encrypted backup yet.")
             }
             section("App Lock")
             note("App Lock is planned for a later stage.")
@@ -327,22 +352,74 @@ class VaultActivity : Activity() {
 
     private fun showVault() {
         if (!session.isUnlocked()) return showUnlock()
-        screen("Private Vault", null,
-            secure = profile.options.protectScreens || Build.VERSION.SDK_INT < 33) {
-            addView(LinearLayout(this@VaultActivity).apply {
-                addView(style.button("Private Photos", !shellAlbums) { shellAlbums = false; showVault() },
-                    LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = style.dp(8) })
-                addView(style.button("Private Albums", shellAlbums) { shellAlbums = true; showVault() },
-                    LinearLayout.LayoutParams(0, -2, 1f))
-            }, LinearLayout.LayoutParams(-1, -2))
-            section(if (shellAlbums) "No private albums yet" else "No private photos yet")
-            note("Private-media storage is unavailable in this development build.")
-            row("Vault settings", null) {
-                target = Target.SETTINGS
-                showSettings()
-            }
-            row("Lock vault", null, ::finish)
+        clearGallery()
+        setSecure(profile.options.protectScreens || Build.VERSION.SDK_INT < 33)
+        val ui = PrivateGallery(this, service, style, { target = Target.SETTINGS; clearGallery(); showSettings() })
+        gallery = ui
+        val sources = picked
+        val fingerprints = expected
+        val album = pickedAlbum
+        picked = emptyList()
+        expected = emptyMap()
+        val originals = if (consentReturned) removal else emptyList()
+        if (consentReturned) { removal = emptyList(); consentReturned = false }
+        ui.start {
+            if (sources.isNotEmpty()) ui.confirmImport(sources, album, moveRequested, fingerprints)
+            else if (originals.isNotEmpty()) ui.confirmRemoval(originals)
         }
+    }
+
+    internal fun pickMedia(album: java.util.UUID?, move: Boolean) {
+        pickedAlbum = album
+        moveRequested = move
+        pickerOutstanding = true
+        try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "video/*"))
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        }, 7401) } catch (_: android.content.ActivityNotFoundException) {
+            pickerOutstanding=false
+            android.widget.Toast.makeText(this,"No document picker is available.",0).show()
+        }
+    }
+
+    internal fun writeConsent(items: List<Original>) {
+        if (Build.VERSION.SDK_INT < 30 || items.isEmpty()) return
+        removal = items
+        val request = android.provider.MediaStore.createWriteRequest(contentResolver, items.map { it.uri })
+        try { startIntentSenderForResult(request.intentSender,7402,null,0,0,0) }
+        catch (e: Exception) { removal = emptyList(); throw e }
+    }
+
+    @Deprecated("Legacy native activity result")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode,resultCode,data)
+        if (requestCode == 7401 && pickerOutstanding) {
+            pickerOutstanding = false
+            if (resultCode == RESULT_OK) {
+                val clip = data?.clipData
+                if (clip != null && clip.itemCount > 100) {
+                    android.widget.Toast.makeText(this,"Choose at most 100 items per import.",0).show()
+                } else picked = (if (clip != null) (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
+                    else listOfNotNull(data?.data)).filter { it.scheme == "content" }.distinct().map { it.toString() }
+            }
+        }
+        if (requestCode == 7402) {
+            consentReturned = resultCode == RESULT_OK
+            if (!consentReturned) {
+                removal = emptyList()
+                android.widget.Toast.makeText(this,"Removal cancelled. Originals kept.",0).show()
+            }
+        }
+    }
+
+    @Deprecated("Native vault navigation")
+    override fun onBackPressed() { if (gallery?.back() != true) super.onBackPressed() }
+    override fun onTrimMemory(level: Int) { super.onTrimMemory(level); gallery?.trim() }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // Reauthenticate after recreation. Never persist private labels, dialogs, selections or frame state.
+        outState.clear()
     }
 
     private fun unavailable() =

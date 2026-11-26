@@ -50,7 +50,7 @@ jobs:
         run: flutter build apk --debug
       - name: Test native media logic
         working-directory: android
-        run: ./gradlew :app:testDebugUnitTest
+        run: ./gradlew :app:testDebugUnitTest :app:assembleDebugAndroidTest
       - name: Enable hardware acceleration for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -64,8 +64,13 @@ jobs:
           target: google_apis
           disable-animations: true
           script: >-
+            adb shell svc power stayon true || exit 1;
+            adb shell input keyevent KEYCODE_WAKEUP || exit 1;
+            adb shell wm dismiss-keyguard || exit 1;
             if ! ./android/gradlew -p android :app:connectedDebugAndroidTest; then
             grep -r -A 16 --include='TEST-*.xml' '<failure' build/app/outputs/androidTest-results || true;
+            adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|mShowingDream' || true;
+            adb shell dumpsys power | grep -E 'mWakefulness|Display Power' || true;
             adb logcat -d -v threadtime -s ExoPlayerImplInternal:E MediaFocusControl:W AudioFocusManager:W AndroidRuntime:E NuviaViewerPerf:I || true;
             exit 1; fi;
             adb logcat -d -s NuviaViewerPerf:I NuviaVaultPerf:I

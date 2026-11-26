@@ -133,6 +133,20 @@ internal class VaultSession(private val domain: SecurityDomain = SecurityDomain.
         return action()
     }
 
+    private val readers = mutableSetOf<PrivateReader>()
+
+    @Synchronized fun attach(reader: PrivateReader, access: StorageAccess) = withStorageAccess(access) {
+        if (readers.size >= 8) throw VaultFailure(VaultFault.BUSY)
+        readers.add(reader)
+    }
+    @Synchronized fun detach(reader: PrivateReader) { readers.remove(reader) }
+    private fun invalidate() {
+        epoch++
+        val stale = readers.toList()
+        readers.clear()
+        stale.forEach { it.revoke() }
+    }
+
     private var foreground = false
     private var unlocked = false
     private var deadline = 0L
@@ -143,13 +157,13 @@ internal class VaultSession(private val domain: SecurityDomain = SecurityDomain.
         if (deviceLocked || (deadline != 0L && now >= deadline)) unlocked = false
         deadline = 0
         foreground = !deviceLocked
-        epoch++
+        invalidate()
     }
 
     @Synchronized
     fun pause() {
         foreground = false
-        epoch++
+        invalidate()
     }
 
     @Synchronized
@@ -163,7 +177,7 @@ internal class VaultSession(private val domain: SecurityDomain = SecurityDomain.
     fun lock() {
         unlocked = false
         deadline = 0
-        epoch++
+        invalidate()
     }
 
     @Synchronized fun token() = epoch

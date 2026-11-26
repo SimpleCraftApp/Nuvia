@@ -1,0 +1,178 @@
+package com.aylinlabs.nuvia
+
+import android.database.Cursor
+import net.zetetic.database.Logger
+import net.zetetic.database.NoopTarget
+import net.zetetic.database.sqlcipher.SQLiteDatabase
+import java.io.File
+import java.util.UUID
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+
+internal data class PrivateItem(
+    val id: UUID, val parent: UUID?, val name: String, val mime: String, val taken: Long,
+    val added: Long, val bytes: Long, val width: Int = 0, val height: Int = 0, val duration: Long = 0,
+    val favorite: Boolean = false, val state: String = "pending", val cover: UUID? = null, val orientation: Int = 0
+) {
+    val album get() = mime == "album"
+    init {
+        require(name.isNotBlank() && name.length <= 255 && name.none { it.isISOControl() })
+        require(album || mime.matches(Regex("(image|video)/[a-zA-Z0-9.+_-]{1,100}")))
+        require(bytes in 0..VaultContainer.MAX_LENGTH && width >= 0 && height >= 0 && duration >= 0)
+        require(orientation in 0..8)
+        require(taken >= 0 && added >= 0 && state in listOf("pending", "ready", "deleting"))
+    }
+}
+
+internal enum class PrivateSort(val order: String) {
+    NEWEST("taken DESC"), OLDEST("taken ASC"), NAME("name COLLATE NOCASE ASC"), SIZE("bytes DESC")
+}
+
+internal class VaultCatalog private constructor(private val db: SQLiteDatabase, private val checkAccess: () -> Unit,
+    private val publish: (() -> Unit) -> Unit) : AutoCloseable {
+    override fun close() = db.close()
+    private fun exec(sql: String, vararg args: Any?) {
+        checkAccess()
+        if (db.inTransaction()) db.execSQL(sql,args)
+        else transaction { db.execSQL(sql,args) }
+    }
+    fun <T> transaction(action: () -> T): T {
+        checkAccess()
+        db.beginTransaction()
+        var ending = false
+        try {
+            val result = action()
+            publish {
+                db.setTransactionSuccessful()
+                ending = true
+                db.endTransaction()
+            }
+            return result
+        } finally { if (!ending) db.endTransaction() }
+    }
+    private fun row(c: Cursor) = PrivateItem(UUID.fromString(c.getString(0)), c.getString(1)?.let(UUID::fromString),
+        c.getString(2), c.getString(3), c.getLong(4), c.getLong(5), c.getLong(6), c.getInt(7),
+        c.getInt(8), c.getLong(9), c.getInt(10) != 0, c.getString(11), c.getString(12)?.let(UUID::fromString),c.getInt(13))
+
+    fun item(id: UUID): PrivateItem? = db.rawQuery("SELECT * FROM item WHERE id=?", arrayOf(id.toString())).use {
+        if (it.moveToFirst()) row(it) else null
+    }
+    fun page(parent: UUID?, albums: Boolean, sort: PrivateSort, offset: Int, global: Boolean = false): List<PrivateItem> {
+        require(offset >= 0)
+        val kind = if (albums) "mime='album'" else "mime!='album'"
+        val scope = if (global) "" else if (parent == null) "AND parent IS NULL" else "AND parent=?"
+        val args = if (!global && parent != null) arrayOf(parent.toString()) else emptyArray()
+        val result = mutableListOf<PrivateItem>()
+        db.rawQuery("SELECT * FROM item WHERE state='ready' AND $kind $scope ORDER BY ${sort.order},id ${if (sort == PrivateSort.NEWEST || sort == PrivateSort.SIZE) "DESC" else "ASC"} LIMIT 48 OFFSET $offset", args).use {
+            while (it.moveToNext()) result.add(row(it))
+        }
+        return result
+    }
+    fun outstanding(): PrivateItem? = db.rawQuery("SELECT * FROM item WHERE state!='ready' LIMIT 1", null).use {
+        if (it.moveToFirst()) row(it) else null
+    }
+    private fun album(id: UUID?) { if (id != null) require(item(id)?.let { it.album && it.state == "ready" } == true) }
+    fun insert(v: PrivateItem) {
+        album(v.parent)
+        exec("INSERT INTO item VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", v.id.toString(), v.parent?.toString(), v.name,
+            v.mime, v.taken, v.added, v.bytes, v.width, v.height, v.duration, 0, v.state, null, v.orientation)
+    }
+    fun create(name: String, parent: UUID?): UUID {
+        val now = System.currentTimeMillis()
+        val v = PrivateItem(UUID.randomUUID(), parent, name.trim(), "album", now, now, 0, state = "ready")
+        insert(v); return v.id
+    }
+    fun rename(id: UUID, name: String) {
+        val v = requireNotNull(item(id)); require(v.album)
+        exec("UPDATE item SET name=? WHERE id=?", v.copy(name = name.trim()).name, id.toString())
+    }
+    fun move(ids: Collection<UUID>, target: UUID?) = transaction {
+        album(target)
+        var ancestor = target
+        val seen = HashSet<UUID>()
+        while (ancestor != null) {
+            require(ancestor !in ids && seen.add(ancestor) && seen.size <= 1024)
+            ancestor = requireNotNull(item(ancestor)).parent
+        }
+        for (id in ids) {
+            exec("UPDATE item SET cover=NULL WHERE cover=?", id.toString())
+            exec("UPDATE item SET parent=? WHERE id=? AND state='ready'", target?.toString(), id.toString())
+        }
+    }
+    fun favorite(ids: Collection<UUID>) = transaction {
+        for (id in ids) exec("UPDATE item SET favorite=1-favorite WHERE id=? AND mime!='album'", id.toString())
+    }
+    fun cover(id: UUID) {
+        val v = requireNotNull(item(id)); require(!v.album && v.parent != null)
+        exec("UPDATE item SET cover=? WHERE id=? AND mime='album'", id.toString(), v.parent.toString())
+    }
+    fun dissolve(id: UUID) = transaction {
+        val v = requireNotNull(item(id)); require(v.album)
+        exec("UPDATE item SET parent=? WHERE parent=?", v.parent?.toString(), id.toString())
+        exec("DELETE FROM item WHERE id=?", id.toString())
+    }
+    fun mark(id: UUID, from: String, to: String) {
+        require(from to to in listOf("pending" to "ready", "ready" to "deleting"))
+        require(item(id)?.let { !it.album && it.state == from } == true)
+        exec("UPDATE item SET state=? WHERE id=?", to, id.toString())
+    }
+    fun removePending(id: UUID) = exec("DELETE FROM item WHERE id=? AND state='pending'", id.toString())
+    fun removeTombstone(id: UUID) = exec("DELETE FROM item WHERE id=? AND state='deleting'", id.toString())
+    fun thumb(id: UUID): ByteArray? = db.rawQuery("SELECT data FROM thumbnail WHERE id=?", arrayOf(id.toString())).use {
+        if (it.moveToFirst()) it.getBlob(0) else null
+    }
+    fun cache(id: UUID, jpeg: ByteArray) {
+        require(jpeg.size in 1..131072 && item(id)?.state == "ready")
+        exec("INSERT OR REPLACE INTO thumbnail VALUES(?,?)", id.toString(), jpeg)
+    }
+    companion object {
+        init { System.loadLibrary("sqlcipher"); Logger.setTarget(NoopTarget()) }
+        fun open(home: File, root: ByteArray, check: () -> Unit, publish: (() -> Unit) -> Unit): VaultCatalog {
+            val dir = directory(File(home, "collection"))
+            val file = File(dir, "index")
+            val installed = File(dir, "v1")
+            if (!file.isFile) {
+                val objects = File(home,"objects")
+                val hasObjects = objects.isDirectory && java.nio.file.Files.newDirectoryStream(objects.toPath()).use { it.iterator().hasNext() }
+                if (installed.exists() || hasObjects) throw VaultFailure(VaultFault.CORRUPT)
+            }
+            val key = Mac.getInstance("HmacSHA256").run {
+                init(SecretKeySpec(root, "HmacSHA256")); doFinal("Nuvia/PrivateVault/catalog/v1".toByteArray())
+            }
+            // SQLCipher raw-key syntax avoids passphrase KDF work for each short-lived connection.
+            val raw = ByteArray(67)
+            raw[0] = 120; raw[1] = 39; raw[66] = 39
+            val hex = "0123456789abcdef"
+            for (i in key.indices) {
+                val b = key[i].toInt() and 255
+                raw[2+i*2] = hex[b/16].code.toByte(); raw[3+i*2] = hex[b%16].code.toByte()
+            }
+            key.fill(0)
+            val db = try {
+                SQLiteDatabase.openDatabase(file.path, raw, null, SQLiteDatabase.CREATE_IF_NECESSARY,
+                    { _, _ -> throw VaultFailure(VaultFault.CORRUPT) }, null)
+            } finally { raw.fill(0) }
+            try {
+                db.execSQL("PRAGMA foreign_keys=ON")
+                db.execSQL("PRAGMA temp_store=MEMORY")
+                db.execSQL("PRAGMA synchronous=FULL")
+                if (db.version == 0 && !installed.exists()) {
+                    db.beginTransaction()
+                    try {
+                        db.execSQL("CREATE TABLE item(id TEXT PRIMARY KEY,parent TEXT REFERENCES item(id),name TEXT NOT NULL,mime TEXT NOT NULL,taken INTEGER NOT NULL,added INTEGER NOT NULL,bytes INTEGER NOT NULL,width INTEGER,height INTEGER,duration INTEGER,favorite INTEGER,state TEXT NOT NULL,cover TEXT REFERENCES item(id) ON DELETE SET NULL,orientation INTEGER NOT NULL)")
+                        for ((index,ordering) in listOf("date" to "taken", "name" to "name COLLATE NOCASE", "size" to "bytes")) {
+                            db.execSQL("CREATE INDEX global_$index ON item(state,$ordering,id)")
+                            db.execSQL("CREATE INDEX folder_$index ON item(parent,state,$ordering,id)")
+                        }
+                        db.execSQL("CREATE TABLE thumbnail(id TEXT PRIMARY KEY REFERENCES item(id) ON DELETE CASCADE,data BLOB NOT NULL CHECK(length(data)<=131072))")
+                        db.version = 1
+                        check(); db.setTransactionSuccessful()
+                    } finally { db.endTransaction() }
+                }
+                if (db.version != 1) throw VaultFailure(VaultFault.UNSUPPORTED)
+                if (!installed.exists()) { durableWrite(installed, byteArrayOf(1)); syncDirectory(dir) }
+                return VaultCatalog(db, check, publish)
+            } catch (e: Throwable) { db.close(); throw e }
+        }
+    }
+}
