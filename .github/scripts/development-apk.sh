@@ -7,8 +7,10 @@ apk=build/app/outputs/flutter-apk/app-debug.apk
 build_signed() {
   local version=$1 certificate=$2 output=$3 signer badging sdk
   sdk=${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK path is required}}
-  signer=$(find "$sdk/build-tools" -mindepth 2 -maxdepth 2 -type f -name apksigner | sort -V | tail -n1)
-  [[ -n "$signer" ]] || { echo 'Android Build Tools apksigner is required.' >&2; exit 1; }
+  signer="$sdk/build-tools/35.0.0/apksigner"
+  if [[ ! -x "$signer" ]]; then
+    sdkmanager 'build-tools;35.0.0'
+  fi
 
   NUVIA_DEVELOPMENT_SIGNING=1 flutter build apk --debug --build-number="$version"
   local report observed identity
@@ -17,7 +19,7 @@ build_signed() {
     echo 'Expected exactly one Android APK signer.' >&2
     exit 1
   fi
-  observed=$(awk -F': ' '/^Signer #1 certificate SHA-256 digest: / {print $2}' <<<"$report" | tr -d '[:space:]:')
+  observed=$(awk 'tolower($0) ~ /^[[:space:]]*signer.*certificate.*sha-?256/ {print $NF}' <<<"$report" | tr -d '[:space:]:')
   if [[ "${observed,,}" != "${certificate,,}" ]]; then
     echo "::error::APK certificate mismatch. Observed SHA-256: $observed"
     exit 1
