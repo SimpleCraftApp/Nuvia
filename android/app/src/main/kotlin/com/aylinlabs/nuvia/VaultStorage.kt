@@ -197,7 +197,7 @@ internal class VaultStorage(
     fun <T> catalog(access: VaultSession.StorageAccess, action: (VaultCatalog) -> T): T =
         run(access, CancellationSignal()) { op ->
             withRoot(op, true) { master ->
-                VaultCatalog.open(home, master, op::check).use { db ->
+                VaultCatalog.open(home, master, op::check) { commit -> op.publish(commit) }.use { db ->
                     val result = action(db)
                     op.check()
                     result
@@ -221,7 +221,7 @@ internal class VaultStorage(
     /** Called only for a previously confirmed catalog tombstone. Repeatable after partial unlink. */
     fun finishDeletion(access: VaultSession.StorageAccess, id: UUID) = run(access, CancellationSignal()) { op ->
         withRoot(op, false) { master ->
-            VaultCatalog.open(home, master, op::check).use { db ->
+            VaultCatalog.open(home, master, op::check) { commit -> op.publish(commit) }.use { db ->
                 check(db.item(id)?.state == "deleting")
                 val item = File(objects, id.toString())
                 if (item.exists()) { op.publish { discard(item) }; syncDirectory(objects) }

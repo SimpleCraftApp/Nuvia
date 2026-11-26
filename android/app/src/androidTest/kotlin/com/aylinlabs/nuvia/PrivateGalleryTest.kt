@@ -110,6 +110,10 @@ class PrivateGalleryTest {
             assertThrows(android.os.OperationCanceledException::class.java){transfers.copy(access,uri,null,cancelled)}
             transfers.copy(access,uri,null,CancellationSignal())
             val item=store.catalog(access){it.page(null,false,PrivateSort.NEWEST,0,true).single()}
+            val stale=Original(uri,item.id,-1,-1)
+            assertEquals(VaultFault.SOURCE_CHANGED,assertThrows(VaultFailure::class.java) {
+                transfers.removeOriginal(access,stale,CancellationSignal())
+            }.fault)
             exported=transfers.export(access,item,true,CancellationSignal()){}
             assertArrayEquals(bytes,resolver.openInputStream(exported!!)!!.use{it.readBytes()})
             assertArrayEquals(bytes,resolver.openInputStream(uri)!!.use{it.readBytes()})
@@ -119,6 +123,34 @@ class PrivateGalleryTest {
             exported?.let{resolver.delete(it,null,null)}
             resolver.delete(uri,null,null)
         }
+    }
+
+    @Test fun media3PreparesTheEncryptedVideoFixture() {
+        val id=UUID.randomUUID()
+        val source=File(host.cacheDir,alias)
+        try {
+            instrumentation.context.assets.open("nuvia-player-fixture.mkv").use { input -> source.outputStream().use { input.copyTo(it) } }
+            store.write(access,id,source,byteArrayOf(1))
+            val token=access
+            val ready=java.util.concurrent.CountDownLatch(1)
+            var failed=false
+            lateinit var player:androidx.media3.exoplayer.ExoPlayer
+            instrumentation.runOnMainSync {
+                player=androidx.media3.exoplayer.ExoPlayer.Builder(host).build()
+                player.addListener(object:androidx.media3.common.Player.Listener {
+                    override fun onPlaybackStateChanged(state:Int) { if(state==androidx.media3.common.Player.STATE_READY) ready.countDown() }
+                    override fun onPlayerError(error:androidx.media3.common.PlaybackException){failed=true;ready.countDown()}
+                })
+                val data=androidx.media3.datasource.DataSource.Factory { PrivateDataSource({store.reader(token,id)},id) }
+                player.setMediaSource(androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(data)
+                    .createMediaSource(androidx.media3.common.MediaItem.fromUri("nuvia-private:/$id")))
+                player.prepare()
+            }
+            try {
+                assertTrue(ready.await(20,java.util.concurrent.TimeUnit.SECONDS));assertFalse(failed)
+                instrumentation.runOnMainSync { player.seekTo(200);session.lock();player.stop() }
+            } finally { instrumentation.runOnMainSync { player.release() } }
+        } finally {source.delete()}
     }
 
     @Test fun compareShortLivedAndSessionReader() {

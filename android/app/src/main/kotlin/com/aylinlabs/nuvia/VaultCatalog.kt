@@ -12,13 +12,14 @@ import javax.crypto.spec.SecretKeySpec
 internal data class PrivateItem(
     val id: UUID, val parent: UUID?, val name: String, val mime: String, val taken: Long,
     val added: Long, val bytes: Long, val width: Int = 0, val height: Int = 0, val duration: Long = 0,
-    val favorite: Boolean = false, val state: String = "pending", val cover: UUID? = null
+    val favorite: Boolean = false, val state: String = "pending", val cover: UUID? = null, val orientation: Int = 0
 ) {
     val album get() = mime == "album"
     init {
         require(name.isNotBlank() && name.length <= 255 && name.none { it.isISOControl() })
         require(album || mime.matches(Regex("(image|video)/[a-zA-Z0-9.+_-]{1,100}")))
         require(bytes in 0..VaultContainer.MAX_LENGTH && width >= 0 && height >= 0 && duration >= 0)
+        require(orientation in 0..8)
         require(taken >= 0 && added >= 0 && state in listOf("pending", "ready", "deleting"))
     }
 }
@@ -27,18 +28,31 @@ internal enum class PrivateSort(val order: String) {
     NEWEST("taken DESC"), OLDEST("taken ASC"), NAME("name COLLATE NOCASE ASC"), SIZE("bytes DESC")
 }
 
-internal class VaultCatalog private constructor(private val db: SQLiteDatabase, private val checkAccess: () -> Unit) : AutoCloseable {
+internal class VaultCatalog private constructor(private val db: SQLiteDatabase, private val checkAccess: () -> Unit,
+    private val publish: (() -> Unit) -> Unit) : AutoCloseable {
     override fun close() = db.close()
-    private fun exec(sql: String, vararg args: Any?) { checkAccess(); db.execSQL(sql, args) }
+    private fun exec(sql: String, vararg args: Any?) {
+        checkAccess()
+        if (db.inTransaction()) db.execSQL(sql,args)
+        else transaction { db.execSQL(sql,args) }
+    }
     fun <T> transaction(action: () -> T): T {
         checkAccess()
         db.beginTransaction()
-        try { val value = action(); checkAccess(); db.setTransactionSuccessful(); return value }
-        finally { db.endTransaction() }
+        var ending = false
+        try {
+            val result = action()
+            publish {
+                db.setTransactionSuccessful()
+                ending = true
+                db.endTransaction()
+            }
+            return result
+        } finally { if (!ending) db.endTransaction() }
     }
     private fun row(c: Cursor) = PrivateItem(UUID.fromString(c.getString(0)), c.getString(1)?.let(UUID::fromString),
         c.getString(2), c.getString(3), c.getLong(4), c.getLong(5), c.getLong(6), c.getInt(7),
-        c.getInt(8), c.getLong(9), c.getInt(10) != 0, c.getString(11), c.getString(12)?.let(UUID::fromString))
+        c.getInt(8), c.getLong(9), c.getInt(10) != 0, c.getString(11), c.getString(12)?.let(UUID::fromString),c.getInt(13))
 
     fun item(id: UUID): PrivateItem? = db.rawQuery("SELECT * FROM item WHERE id=?", arrayOf(id.toString())).use {
         if (it.moveToFirst()) row(it) else null
@@ -49,7 +63,7 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
         val scope = if (global) "" else if (parent == null) "AND parent IS NULL" else "AND parent=?"
         val args = if (!global && parent != null) arrayOf(parent.toString()) else emptyArray()
         val result = mutableListOf<PrivateItem>()
-        db.rawQuery("SELECT * FROM item WHERE state='ready' AND $kind $scope ORDER BY ${sort.order},id LIMIT 48 OFFSET $offset", args).use {
+        db.rawQuery("SELECT * FROM item WHERE state='ready' AND $kind $scope ORDER BY ${sort.order},id ${if (sort == PrivateSort.NEWEST || sort == PrivateSort.SIZE) "DESC" else "ASC"} LIMIT 48 OFFSET $offset", args).use {
             while (it.moveToNext()) result.add(row(it))
         }
         return result
@@ -60,8 +74,8 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
     private fun album(id: UUID?) { if (id != null) require(item(id)?.let { it.album && it.state == "ready" } == true) }
     fun insert(v: PrivateItem) {
         album(v.parent)
-        exec("INSERT INTO item VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", v.id.toString(), v.parent?.toString(), v.name,
-            v.mime, v.taken, v.added, v.bytes, v.width, v.height, v.duration, 0, v.state, null)
+        exec("INSERT INTO item VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", v.id.toString(), v.parent?.toString(), v.name,
+            v.mime, v.taken, v.added, v.bytes, v.width, v.height, v.duration, 0, v.state, null, v.orientation)
     }
     fun create(name: String, parent: UUID?): UUID {
         val now = System.currentTimeMillis()
@@ -113,11 +127,15 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
     }
     companion object {
         init { System.loadLibrary("sqlcipher"); Logger.setTarget(NoopTarget()) }
-        fun open(home: File, root: ByteArray, check: () -> Unit): VaultCatalog {
+        fun open(home: File, root: ByteArray, check: () -> Unit, publish: (() -> Unit) -> Unit): VaultCatalog {
             val dir = directory(File(home, "collection"))
             val file = File(dir, "index")
             val installed = File(dir, "v1")
-            if (installed.exists() && !file.isFile) throw VaultFailure(VaultFault.CORRUPT)
+            if (!file.isFile) {
+                val objects = File(home,"objects")
+                val hasObjects = objects.isDirectory && java.nio.file.Files.newDirectoryStream(objects.toPath()).use { it.iterator().hasNext() }
+                if (installed.exists() || hasObjects) throw VaultFailure(VaultFault.CORRUPT)
+            }
             val key = Mac.getInstance("HmacSHA256").run {
                 init(SecretKeySpec(root, "HmacSHA256")); doFinal("Nuvia/PrivateVault/catalog/v1".toByteArray())
             }
@@ -141,9 +159,11 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
                 if (db.version == 0 && !installed.exists()) {
                     db.beginTransaction()
                     try {
-                        db.execSQL("CREATE TABLE item(id TEXT PRIMARY KEY,parent TEXT REFERENCES item(id),name TEXT NOT NULL,mime TEXT NOT NULL,taken INTEGER NOT NULL,added INTEGER NOT NULL,bytes INTEGER NOT NULL,width INTEGER,height INTEGER,duration INTEGER,favorite INTEGER,state TEXT NOT NULL,cover TEXT REFERENCES item(id) ON DELETE SET NULL)")
-                        db.execSQL("CREATE INDEX timeline ON item(state,taken,id)")
-                        db.execSQL("CREATE INDEX children ON item(parent,state,name COLLATE NOCASE,id)")
+                        db.execSQL("CREATE TABLE item(id TEXT PRIMARY KEY,parent TEXT REFERENCES item(id),name TEXT NOT NULL,mime TEXT NOT NULL,taken INTEGER NOT NULL,added INTEGER NOT NULL,bytes INTEGER NOT NULL,width INTEGER,height INTEGER,duration INTEGER,favorite INTEGER,state TEXT NOT NULL,cover TEXT REFERENCES item(id) ON DELETE SET NULL,orientation INTEGER NOT NULL)")
+                        for ((index,ordering) in listOf("date" to "taken", "name" to "name COLLATE NOCASE", "size" to "bytes")) {
+                            db.execSQL("CREATE INDEX global_$index ON item(state,$ordering,id)")
+                            db.execSQL("CREATE INDEX folder_$index ON item(parent,state,$ordering,id)")
+                        }
                         db.execSQL("CREATE TABLE thumbnail(id TEXT PRIMARY KEY REFERENCES item(id) ON DELETE CASCADE,data BLOB NOT NULL CHECK(length(data)<=131072))")
                         db.version = 1
                         check(); db.setTransactionSuccessful()
@@ -151,7 +171,7 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
                 }
                 if (db.version != 1) throw VaultFailure(VaultFault.UNSUPPORTED)
                 if (!installed.exists()) { durableWrite(installed, byteArrayOf(1)); syncDirectory(dir) }
-                return VaultCatalog(db, check)
+                return VaultCatalog(db, check, publish)
             } catch (e: Throwable) { db.close(); throw e }
         }
     }

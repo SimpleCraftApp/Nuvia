@@ -93,6 +93,11 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         root = LinearLayout(host).apply {
             orientation = LinearLayout.VERTICAL; setBackgroundColor(style.surface)
             setPadding(style.dp(10),style.dp(8),style.dp(10),style.dp(8))
+            if (Build.VERSION.SDK_INT >= 30) setOnApplyWindowInsetsListener { v,insets ->
+                val bars=insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
+                v.setPadding(bars.left+style.dp(10),bars.top+style.dp(8),bars.right+style.dp(10),bars.bottom+style.dp(8))
+                insets
+            }
             addView(style.text(title,22f,strong=true))
         }
         status = style.text("",13f,style.secondary)
@@ -288,8 +293,13 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     val reason=when((e as? VaultFailure)?.fault){
                         VaultFault.COMMIT_UNCERTAIN -> "publication uncertain; original kept"
                         VaultFault.NO_SPACE -> "insufficient storage"
-                        VaultFault.SOURCE_CHANGED -> "source changed"
-                        else -> if(cancel.isCanceled) "cancelled" else "failed"
+                        VaultFault.SOURCE_CHANGED -> "source changed; original kept"
+                        VaultFault.ACCESS_DENIED -> "access denied; original kept"
+                        VaultFault.UNSUPPORTED, VaultFault.INVALID_RANGE -> "unsupported source"
+                        VaultFault.KEY_UNAVAILABLE -> "device key unavailable"
+                        VaultFault.CORRUPT -> "integrity check failed"
+                        VaultFault.LOCKED -> "vault locked"
+                        else -> if(cancel.isCanceled) "cancelled" else if (e is SecurityException) "permission denied; original kept" else "failed"
                     }
                     reports.add("$prefix · $reason")
                     if(!service.session.authorized(access.epoch)) throw e

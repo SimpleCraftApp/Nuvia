@@ -77,6 +77,8 @@ class VaultActivity : Activity() {
         if (ViewerWindow.reducedMotion(this)) window.setWindowAnimations(0)
         window.statusBarColor = style.surface
         window.navigationBarColor = style.surface
+        if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(
+            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { if (gallery?.back() != true) finish() }
         val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screen, filter, Context.RECEIVER_NOT_EXPORTED)
         else registerReceiver(screen, filter)
@@ -371,11 +373,14 @@ class VaultActivity : Activity() {
         pickedAlbum = album
         moveRequested = move
         pickerOutstanding = true
-        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+        try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
             putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "video/*"))
             putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-        }, 7401)
+        }, 7401) } catch (_: android.content.ActivityNotFoundException) {
+            pickerOutstanding=false
+            android.widget.Toast.makeText(this,"No document picker is available.",0).show()
+        }
     }
 
     internal fun writeConsent(items: List<Original>) {

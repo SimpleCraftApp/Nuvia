@@ -49,19 +49,26 @@ internal class PrivateTransfers(private val context: Context, private val storag
         require(uri.scheme == "content" && uri.authority != null)
         val candidate = if (Build.VERSION.SDK_INT >= 30 && android.provider.DocumentsContract.isDocumentUri(context,uri))
             runCatching { MediaStore.getMediaUri(context,uri) }.getOrNull() ?: uri else uri
-        val stamp = fingerprint(candidate)
+        val stamp = runCatching { fingerprint(candidate) }.getOrNull()
         if (expectedGen != null && Build.VERSION.SDK_INT >= 30) {
             val created = resolver.query(uri,arrayOf("generation_added"),null,null,null,cancel)?.use {
                 if (it.moveToFirst()) it.getLong(0) else null
             }
             if (expectedGen != created) throw VaultFailure(VaultFault.SOURCE_CHANGED)
         }
-        if (expectedAdded != null && stamp != null && expectedAdded != stamp.second) throw VaultFailure(VaultFault.SOURCE_CHANGED)
+        if (expectedAdded != null) {
+            val added = stamp?.second ?: resolver.query(uri,arrayOf("date_added"),null,null,null,cancel)?.use {
+                if(it.moveToFirst()) it.getLong(0) else null
+            }
+            if (added != expectedAdded) throw VaultFailure(VaultFault.SOURCE_CHANGED)
+        }
         val mime = resolver.getType(uri)?.lowercase(java.util.Locale.ROOT) ?: throw VaultFailure(VaultFault.UNSUPPORTED)
         require(mime.startsWith("image/") || mime.startsWith("video/"))
         val id = UUID.randomUUID()
         val now = System.currentTimeMillis()
-        val handle = resolver.openFileDescriptor(uri, "r", cancel) ?: throw IOException()
+        val handle = (if (candidate.authority == MediaStore.AUTHORITY) runCatching {
+            resolver.openFileDescriptor(MediaStore.setRequireOriginal(candidate),"r",cancel)
+        }.getOrNull() else null) ?: resolver.openFileDescriptor(uri, "r", cancel) ?: throw IOException()
         ParcelFileDescriptor.AutoCloseInputStream(handle).use { input ->
             val stat = Os.fstat(input.fd)
             require(OsConstants.S_ISREG(stat.st_mode) && stat.st_size in 1..VaultContainer.MAX_LENGTH)
@@ -81,17 +88,42 @@ internal class PrivateTransfers(private val context: Context, private val storag
                     }
                 }
             }
-            val row = PrivateItem(id, album, name, mime, taken, now, stat.st_size, w,h,duration)
+            var orientation = 0
+            if (mime.startsWith("image/")) {
+                runCatching {
+                    val exif = androidx.exifinterface.media.ExifInterface(input.fd)
+                    orientation = exif.getAttributeInt("Orientation",0).coerceIn(0,8)
+                    if (taken == now) exif.dateTimeOriginal?.takeIf { it > 0 }?.let { taken=it }
+                }
+                if(w==0 || h==0) {
+                    val info = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds=true }
+                    android.graphics.BitmapFactory.decodeFileDescriptor(input.fd,null,info)
+                    w=info.outWidth.coerceAtLeast(0);h=info.outHeight.coerceAtLeast(0)
+                }
+            } else if (w==0 || h==0 || duration==0L) {
+                val retriever=MediaMetadataRetriever()
+                try {
+                    runCatching {
+                        retriever.setDataSource(input.fd)
+                        w=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: w
+                        h=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: h
+                        duration=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: duration
+                    }
+                } finally { retriever.release() }
+            }
+            input.channel.position(0L)
+            val row = PrivateItem(id, album, name, mime, taken, now, stat.st_size, w,h,duration, orientation=orientation)
             storage.catalog(a) { it.insert(row) }
             storage.writeDescriptorSource(a, id, input, byteArrayOf(1), cancel, progress)
             check(a, cancel)
             storage.catalog(a) { it.mark(id, "pending", "ready") }
         }
-        return stamp?.takeIf { it == fingerprint(candidate) }?.let { Original(candidate,id,it.first,it.second) }
+        return stamp?.takeIf { it == runCatching { fingerprint(candidate) }.getOrNull() }?.let { Original(candidate,id,it.first,it.second) }
     }
 
     /** The OS grants write access first. The application still owns the final guarded delete. */
     fun removeOriginal(a: VaultSession.StorageAccess, original: Original, cancel: CancellationSignal) {
+        check(a,cancel)
         require(Build.VERSION.SDK_INT >= 30)
         val expected = original.generation to original.added
         if (fingerprint(original.uri) != expected) throw VaultFailure(VaultFault.SOURCE_CHANGED)
@@ -101,7 +133,7 @@ internal class PrivateTransfers(private val context: Context, private val storag
             val digest = MessageDigest.getInstance("SHA-256")
             val bytes = ByteArray(VaultContainer.BUFFER)
             try {
-                resolver.openInputStream(original.uri)?.use { input ->
+                resolver.openInputStream(MediaStore.setRequireOriginal(original.uri))?.use { input ->
                     while (true) {
                         check(a,cancel); val n = input.read(bytes); if (n < 0) break
                         digest.update(bytes,0,n)
@@ -119,7 +151,7 @@ internal class PrivateTransfers(private val context: Context, private val storag
 
     fun export(a: VaultSession.StorageAccess, v: PrivateItem, downloads: Boolean, cancel: CancellationSignal,
                progress: (Long) -> Unit): Uri {
-        require(!v.album && storage.catalog(a) { it.item(v.id)?.state } == "ready")
+        require(!v.album && v.state == "ready" && storage.catalog(a) { it.item(v.id) } == v)
         storage.reader(a,v.id).use { reader ->
             val video = v.mime.startsWith("video/")
             val destination = when {
