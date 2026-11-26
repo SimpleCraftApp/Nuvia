@@ -62,6 +62,7 @@ Use Git, Flutter 3.29.3, JDK 17, and a configured Android SDK with Platform 35 a
 | Kotlin Android plugin / Java and Kotlin bytecode target | 1.8.22 / JVM 11 |
 | Android SDK | Minimum 29, compile and target 35 with the pinned Flutter SDK |
 | Android NDK | 26.3.11579264 with the pinned Flutter SDK |
+| Vault streaming encryption | Tink Android 1.16.0, AES-256-GCM-HKDF |
 | Application ID | `com.aylinlabs.nuvia` |
 | AndroidX Media3 / ExifInterface | 1.9.4 / 1.4.2 |
 | Direct hosted Dart packages | `cupertino_icons` 1.0.8, `flutter_lints` 5.0.0 (development) |
@@ -127,4 +128,4 @@ Roadmap scope may evolve with implementation and physical-device testing.
 
 When reporting an issue, include your device model, Android version, Nuvia build or commit, steps to reproduce, and the expected and actual behavior. Include relevant diagnostic logs with personal details removed when available. [GitHub Issues](https://github.com/SimpleCraftApp/Nuvia/issues)
 
-Developed by [AylinLabs](https://github.com/aylinlabs). Manrope is distributed under the [SIL Open Font License 1.1](assets/fonts/OFL.txt).
+Published by [SimpleCraft](https://github.com/SimpleCraftApp). Manrope is distributed under the [SIL Open Font License 1.1](assets/fonts/OFL.txt).
