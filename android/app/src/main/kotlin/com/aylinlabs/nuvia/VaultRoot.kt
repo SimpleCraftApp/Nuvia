@@ -61,7 +61,7 @@ internal class VaultRoot(private val home: File, private val alias: String) {
                 return unwrap(record, key(keys))
             }
             // Never replace an existing hierarchy, even if both its record and alias disappeared.
-            if (File(home, "objects").exists() || File(home, "staging").exists()) {
+            if (File(home, "collection").exists() || File(home, "objects").exists() || File(home, "staging").exists()) {
                 throw VaultFailure(VaultFault.KEY_UNAVAILABLE)
             }
             if (pending.exists() && installed) {

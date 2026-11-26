@@ -1,0 +1,108 @@
+package com.aylinlabs.nuvia
+
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.CancellationSignal
+import android.os.SystemClock
+import androidx.media3.datasource.DataSpec
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+import java.io.File
+import java.security.KeyStore
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class PrivateGalleryTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val host = instrumentation.targetContext
+    private val alias = "nuvia.test.gallery." + UUID.randomUUID()
+    private val home = File(host.noBackupFilesDir,alias)
+    private val session = VaultSession()
+    private val store = VaultStorage(home,session,alias)
+    private val access get() = session.storageAccess()
+    @Before fun unlock() { session.resume(0,false); session.grant(session.token()) }
+    @After fun cleanup() {
+        session.lock()
+        KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(alias) }
+        home.deleteRecursively()
+    }
+
+    @Test fun nestedAlbumsTransactionsAndRecovery() {
+        val ids = store.catalog(access) { db ->
+            val a=db.create("private canary folder",null)
+            val b=db.create("Child",a)
+            assertThrows(IllegalArgumentException::class.java){db.move(listOf(a),b)}
+            db.rename(b,"Nested"); a to b
+        }
+        val id=UUID.randomUUID()
+        val source=File(home.parent,"synthetic-$alias")
+        try {
+            source.writeBytes(ByteArray(120000){(it%217).toByte()})
+            val row=PrivateItem(id,ids.second,"private canary.jpg","image/jpeg",11,12,source.length())
+            store.catalog(access){it.insert(row)}
+            store.write(access,id,source,byteArrayOf(1))
+            val transfers=PrivateTransfers(host,store,session)
+            transfers.recover(access);transfers.recover(access)
+            store.catalog(access) {
+                assertEquals(row.copy(state="ready"),it.item(id))
+                it.favorite(listOf(id));it.cover(id);it.move(listOf(id),ids.first)
+                assertNull(it.item(ids.second)?.cover)
+                it.dissolve(ids.first)
+                assertNull(it.item(id)?.parent); assertNull(it.item(ids.second)?.parent)
+                assertTrue(it.page(null,false,PrivateSort.NEWEST,0,true).single().favorite)
+                it.mark(id,"ready","deleting")
+            }
+            assertFalse(String(File(home,"collection/index").readBytes(),Charsets.ISO_8859_1).contains("private canary"))
+            transfers.recover(access);transfers.recover(access)
+            assertNull(store.catalog(access){it.item(id)})
+            assertFalse(File(home,"objects/$id").exists())
+            assertTrue(source.exists())
+        } finally {source.delete()}
+    }
+
+    @Test fun authenticatedImagesThumbnailsAndMedia3Ranges() {
+        val source=File(host.cacheDir,alias)
+        try {
+            val image=UUID.randomUUID()
+            val bitmap=Bitmap.createBitmap(64,32,Bitmap.Config.ARGB_8888).apply{eraseColor(android.graphics.Color.RED)}
+            source.outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
+            store.write(access,image,source,byteArrayOf(1))
+            assertEquals(64,PrivateDecoder.image(host){store.reader(access,image)}.source.width)
+            val thumb=PrivateDecoder.thumbnail(host,false){store.reader(access,image)}
+            assertEquals(32,thumb?.height)
+            val video=UUID.randomUUID()
+            instrumentation.context.assets.open("nuvia-player-fixture.mkv").use {input->source.outputStream().use{input.copyTo(it)}}
+            source.inputStream().use {store.writeDescriptorSource(access,video,it,byteArrayOf(1),CancellationSignal())}
+            val uri=Uri.parse("nuvia-private:/$video")
+            val token=access
+            val data=PrivateDataSource({store.reader(token,video)},video)
+            val original=source.readBytes()
+            val block=ByteArray(300)
+            try {
+                data.open(DataSpec.Builder().setUri(uri).setPosition(1234).build())
+                assertEquals(300,data.read(block,0,300))
+                assertArrayEquals(original.copyOfRange(1234,1534),block)
+                session.lock()
+                assertThrows(VaultFailure::class.java){data.read(block,0,100)}
+            } finally {data.close()}
+        } finally {source.delete()}
+    }
+
+    @Test fun compareShortLivedAndSessionReader() {
+        val id=UUID.randomUUID()
+        val source=File(host.cacheDir,alias)
+        try {
+            source.outputStream().use { out -> repeat(64){out.write(ByteArray(65536){i->i.toByte()})} }
+            store.write(access,id,source,byteArrayOf(1))
+            val buffer=ByteArray(65536)
+            val start=SystemClock.elapsedRealtimeNanos()
+            repeat(64){assertEquals(65536,store.readAt(access,id,it*65536L,buffer))}
+            val middle=SystemClock.elapsedRealtimeNanos()
+            store.reader(access,id).use {r->repeat(64){assertEquals(65536,r.readAt(it*65536L,buffer,0,buffer.size))}}
+            android.util.Log.i("NuviaVaultPerf","privateReadBytes=4194304 reopenNs=${middle-start} sessionNs=${SystemClock.elapsedRealtimeNanos()-middle}")
+        } finally {source.delete()}
+    }
+}

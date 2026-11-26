@@ -47,10 +47,19 @@ internal class VaultStorage(
      * Reusing an already committed ID reports ALREADY_EXISTS, including after a lost acknowledgement. */
     fun write(access: VaultSession.StorageAccess, id: UUID, source: File, metadata: ByteArray,
               cancel: CancellationSignal = CancellationSignal()) = run(access, cancel) { op ->
+        withRegularSource(source) { writeStream(op, id, it, metadata) }
+    }
+
+    fun writeDescriptorSource(access: VaultSession.StorageAccess, id: UUID, input: FileInputStream,
+                              metadata: ByteArray, cancel: CancellationSignal) = run(access, cancel) { op ->
+        if (input.channel.position() != 0L) throw VaultFailure(VaultFault.UNSUPPORTED)
+        writeStream(op, id, input, metadata)
+    }
+
+    private fun writeStream(op: Operation, id: UUID, input: FileInputStream, metadata: ByteArray) {
         if (metadata.size > VaultContainer.MAX_METADATA) throw VaultFailure(VaultFault.INVALID_RANGE)
         val final = File(objects, id.toString())
         if (final.exists()) throw VaultFailure(VaultFault.ALREADY_EXISTS)
-        withRegularSource(source) { input ->
             val stat = Os.fstat(input.fd)
             val length = stat.st_size
             if (!OsConstants.S_ISREG(stat.st_mode) || length !in 0..VaultContainer.MAX_LENGTH) {
@@ -84,6 +93,9 @@ internal class VaultStorage(
                             VaultContainer.verify(media, cipher, aad, saved, op::check)
                         }
                     }
+                    val last = Os.fstat(input.fd)
+                    if (last.st_size != length || last.st_mtim != stat.st_mtim || last.st_ctim != stat.st_ctim)
+                        throw VaultFailure(VaultFault.SOURCE_CHANGED)
                     afterPhase(WritePhase.VERIFIED)
                     syncDirectory(stage)
                     op.publish {
@@ -101,7 +113,6 @@ internal class VaultStorage(
                     if (!published) runCatching { discard(stage) }
                 }
             }
-        }
     }
 
     /** Copies at most 64 KiB into a caller-owned native buffer. The caller clears consumed bytes. */
@@ -173,6 +184,42 @@ internal class VaultStorage(
             // FileInputStream(FileDescriptor) borrows its descriptor on Android.
             return FileInputStream(fd).use(action)
         } finally { Os.close(fd) }
+    }
+
+    fun <T> catalog(access: VaultSession.StorageAccess, action: (VaultCatalog) -> T): T =
+        run(access, CancellationSignal()) { op ->
+            withRoot(op, true) { master ->
+                VaultCatalog.open(home, master, op::check).use { db ->
+                    val result = action(db)
+                    op.check()
+                    result
+                }
+            }
+        }
+
+    fun reader(access: VaultSession.StorageAccess, id: UUID): PrivateReader = run(access, CancellationSignal()) { op ->
+        withDescriptor(op, id) { master, item, d ->
+            val media = File(item, "media")
+            val cipher = VaultContainer.stream(master, id)
+            VaultContainer.sizeCheck(media, cipher, d.length)
+            val file = FileInputStream(media)
+            try {
+                val channel = cipher.newSeekableDecryptingChannel(file.channel, VaultContainer.aad(id, d.length))
+                PrivateReader(channel, d.length, d.digest.copyOf(), session, access)
+            } catch (failure: Throwable) { file.close(); throw failure }
+        }
+    }
+
+    /** Called only for a previously confirmed catalog tombstone. Repeatable after partial unlink. */
+    fun finishDeletion(access: VaultSession.StorageAccess, id: UUID) = run(access, CancellationSignal()) { op ->
+        withRoot(op, false) { master ->
+            VaultCatalog.open(home, master, op::check).use { db ->
+                check(db.item(id)?.state == "deleting")
+                val item = File(objects, id.toString())
+                if (item.exists()) { op.publish { discard(item) }; syncDirectory(objects) }
+                db.removeTombstone(id)
+            }
+        }
     }
 
     private fun discard(dir: File) {

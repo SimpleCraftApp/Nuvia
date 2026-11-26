@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app/preferences.dart';
 import '../widgets/common.dart';
@@ -628,7 +629,20 @@ class _MediaTimelineState extends State<MediaTimeline> {
             PopupMenuButton<String>(
               tooltip: 'Selection options',
               onSelected: (value) {
-                if (value == 'all') {
+                if (value == 'vault') {
+                  final items = _selection.batch(100);
+                  const channel = MethodChannel('com.aylinlabs.nuvia/privacy');
+                  unawaited(
+                    channel.invokeMethod<void>('copySelection', [
+                      for (final item in items)
+                        {
+                          'uri': item.uri,
+                          'generation': item.generation,
+                          'added': item.added,
+                        },
+                    ]),
+                  );
+                } else if (value == 'all') {
                   unawaited(_collect());
                 } else {
                   setState(() => _selectingRange = true);
@@ -636,6 +650,11 @@ class _MediaTimelineState extends State<MediaTimeline> {
               },
               itemBuilder:
                   (context) => [
+                    PopupMenuItem(
+                      value: 'vault',
+                      enabled: _selection.count <= 100,
+                      child: const Text('Copy to Private Vault (up to 100)'),
+                    ),
                     const PopupMenuItem(
                       value: 'all',
                       child: Text('Select all matching items'),
