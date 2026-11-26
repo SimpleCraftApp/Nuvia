@@ -17,11 +17,13 @@ class PhotosScreen extends StatefulWidget {
     required this.session,
     required this.preferences,
     this.active = true,
+    this.onVaultPull,
   });
 
   final GallerySession session;
   final PreferencesController preferences;
   final bool active;
+  final VoidCallback? onVaultPull;
 
   @override
   State<PhotosScreen> createState() => _PhotosScreenState();
@@ -175,6 +177,10 @@ class _PhotosScreenState extends State<PhotosScreen> {
                 onColumnsChanged: preferences.setGalleryColumns,
                 filter: filter,
                 active: widget.active,
+                onVaultPull:
+                    !_searching && filter == allGalleryItems
+                        ? widget.onVaultPull
+                        : null,
               ),
             ),
           ),

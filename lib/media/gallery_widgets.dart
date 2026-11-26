@@ -11,6 +11,7 @@ import 'gallery_layout.dart';
 import 'gallery_options.dart';
 import 'gallery_session.dart';
 import 'gallery_selection.dart';
+import 'vault_pull.dart';
 
 class GalleryGate extends StatelessWidget {
   const GalleryGate({super.key, required this.session, required this.child});
@@ -236,6 +237,7 @@ class MediaTimeline extends StatefulWidget {
     this.onColumnsChanged,
     this.active = true,
     this.selectAlbum = false,
+    this.onVaultPull,
   });
 
   final GallerySession session;
@@ -248,6 +250,7 @@ class MediaTimeline extends StatefulWidget {
   final ValueChanged<int>? onColumnsChanged;
   final bool active;
   final bool selectAlbum;
+  final VoidCallback? onVaultPull;
 
   @override
   State<MediaTimeline> createState() => _MediaTimelineState();
@@ -262,6 +265,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
   );
   final _scroll = ScrollController(keepScrollOffset: false);
   final _pointers = <int, Offset>{};
+  final _vaultPull = VaultPull();
   GalleryLayout? _layout;
   ScrollHoldController? _hold;
   double? _pinchDistance;
@@ -295,6 +299,12 @@ class _MediaTimelineState extends State<MediaTimeline> {
   @override
   void didUpdateWidget(MediaTimeline oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.active != widget.active ||
+        (oldWidget.onVaultPull == null) != (widget.onVaultPull == null) ||
+        oldWidget.sort != widget.sort ||
+        oldWidget.filter != widget.filter) {
+      _vaultPull.reset();
+    }
     if (oldWidget.sort != widget.sort || oldWidget.filter != widget.filter) {
       _cancelCollect();
       _selection.clear();
@@ -861,10 +871,47 @@ class _MediaTimelineState extends State<MediaTimeline> {
     child: Column(
       children: [
         if (_inSelection) _selectionToolbar(context),
-        Expanded(child: _timeline()),
+        Expanded(child: _vaultSurface(context, _timeline())),
       ],
     ),
   );
+
+  bool get _canPullForVault =>
+      widget.onVaultPull != null &&
+      widget.active &&
+      !_inSelection &&
+      !_restoring &&
+      !_feed.previous &&
+      !_feed.failed &&
+      (_scroll.hasClients
+          ? _scroll.position.pixels <= _scroll.position.minScrollExtent + .5
+          : _feed.items.isEmpty && !_feed.loading);
+
+  Widget _vaultSurface(BuildContext context, Widget timeline) {
+    if (widget.onVaultPull == null) return Listener(child: timeline);
+    final safeTop = MediaQuery.viewPaddingOf(context).top;
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown:
+          (event) => _vaultPull.down(
+            event.pointer,
+            event.position,
+            eligible: _canPullForVault && event.position.dy >= safeTop + 24,
+          ),
+      onPointerMove: (event) => _vaultPull.move(event.pointer, event.position),
+      onPointerCancel: (event) => _vaultPull.cancel(event.pointer),
+      onPointerUp: (event) {
+        if (_vaultPull.up(
+          event.pointer,
+          event.position,
+          eligible: _canPullForVault,
+        )) {
+          widget.onVaultPull?.call();
+        }
+      },
+      child: timeline,
+    );
+  }
 
   Widget _timeline() => ListenableBuilder(
     listenable: _feed,

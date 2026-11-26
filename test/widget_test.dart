@@ -5,11 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nuvia/app/app.dart';
 import 'package:nuvia/app/preferences.dart';
+import 'package:nuvia/app/privacy.dart';
 import 'package:nuvia/media/gallery_client.dart';
 import 'package:nuvia/media/gallery_layout.dart';
 import 'package:nuvia/media/gallery_options.dart';
 import 'package:nuvia/media/gallery_session.dart';
 import 'package:nuvia/media/gallery_selection.dart';
+import 'package:nuvia/media/vault_pull.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -514,6 +516,137 @@ void main() {
     },
   );
 
+  testWidgets('vault folder and top pull follow the native entrance mode', (
+    tester,
+  ) async {
+    final privacy = FakePrivacy();
+    final prefs = PreferencesController(channel: channel);
+    await prefs.load();
+    await tester.pumpWidget(
+      NuviaApp(preferences: prefs, gallery: FakeGallery(), privacy: privacy),
+    );
+    await tester.pumpAndSettle();
+    Future<void> openPrivacy() async {
+      await tester.drag(
+        find.byKey(const PageStorageKey('settings-scroll')),
+        const Offset(0, -180),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Private Vault'));
+      await tester.pumpAndSettle();
+    }
+
+    final empty = find.text('No photos or videos yet');
+    await tester.dragFrom(tester.getCenter(empty), const Offset(0, 150));
+    expect(privacy.routes, isEmpty);
+
+    await tester.tap(find.text('Albums').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Private'));
+    await tester.pumpAndSettle();
+    expect(privacy.routes, ['folder']);
+
+    privacy.next = VaultEntrance.hidden;
+    await tester.tap(find.text('Settings').last);
+    await tester.pumpAndSettle();
+    await openPrivacy();
+    await tester.tap(find.text('Albums').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Private'), findsNothing);
+    await tester.tap(find.text('Photos').last);
+    await tester.pumpAndSettle();
+    final pull = await tester.startGesture(tester.getCenter(empty));
+    await pull.moveBy(const Offset(0, 150));
+    expect(privacy.routes, ['folder', 'settings']);
+    await pull.up();
+    await tester.pumpAndSettle();
+    expect(privacy.routes, ['folder', 'settings', 'hidden']);
+
+    await tester.tap(find.byTooltip('Search photos'));
+    await tester.pumpAndSettle();
+    await tester.dragFrom(tester.getCenter(empty), const Offset(0, 150));
+    expect(privacy.routes, ['folder', 'settings', 'hidden']);
+    await tester.tap(find.byTooltip('Close search'));
+    privacy.next = VaultEntrance.both;
+    await tester.tap(find.text('Settings').last);
+    await tester.pumpAndSettle();
+    await openPrivacy();
+    await tester.tap(find.text('Albums').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Private'), findsOneWidget);
+  });
+
+  test(
+    'vault pull rejects non-top, short, sideways and multi-touch gestures',
+    () {
+      final pull = VaultPull();
+      const start = Offset(40, 100);
+      const end = Offset(45, 250);
+      pull.down(1, start, eligible: false);
+      expect(pull.up(1, end, eligible: true), isFalse);
+      pull.down(1, start, eligible: true);
+      expect(pull.up(1, const Offset(40, 190), eligible: true), isFalse);
+      pull.down(1, start, eligible: true);
+      pull.move(1, const Offset(120, 120));
+      expect(pull.up(1, end, eligible: true), isFalse);
+      pull.down(1, start, eligible: true);
+      pull.down(2, start, eligible: true);
+      expect(pull.up(2, end, eligible: true), isFalse);
+      expect(pull.up(1, end, eligible: true), isFalse);
+      pull.down(1, start, eligible: true);
+      expect(pull.up(1, end, eligible: true), isTrue);
+    },
+  );
+
+  testWidgets('vault pull respects scroll and selection', (tester) async {
+    final privacy = FakePrivacy()..mode = VaultEntrance.hidden;
+    final gallery = FakeGallery();
+    gallery.items = List.generate(45, (i) => media(i + 1));
+    final prefs = PreferencesController(channel: channel);
+    await prefs.load();
+    await tester.pumpWidget(
+      NuviaApp(preferences: prefs, gallery: gallery, privacy: privacy),
+    );
+    await tester.pumpAndSettle();
+    final timeline = find.byKey(const PageStorageKey('media-timeline'));
+    Offset origin() => tester.getTopLeft(timeline) + const Offset(40, 24);
+
+    await tester.dragFrom(origin(), const Offset(0, 160));
+    await tester.pumpAndSettle();
+    expect(privacy.routes, ['hidden']);
+
+    await tester.longPress(find.byKey(ValueKey(gallery.items.first.uri)));
+    await tester.pumpAndSettle();
+    await tester.dragFrom(origin(), const Offset(0, 160));
+    await tester.pumpAndSettle();
+    expect(privacy.routes, ['hidden']);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    await tester.dragFrom(origin(), const Offset(0, -480));
+    await tester.pumpAndSettle();
+    await tester.dragFrom(origin(), const Offset(0, 160));
+    await tester.pumpAndSettle();
+    expect(privacy.routes, ['hidden']);
+  });
+
+  testWidgets('a pending vault mode keeps the folder hidden', (tester) async {
+    final initial = Completer<VaultEntrance>();
+    final privacy = FakePrivacy(initial: initial.future);
+    final prefs = PreferencesController(channel: channel);
+    await prefs.load();
+    await tester.pumpWidget(
+      NuviaApp(preferences: prefs, gallery: FakeGallery(), privacy: privacy),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Albums').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Private'), findsNothing);
+    initial.complete(VaultEntrance.hidden);
+    await tester.pumpAndSettle();
+    expect(find.text('Private'), findsNothing);
+  });
+
   test('loads defaults for unknown stored values', () async {
     stored['appearance'] = 'unknown';
     final prefs = PreferencesController(channel: channel);
@@ -692,5 +825,32 @@ class FakeGallery extends GalleryClient {
               .toList(),
       after: items.skip(index).take(GalleryClient.pageSize).toList(),
     );
+  }
+}
+
+class FakePrivacy extends PrivacyClient {
+  FakePrivacy({this.initial});
+
+  final Future<VaultEntrance>? initial;
+  VaultEntrance mode = VaultEntrance.folder;
+  VaultEntrance? next;
+  final routes = <String>[];
+
+  @override
+  Future<VaultEntrance> entrance() async {
+    final pending = initial;
+    return pending == null ? mode : await pending;
+  }
+
+  @override
+  Future<void> open({bool settings = false, bool hidden = false}) async {
+    routes.add(
+      settings
+          ? 'settings'
+          : hidden
+          ? 'hidden'
+          : 'folder',
+    );
+    if (settings && next != null) mode = next!;
   }
 }

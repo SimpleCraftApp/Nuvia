@@ -8,10 +8,12 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var gallery: GalleryBridge? = null
+    private var privacy: PrivacyBridge? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         gallery = GalleryBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        privacy = PrivacyBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         val prefs = getSharedPreferences("nuvia_preferences", MODE_PRIVATE)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.aylinlabs.nuvia/platform")
             .setMethodCallHandler { call, result ->
@@ -73,11 +75,14 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         gallery?.activityResult(requestCode, resultCode)
+        privacy?.activityResult(requestCode)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         gallery?.close()
         gallery = null
+        privacy?.close()
+        privacy = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 }

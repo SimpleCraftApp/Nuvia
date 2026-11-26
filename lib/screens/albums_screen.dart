@@ -14,10 +14,12 @@ class AlbumsScreen extends StatefulWidget {
     required this.session,
     required this.density,
     required this.active,
+    this.onOpenVault,
   });
   final GallerySession session;
   final GalleryDensity density;
   final bool active;
+  final VoidCallback? onOpenVault;
 
   @override
   State<AlbumsScreen> createState() => _AlbumsScreenState();
@@ -145,6 +147,7 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
     child: Column(
       children: [
         const ScreenHeader(title: 'Albums', subtitle: 'Your collections'),
+        if (widget.onOpenVault != null) _privateFolder(context),
         if (widget.session.allowed && !widget.session.checking)
           ListTile(
             leading: const Icon(Icons.favorite_border),
@@ -156,6 +159,28 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
       ],
     ),
   );
+
+  Widget _privateFolder(BuildContext context) {
+    final style = Theme.of(context);
+    final shape = BorderRadius.circular(12);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 2, 14, 6),
+      child: Material(
+        color: style.colorScheme.surfaceContainerLow,
+        borderRadius: shape,
+        child: ListTile(
+          shape: RoundedRectangleBorder(borderRadius: shape),
+          leading: Icon(
+            Icons.folder_outlined,
+            color: style.colorScheme.onSurfaceVariant,
+          ),
+          title: Text('Private', style: style.textTheme.titleSmall),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: widget.onOpenVault,
+        ),
+      ),
+    );
+  }
 
   Widget _body() {
     if (_albums.isEmpty) {

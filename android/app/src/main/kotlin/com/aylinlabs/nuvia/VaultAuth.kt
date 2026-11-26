@@ -1,0 +1,282 @@
+package com.aylinlabs.nuvia
+
+import java.security.MessageDigest
+import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+
+internal enum class SecurityDomain(val id: String) {
+    PRIVATE_VAULT("vault"),
+    APP_LOCK("app-lock");
+
+    val alias get() = "com.aylinlabs.nuvia.auth.$id.v1"
+}
+
+internal enum class VaultEntrance(val wire: String, val label: String) {
+    FOLDER("folder", "Folder"),
+    HIDDEN("hidden", "Hidden gesture"),
+    BOTH("both", "Both");
+}
+
+internal enum class VaultMethod(val label: String, val digits: Int) {
+    PIN6("6-digit PIN", 6),
+    PIN4("4-digit PIN", 4),
+    PATTERN("Pattern", 0);
+
+    fun accepts(secret: CharArray): Boolean {
+        if (this != PATTERN) return secret.size == digits && secret.all { it in '0'..'9' }
+        if (secret.size !in 4..9) return false
+        val pattern = PatternDots()
+        for (char in secret) {
+            if (char !in '0'..'8') return false
+            val before = pattern.size
+            pattern.add(char - '0')
+            if (pattern.size != before + 1) return false
+        }
+        return true
+    }
+}
+
+internal class PatternDots {
+    private val dots = IntArray(9)
+    var size = 0
+        private set
+
+    operator fun get(index: Int) = dots[index]
+    fun contains(dot: Int) = (0 until size).any { dots[it] == dot }
+
+    fun add(dot: Int) {
+        if (dot !in 0..8 || contains(dot)) return
+        if (size > 0) {
+            val from = dots[size - 1]
+            val row = from / 3 + dot / 3
+            val column = from % 3 + dot % 3
+            if (row % 2 == 0 && column % 2 == 0) {
+                val middle = row / 2 * 3 + column / 2
+                if (!contains(middle)) dots[size++] = middle
+            }
+        }
+        dots[size++] = dot
+    }
+
+    fun secret() = CharArray(size) { '0' + dots[it] }
+
+    fun clear() {
+        dots.fill(0)
+        size = 0
+    }
+}
+
+internal enum class VaultAutoLock(val label: String, val millis: Long) {
+    IMMEDIATE("Immediately", 0),
+    SECONDS_30("After 30 seconds", 30_000),
+    MINUTE_1("After 1 minute", 60_000),
+    MINUTES_5("After 5 minutes", 300_000);
+}
+
+internal data class VaultOptions(
+    val entrance: VaultEntrance = VaultEntrance.FOLDER,
+    val autoLock: VaultAutoLock = VaultAutoLock.IMMEDIATE,
+    val hideTrail: Boolean = false,
+    val protectScreens: Boolean = true
+)
+
+internal data class VaultClock(val boot: Int, val elapsed: Long)
+
+internal data class VaultRetries(val failures: Int = 0, val boot: Int = 0, val until: Long = 0) {
+    private fun delay(): Long = when (failures) {
+        0, 1, 2 -> 0
+        3 -> 5_000
+        4 -> 15_000
+        5 -> 30_000
+        6 -> 60_000
+        7 -> 120_000
+        else -> 300_000
+    }
+
+    fun recordFailure(now: VaultClock): VaultRetries {
+        val next = VaultRetries((failures + 1).coerceAtMost(MAX_FAILURES), now.boot)
+        val wait = next.delay()
+        return next.copy(until = if (wait == 0L) 0 else now.elapsed + wait)
+    }
+
+    fun current(now: VaultClock): VaultRetries {
+        if (until == 0L) return this
+        return when {
+            boot != now.boot -> copy(boot = now.boot, until = now.elapsed + delay())
+            now.elapsed >= until -> copy(until = 0)
+            else -> this
+        }
+    }
+
+    fun remaining(now: VaultClock) = (until - now.elapsed).coerceAtLeast(0)
+
+    companion object { const val MAX_FAILURES = 20 }
+}
+
+/** In-memory authority for one domain. Epochs invalidate asynchronous results across lifecycle events. */
+internal class VaultSession {
+    private var foreground = false
+    private var unlocked = false
+    private var deadline = 0L
+    private var epoch = 0L
+
+    @Synchronized
+    fun resume(now: Long, deviceLocked: Boolean) {
+        if (deviceLocked || (deadline != 0L && now >= deadline)) unlocked = false
+        deadline = 0
+        foreground = !deviceLocked
+        epoch++
+    }
+
+    @Synchronized
+    fun pause() {
+        foreground = false
+        epoch++
+    }
+
+    @Synchronized
+    fun background(now: Long, policy: VaultAutoLock) {
+        pause()
+        if (!unlocked || policy == VaultAutoLock.IMMEDIATE) lock()
+        else if (deadline == 0L) deadline = now + policy.millis
+    }
+
+    @Synchronized
+    fun lock() {
+        unlocked = false
+        deadline = 0
+        epoch++
+    }
+
+    @Synchronized fun token() = epoch
+    @Synchronized fun accepts(token: Long) = foreground && epoch == token
+    @Synchronized fun authorized(token: Long) = unlocked && accepts(token)
+    @Synchronized fun isUnlocked() = foreground && unlocked
+
+    @Synchronized
+    fun grant(token: Long): Boolean {
+        if (!accepts(token)) return false
+        unlocked = true
+        return true
+    }
+}
+
+internal data class VaultCredential(val method: VaultMethod, val salt: ByteArray, val verifier: ByteArray)
+internal data class VaultRecord(
+    val credential: VaultCredential,
+    val options: VaultOptions = VaultOptions(),
+    val retries: VaultRetries = VaultRetries()
+)
+
+internal interface VaultRecords {
+    fun read(): VaultRecord?
+    fun write(record: VaultRecord)
+}
+
+internal class VaultDerivation(private val random: SecureRandom = SecureRandom()) {
+    fun create(method: VaultMethod, secret: CharArray): VaultCredential {
+        require(method.accepts(secret))
+        val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
+        return VaultCredential(method, salt, derive(secret, salt))
+    }
+
+    fun matches(credential: VaultCredential, secret: CharArray): Boolean {
+        if (!credential.method.accepts(secret)) return false
+        val candidate = derive(secret, credential.salt)
+        return try {
+            MessageDigest.isEqual(credential.verifier, candidate)
+        } finally {
+            candidate.fill(0)
+        }
+    }
+
+    private fun derive(secret: CharArray, salt: ByteArray): ByteArray {
+        val spec = PBEKeySpec(secret, salt, ITERATIONS, VERIFIER_BYTES * 8)
+        return try {
+            SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        } finally {
+            spec.clearPassword()
+        }
+    }
+
+    companion object {
+        const val SALT_BYTES = 16
+        const val VERIFIER_BYTES = 32
+        private const val ITERATIONS = 600_000
+    }
+}
+
+internal data class VaultProfile(
+    val method: VaultMethod? = null,
+    val options: VaultOptions = VaultOptions(),
+    val waitMillis: Long = 0
+)
+
+internal enum class VaultOutcome { STATE, ACCEPTED, WRONG, WAIT, SAVED, LOCKED, UNAVAILABLE }
+internal data class VaultReply(val outcome: VaultOutcome, val profile: VaultProfile)
+
+/** The Android service serializes calls to an engine. It returns only public settings, never verifier data. */
+internal class VaultEngine(
+    private val records: VaultRecords,
+    private val clock: () -> VaultClock,
+    private val session: VaultSession,
+    private val derive: VaultDerivation = VaultDerivation()
+) {
+    fun status() = protected {
+        val now = clock()
+        reply(VaultOutcome.STATE, current(now), now)
+    }
+
+    fun verify(secret: CharArray, token: Long) = protected {
+        val now = clock()
+        val record = current(now)
+        if (record == null || !session.accepts(token)) return@protected reply(VaultOutcome.LOCKED, record, now)
+        if (record.retries.remaining(now) > 0) return@protected reply(VaultOutcome.WAIT, record, now)
+        val matches = derive.matches(record.credential, secret)
+        val checkedAt = clock()
+        val updated = record.copy(retries = if (matches) VaultRetries() else record.retries.recordFailure(checkedAt))
+        // An attempt that finishes after backgrounding still updates the throttle.
+        records.write(updated)
+        reply(if (matches) VaultOutcome.ACCEPTED else VaultOutcome.WRONG, updated, checkedAt)
+    }
+
+    fun setCredential(method: VaultMethod, secret: CharArray, token: Long) = protected {
+        val now = clock()
+        val previous = current(now)
+        fun allowed() = if (previous == null) session.accepts(token) else session.authorized(token)
+        if (!allowed()) return@protected reply(VaultOutcome.LOCKED, previous, now)
+        val credential = derive.create(method, secret)
+        if (!allowed()) return@protected reply(VaultOutcome.LOCKED, previous, now)
+        val updated = VaultRecord(credential, previous?.options ?: VaultOptions())
+        records.write(updated)
+        reply(VaultOutcome.ACCEPTED, updated, now)
+    }
+
+    fun options(options: VaultOptions, token: Long) = protected {
+        val now = clock()
+        val record = current(now)
+        if (record == null || !session.authorized(token)) return@protected reply(VaultOutcome.LOCKED, record, now)
+        val updated = record.copy(options = options)
+        records.write(updated)
+        reply(VaultOutcome.SAVED, updated, now)
+    }
+
+    private fun current(now: VaultClock): VaultRecord? {
+        val original = records.read() ?: return null
+        val retries = original.retries.current(now)
+        if (retries == original.retries) return original
+        return original.copy(retries = retries).also(records::write)
+    }
+
+    private fun reply(outcome: VaultOutcome, record: VaultRecord?, now: VaultClock) =
+        VaultReply(outcome, VaultProfile(record?.credential?.method, record?.options ?: VaultOptions(),
+            record?.retries?.remaining(now) ?: 0))
+
+    private inline fun protected(block: () -> VaultReply): VaultReply = try {
+        block()
+    } catch (_: Exception) {
+        session.lock()
+        VaultReply(VaultOutcome.UNAVAILABLE, VaultProfile())
+    }
+}

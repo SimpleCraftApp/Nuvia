@@ -1,0 +1,123 @@
+package com.aylinlabs.nuvia
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
+import android.view.HapticFeedbackConstants
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodChannel
+import java.security.SecureRandom
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+
+internal class VaultService private constructor(context: Context) {
+    val session = VaultSession()
+    private val main = Handler(Looper.getMainLooper())
+    private val executor = ThreadPoolExecutor(1, 1, 20, TimeUnit.SECONDS, ArrayBlockingQueue(8)).apply {
+        allowCoreThreadTimeOut(true)
+    }
+    private val fallbackBoot = SecureRandom().nextInt(Int.MAX_VALUE) - Int.MAX_VALUE
+    private val boot by lazy {
+        runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1) }
+            .getOrDefault(-1).takeIf { it >= 0 } ?: fallbackBoot
+    }
+    private val engine = VaultEngine(AndroidVaultRecords(context, SecurityDomain.PRIVATE_VAULT),
+        { VaultClock(boot, SystemClock.elapsedRealtime()) }, session)
+
+    fun dispatch(secret: CharArray? = null, operation: VaultEngine.() -> VaultReply, deliver: (VaultReply) -> Unit) {
+        try {
+            executor.execute {
+                val reply = try {
+                    engine.operation()
+                } finally {
+                    secret?.fill('\u0000')
+                }
+                main.post { deliver(reply) }
+            }
+        } catch (_: RejectedExecutionException) {
+            secret?.fill('\u0000')
+            session.lock()
+            main.post { deliver(VaultReply(VaultOutcome.UNAVAILABLE, VaultProfile())) }
+        }
+    }
+
+    companion object {
+        private var service: VaultService? = null
+        @Synchronized fun get(context: Context) =
+            service ?: VaultService(context.applicationContext).also { service = it }
+    }
+}
+
+/** The Flutter bridge exposes only the entry presentation and explicit native navigation. */
+@Suppress("DEPRECATION")
+internal class PrivacyBridge(private val activity: Activity, messenger: BinaryMessenger) {
+    private val channel = MethodChannel(messenger, "com.aylinlabs.nuvia/privacy")
+    private var opening: MethodChannel.Result? = null
+    private var closed = false
+
+    init {
+        channel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "entryMode" -> VaultService.get(activity).dispatch(operation = { status() }) { reply ->
+                    if (!closed) {
+                        result.success(reply.profile.options.entrance.wire.takeIf {
+                            reply.outcome != VaultOutcome.UNAVAILABLE
+                        })
+                    }
+                }
+                "openVault", "privacySettings", "openHiddenVault" -> {
+                    if (opening != null || activity.isFinishing || !activity.hasWindowFocus()) {
+                        result.success(null)
+                    } else {
+                        opening = result
+                        val hidden = call.method == "openHiddenVault"
+                        if (hidden) {
+                            VaultService.get(activity).dispatch(operation = { status() }) { reply ->
+                                if (opening === result && !closed && activity.hasWindowFocus() &&
+                                    reply.profile.options.entrance != VaultEntrance.FOLDER) {
+                                    activity.window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    launch(settings = false)
+                                } else if (opening === result) {
+                                    activityResult(REQUEST)
+                                }
+                            }
+                        } else {
+                            launch(settings = call.method == "privacySettings")
+                        }
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun launch(settings: Boolean) {
+        try {
+            activity.startActivityForResult(Intent(activity, VaultActivity::class.java)
+                .putExtra(VaultActivity.EXTRAS_SETTINGS, settings), REQUEST)
+        } catch (_: RuntimeException) {
+            activityResult(REQUEST)
+        }
+    }
+
+    fun activityResult(request: Int) {
+        if (request != REQUEST) return
+        val result = opening
+        opening = null
+        result?.success(null)
+    }
+
+    fun close() {
+        closed = true
+        activityResult(REQUEST)
+        channel.setMethodCallHandler(null)
+    }
+
+    private companion object { const val REQUEST = 1849 }
+}
