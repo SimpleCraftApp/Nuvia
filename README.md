@@ -4,7 +4,7 @@ Nuvia is a local-first Android gallery for browsing, organizing and viewing phot
 
 [![Android CI](https://github.com/SimpleCraftApp/Nuvia/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/SimpleCraftApp/Nuvia/actions/workflows/android.yml)
 
-**Requires Android 10 or later (API 29).** Nuvia is in active development and offers debug APKs for device testing.
+**Requires Android 10 or later (API 29).** Nuvia is in active development and offers signed development APKs for device testing.
 
 ## Features
 
@@ -42,10 +42,10 @@ Photo coordinates appear only when the file contains GPS data and Android permit
 ## Download a debug build
 
 1. Sign in to GitHub and open a successful run of the [Android workflow](https://github.com/SimpleCraftApp/Nuvia/actions/workflows/android.yml?query=branch%3Amain).
-2. Download the `nuvia-debug-…` artifact from the run’s **Artifacts** section.
-3. Extract the ZIP and install `app-debug.apk` on a compatible device.
+2. Download the `nuvia-development-…` artifact.
+3. Extract the ZIP and install `nuvia-development.apk` on a compatible device.
 
-GitHub Actions retains artifacts for 14 days. Debug builds are for development and testing. An in-place update requires a matching signing key.
+GitHub Actions retains artifacts for 14 days. See the [development signing guide](docs/development-signing.md) for one-time setup and migration from older APKs.
 
 ## Develop Nuvia
 
@@ -90,7 +90,7 @@ After the debug build, run the native tests from the repository root. The instru
 ./android/gradlew -p android :app:connectedDebugAndroidTest
 ```
 
-On Windows PowerShell, use `.\android\gradlew.bat` in place of `./android/gradlew`. The [Android workflow](.github/workflows/android.yml) runs these checks and uploads the debug APK.
+On Windows PowerShell, use `.\android\gradlew.bat` in place of `./android/gradlew`. The [Android workflow](.github/workflows/android.yml) runs these checks and publishes a signed development APK from `main`.
 
 ## Roadmap
 
