@@ -49,12 +49,16 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private var playerView: PlayerView? = null
     private var animated: Animatable? = null
     private var viewing: PrivateItem? = null
+    private var detailSignal: CancellationSignal? = null
+    private var detailRequest: Runnable? = null
     private var signal: CancellationSignal? = null
     private var busy = false
     private lateinit var root: LinearLayout
     private lateinit var status: TextView
     private fun valid() = !closed && service.session.authorized(access.epoch)
     private fun reset() {
+        detailRequest?.let(main::removeCallbacks); detailRequest=null
+        detailSignal?.cancel(); detailSignal=null
         version++
         worker.queue.clear()
         dialog?.dismiss(); dialog = null
@@ -77,6 +81,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 service.session.withStorageAccess(access) { Unit }
                 val value = task()
                 main.post { if (stamp == version && valid()) done(value) }
+            } catch (_: OutOfMemoryError) {
+                main.post { if (stamp == version && valid()) { trim(); failed(java.io.IOException("Memory limit")) } }
             } catch (e: Exception) { main.post { if (stamp == version && valid()) failed(e) } }
         } } catch (_: java.util.concurrent.RejectedExecutionException) { /* Obsolete thumbnail work. */ }
     }
@@ -388,7 +394,19 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         } else {
             status.text="Opening image…"
             work({PrivateDecoder.image(host){store.reader(access,item.id)}},{frame ->
-                val picture=ZoomPicture(host,frame,PhotoZoom()){}
+                val picture=ZoomPicture(host,frame,PhotoZoom()){ zoom ->
+                    detailRequest?.let(main::removeCallbacks); detailSignal?.cancel()
+                    val viewport=zoom.viewport
+                    if (zoom.zoomed && viewport!=null && frame.canRefine && frame.raster.pixels<frame.source.pixels) {
+                        val cancel=CancellationSignal()
+                        detailSignal=cancel
+                        detailRequest=Runnable {
+                            if(valid() && !cancel.isCanceled) work({
+                                PrivateDecoder.detail(host,{store.reader(access,item.id)},frame,viewport,cancel)
+                            },{ tiles -> if (tiles!=null && !cancel.isCanceled) zoom.showDetail(tiles) },{})
+                        }.also { main.postDelayed(it,140L) }
+                    } else zoom.clearDetail(false)
+                }
                 pager.picture=picture; pager.page.addView(picture,FrameLayout.LayoutParams(-1,-1))
                 animated=frame.drawable as? Animatable;animated?.start();status.text=""
             },{status.text="Image unavailable or too large for this device."})

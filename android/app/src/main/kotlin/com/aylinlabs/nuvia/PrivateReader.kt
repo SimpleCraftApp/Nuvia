@@ -87,7 +87,7 @@ internal class PrivateDataSource(private val openReader: () -> PrivateReader, pr
 
 internal object PrivateDecoder {
     private val handler by lazy { Handler(HandlerThread("Vault image I/O").apply { start() }.looper) }
-    private fun source(context: Context, open: () -> PrivateReader) = ImageDecoder.createSource(Callable {
+    private fun descriptor(context: Context, open: () -> PrivateReader): AssetFileDescriptor {
         val r = open()
         try {
             val fd = context.getSystemService(StorageManager::class.java).openProxyFileDescriptor(
@@ -104,9 +104,11 @@ internal object PrivateDecoder {
                     }
                     override fun onRelease() = r.close()
                 }, handler)
-            AssetFileDescriptor(fd, 0, r.length)
+            return AssetFileDescriptor(fd, 0, r.length)
         } catch (e: Throwable) { r.close(); throw e }
-    })
+    }
+    private fun source(context: Context, open: () -> PrivateReader) = ImageDecoder.createSource(Callable { descriptor(context, open) })
+
     private fun limit(decoder: ImageDecoder, info: ImageDecoder.ImageInfo, edge: Int) {
         val longest = maxOf(info.size.width, info.size.height)
         require(longest in 1..200000)
@@ -122,6 +124,25 @@ internal object PrivateDecoder {
         }
         return PhotoFrame(drawable, size, mime)
     }
+    /** Refine just the visible region. Codec construction can buffer encoded data on some devices. */
+    fun detail(context: Context, open: () -> PrivateReader, frame: PhotoFrame, viewport: PhotoViewport,
+               cancel: android.os.CancellationSignal): PhotoDetail.Tiles? {
+        if (frame.mime !in setOf("image/jpeg","image/png") || !frame.canRefine || cancel.isCanceled) return null
+        return descriptor(context, open).use { asset ->
+            if (asset.length > 32L*1024*1024) return@use null
+            val copy=ParcelFileDescriptor.dup(asset.fileDescriptor)
+            PhotoRegion.open(copy,frame.source,frame.bitmap?.colorSpace)?.use { region ->
+                val plan=photoTiles(region.raw,region.orientation.rawRect(viewport.visible),viewport.scale,8)
+                val tiles=mutableListOf<DecodedPhotoTile>()
+                for(tile in plan.tiles) {
+                    cancel.throwIfCanceled()
+                    region.decode(tile,plan.sample)?.let { tiles.add(DecodedPhotoTile(tile,it)) }
+                }
+                if (tiles.isEmpty()) null else PhotoDetail.Tiles(PhotoLayer(region.raw,region.orientation,plan,tiles))
+            }
+        }
+    }
+
     fun thumbnail(context: Context, video: Boolean, open: () -> PrivateReader): Bitmap? {
         if (!video) return ImageDecoder.decodeBitmap(source(context, open)) { d, info, _ -> limit(d, info, 192) }
         return open().use { r ->

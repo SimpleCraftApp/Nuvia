@@ -70,7 +70,11 @@ class PrivateGalleryTest {
             val bitmap=Bitmap.createBitmap(64,32,Bitmap.Config.ARGB_8888).apply{eraseColor(android.graphics.Color.RED)}
             source.outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
             store.write(access,image,source,byteArrayOf(1))
-            assertEquals(64,PrivateDecoder.image(host){store.reader(access,image)}.source.width)
+            val frame=PrivateDecoder.image(host){store.reader(access,image)}
+            assertEquals(64,frame.source.width)
+            val detail=PrivateDecoder.detail(host,{store.reader(access,image)},frame,
+                PhotoViewport(PhotoRect(0.0,0.0,32.0,16.0),2.0),CancellationSignal())
+            assertTrue(requireNotNull(detail).layer.tiles.size in 1..8)
             val thumb=PrivateDecoder.thumbnail(host,false){store.reader(access,image)}
             assertEquals(32,thumb?.height)
             val video=UUID.randomUUID()
@@ -163,8 +167,15 @@ class PrivateGalleryTest {
             val start=SystemClock.elapsedRealtimeNanos()
             repeat(64){assertEquals(65536,store.readAt(access,id,it*65536L,buffer))}
             val middle=SystemClock.elapsedRealtimeNanos()
-            store.reader(access,id).use {r->repeat(64){assertEquals(65536,r.readAt(it*65536L,buffer,0,buffer.size))}}
-            android.util.Log.i("NuviaVaultPerf","privateReadBytes=4194304 reopenNs=${middle-start} sessionNs=${SystemClock.elapsedRealtimeNanos()-middle}")
+            val heap=Runtime.getRuntime()
+            fun used()=heap.totalMemory()-heap.freeMemory()
+            val before=used()
+            var high=before
+            store.reader(access,id).use {r->repeat(64){
+                assertEquals(65536,r.readAt(it*65536L,buffer,0,buffer.size))
+                high=maxOf(high,used())
+            }}
+            android.util.Log.i("NuviaVaultPerf","privateReadBytes=4194304 reopenNs=${middle-start} sessionNs=${SystemClock.elapsedRealtimeNanos()-middle} sampledHeapGrowthBytes=${high-before}")
         } finally {source.delete()}
     }
 }
