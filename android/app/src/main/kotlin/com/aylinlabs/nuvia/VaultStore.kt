@@ -24,6 +24,8 @@ internal class AndroidVaultRecords(
     private val directory: File = File(context.noBackupFilesDir, "nuvia-auth"),
     private val alias: String = domain.alias
 ) : VaultRecords {
+    private val storageFootprint = File(context.noBackupFilesDir, VaultRoot.DIRECTORY)
+    private val protectsMedia = domain == SecurityDomain.PRIVATE_VAULT && alias == domain.alias
     private val file = AtomicFile(File(directory, "${domain.id}.bin"))
     private val aad = "nuvia-auth:${domain.id}:$VERSION".toByteArray(Charsets.UTF_8)
 
@@ -42,7 +44,8 @@ internal class AndroidVaultRecords(
             }
         } catch (missing: FileNotFoundException) {
             // A missing record with an existing key is treated as damage, even after an interrupted first setup.
-            if (file.baseFile.exists() || keyStore().containsAlias(alias)) throw missing
+            if (file.baseFile.exists() || keyStore().containsAlias(alias) ||
+                (protectsMedia && storageFootprint.exists())) throw missing
             return null
         }
         val cipher = Cipher.getInstance(TRANSFORMATION)

@@ -1,0 +1,184 @@
+package com.aylinlabs.nuvia
+
+import android.os.CancellationSignal
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.io.IOException
+import java.security.KeyStore
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class VaultStorageTest {
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val tag = UUID.randomUUID().toString()
+    private val alias = "nuvia.test.storage.$tag"
+    private val authAlias = "nuvia.test.auth.$tag"
+    private val sandbox get() = File(context.noBackupFilesDir, "storage-test-$tag")
+    private val home get() = File(sandbox, "vault")
+    private val source get() = File(sandbox, "synthetic")
+    private val id = UUID.randomUUID()
+    private val meta = "IMG-test.webp/album/GPS".toByteArray()
+    private val session = VaultSession()
+    private val store get() = VaultStorage(home, session, alias)
+    private fun grant(): VaultSession.StorageAccess {
+        session.resume(0, false)
+        assertTrue(session.grant(session.token()))
+        return session.storageAccess()
+    }
+
+    @Before fun prepare() {
+        assertTrue(sandbox.mkdir())
+        source.writeBytes(ByteArray(VaultContainer.SEGMENT * 2 + 18) { (it % 197).toByte() })
+    }
+    @After fun clean() {
+        val keys = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        for (name in listOf(alias, authAlias)) if (keys.containsAlias(name)) keys.deleteEntry(name)
+        sandbox.deleteRecursively()
+    }
+    private fun fault(expected: VaultFault, action: () -> Unit) {
+        assertEquals(expected, assertThrows(VaultFailure::class.java) { action() }.fault)
+    }
+
+    @Test fun androidRoundTripSeekCredentialContinuityAndDeviceKeyLoss() {
+        val records = AndroidVaultRecords(context, SecurityDomain.PRIVATE_VAULT, File(sandbox, "auth"), authAlias)
+        val engine = VaultEngine(records, { VaultClock(1, 0) }, session)
+        session.resume(0, false)
+        val token = session.token()
+        assertEquals(VaultOutcome.ACCEPTED, engine.setCredential(VaultMethod.PIN6, "903612".toCharArray(), token).outcome)
+        assertTrue(session.grant(token))
+        var access = session.storageAccess()
+        val original = source.readBytes()
+        store.write(access, id, source, meta)
+        val before = File(home, "root.v1").readBytes()
+        store.verify(access, id)
+        assertArrayEquals(meta, store.metadata(access, id))
+        val saved = File(home, "objects/$id/descriptor")
+        assertFalse(String(saved.readBytes(), Charsets.ISO_8859_1).contains("IMG-test"))
+        val reconstructed = ByteArray(original.size)
+        val buffer = ByteArray(VaultContainer.BUFFER)
+        var offset = 0
+        while (offset < original.size) {
+            val n = store.readAt(access, id, offset.toLong(), buffer)
+            assertTrue(n > 0)
+            buffer.copyInto(reconstructed, offset, 0, n)
+            offset += n
+        }
+        assertArrayEquals(original, reconstructed)
+        assertEquals(0, store.readAt(access, id, offset.toLong(), buffer))
+        fault(VaultFault.INVALID_RANGE) { store.readAt(access, id, Long.MAX_VALUE, buffer) }
+        fault(VaultFault.ALREADY_EXISTS) { store.write(access, id, source, meta) }
+        assertEquals(VaultOutcome.ACCEPTED, engine.setCredential(VaultMethod.PATTERN, "0125".toCharArray(), token).outcome)
+        session.lock()
+        fault(VaultFault.LOCKED) { store.readAt(access, id, 0, buffer) }
+        session.resume(2, false)
+        assertEquals(VaultOutcome.WRONG, engine.verify("903612".toCharArray(), session.token()).outcome)
+        assertEquals(VaultOutcome.ACCEPTED, engine.verify("0125".toCharArray(), session.token()).outcome)
+        session.grant(session.token())
+        fault(VaultFault.LOCKED) { store.metadata(access, id) }
+        access = session.storageAccess()
+        assertArrayEquals(before, File(home, "root.v1").readBytes())
+        store.verify(access, id)
+        KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(alias) }
+        fault(VaultFault.KEY_UNAVAILABLE) { store.verify(access, id) }
+        assertTrue(saved.exists())
+        assertArrayEquals(original, source.readBytes())
+    }
+
+    @Test fun interruptedTransactionsAndConcurrentAccessNeverPublishPartialData() {
+        val access = grant()
+        val original = source.readBytes()
+        fault(VaultFault.NO_SPACE) { VaultStorage(home, session, alias, available = { 0L }).write(access, id, source, meta) }
+        for (phase in WritePhase.values()) {
+            val interrupted = VaultStorage(home, session, alias, afterPhase = {
+                if (phase == it) {
+                    fault(VaultFault.BUSY) { store.recover(access) }
+                    throw IOException("simulated I/O failure")
+                }
+            })
+            fault(VaultFault.IO) { interrupted.write(access, id, source, meta) }
+            fault(VaultFault.MISSING) { store.verify(access, id) }
+        }
+        val signal = CancellationSignal()
+        val cancelled = VaultStorage(home, session, alias, afterPhase = { signal.cancel() })
+        fault(VaultFault.CANCELLED) { cancelled.write(access, id, source, meta, signal) }
+        val revoked = VaultStorage(home, session, alias, afterPhase = {
+            if (it == WritePhase.VERIFIED) { session.pause(); session.lock() }
+        })
+        fault(VaultFault.LOCKED) { revoked.write(access, id, source, meta) }
+        fault(VaultFault.LOCKED) { session.storageAccess() }
+        val fresh = grant()
+        val appLock = VaultSession(SecurityDomain.APP_LOCK)
+        appLock.resume(0, false)
+        appLock.grant(appLock.token())
+        fault(VaultFault.LOCKED) { appLock.storageAccess() }
+        fault(VaultFault.LOCKED) { store.recover(VaultSession.StorageAccess(appLock, appLock.token())) }
+        store.write(fresh, id, source, meta)
+        // Recreate filesystem states that a killed process can leave before directory publication.
+        for (files in listOf(emptyList(), listOf("media"), listOf("media", "descriptor"))) {
+            val pending = File(home, "staging/" + UUID.randomUUID())
+            assertTrue(pending.mkdir())
+            for (name in files) File(home, "objects/$id/$name").copyTo(File(pending, name))
+            store.recover(fresh)
+            assertFalse(pending.exists())
+        }
+        store.recover(fresh)
+        store.verify(fresh, id)
+        assertArrayEquals(original, source.readBytes())
+    }
+
+    @Test fun interruptedRootInstallRecoveryAndRepeatedReadsReleaseDescriptors() {
+        val access = grant()
+        store.write(access, id, source, meta)
+        val record = File(home, "root.v1")
+        val pending = File(home, "root.pending")
+        // Missing committed hierarchy in a populated store must never trigger reinitialization.
+        assertTrue(record.renameTo(pending))
+        fault(VaultFault.KEY_UNAVAILABLE) { store.verify(access, id) }
+        assertTrue(pending.renameTo(record))
+        val bytes = record.readBytes()
+        record.writeBytes(bytes.copyOf().apply { this[lastIndex] = (this[lastIndex].toInt() xor 1).toByte() })
+        fault(VaultFault.KEY_UNAVAILABLE) { store.verify(access, id) }
+        record.writeBytes(bytes)
+
+        val buffer = ByteArray(512)
+        for (i in 0 until 16) {
+            assertEquals(buffer.size, store.readAt(access, id, i * 8192L, buffer))
+            val descriptors = File("/proc/self/fd").listFiles() ?: error("Cannot inspect test descriptors")
+            assertTrue(descriptors.none {
+                runCatching { android.system.Os.readlink(it.path).startsWith(home.path + "/") }.getOrDefault(false)
+            })
+        }
+        fault(VaultFault.MISSING) { store.write(access, UUID.randomUUID(), File(sandbox, "missing"), meta) }
+    }
+
+    @Test fun malformedRecordsBadRangesAndMissingFilesFailWithoutPlaintextDelivery() {
+        val access = grant()
+        store.write(access, id, source, meta)
+        val descriptor = File(home, "objects/$id/descriptor")
+        val bytes = descriptor.readBytes()
+        for (i in listOf(0, 3, bytes.lastIndex)) {
+            descriptor.writeBytes(bytes.copyOf().apply { this[i] = (this[i].toInt() xor 1).toByte() })
+            fault(if (i == 3) VaultFault.UNSUPPORTED else VaultFault.CORRUPT) { store.metadata(access, id) }
+        }
+        descriptor.writeBytes(bytes)
+        val media = File(home, "objects/$id/media")
+        val sentinel = ByteArray(200) { 7 }
+        java.io.RandomAccessFile(media, "rw").use {
+            it.seek(VaultContainer.SEGMENT.toLong() - 1)
+            val previous = it.read()
+            it.seek(it.filePointer - 1)
+            it.write(previous xor 1)
+        }
+        assertThrows(VaultFailure::class.java) { store.readAt(access, id, 0, sentinel) }
+        assertArrayEquals(ByteArray(200) { 7 }, sentinel)
+        assertTrue(media.delete())
+        fault(VaultFault.CORRUPT) { store.verify(access, id) }
+        assertTrue(descriptor.exists())
+    }
+}
