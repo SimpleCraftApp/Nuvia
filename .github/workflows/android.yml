@@ -64,9 +64,9 @@ jobs:
           target: google_apis
           disable-animations: true
           script: >-
-            adb shell svc power stayon true &&
-            adb shell input keyevent KEYCODE_WAKEUP &&
-            adb shell wm dismiss-keyguard &&
+            adb shell svc power stayon true || exit 1;
+            adb shell input keyevent KEYCODE_WAKEUP || exit 1;
+            adb shell wm dismiss-keyguard || exit 1;
             if ! ./android/gradlew -p android :app:connectedDebugAndroidTest; then
             grep -r -A 16 --include='TEST-*.xml' '<failure' build/app/outputs/androidTest-results || true;
             adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|mShowingDream' || true;
