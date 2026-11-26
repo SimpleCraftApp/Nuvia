@@ -44,13 +44,18 @@ internal class PrivateTransfers(private val context: Context, private val storag
         }
     }
     fun copy(a: VaultSession.StorageAccess, uri: Uri, album: UUID?, cancel: CancellationSignal,
-             expectedGen: Long? = null, expectedAdded: Long? = null): Original? {
+             expectedGen: Long? = null, expectedAdded: Long? = null, progress: (Long, Long) -> Unit = { _, _ -> }): Original? {
         check(a, cancel)
         require(uri.scheme == "content" && uri.authority != null)
         val candidate = if (Build.VERSION.SDK_INT >= 30 && android.provider.DocumentsContract.isDocumentUri(context,uri))
             runCatching { MediaStore.getMediaUri(context,uri) }.getOrNull() ?: uri else uri
         val stamp = fingerprint(candidate)
-        if (expectedGen != null && expectedGen != stamp?.first) throw VaultFailure(VaultFault.SOURCE_CHANGED)
+        if (expectedGen != null && Build.VERSION.SDK_INT >= 30) {
+            val created = resolver.query(uri,arrayOf("generation_added"),null,null,null,cancel)?.use {
+                if (it.moveToFirst()) it.getLong(0) else null
+            }
+            if (expectedGen != created) throw VaultFailure(VaultFault.SOURCE_CHANGED)
+        }
         if (expectedAdded != null && stamp != null && expectedAdded != stamp.second) throw VaultFailure(VaultFault.SOURCE_CHANGED)
         val mime = resolver.getType(uri)?.lowercase(java.util.Locale.ROOT) ?: throw VaultFailure(VaultFault.UNSUPPORTED)
         require(mime.startsWith("image/") || mime.startsWith("video/"))
@@ -78,7 +83,7 @@ internal class PrivateTransfers(private val context: Context, private val storag
             }
             val row = PrivateItem(id, album, name, mime, taken, now, stat.st_size, w,h,duration)
             storage.catalog(a) { it.insert(row) }
-            storage.writeDescriptorSource(a, id, input, byteArrayOf(1), cancel)
+            storage.writeDescriptorSource(a, id, input, byteArrayOf(1), cancel, progress)
             check(a, cancel)
             storage.catalog(a) { it.mark(id, "pending", "ready") }
         }
@@ -113,7 +118,7 @@ internal class PrivateTransfers(private val context: Context, private val storag
     }
 
     fun export(a: VaultSession.StorageAccess, v: PrivateItem, downloads: Boolean, cancel: CancellationSignal,
-               progress: (Long) -> Unit) {
+               progress: (Long) -> Unit): Uri {
         require(!v.album && storage.catalog(a) { it.item(v.id)?.state } == "ready")
         storage.reader(a,v.id).use { reader ->
             val video = v.mime.startsWith("video/")
@@ -156,6 +161,7 @@ internal class PrivateTransfers(private val context: Context, private val storag
                     require(resolver.update(uri,ContentValues().apply { put("is_pending",0) },null,null) == 1)
                     published = true
                 }
+                return uri
             } finally {
                 buffer.fill(0)
                 if (!published) runCatching { resolver.delete(uri,"is_pending=1",null) }

@@ -65,6 +65,7 @@ class VaultActivity : Activity() {
         super.onCreate(savedInstanceState)
         session.lock()
         if (savedInstanceState == null) {
+            moveRequested = intent.getBooleanExtra("vaultMoveRequested",false)
             picked = intent.getStringArrayListExtra("vaultSources").orEmpty().take(100)
             val gen = intent.getLongArrayExtra("vaultGenerations")
             val added = intent.getLongArrayExtra("vaultAdded")

@@ -180,9 +180,9 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     setBackgroundColor(0xA6000000.toInt()); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END
                 }
                 cell.addView(label,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM))
-                if (day.isNotEmpty() && (i==0 || !android.text.format.DateUtils.isToday(v.taken) &&
-                    java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(rows[i-1].taken))!=day ||
-                    android.text.format.DateUtils.isToday(v.taken) && !android.text.format.DateUtils.isToday(rows[i-1].taken))) {
+                val previousDay = if (i > 0 && day.isNotEmpty())
+                    java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(rows[i-1].taken)) else ""
+                if (day.isNotEmpty() && day != previousDay) {
                     cell.addView(style.text(day,11f,Color.WHITE,true).apply { setBackgroundColor(0xA6000000.toInt()) })
                 }
                 return cell
@@ -305,9 +305,11 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     fun confirmImport(sources:List<String>, album:UUID?, move:Boolean, expected:Map<String,Pair<Long?,Long?>>) {
         confirm("Copy ${sources.size} items to Private Vault?","Originals stay in place. Keep a separate backup. Uninstalling Nuvia or losing the device key can permanently prevent access.","Copy") {
             val originals=mutableListOf<Original>()
-            batch("Copy to Private Vault",sources,{ u,c,_ ->
+            batch("Copy to Private Vault",sources,{ u,c,report ->
                 val fp=expected[u]
-                transfers.copy(access, Uri.parse(u), album,c,fp?.first,fp?.second)?.let(originals::add)
+                transfers.copy(access, Uri.parse(u), album,c,fp?.first,fp?.second){written,total ->
+                    report(if(written==total) "Verifying encrypted copy…" else "${written*100/total.coerceAtLeast(1)}%")
+                }?.let(originals::add)
             },{
                 if(move && originals.isNotEmpty()) confirm("Request access to remove originals?",
                     "Only verified, unchanged MediaStore copies qualify. Android will ask for write access. Other apps, trash and backups may retain copies.",

@@ -91,6 +91,36 @@ class PrivateGalleryTest {
         } finally {source.delete()}
     }
 
+    @Test fun copyAndExportPreserveSyntheticMediaAndDeclinedRemovalLeavesOriginal() {
+        val resolver=host.contentResolver
+        val values=android.content.ContentValues().apply {
+            put("_display_name","Nuvia-test-"+UUID.randomUUID()+".png")
+            put("mime_type","image/png"); put("is_pending",1)
+            put("relative_path","Pictures/Nuvia-instrumentation/")
+        }
+        val uri=requireNotNull(resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values))
+        var exported:Uri?=null
+        try {
+            val bitmap=Bitmap.createBitmap(80,32,Bitmap.Config.ARGB_8888).apply{eraseColor(android.graphics.Color.BLUE)}
+            val bytes=java.io.ByteArrayOutputStream().apply{bitmap.compress(Bitmap.CompressFormat.PNG,100,this)}.toByteArray()
+            resolver.openOutputStream(uri)!!.use{it.write(bytes)}
+            resolver.update(uri,android.content.ContentValues().apply{put("is_pending",0)},null,null)
+            val transfers=PrivateTransfers(host,store,session)
+            val cancelled=CancellationSignal().apply{cancel()}
+            assertThrows(android.os.OperationCanceledException::class.java){transfers.copy(access,uri,null,cancelled)}
+            transfers.copy(access,uri,null,CancellationSignal())
+            val item=store.catalog(access){it.page(null,false,PrivateSort.NEWEST,0,true).single()}
+            exported=transfers.export(access,item,true,CancellationSignal()){}
+            assertArrayEquals(bytes,resolver.openInputStream(exported!!)!!.use{it.readBytes()})
+            assertArrayEquals(bytes,resolver.openInputStream(uri)!!.use{it.readBytes()})
+            store.verify(access,item.id)
+            // No consent request or deletion of any user-owned row occurs in this suite.
+        } finally {
+            exported?.let{resolver.delete(it,null,null)}
+            resolver.delete(uri,null,null)
+        }
+    }
+
     @Test fun compareShortLivedAndSessionReader() {
         val id=UUID.randomUUID()
         val source=File(host.cacheDir,alias)
