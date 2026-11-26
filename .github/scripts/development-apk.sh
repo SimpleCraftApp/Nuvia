@@ -11,12 +11,23 @@ build_signed() {
   [[ -n "$signer" ]] || { echo 'Android Build Tools apksigner is required.' >&2; exit 1; }
 
   NUVIA_DEVELOPMENT_SIGNING=1 flutter build apk --debug --build-number="$version"
-  local report
-  report=$("$signer" verify --print-certs "$apk")
-  grep -Fxq 'Number of signers: 1' < <("$signer" verify --verbose "$apk")
-  grep -Fxiq "Signer #1 certificate SHA-256 digest: $certificate" <<<"$report"
-  badging=$("${signer%/*}/aapt" dump badging "$apk")
-  grep -Fq "package: name='$package' versionCode='$version' " <<<"$badging"
+  local report observed identity
+  report=$("$signer" verify --verbose --print-certs "$apk")
+  if ! grep -Fxq 'Number of signers: 1' <<<"$report"; then
+    echo 'Expected exactly one Android APK signer.' >&2
+    exit 1
+  fi
+  observed=$(awk -F': ' '/^Signer #1 certificate SHA-256 digest: / {print $2}' <<<"$report" | tr -d '[:space:]:')
+  if [[ "${observed,,}" != "${certificate,,}" ]]; then
+    echo "::error::APK certificate mismatch. Observed SHA-256: $observed"
+    exit 1
+  fi
+  badging=$("${signer%/*}/aapt2" dump badging "$apk")
+  identity=$(sed -n 's/^package: name=\x27\([^\x27]*\)\x27 versionCode=\x27\([^\x27]*\)\x27.*/\1 \2/p' <<<"$badging")
+  if [[ "$identity" != "$package $version" ]]; then
+    echo "::error::Expected APK identity $package $version. Found: $identity"
+    exit 1
+  fi
   install -Dm644 "$apk" "$output"
   echo "Verified $package, version code $version, certificate SHA-256 $certificate"
 }
