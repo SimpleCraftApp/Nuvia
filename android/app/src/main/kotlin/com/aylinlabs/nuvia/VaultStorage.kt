@@ -28,7 +28,10 @@ internal class VaultStorage(
     private val afterPhase: (WritePhase) -> Unit = {}
 ) {
     private val root = VaultRoot(home, alias)
-    private val capacity = Semaphore(1)
+    private companion object {
+        // Avoid opening competing descriptors for the same POSIX lock in this process.
+        val capacity = Semaphore(1)
+    }
     private val objects = File(home, "objects")
     private val staging = File(home, "staging")
 
@@ -47,7 +50,7 @@ internal class VaultStorage(
         if (metadata.size > VaultContainer.MAX_METADATA) throw VaultFailure(VaultFault.INVALID_RANGE)
         val final = File(objects, id.toString())
         if (final.exists()) throw VaultFailure(VaultFault.ALREADY_EXISTS)
-        FileInputStream(source).use { input ->
+        withRegularSource(source) { input ->
             val stat = Os.fstat(input.fd)
             val length = stat.st_size
             if (!OsConstants.S_ISREG(stat.st_mode) || length !in 0..VaultContainer.MAX_LENGTH) {
@@ -162,6 +165,16 @@ internal class VaultStorage(
             }
         }
 
+    private fun <T> withRegularSource(source: File, action: (FileInputStream) -> T): T {
+        // A stale path could become a FIFO. Nonblocking open allows fstat to reject it safely.
+        val fd = Os.open(source.path, OsConstants.O_RDONLY or OsConstants.O_NONBLOCK or
+            OsConstants.O_NOFOLLOW or OsConstants.O_CLOEXEC, 0)
+        try {
+            // FileInputStream(FileDescriptor) borrows its descriptor on Android.
+            return FileInputStream(fd).use(action)
+        } finally { Os.close(fd) }
+    }
+
     private fun discard(dir: File) {
         for (name in listOf("media", "descriptor")) Files.deleteIfExists(File(dir, name).toPath())
         Files.deleteIfExists(dir.toPath())
@@ -207,6 +220,9 @@ internal class VaultStorage(
         } catch (failure: Exception) {
             val causes = generateSequence<Throwable>(failure) { it.cause }
             val fault = when {
+                causes.any { it is ErrnoException && it.errno == OsConstants.ENOENT } -> VaultFault.MISSING
+                causes.any { it is ErrnoException && it.errno in listOf(OsConstants.EACCES, OsConstants.EPERM) } ->
+                    VaultFault.ACCESS_DENIED
                 causes.any { it is ErrnoException && it.errno == OsConstants.ENOSPC } -> VaultFault.NO_SPACE
                 causes.any { it is GeneralSecurityException } -> VaultFault.CORRUPT
                 else -> VaultFault.IO

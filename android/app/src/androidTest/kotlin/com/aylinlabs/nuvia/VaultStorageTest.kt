@@ -132,6 +132,31 @@ class VaultStorageTest {
         assertArrayEquals(original, source.readBytes())
     }
 
+    @Test fun interruptedRootInstallRecoveryAndRepeatedReadsReleaseDescriptors() {
+        val access = grant()
+        store.write(access, id, source, meta)
+        val record = File(home, "root.v1")
+        val pending = File(home, "root.pending")
+        // Missing committed hierarchy in a populated store must never trigger reinitialization.
+        assertTrue(record.renameTo(pending))
+        fault(VaultFault.KEY_UNAVAILABLE) { store.verify(access, id) }
+        assertTrue(pending.renameTo(record))
+        val bytes = record.readBytes()
+        record.writeBytes(bytes.copyOf().apply { this[lastIndex] = (this[lastIndex].toInt() xor 1).toByte() })
+        fault(VaultFault.KEY_UNAVAILABLE) { store.verify(access, id) }
+        record.writeBytes(bytes)
+
+        val buffer = ByteArray(512)
+        for (i in 0 until 16) {
+            assertEquals(buffer.size, store.readAt(access, id, i * 8192L, buffer))
+            val descriptors = File("/proc/self/fd").listFiles() ?: error("Cannot inspect test descriptors")
+            assertTrue(descriptors.none {
+                runCatching { android.system.Os.readlink(it.path).startsWith(home.path + "/") }.getOrDefault(false)
+            })
+        }
+        fault(VaultFault.MISSING) { store.write(access, UUID.randomUUID(), File(sandbox, "missing"), meta) }
+    }
+
     @Test fun malformedRecordsBadRangesAndMissingFilesFailWithoutPlaintextDelivery() {
         val access = grant()
         store.write(access, id, source, meta)

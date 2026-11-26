@@ -25,8 +25,11 @@ internal enum class VaultFault {
 internal class VaultFailure(val fault: VaultFault, cause: Throwable? = null) : IOException(fault.name, cause)
 
 internal fun syncDirectory(dir: File) {
-    val fd = Os.open(dir.path, OsConstants.O_DIRECTORY or OsConstants.O_RDONLY, 0)
-    try { Os.fsync(fd) } finally { Os.close(fd) }
+    val fd = Os.open(dir.path, OsConstants.O_NOFOLLOW or OsConstants.O_RDONLY or OsConstants.O_CLOEXEC, 0)
+    try {
+        if (!OsConstants.S_ISDIR(Os.fstat(fd).st_mode)) throw IOException("Expected vault directory")
+        Os.fsync(fd)
+    } finally { Os.close(fd) }
 }
 
 internal fun directory(dir: File): File {
