@@ -2,7 +2,7 @@
 
 Nuvia is a local-first Android gallery for browsing, organizing and viewing photos and videos. A Flutter interface brings together Photos, Albums and Settings, while native Kotlin handles Android media access, image rendering and playback.
 
-[![Android CI](https://github.com/aylinlabs/Nuvia/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/aylinlabs/Nuvia/actions/workflows/android.yml)
+[![Android CI](https://github.com/SimpleCraftApp/Nuvia/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/SimpleCraftApp/Nuvia/actions/workflows/android.yml)
 
 **Requires Android 10 or later (API 29).** Nuvia is in active development and offers debug APKs for device testing.
 
@@ -37,11 +37,11 @@ Choose the system, light, dark or AMOLED theme, with Manrope typography, an opti
 
 Gallery discovery, search, playback and metadata inspection run on the device. Favorites store media references in a local SQLite database without copying the original files. Nuvia uses Android’s scoped-storage APIs and supports selected-media access on Android 14 and later.
 
-Photo coordinates appear only when the file contains GPS data and Android permits access. The media details sheet offers a separate opt-in for photo location permission. Private Vault supports a separate Nuvia PIN or pattern, a configurable entry, and an authenticated empty gallery. See the [Stage 5A security design](docs/stage-5a-security.md) for credential handling and limitations. Private-media storage and app-wide App Lock remain planned.
+Photo coordinates appear only when the file contains GPS data and Android permits access. The media details sheet offers a separate opt-in for photo location permission. Private Vault supports a separate Nuvia PIN or pattern, a configurable entry, and an authenticated empty gallery. See the [Stage 5A security design](docs/stage-5a-security.md) for credential handling and limitations. The [native storage engine](docs/stage-5b-vault-storage.md) supports encrypted objects and metadata. The gallery has no private-media import or playback interface yet.
 
 ## Download a debug build
 
-1. Sign in to GitHub and open a successful run of the [Android workflow](https://github.com/aylinlabs/Nuvia/actions/workflows/android.yml?query=branch%3Amain).
+1. Sign in to GitHub and open a successful run of the [Android workflow](https://github.com/SimpleCraftApp/Nuvia/actions/workflows/android.yml?query=branch%3Amain).
 2. Download the `nuvia-debug-…` artifact from the run’s **Artifacts** section.
 3. Extract the ZIP and install `app-debug.apk` on a compatible device.
 
@@ -71,7 +71,7 @@ See the [Android build configuration](android/app/build.gradle.kts), [Gradle plu
 ### Build and validate
 
 ```bash
-git clone https://github.com/aylinlabs/Nuvia.git
+git clone https://github.com/SimpleCraftApp/Nuvia.git
 cd Nuvia
 flutter pub get --enforce-lockfile
 dart format --output=none --set-exit-if-changed lib test
@@ -109,10 +109,10 @@ On Windows PowerShell, use `.\android\gradlew.bat` in place of `./android/gradle
 | 4C | Media metadata and details |
 | 4D | Viewer transitions, paging and resource management |
 | 5A | Privacy settings, configurable Vault entry and independent authentication |
+| 5B | Session-authorized encrypted storage, integrity verification and transaction recovery |
 
 ### Planned work
 
-- **5B** — Authenticated encryption and key management.
 - **5C** — Private albums, encrypted media and metadata, and original-quality import and export.
 - **5D** — Nuvia App Lock and screen privacy controls.
 - **5E** — Optional biometrics, encrypted backup and recovery.
@@ -125,6 +125,6 @@ Roadmap scope may evolve with implementation and physical-device testing.
 
 ## Feedback
 
-When reporting an issue, include your device model, Android version, Nuvia build or commit, steps to reproduce, and the expected and actual behavior. Include relevant diagnostic logs with personal details removed when available. [GitHub Issues](https://github.com/aylinlabs/Nuvia/issues)
+When reporting an issue, include your device model, Android version, Nuvia build or commit, steps to reproduce, and the expected and actual behavior. Include relevant diagnostic logs with personal details removed when available. [GitHub Issues](https://github.com/SimpleCraftApp/Nuvia/issues)
 
 Developed by [AylinLabs](https://github.com/aylinlabs). Manrope is distributed under the [SIL Open Font License 1.1](assets/fonts/OFL.txt).

@@ -1,0 +1,217 @@
+package com.aylinlabs.nuvia
+
+import android.os.CancellationSignal
+import android.os.Looper
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
+import java.io.File
+import java.io.FileInputStream
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.channels.OverlappingFileLockException
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.security.GeneralSecurityException
+import java.util.UUID
+import java.util.concurrent.Semaphore
+
+/** Native worker-thread interface. Only opaque object IDs can address stored data. */
+internal enum class WritePhase { MEDIA_SYNCED, DESCRIPTOR_SYNCED, VERIFIED }
+
+internal class VaultStorage(
+    private val home: File,
+    private val session: VaultSession,
+    alias: String,
+    private val available: (File) -> Long = { it.usableSpace },
+    private val afterPhase: (WritePhase) -> Unit = {}
+) {
+    private val root = VaultRoot(home, alias)
+    private val capacity = Semaphore(1)
+    private val objects = File(home, "objects")
+    private val staging = File(home, "staging")
+
+    private inner class Operation(val access: VaultSession.StorageAccess, val cancel: CancellationSignal) {
+        fun check() = publish { Unit }
+        fun <T> publish(action: () -> T): T = session.withStorageAccess(access) {
+            if (cancel.isCanceled || Thread.currentThread().isInterrupted) throw VaultFailure(VaultFault.CANCELLED)
+            action()
+        }
+    }
+
+    /** Caller supplies a fresh random transaction/object UUID and a regular, read-only source.
+     * Reusing an already committed ID reports ALREADY_EXISTS, including after a lost acknowledgement. */
+    fun write(access: VaultSession.StorageAccess, id: UUID, source: File, metadata: ByteArray,
+              cancel: CancellationSignal = CancellationSignal()) = run(access, cancel) { op ->
+        if (metadata.size > VaultContainer.MAX_METADATA) throw VaultFailure(VaultFault.INVALID_RANGE)
+        val final = File(objects, id.toString())
+        if (final.exists()) throw VaultFailure(VaultFault.ALREADY_EXISTS)
+        FileInputStream(source).use { input ->
+            val stat = Os.fstat(input.fd)
+            val length = stat.st_size
+            if (!OsConstants.S_ISREG(stat.st_mode) || length !in 0..VaultContainer.MAX_LENGTH) {
+                throw VaultFailure(VaultFault.INVALID_RANGE)
+            }
+            withRoot(op, true) { master ->
+                val cipher = VaultContainer.stream(master, id)
+                if (available(home) < cipher.expectedCiphertextSize(length) + metadata.size + 16384L) {
+                    throw VaultFailure(VaultFault.NO_SPACE)
+                }
+                directory(objects)
+                directory(staging)
+                val stage = File(staging, id.toString())
+                if (stage.exists()) throw VaultFailure(VaultFault.BUSY)
+                directory(stage)
+                var published = false
+                try {
+                    val media = File(stage, "media")
+                    val record = File(stage, "descriptor")
+                    val aad = VaultContainer.aad(id, length)
+                    val hash = VaultContainer.write(media, input, length, cipher, aad, op::check)
+                    VaultContainer.Descriptor(length, hash, metadata.copyOf()).use { original ->
+                        afterPhase(WritePhase.MEDIA_SYNCED)
+                        op.check()
+                        VaultContainer.writeDescriptor(record, master, id, original)
+                        afterPhase(WritePhase.DESCRIPTOR_SYNCED)
+                        op.check()
+                        VaultContainer.descriptor(record, master, id).use { saved ->
+                            if (saved.length != length || !saved.digest.contentEquals(hash) ||
+                                !saved.metadata.contentEquals(original.metadata)) throw VaultFailure(VaultFault.CORRUPT)
+                            VaultContainer.verify(media, cipher, aad, saved, op::check)
+                        }
+                    }
+                    afterPhase(WritePhase.VERIFIED)
+                    syncDirectory(stage)
+                    op.publish {
+                        Files.move(stage.toPath(), final.toPath(), ATOMIC_MOVE)
+                        published = true
+                    }
+                    try {
+                        syncDirectory(objects)
+                        syncDirectory(staging)
+                    } catch (failure: Exception) {
+                        throw VaultFailure(VaultFault.COMMIT_UNCERTAIN, failure)
+                    }
+                } finally {
+                    // Only the uncommitted directory belongs to this cleanup. Recovery retries failed cleanup.
+                    if (!published) runCatching { discard(stage) }
+                }
+            }
+        }
+    }
+
+    /** Copies at most 64 KiB into a caller-owned native buffer. The caller clears consumed bytes. */
+    fun readAt(access: VaultSession.StorageAccess, id: UUID, offset: Long, destination: ByteArray,
+               cancel: CancellationSignal = CancellationSignal()): Int = run(access, cancel) { op ->
+        if (offset < 0 || destination.size > VaultContainer.BUFFER) throw VaultFailure(VaultFault.INVALID_RANGE)
+        withDescriptor(op, id) { master, item, descriptor ->
+            if (offset > descriptor.length) throw VaultFailure(VaultFault.INVALID_RANGE)
+            val cipher = VaultContainer.stream(master, id)
+            val media = File(item, "media")
+            VaultContainer.sizeCheck(media, cipher, descriptor.length)
+            val n = minOf(destination.size.toLong(), descriptor.length - offset).toInt()
+            val aad = VaultContainer.aad(id, descriptor.length)
+            if (descriptor.length == 0L) VaultContainer.verify(media, cipher, aad, descriptor, op::check)
+            val scratch = ByteArray(n)
+            try {
+                if (n > 0) FileInputStream(media).use { file ->
+                    cipher.newSeekableDecryptingChannel(file.channel, aad).use { channel ->
+                        channel.position(offset)
+                        val buffer = ByteBuffer.wrap(scratch)
+                        while (buffer.hasRemaining()) {
+                            op.check()
+                            if (channel.read(buffer) <= 0) throw VaultFailure(VaultFault.CORRUPT)
+                        }
+                    }
+                }
+                op.publish { scratch.copyInto(destination); n }
+            } finally { scratch.fill(0) }
+        }
+    }
+
+    fun metadata(access: VaultSession.StorageAccess, id: UUID): ByteArray = run(access, CancellationSignal()) { op ->
+        withDescriptor(op, id) { master, item, descriptor ->
+            VaultContainer.sizeCheck(File(item, "media"), VaultContainer.stream(master, id), descriptor.length)
+            op.publish { descriptor.metadata.copyOf() }
+        }
+    }
+
+    fun verify(access: VaultSession.StorageAccess, id: UUID, cancel: CancellationSignal = CancellationSignal()) =
+        run(access, cancel) { op ->
+            withDescriptor(op, id) { master, item, descriptor ->
+                VaultContainer.verify(File(item, "media"), VaultContainer.stream(master, id),
+                    VaultContainer.aad(id, descriptor.length), descriptor, op::check)
+                op.check()
+            }
+        }
+
+    /** Sweep only recognizable unpublished bundles. Unknown or damaged committed data is preserved. */
+    fun recover(access: VaultSession.StorageAccess, cancel: CancellationSignal = CancellationSignal()) =
+        run(access, cancel) { op ->
+            if (staging.isDirectory) withRoot(op, false) {
+                Files.newDirectoryStream(staging.toPath()).use { dirs ->
+                    for (path in dirs) {
+                        op.check()
+                        val name = path.fileName.toString()
+                        if (runCatching { UUID.fromString(name).toString() }.getOrNull() == name &&
+                            Files.isDirectory(path, NOFOLLOW_LINKS)) discard(path.toFile())
+                    }
+                }
+                syncDirectory(staging)
+            }
+        }
+
+    private fun discard(dir: File) {
+        for (name in listOf("media", "descriptor")) Files.deleteIfExists(File(dir, name).toPath())
+        Files.deleteIfExists(dir.toPath())
+    }
+
+    private fun <T> withDescriptor(op: Operation, id: UUID, action: (ByteArray, File, VaultContainer.Descriptor) -> T): T {
+        val item = File(objects, id.toString())
+        if (!item.isDirectory) throw VaultFailure(VaultFault.MISSING)
+        return withRoot(op, false) { master ->
+            VaultContainer.descriptor(File(item, "descriptor"), master, id).use { descriptor ->
+                op.check()
+                action(master, item, descriptor)
+            }
+        }
+    }
+
+    private fun <T> withRoot(op: Operation, create: Boolean, action: (ByteArray) -> T): T {
+        op.check()
+        val bytes = root.load(create)
+        return try { op.check(); action(bytes) } finally { bytes.fill(0) }
+    }
+
+    private fun <T> run(access: VaultSession.StorageAccess, cancel: CancellationSignal, action: (Operation) -> T): T {
+        val op = Operation(access, cancel)
+        op.check()
+        check(Looper.myLooper() != Looper.getMainLooper()) { "Vault I/O requires a worker thread" }
+        if (!capacity.tryAcquire()) throw VaultFailure(VaultFault.BUSY)
+        try {
+            directory(home)
+            // Also serialize separate store instances/processes. Process death releases the OS lock.
+            RandomAccessFile(File(home, "operation.lock"), "rw").use { lockFile ->
+                val lock = lockFile.channel.tryLock() ?: throw VaultFailure(VaultFault.BUSY)
+                lock.use { op.check(); return action(op) }
+            }
+        } catch (failure: VaultFailure) {
+            throw failure
+        } catch (failure: OverlappingFileLockException) {
+            throw VaultFailure(VaultFault.BUSY, failure)
+        } catch (failure: SecurityException) {
+            throw VaultFailure(VaultFault.ACCESS_DENIED, failure)
+        } catch (failure: GeneralSecurityException) {
+            throw VaultFailure(VaultFault.CORRUPT, failure)
+        } catch (failure: Exception) {
+            val causes = generateSequence<Throwable>(failure) { it.cause }
+            val fault = when {
+                causes.any { it is ErrnoException && it.errno == OsConstants.ENOSPC } -> VaultFault.NO_SPACE
+                causes.any { it is GeneralSecurityException } -> VaultFault.CORRUPT
+                else -> VaultFault.IO
+            }
+            throw VaultFailure(fault, failure)
+        } finally { capacity.release() }
+    }
+}

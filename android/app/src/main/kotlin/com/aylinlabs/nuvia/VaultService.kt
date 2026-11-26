@@ -10,6 +10,7 @@ import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 import java.security.SecureRandom
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.RejectedExecutionException
@@ -18,6 +19,7 @@ import java.util.concurrent.TimeUnit
 
 internal class VaultService private constructor(context: Context) {
     val session = VaultSession()
+    val storage by lazy { VaultStorage(File(context.noBackupFilesDir, VaultRoot.DIRECTORY), session, VaultRoot.ALIAS) }
     private val main = Handler(Looper.getMainLooper())
     private val executor = ThreadPoolExecutor(1, 1, 20, TimeUnit.SECONDS, ArrayBlockingQueue(8)).apply {
         allowCoreThreadTimeOut(true)

@@ -45,6 +45,7 @@ flutter {
 }
 
 dependencies {
+    implementation("com.google.crypto.tink:tink-android:1.16.0")
     val media3Version = "1.9.4"
     implementation("androidx.media3:media3-exoplayer:$media3Version")
     implementation("androidx.media3:media3-ui:$media3Version")

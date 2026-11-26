@@ -115,7 +115,24 @@ internal data class VaultRetries(val failures: Int = 0, val boot: Int = 0, val u
 }
 
 /** In-memory authority for one domain. Epochs invalidate asynchronous results across lifecycle events. */
-internal class VaultSession {
+internal class VaultSession(private val domain: SecurityDomain = SecurityDomain.PRIVATE_VAULT) {
+    internal class StorageAccess internal constructor(internal val issuer: VaultSession, internal val epoch: Long)
+
+    @Synchronized
+    fun storageAccess(): StorageAccess {
+        if (domain != SecurityDomain.PRIVATE_VAULT || !isUnlocked()) throw VaultFailure(VaultFault.LOCKED)
+        return StorageAccess(this, epoch)
+    }
+
+    /** Only short publication/copy steps hold the lifecycle monitor. Crypto and fsync run outside it. */
+    @Synchronized
+    fun <T> withStorageAccess(access: StorageAccess, action: () -> T): T {
+        if (domain != SecurityDomain.PRIVATE_VAULT || access.issuer !== this || !authorized(access.epoch)) {
+            throw VaultFailure(VaultFault.LOCKED)
+        }
+        return action()
+    }
+
     private var foreground = false
     private var unlocked = false
     private var deadline = 0L
