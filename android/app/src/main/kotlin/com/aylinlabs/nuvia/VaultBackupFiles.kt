@@ -20,8 +20,10 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
         val m = PortableBackup.Manifest(UUID.randomUUID(), System.currentTimeMillis(), db.backupRows())
         var done = 0
         destination().use { raw ->
-            PortableBackup.write(raw, pass, m) { item, out ->
+            PortableBackup.write(raw, pass, m, check) { item, out ->
                 check()
+                var copied = 0L
+                var nextReport = 0L
                 val dir = File(objects, item.id.toString())
                 VaultContainer.descriptor(File(dir, "descriptor"), root, item.id).use { d ->
                     require(d.length == item.bytes)
@@ -30,7 +32,14 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
                     val media = File(dir, "media")
                     VaultContainer.sizeCheck(media, cipher, d.length)
                     val hash = cipher.newDecryptingStream(media.inputStream(), VaultContainer.aad(item.id, d.length)).use { input ->
-                        VaultContainer.transfer(input, d.length, VaultFault.CORRUPT, check) { bytes, n -> out.write(bytes, 0, n) }
+                        VaultContainer.transfer(input, d.length, VaultFault.CORRUPT, check) { bytes, n ->
+                            out.write(bytes, 0, n)
+                            copied += n
+                            if (copied >= nextReport) {
+                                progress("Writing media " + (done + 1) + " of " + m.media + " · " + (copied shr 20) + " MiB")
+                                nextReport = copied + (1 shl 20)
+                            }
+                        }
                     }
                     try { require(MessageDigest.isEqual(hash, d.digest)) } finally { hash.fill(0) }
                 }
@@ -71,7 +80,20 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
                 val cipher = VaultContainer.stream(root, v.id)
                 val aad = VaultContainer.aad(v.id, v.bytes)
                 val media = File(dir, "media")
-                val hash = VaultContainer.write(media, input, v.bytes, cipher, aad, check)
+                var transferred = 0L
+                var nextReport = 0L
+                val tracked = object : FilterInputStream(input) {
+                    override fun read(b: ByteArray, off: Int, len: Int): Int {
+                        val n = super.read(b, off, len)
+                        if (n > 0) transferred += n
+                        if (transferred >= nextReport) {
+                            progress("Restoring media " + (count + 1) + " · " + (transferred shr 20) + " MiB")
+                            nextReport = transferred + (1 shl 20)
+                        }
+                        return n
+                    }
+                }
+                val hash = VaultContainer.write(media, tracked, v.bytes, cipher, aad, check)
                 try { require(MessageDigest.isEqual(hash, digest)) } finally { hash.fill(0) }
                 val descriptor = File(dir, "descriptor")
                 VaultContainer.writeDescriptor(descriptor, root, v.id, VaultContainer.Descriptor(v.bytes, digest, metadata))

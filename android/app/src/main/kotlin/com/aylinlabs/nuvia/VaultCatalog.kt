@@ -204,12 +204,12 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
                 if (!hasBackupStatus) {
                     db.beginTransaction()
                     try {
-                    db.execSQL("CREATE TABLE IF NOT EXISTS backup_status(singleton INTEGER PRIMARY KEY,verified INTEGER NOT NULL,dirty INTEGER NOT NULL)")
-                    db.execSQL("INSERT OR IGNORE INTO backup_status VALUES(1,0,1)")
-                    for (event in listOf("INSERT","UPDATE","DELETE")) {
-                        db.execSQL("CREATE TRIGGER IF NOT EXISTS backup_dirty_$event AFTER $event ON item BEGIN UPDATE backup_status SET dirty=1 WHERE singleton=1 AND dirty=0; END")
-                    }
-                    check(); db.setTransactionSuccessful()
+                        db.execSQL("CREATE TABLE IF NOT EXISTS backup_status(singleton INTEGER PRIMARY KEY,verified INTEGER NOT NULL,dirty INTEGER NOT NULL)")
+                        db.execSQL("INSERT OR IGNORE INTO backup_status VALUES(1,0,1)")
+                        for (event in listOf("INSERT","UPDATE","DELETE")) {
+                            db.execSQL("CREATE TRIGGER IF NOT EXISTS backup_dirty_$event AFTER $event ON item BEGIN UPDATE backup_status SET dirty=1 WHERE singleton=1 AND dirty=0; END")
+                        }
+                        check(); db.setTransactionSuccessful()
                     } finally { db.endTransaction() }
                 }
                 if (!installed.exists()) { durableWrite(installed, byteArrayOf(1)); syncDirectory(dir) }

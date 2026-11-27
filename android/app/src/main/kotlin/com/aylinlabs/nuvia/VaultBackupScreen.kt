@@ -84,7 +84,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
     private fun passphrase(action: BackupAction, uri: Uri) {
         val create = action == BackupAction.CREATE
         host.backupPage(action.title, if (create)
-            "Use at least 14 characters. Choose several unrelated words and keep the passphrase somewhere safe. Losing it can permanently prevent recovery. An interrupted write may leave a partial document."
+            "Use at least 14 non-space characters with at least four distinct characters. Choose several unrelated words and keep the passphrase somewhere safe. Losing it can permanently prevent recovery. An interrupted write may leave a partial document."
             else if (action == BackupAction.RESTORE) "Use the backup passphrase. Restore requires an empty destination vault."
             else "Enter the passphrase to authenticate every item in this file.") {
             fun field(label: String) = EditText(host).apply {
@@ -102,7 +102,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
             addView(style.button(action.title) {
                 val secret = CharArray(pass.length()).also { pass.text.getChars(0, it.size, it, 0) }
                 val confirm = again?.let { value -> CharArray(value.length()).also { value.text.getChars(0, it.size, it, 0) } }
-                val valid = secret.isNotEmpty() && (!create || (secret.size >= 14 && secret.any { !it.isWhitespace() } &&
+                val valid = secret.isNotEmpty() && (!create || (PortableBackup.acceptsPassphrase(secret) &&
                     confirm != null && secret.contentEquals(confirm)))
                 confirm?.fill('\u0000')
                 if (!valid) {
@@ -151,7 +151,8 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                     BackupAction.VERIFY -> "Verified"
                     BackupAction.RESTORE -> "Restored and verified"
                 }
-                "$outcome · format 1 · " + date(m.date) + " · " + m.media + " media · " + m.albums + " albums."
+                "$outcome · format 1 · " + date(m.date) + " · " + m.media + " media · " + m.albums + " albums." +
+                    if (m.duplicateMedia > 0) " Matching content under separate media entries: " + m.duplicateMedia + "." else ""
             } catch (e: Exception) {
                 when {
                     cancel.isCanceled -> "Operation cancelled."
@@ -162,7 +163,9 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                 } + if (action == BackupAction.CREATE && cancel.isCanceled) " The destination may contain a partial file." else ""
             } finally { secret.fill('\u0000'); document.close() }
             host.runOnUiThread {
-                if (signal === cancel) { signal = null; doc = null }
+                if (signal !== cancel) return@runOnUiThread
+                signal = null
+                doc = null
                 if (service.session.authorized(access.epoch) && !host.isFinishing) host.backupHome(result)
             }
         }
@@ -181,7 +184,8 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
     companion object { const val REQUEST = 7453 }
 }
 
-private class BackupDocument(private val host: Activity, private val uri: Uri, private val signal: CancellationSignal) {
+private class BackupDocument(private val host: Activity, private val uri: Uri, private val operation: CancellationSignal) {
+    private val signal = CancellationSignal()
     private var active: ParcelFileDescriptor? = null
     private var closing = false
     private fun open(mode: String): ParcelFileDescriptor {
@@ -198,6 +202,7 @@ private class BackupDocument(private val host: Activity, private val uri: Uri, p
     @Synchronized fun cancelAsync() {
         if (closing) return
         closing = true
+        operation.cancel()
         Thread({ signal.cancel(); close() }, "Nuvia-document-cancel").start()
     }
     @Synchronized fun close() { runCatching { active?.close() }; active = null }

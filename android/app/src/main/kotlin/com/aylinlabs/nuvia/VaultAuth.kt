@@ -260,7 +260,9 @@ internal class VaultEngine(
     private val biometrics: BiometricKeys? = null
 ) {
     private var verifiedToken: Long? = null
-    private var pending: BiometricChallenge? = null
+    private var freshAt = 0L
+    private var pending: java.lang.ref.WeakReference<BiometricChallenge>? = null
+    private fun fresh(token: Long) = verifiedToken == token && clock().elapsed - freshAt in 0L..120_000L
 
     fun beginBiometric(enroll: Boolean, token: Long): VaultReply {
         val state = status()
@@ -269,11 +271,11 @@ internal class VaultEngine(
         val record = try { records.read() } catch (_: Exception) { return status() } ?: return state
         pending = null
         if (!record.enabled || state.profile.waitMillis > 0) return state
-        if (enroll && (verifiedToken != token || !session.authorized(token) || record.biometric != null)) return state
+        if (enroll && (!fresh(token) || !session.authorized(token) || record.biometric != null)) return state
         if (!enroll && record.biometric == null) return state
         return try {
             val challenge = keys.prepare(record, enroll, token)
-            pending = challenge
+            pending = java.lang.ref.WeakReference(challenge)
             state.copy(challenge = challenge)
         } catch (_: Exception) { state }
     }
@@ -281,12 +283,12 @@ internal class VaultEngine(
     fun finishBiometric(challenge: BiometricChallenge, cipher: javax.crypto.Cipher?, token: Long) = protected {
         val now = clock()
         val record = current(now)
-        val expected = pending
+        val expected = pending?.get()
         pending = null
         if (expected !== challenge || cipher !== challenge.cipher || token != challenge.epoch ||
             !session.accepts(token) || record == null || !record.enabled ||
             record.retries.remaining(now) > 0 ||
-            (challenge.enroll && (verifiedToken != token || !session.authorized(token)))) {
+            (challenge.enroll && (!fresh(token) || !session.authorized(token)))) {
             return@protected reply(VaultOutcome.LOCKED, record, now)
         }
         val updated = try {
@@ -303,7 +305,7 @@ internal class VaultEngine(
     fun disableBiometric(token: Long) = protected {
         val now = clock()
         val record = current(now)
-        if (record == null || !session.authorized(token) || verifiedToken != token)
+        if (record == null || !session.authorized(token) || !fresh(token))
             return@protected reply(VaultOutcome.LOCKED, record, now)
         pending = null
         verifiedToken = null
@@ -330,7 +332,7 @@ internal class VaultEngine(
         val updated = record.copy(retries = if (matches) VaultRetries() else record.retries.recordFailure(checkedAt))
         // An attempt that finishes after backgrounding still updates the throttle.
         records.write(updated)
-        if (matches && session.accepts(token)) verifiedToken = token
+        if (matches && session.accepts(token)) { verifiedToken = token; freshAt = checkedAt.elapsed }
         reply(if (matches) VaultOutcome.ACCEPTED else VaultOutcome.WRONG, updated, checkedAt)
     }
 
@@ -345,6 +347,7 @@ internal class VaultEngine(
         if (!allowed()) return@protected reply(VaultOutcome.LOCKED, previous, now)
         val updated = VaultRecord(credential, previous?.options ?: VaultOptions(), enabled = previous?.enabled ?: true)
         records.write(updated)
+        if (previous?.biometric != null) biometrics?.remove()
         reply(VaultOutcome.ACCEPTED, updated, now)
     }
 
@@ -364,6 +367,7 @@ internal class VaultEngine(
         val updated = record.copy(enabled = enabled, biometric = record.biometric.takeIf { enabled })
         pending = null
         records.write(updated)
+        if (!enabled && record.biometric != null) biometrics?.remove()
         reply(VaultOutcome.SAVED, updated, now)
     }
 

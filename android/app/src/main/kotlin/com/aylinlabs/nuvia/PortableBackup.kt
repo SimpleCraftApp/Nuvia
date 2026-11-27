@@ -22,6 +22,8 @@ internal object PortableBackup {
     private val random = SecureRandom()
 
     data class Manifest(val id: UUID, val date: Long, val rows: List<PrivateItem>) {
+        var duplicateMedia = 0
+            internal set
         val albums = rows.count { it.album }
         val media = rows.size - albums
     }
@@ -114,19 +116,25 @@ internal object PortableBackup {
 
     private fun stream(key: ByteArray) = AesGcmHkdfStreaming(key, "HmacSha256", 32, VaultContainer.SEGMENT, 0)
 
-    fun write(destination: OutputStream, pass: CharArray, m: Manifest,
+    fun acceptsPassphrase(pass: CharArray) = pass.size in 14..256 && pass.count { !it.isWhitespace() } >= 14 &&
+        pass.toSet().size >= 4
+
+    fun write(destination: OutputStream, pass: CharArray, m: Manifest, check: () -> Unit = {},
               payload: (PrivateItem, DataOutputStream) -> Unit) {
-        require(pass.size in 14..256 && pass.any { !it.isWhitespace() })
+        require(acceptsPassphrase(pass))
+        check()
         val header = ByteBuffer.allocate(40).putInt(MAGIC).putInt(1).putInt(ROUNDS)
             .put(ByteArray(28).also(random::nextBytes)).array()
         val key = ByteArray(32).also(random::nextBytes)
         try {
             val wrapped = wrap(Cipher.ENCRYPT_MODE, pass, header, key)
+            check()
             destination.write(header); destination.write(wrapped)
             DataOutputStream(stream(key).newEncryptingStream(destination, header + wrapped)).use { out ->
                 val bytes = manifestBytes(m)
-                try { out.writeInt(bytes.size); out.write(bytes) } finally { bytes.fill(0) }
+                try { check(); out.writeInt(bytes.size); out.write(bytes) } finally { bytes.fill(0) }
                 for (row in m.rows) if (!row.album) payload(row, out)
+                check()
                 out.writeInt(END)
             }
         } finally { key.fill(0) }
@@ -147,6 +155,7 @@ internal object PortableBackup {
                 check()
                 val m = manifest(data)
                 prepare(m)
+                val digests = HashSet<ByteBuffer>()
                 for (v in m.rows) if (!v.album) {
                     check()
                     val n = data.readInt()
@@ -158,6 +167,7 @@ internal object PortableBackup {
                         val body = Body(data, v.bytes, check)
                         payload(v, metadata, expected, body)
                         require(body.remaining == 0L && MessageDigest.isEqual(expected, body.hash.digest()))
+                        if (!digests.add(ByteBuffer.wrap(expected.copyOf()))) m.duplicateMedia++
                     } finally { metadata.fill(0); expected.fill(0) }
                 }
                 check()
