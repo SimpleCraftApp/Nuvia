@@ -27,6 +27,11 @@ class PortableRestoreTest {
         val access = session.storageAccess()
         val store = VaultStorage(home, session, alias)
         fun <T> catalog(action: (VaultCatalog) -> T) = store.catalog(access, action)
+        fun importFixture(v: PrivateItem, file: File, metadata: ByteArray) {
+            catalog { it.insert(v.copy(state = "pending")) }
+            store.write(access, v.id, file, metadata)
+            catalog { it.mark(v.id, "pending", "ready") }
+        }
         fun portable(signal: CancellationSignal = CancellationSignal(), work: (VaultBackupFiles) -> PortableBackup.Manifest) =
             store.portable(access, signal, work)
     }
@@ -54,8 +59,8 @@ class PortableRestoreTest {
             sample.outputStream().use { out -> repeat(blocks) { out.write(buffer) } }
             val v = PrivateItem(UUID.randomUUID(), child, "holiday", mime, 5, 9, sample.length(), 90, 60,
                 if (mime.startsWith("video")) 123 else 0, state = "ready", orientation = 6)
-            source.store.write(source.access, v.id, sample, marker)
-            source.catalog { it.insert(v); it.favorite(listOf(v.id)); it.cover(v.id) }
+            source.importFixture(v, sample, marker)
+            source.catalog { it.favorite(listOf(v.id)); it.cover(v.id) }
             assertTrue(sample.delete())
         }
         val runtime = Runtime.getRuntime()
@@ -113,8 +118,7 @@ class PortableRestoreTest {
     @Test fun badPassphraseCancellationLowSpaceAndMissingDestinationCannotPublish() {
         val media = File(sandbox, "fixture").apply { writeBytes(ByteArray(100_000) { 42 }) }
         val id = UUID.randomUUID()
-        source.store.write(source.access, id, media, byteArrayOf(1))
-        source.catalog { it.insert(PrivateItem(id, null, "item", "video/mp4", 1, 1, media.length(), state="ready")) }
+        source.importFixture(PrivateItem(id, null, "item", "video/mp4", 1, 1, media.length()), media, byteArrayOf(1))
         val cancelled = CancellationSignal()
         assertThrows(Exception::class.java) {
             source.portable(cancelled) { f -> f.create(pass, backup::outputStream, backup::inputStream) { cancelled.cancel() } }
@@ -149,8 +153,8 @@ class PortableRestoreTest {
         val committed = UUID.randomUUID()
         val abandoned = UUID.randomUUID()
         val unrelated = UUID.randomUUID()
-        listOf(committed, abandoned, unrelated).forEach { target.store.write(target.access, it, stored, byteArrayOf()) }
-        target.catalog { it.insert(PrivateItem(committed, null, "existing", "image/jpeg", 1, 1, 3, state = "ready")) }
+        target.importFixture(PrivateItem(committed, null, "existing", "image/jpeg", 1, 1, 3), stored, byteArrayOf())
+        listOf(abandoned, unrelated).forEach { target.store.write(target.access, it, stored, byteArrayOf()) }
         val journal = File(target.home, VaultBackupFiles.JOURNAL).apply { mkdir() }
         for (id in listOf(committed, abandoned, unrelated)) {
             val claim = MessageDigest.getInstance("SHA-256").digest(id.toString().toByteArray())
