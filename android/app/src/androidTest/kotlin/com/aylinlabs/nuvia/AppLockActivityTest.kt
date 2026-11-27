@@ -102,7 +102,9 @@ class AppLockActivityTest {
 
     @Test fun launcherKeepsOnlyAppOwnedInputsAndPrivateActivitiesAreInternal() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val intent = Intent(context, MainActivity::class.java).putExtra("test-marker", "disposable")
+        // ActivityScenario matches callbacks by the launch intent's action/category/component.
+        val intent = Intent(Intent.ACTION_MAIN).setClass(context, MainActivity::class.java)
+            .addCategory(Intent.CATEGORY_LAUNCHER).putExtra("test-marker", "disposable")
         ActivityScenario.launch<MainActivity>(intent).use { scenario ->
             scenario.onActivity {
                 assertEquals(Intent.ACTION_MAIN, it.intent.action)

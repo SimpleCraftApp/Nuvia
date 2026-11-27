@@ -62,6 +62,8 @@ jobs:
       - name: Build upgrade fixtures from the PR base and candidate
         if: matrix.api == 35 && github.event_name == 'pull_request'
         run: bash .github/scripts/development-apk.sh fixture
+      - name: Release build daemon memory before starting Android
+        run: ./android/gradlew -p android --stop
       - name: Enable hardware acceleration for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -81,7 +83,7 @@ jobs:
             if adb shell pm path com.google.android.apps.messaging | grep -q package:; then adb shell pm disable-user --user 0 com.google.android.apps.messaging || exit 1; fi;
             suite="";
             if [ "${{ matrix.api }}" = 29 ]; then suite="-Pandroid.testInstrumentationRunnerArguments.class=com.aylinlabs.nuvia.PrivateGalleryTest,com.aylinlabs.nuvia.PortableRestoreTest,com.aylinlabs.nuvia.VaultStorageTest,com.aylinlabs.nuvia.VaultUpgradeTest"; fi;
-            if ! ./android/gradlew -p android :app:connectedDebugAndroidTest $suite; then
+            if ! ./android/gradlew -p android '-Dorg.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=768m' :app:connectedDebugAndroidTest $suite; then
             grep -r -A 16 --include='TEST-*.xml' '<failure' build/app/outputs/androidTest-results || true;
             adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|mShowingDream' || true;
             adb shell dumpsys power | grep -E 'mWakefulness|Display Power' || true;

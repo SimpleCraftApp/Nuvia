@@ -137,7 +137,8 @@ internal object PrivateDecoder {
         return descriptor(context, open).use { asset ->
             if (asset.length > 32L*1024*1024) return@use null
             val copy=ParcelFileDescriptor.dup(asset.fileDescriptor)
-            PhotoRegion.open(copy,frame.source,frame.bitmap?.colorSpace)?.use { region ->
+            PhotoRegion.open(copy, frame.source, frame.bitmap?.colorSpace,
+                readProxyAsStream = android.os.Build.VERSION.SDK_INT == 29)?.use { region ->
                 val plan=photoTiles(region.raw,region.orientation.rawRect(viewport.visible),viewport.scale,8)
                 val tiles=mutableListOf<DecodedPhotoTile>()
                 for(tile in plan.tiles) {

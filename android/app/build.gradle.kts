@@ -52,6 +52,11 @@ flutter {
 }
 
 dependencies {
+    constraints {
+        implementation("com.google.guava:guava:33.7.2-android") {
+            because("Resolve the Android runtime dependency with the fix for GHSA-xxph-c9ww-hj94")
+        }
+    }
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("com.google.crypto.tink:tink-android:1.16.0")
     implementation("net.zetetic:sqlcipher-android:4.17.0@aar")
