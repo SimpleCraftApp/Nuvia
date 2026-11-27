@@ -75,7 +75,12 @@ case "${1:-}" in
     ;;
   smoke-install)
     # This runs only on the disposable CI emulator, after instrumentation installs the test build.
-    [[ "${GITHUB_ACTIONS:-}" == true && "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]
+    [[ "${GITHUB_ACTIONS:-}" == true ]]
+    if [[ "$(adb shell getprop ro.boot.qemu | tr -d '\r')" != 1 &&
+          "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" != 1 ]]; then
+      echo 'The signing compatibility fixture requires the disposable CI emulator.' >&2
+      exit 1
+    fi
     dir=${NUVIA_UPDATE_FIXTURE_DIR:?}
     tag=$(cat /proc/sys/kernel/random/uuid)
     probe() {
