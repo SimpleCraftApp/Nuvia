@@ -65,7 +65,7 @@ Use Git, Flutter 3.29.3, JDK 17, and a configured Android SDK with Platform 35 a
 | Android SDK | Minimum 29, compile and target 35 with the pinned Flutter SDK |
 | Android NDK | 26.3.11579264 with the pinned Flutter SDK |
 | Vault streaming encryption | Tink Android 1.16.0, AES-256-GCM-HKDF |
-| Encrypted catalog / biometric prompt | SQLCipher Android 4.14.1 / AndroidX Biometric 1.1.0 |
+| Encrypted catalog / biometric prompt | SQLCipher Android 4.17.0 / AndroidX Biometric 1.1.0 |
 | Application ID | `com.aylinlabs.nuvia` |
 | AndroidX Media3 / ExifInterface | 1.9.4 / 1.4.2 |
 | Direct hosted Dart packages | `cupertino_icons` 1.0.8, `flutter_lints` 5.0.0 (development) |
