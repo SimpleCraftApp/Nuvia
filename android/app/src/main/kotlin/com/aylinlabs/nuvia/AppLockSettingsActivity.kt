@@ -66,8 +66,8 @@ class AppLockSettingsActivity : Activity() {
                     else verify { save { appLockEnabled(true,it) } }
                 }
             } else {
-                row("Change PIN or pattern") { verify(::chooseMethod) }
-                row("Automatic locking · ${profile.options.autoLock.label}") { verify(::chooseInterval) }
+                row("Change PIN or pattern") { verify(next = ::chooseMethod) }
+                row("Automatic locking · ${profile.options.autoLock.label}") { verify(next = ::chooseInterval) }
                 if (profile.method == VaultMethod.PATTERN) {
                     row("Hide pattern trail · ${if (profile.options.hideTrail) "On" else "Off"}") {
                         verify { save { options(profile.options.copy(hideTrail = !profile.options.hideTrail),it) } }
@@ -117,7 +117,7 @@ class AppLockSettingsActivity : Activity() {
         page("Verify App Lock", message ?: "Enter your current credential to continue.") {
             credential(method,profile.options.hideTrail) { secret ->
                 page("Checking credential…",null) {}
-                lock.request(owner,secret,operation={ token -> verify(secret,token) }) { reply ->
+                lock.request(owner,secret,operation={ token -> this.verify(secret,token) }) { reply ->
                     if (!active) return@request
                     when (reply.outcome) {
                         VaultOutcome.ACCEPTED -> next()

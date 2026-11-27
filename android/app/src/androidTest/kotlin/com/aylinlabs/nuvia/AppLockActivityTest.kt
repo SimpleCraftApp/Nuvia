@@ -1,0 +1,122 @@
+package com.aylinlabs.nuvia
+
+import android.app.Activity
+import android.content.Intent
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.TextView
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.security.KeyStore
+
+@RunWith(AndroidJUnit4::class)
+class AppLockActivityTest {
+    @Test fun settingsEnableNativeGatesAndRequireVerificationToDisable() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val alias = SecurityDomain.APP_LOCK.alias
+        val record = File(context.noBackupFilesDir, "nuvia-auth/app-lock.bin")
+        assumeTrue(!listOf(record, File(record.path+".new"), File(record.path+".bak")).any(File::exists) &&
+            !keyStore.containsAlias(alias))
+        var authority: AppLock? = null
+        try {
+            ActivityScenario.launch(AppLockSettingsActivity::class.java).use { scenario ->
+                scenario.onActivity { authority = AppLock.get(it) }
+                awaitText(scenario,"Enable App Lock")
+                scenario.onActivity {
+                    press(it,"Enable App Lock")
+                    press(it,"4-digit PIN")
+                    pin(it,"7319")
+                    pin(it,"7319")
+                }
+                awaitText(scenario,"Disable App Lock")
+                scenario.recreate()
+                awaitText(scenario,"Unlock Nuvia")
+                scenario.onActivity {
+                    assertTrue(it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+                    pin(it,"7319")
+                }
+                awaitText(scenario,"Disable App Lock")
+            }
+
+            val external = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("content://invalid/preview"))
+                .setClass(context, MediaViewerActivity::class.java)
+            ActivityScenario.launch<MediaViewerActivity>(external).use { scenario ->
+                awaitText(scenario,"Unlock Nuvia")
+                scenario.onActivity {
+                    assertEquals(View.INVISIBLE,it.findViewById<View>(android.R.id.content).visibility)
+                }
+            }
+            ActivityScenario.launch(VaultActivity::class.java).use { scenario ->
+                awaitText(scenario,"Unlock Nuvia")
+                scenario.onActivity {
+                    assertTrue(views(it.window.decorView).filterIsInstance<TextView>().none {
+                        it.isShown && it.text == "Unlock Private Vault"
+                    })
+                }
+            }
+
+            ActivityScenario.launch(AppLockSettingsActivity::class.java).use { scenario ->
+                awaitText(scenario,"Unlock Nuvia")
+                scenario.onActivity { pin(it,"7319") }
+                awaitText(scenario,"Disable App Lock")
+                scenario.onActivity { press(it,"Disable App Lock"); pin(it,"0000") }
+                awaitText(scenario,"That credential didn’t match.")
+                scenario.onActivity { pin(it,"7319") }
+                awaitText(scenario,"Enable App Lock")
+            }
+        } finally {
+            if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias)
+            for (file in listOf(record, File(record.path+".new"), File(record.path+".bak"))) file.delete()
+            authority?.let { coordinator ->
+                instrumentation.runOnMainSync { coordinator.load() }
+                val deadline = SystemClock.uptimeMillis()+8000
+                do {
+                    var disabled = false
+                    instrumentation.runOnMainSync { disabled = coordinator.profile?.enabled == false && coordinator.allowed }
+                    if (disabled) break
+                    SystemClock.sleep(40)
+                } while (SystemClock.uptimeMillis()<deadline)
+            }
+        }
+    }
+
+    private fun pin(activity: Activity, digits: String) {
+        for (digit in digits) press(activity,digit.toString())
+        press(activity,"Continue")
+    }
+
+    private fun press(activity: Activity, label: String) {
+        val button = views(activity.window.decorView).filterIsInstance<Button>().first { it.isShown && it.text == label }
+        assertTrue(button.isEnabled)
+        assertTrue(button.performClick())
+    }
+
+    private fun <A: Activity> awaitText(scenario: ActivityScenario<A>, label: String) {
+        val deadline = SystemClock.uptimeMillis()+15000
+        do {
+            var shown = false
+            scenario.onActivity { activity ->
+                shown = views(activity.window.decorView).filterIsInstance<TextView>().any { it.isShown && it.text == label }
+            }
+            if (shown) return
+            SystemClock.sleep(50)
+        } while (SystemClock.uptimeMillis()<deadline)
+        throw AssertionError("Visible label not found: $label")
+    }
+
+    private fun views(view: View): Sequence<View> = sequence {
+        yield(view)
+        if (view is ViewGroup) for (i in 0 until view.childCount) yieldAll(views(view.getChildAt(i)))
+    }
+}

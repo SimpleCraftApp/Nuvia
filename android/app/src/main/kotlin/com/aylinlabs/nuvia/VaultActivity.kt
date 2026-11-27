@@ -102,6 +102,7 @@ class VaultActivity : Activity() {
 
     @Suppress("DEPRECATION")
     private fun resumeVault() {
+        if (!appGate.allowed) return
         appAuthorized = true
         active = true
         val locked = getSystemService(KeyguardManager::class.java).isDeviceLocked ||

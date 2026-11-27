@@ -175,7 +175,7 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
                         timer.run()
                     } else {
                         addView(style.text(message ?: "Enter your App Lock credential.", color = style.secondary))
-                        val control = appCredentialInput(activity,style,method,profile.options.hideTrail) { secret ->
+                        val control = appCredentialInput(activity,style,method,requireNotNull(profile).options.hideTrail) { secret ->
                             if (busy || !foreground) { secret.fill('\u0000'); return@appCredentialInput }
                             input?.clear()
                             busy = true
