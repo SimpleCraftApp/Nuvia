@@ -24,6 +24,8 @@ import android.widget.ScrollView
 class VaultActivity : Activity() {
     private enum class Target { SHELL, SETTINGS }
 
+    private var appAuthorized = false
+    private val appGate by lazy { AppLockGate(this, ::resumeVault, ::revokeVault) }
     private val service by lazy { VaultService.get(this) }
     private val session get() = service.session
     private val style by lazy { VaultStyle(this) }
@@ -78,16 +80,29 @@ class VaultActivity : Activity() {
         window.statusBarColor = style.surface
         window.navigationBarColor = style.surface
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(
-            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { if (gallery?.back() != true) finish() }
+            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { if (!appGate.consumeBack() && gallery?.back() != true) finish() }
         val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screen, filter, Context.RECEIVER_NOT_EXPORTED)
         else registerReceiver(screen, filter)
         progress()
+        appGate.create()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        appGate.start()
     }
 
     @Suppress("DEPRECATION")
     override fun onResume() {
         super.onResume()
+        appGate.resume()
+        if (appGate.allowed && !appAuthorized) resumeVault()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun resumeVault() {
+        appAuthorized = true
         active = true
         val locked = getSystemService(KeyguardManager::class.java).isDeviceLocked ||
             !getSystemService(PowerManager::class.java).isInteractive
@@ -104,18 +119,31 @@ class VaultActivity : Activity() {
         if (!locked) reload()
     }
 
+    private fun revokeVault() {
+        appAuthorized = false
+        active = false
+        session.lock()
+        clearGallery()
+        removal = emptyList()
+        abandonInput()
+        progress()
+    }
+
     override fun onPause() {
         setSecure(true)
+        appAuthorized = false
         active = false
         session.pause()
         clearGallery()
         progress()
         abandonInput()
+        appGate.pause()
         super.onPause()
     }
 
     override fun onStop() {
         session.background(SystemClock.elapsedRealtime(), profile.options.autoLock)
+        appGate.stop()
         super.onStop()
     }
 
@@ -128,6 +156,7 @@ class VaultActivity : Activity() {
     override fun onDestroy() {
         clearGallery()
         session.lock()
+        appGate.destroy()
         unregisterReceiver(screen)
         abandonInput()
         super.onDestroy()
@@ -309,8 +338,7 @@ class VaultActivity : Activity() {
                 }
                 note("A lost credential or device key has no reset path. Uninstalling Nuvia or losing the device key can permanently prevent access to private media. There is no encrypted backup yet.")
             }
-            section("App Lock")
-            note("App Lock is planned for a later stage.")
+
         }
     }
 
@@ -414,7 +442,7 @@ class VaultActivity : Activity() {
     }
 
     @Deprecated("Native vault navigation")
-    override fun onBackPressed() { if (gallery?.back() != true) super.onBackPressed() }
+    override fun onBackPressed() { if (!appGate.consumeBack() && gallery?.back() != true) super.onBackPressed() }
     override fun onTrimMemory(level: Int) { super.onTrimMemory(level); gallery?.trim() }
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
@@ -458,6 +486,7 @@ class VaultActivity : Activity() {
         }
         root.addView(content, FrameLayout.LayoutParams(-1, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         setContentView(root)
+        appGate.contentChanged()
         root.requestApplyInsets()
     }
 

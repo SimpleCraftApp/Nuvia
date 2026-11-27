@@ -15,7 +15,8 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
 
-internal class GalleryBridge(private val activity: Activity, messenger: BinaryMessenger) {
+internal class GalleryBridge(private val activity: Activity, messenger: BinaryMessenger,
+                             private val authorized: () -> Boolean = { true }) {
     private val main = Handler(Looper.getMainLooper())
     private val resolver = activity.contentResolver
     private val repository = MediaRepository(resolver, FavoriteStore.get(activity))
@@ -27,6 +28,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
     private val methods = MethodChannel(messenger, "com.aylinlabs.nuvia/gallery")
     private val events = EventChannel(messenger, "com.aylinlabs.nuvia/gallery_changes")
     private var sink: EventChannel.EventSink? = null
+    private var pendingAccess: MethodChannel.Result? = null
     private var permissionReply: MethodChannel.Result? = null
     private var observing = false
     private val changed = Runnable { invalidate() }
@@ -45,7 +47,15 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         })
     }
 
+    fun unlock() {
+        start()
+        pendingAccess?.success(access.status())
+        pendingAccess = null
+        invalidate()
+    }
+
     fun start() {
+        if (!authorized()) return
         management.visible = true
         if (observing) return
         try {
@@ -76,6 +86,8 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         sink = null
         permissionReply?.success(access.status())
         permissionReply = null
+        pendingAccess?.error("closed","Gallery closed",null)
+        pendingAccess = null
         thumbnails.close()
         workers.shutdownNow()
     }
@@ -85,7 +97,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
     private fun invalidate() {
         thumbnails.clear()
         queries.values.forEach { it.cancel() }
-        sink?.success(true)
+        if (authorized()) sink?.success(true)
     }
 
     fun permissionsResult(requestCode: Int) {
@@ -99,6 +111,25 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         management.activityResult(requestCode, resultCode)
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
+        if (!authorized()) {
+            if (call.method == "access") {
+                pendingAccess?.error("locked","Nuvia is locked",null)
+                pendingAccess = result
+            } else result.error("locked","Nuvia is locked",null)
+            return
+        }
+        handleAuthorized(call,object : MethodChannel.Result {
+            override fun success(value: Any?) {
+                if (authorized()) result.success(value) else result.error("locked","Nuvia is locked",null)
+            }
+            override fun error(code: String, message: String?, details: Any?) {
+                if (authorized()) result.error(code,message,details) else result.error("locked","Nuvia is locked",null)
+            }
+            override fun notImplemented() = result.notImplemented()
+        })
+    }
+
+    private fun handleAuthorized(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "access" -> result.success(access.status())
             "clearThumbnails" -> { thumbnails.clear(); result.success(null) }

@@ -20,7 +20,7 @@ import javax.crypto.spec.GCMParameterSpec
 /** A versioned credential and policy record backed by a device-local, domain-specific AES key. */
 internal class AndroidVaultRecords(
     context: Context,
-    domain: SecurityDomain,
+    private val domain: SecurityDomain,
     private val directory: File = File(context.noBackupFilesDir, "nuvia-auth"),
     private val alias: String = domain.alias
 ) : VaultRecords {
@@ -54,7 +54,7 @@ internal class AndroidVaultRecords(
         cipher.updateAAD(aad)
         val clear = cipher.doFinal(envelope.second)
         return try {
-            deserialize(clear)
+            deserialize(clear, domain)
         } finally {
             clear.fill(0)
         }
@@ -81,7 +81,7 @@ internal class AndroidVaultRecords(
         cipher.init(Cipher.ENCRYPT_MODE, key)
         check(cipher.iv.size == NONCE_BYTES)
         cipher.updateAAD(aad)
-        val plaintext = serialize(record)
+        val plaintext = serialize(record, domain)
         val sealed = try {
             cipher.doFinal(plaintext)
         } finally {
@@ -122,7 +122,7 @@ internal class AndroidVaultRecords(
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
 
-        private fun serialize(record: VaultRecord): ByteArray = ByteArrayOutputStream().use { raw ->
+        private fun serialize(record: VaultRecord, domain: SecurityDomain): ByteArray = ByteArrayOutputStream().use { raw ->
             DataOutputStream(raw).use { out ->
                 out.writeUTF(record.credential.method.name)
                 out.write(record.credential.salt)
@@ -134,11 +134,12 @@ internal class AndroidVaultRecords(
                 out.writeInt(record.retries.failures)
                 out.writeInt(record.retries.boot)
                 out.writeLong(record.retries.until)
+                if (domain == SecurityDomain.APP_LOCK) out.writeBoolean(record.enabled)
             }
             raw.toByteArray()
         }
 
-        private fun deserialize(clear: ByteArray): VaultRecord = DataInputStream(ByteArrayInputStream(clear)).use { input ->
+        private fun deserialize(clear: ByteArray, domain: SecurityDomain): VaultRecord = DataInputStream(ByteArrayInputStream(clear)).use { input ->
             val method = VaultMethod.valueOf(input.readUTF())
             val salt = ByteArray(VaultDerivation.SALT_BYTES).also(input::readFully)
             val verifier = ByteArray(VaultDerivation.VERIFIER_BYTES).also(input::readFully)
@@ -148,8 +149,9 @@ internal class AndroidVaultRecords(
             val retry = VaultRetries(input.readInt(), input.readInt(), input.readLong())
             check(retry.failures in 0..VaultRetries.MAX_FAILURES && retry.until >= 0)
             check(retry.until == 0L || retry.failures >= 3)
+            val enabled = if (domain == SecurityDomain.APP_LOCK) input.readBoolean() else true
             check(input.read() == -1)
-            VaultRecord(VaultCredential(method, salt, verifier), options, retry)
+            VaultRecord(VaultCredential(method, salt, verifier), options, retry, enabled)
         }
     }
 }

@@ -7,12 +7,18 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private val gate by lazy { AppLockGate(this, { gallery?.unlock() }, { gallery?.stop() }) }
     private var gallery: GalleryBridge? = null
     private var privacy: PrivacyBridge? = null
 
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        gate.create()
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        gallery = GalleryBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        gallery = GalleryBridge(this, flutterEngine.dartExecutor.binaryMessenger) { gate.allowed }
         privacy = PrivacyBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         val prefs = getSharedPreferences("nuvia_preferences", MODE_PRIVATE)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.aylinlabs.nuvia/platform")
@@ -54,11 +60,20 @@ class MainActivity : FlutterActivity() {
 
     override fun onStart() {
         super.onStart()
-        gallery?.start()
+        gate.start()
+        if (gate.allowed) gallery?.start()
     }
+
+    override fun onResume() { super.onResume(); gate.resume() }
+    override fun onPause() { gate.pause(); super.onPause() }
+    override fun onDestroy() { gate.destroy(); super.onDestroy() }
+
+    @Deprecated("Native navigation while App Lock is showing")
+    override fun onBackPressed() { if (!gate.consumeBack()) super.onBackPressed() }
 
     override fun onStop() {
         gallery?.stop()
+        gate.stop()
         super.onStop()
     }
 

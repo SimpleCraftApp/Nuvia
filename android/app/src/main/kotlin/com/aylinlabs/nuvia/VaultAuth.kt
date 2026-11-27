@@ -197,7 +197,8 @@ internal data class VaultCredential(val method: VaultMethod, val salt: ByteArray
 internal data class VaultRecord(
     val credential: VaultCredential,
     val options: VaultOptions = VaultOptions(),
-    val retries: VaultRetries = VaultRetries()
+    val retries: VaultRetries = VaultRetries(),
+    val enabled: Boolean = true
 )
 
 internal interface VaultRecords {
@@ -241,7 +242,8 @@ internal class VaultDerivation(private val random: SecureRandom = SecureRandom()
 internal data class VaultProfile(
     val method: VaultMethod? = null,
     val options: VaultOptions = VaultOptions(),
-    val waitMillis: Long = 0
+    val waitMillis: Long = 0,
+    val enabled: Boolean = false
 )
 
 internal enum class VaultOutcome { STATE, ACCEPTED, WRONG, WAIT, SAVED, LOCKED, UNAVAILABLE }
@@ -279,7 +281,7 @@ internal class VaultEngine(
         if (!allowed()) return@protected reply(VaultOutcome.LOCKED, previous, now)
         val credential = derive.create(method, secret)
         if (!allowed()) return@protected reply(VaultOutcome.LOCKED, previous, now)
-        val updated = VaultRecord(credential, previous?.options ?: VaultOptions())
+        val updated = VaultRecord(credential, previous?.options ?: VaultOptions(), enabled = previous?.enabled ?: true)
         records.write(updated)
         reply(VaultOutcome.ACCEPTED, updated, now)
     }
@@ -293,6 +295,15 @@ internal class VaultEngine(
         reply(VaultOutcome.SAVED, updated, now)
     }
 
+    fun appLockEnabled(enabled: Boolean, token: Long) = protected {
+        val now = clock()
+        val record = current(now)
+        if (record == null || !session.authorized(token)) return@protected reply(VaultOutcome.LOCKED, record, now)
+        val updated = record.copy(enabled = enabled)
+        records.write(updated)
+        reply(VaultOutcome.SAVED, updated, now)
+    }
+
     private fun current(now: VaultClock): VaultRecord? {
         val original = records.read() ?: return null
         val retries = original.retries.current(now)
@@ -302,7 +313,7 @@ internal class VaultEngine(
 
     private fun reply(outcome: VaultOutcome, record: VaultRecord?, now: VaultClock) =
         VaultReply(outcome, VaultProfile(record?.credential?.method, record?.options ?: VaultOptions(),
-            record?.retries?.remaining(now) ?: 0))
+            record?.retries?.remaining(now) ?: 0, record?.enabled == true))
 
     private inline fun protected(block: () -> VaultReply): VaultReply = try {
         block()

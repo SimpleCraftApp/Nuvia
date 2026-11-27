@@ -38,6 +38,11 @@
             android:enableOnBackInvokedCallback="true"
             android:theme="@style/MediaViewerTheme" />
         <activity
+            android:name=".AppLockSettingsActivity"
+            android:exported="false"
+            android:enableOnBackInvokedCallback="true"
+            android:theme="@style/VaultTheme" />
+        <activity
             android:name=".VaultActivity"
             android:exported="false"
             android:enableOnBackInvokedCallback="true"
