@@ -54,7 +54,7 @@ internal class AppLock private constructor(private val context: Context) {
     var unavailable = false
         private set
     val profile get() = authority.profile
-    val allowed get() = authority.allows && (!authority.requiresGate || !screenLocked)
+    val allowed get() = authority.allows && (!authority.requiresGate || (visible > 0 && !screenLocked))
     val requiresGate get() = authority.requiresGate
 
     init {
