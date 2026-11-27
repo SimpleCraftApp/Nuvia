@@ -116,8 +116,16 @@ internal object PortableBackup {
 
     private fun stream(key: ByteArray) = AesGcmHkdfStreaming(key, "HmacSha256", 32, VaultContainer.SEGMENT, 0)
 
-    fun acceptsPassphrase(pass: CharArray) = pass.size in 14..256 && pass.count { !it.isWhitespace() } >= 14 &&
-        pass.toSet().size >= 4
+    fun acceptsPassphrase(pass: CharArray): Boolean {
+        if (pass.size !in 14..256 || pass.count { !it.isWhitespace() } < 14) return false
+        var distinct = 0
+        for (i in pass.indices) {
+            if ((0 until i).any { pass[it] == pass[i] }) continue
+            distinct++
+            if (distinct == 4) return true
+        }
+        return false
+    }
 
     fun write(destination: OutputStream, pass: CharArray, m: Manifest, check: () -> Unit = {},
               payload: (PrivateItem, DataOutputStream) -> Unit) {

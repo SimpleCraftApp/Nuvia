@@ -156,6 +156,7 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
             lock.unavailable -> show("App Lock unavailable") {
                 addView(style.text("Nuvia couldn’t open the App Lock credential.", color = style.secondary))
                 addView(style.button("Retry") { lock.load() })
+                addView(style.button("Recovery options") { showRecoveryGuidance(activity) })
             }
             method == null -> show("Opening Nuvia…") {}
             else -> {
@@ -195,6 +196,7 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
                         input = control as VaultInput
                         addView(control)
                         if (profile.biometrics) addView(style.button("Use biometrics") { unlockBiometric() })
+                        addView(style.button("Recovery options") { showRecoveryGuidance(activity) })
                     }
                 }
             }

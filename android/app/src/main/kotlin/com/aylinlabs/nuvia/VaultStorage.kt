@@ -209,7 +209,13 @@ internal class VaultStorage(
                  action: (VaultBackupFiles) -> PortableBackup.Manifest): PortableBackup.Manifest = run(access, cancel) { op ->
         withRoot(op, true) { master ->
             VaultCatalog.open(home, master, op::check) { commit -> op.publish(commit) }.use { db ->
-                action(VaultBackupFiles(home, master, db, op::check, available))
+                val backup = VaultBackupFiles(home, master, db, op::check, available)
+                try { action(backup) } catch (failure: Exception) {
+                    if (File(home, VaultBackupFiles.JOURNAL).exists()) {
+                        try { op.check(); backup.recover() } catch (cleanup: Exception) { failure.addSuppressed(cleanup) }
+                    }
+                    throw failure
+                }
             }
         }
     }

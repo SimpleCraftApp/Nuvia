@@ -69,7 +69,7 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
         return result
     }
     fun backupRows(): List<PrivateItem> {
-        require(outstanding() == null) { "Unfinished vault transfer" }
+        if (outstanding() != null) throw BackupProblem("Open the private gallery to finish an interrupted transfer before creating a backup.")
         val rows = ArrayList<PrivateItem>()
         db.rawQuery("SELECT * FROM item ORDER BY id LIMIT ${PortableBackup.LIMIT + 1}", null).use { c ->
             while (c.moveToNext()) {

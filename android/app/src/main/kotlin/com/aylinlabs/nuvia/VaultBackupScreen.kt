@@ -37,7 +37,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
             addCategory(Intent.CATEGORY_OPENABLE)
             putExtra(Intent.EXTRA_LOCAL_ONLY, true)
             type = if (create) "application/octet-stream" else "*/*"
-            if (create) putExtra(Intent.EXTRA_TITLE, "Nuvia-" + System.currentTimeMillis() + ".nvb")
+            if (create) putExtra(Intent.EXTRA_TITLE, "Nuvia.nvb")
         }
         try { host.startActivityForResult(intent, REQUEST) }
         catch (_: Exception) { picking = null; host.backupHome("The document picker is unavailable.") }
@@ -53,7 +53,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
     fun resumeSelected(): Boolean {
         val selection = selected ?: return false
         selected = null
-        host.freshVault { passphrase(selection.first, selection.second) }
+        host.freshVault { host.authorizeBackup { access -> passphrase(selection.first, selection.second, access) } }
         return true
     }
 
@@ -81,8 +81,9 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
         }
     }
 
-    private fun passphrase(action: BackupAction, uri: Uri) {
+    private fun passphrase(action: BackupAction, uri: Uri, access: VaultSession.StorageAccess) {
         val create = action == BackupAction.CREATE
+        val deadline = SystemClock.elapsedRealtime() + 120_000L
         host.backupPage(action.title, if (create)
             "Use at least 14 non-space characters with at least four distinct characters. Choose several unrelated words and keep the passphrase somewhere safe. Losing it can permanently prevent recovery. An interrupted write may leave a partial document."
             else if (action == BackupAction.RESTORE) "Use the backup passphrase. Restore requires an empty destination vault."
@@ -100,6 +101,11 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
             val again = if (create) field("Confirm passphrase") else null
             fields = listOfNotNull(pass, again)
             addView(style.button(action.title) {
+                if (SystemClock.elapsedRealtime() >= deadline) {
+                    clearFields()
+                    host.freshVault { host.authorizeBackup { renewed -> passphrase(action, uri, renewed) } }
+                    return@button
+                }
                 val secret = CharArray(pass.length()).also { pass.text.getChars(0, it.size, it, 0) }
                 val confirm = again?.let { value -> CharArray(value.length()).also { value.text.getChars(0, it.size, it, 0) } }
                 val valid = secret.isNotEmpty() && (!create || (PortableBackup.acceptsPassphrase(secret) &&
@@ -110,15 +116,15 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                     pass.error = "Check the length and confirmation."
                 } else {
                     clearFields()
-                    execute(action, uri, secret)
+                    execute(action, uri, secret, access)
                 }
             })
             addView(style.button("Cancel") { clearFields(); host.backupHome(null) })
         }
     }
 
-    private fun execute(action: BackupAction, uri: Uri, secret: CharArray) {
-        val access = service.session.storageAccess()
+    private fun execute(action: BackupAction, uri: Uri, secret: CharArray, access: VaultSession.StorageAccess) {
+        if (!service.session.authorized(access.epoch)) { secret.fill('\u0000'); return }
         val cancel = CancellationSignal()
         val document = BackupDocument(host, uri, cancel)
         doc = document
@@ -156,7 +162,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
             } catch (e: Exception) {
                 when {
                     cancel.isCanceled -> "Operation cancelled."
-                    e is BackupProblem -> e.message ?: "Restore stopped."
+                    e is BackupProblem -> e.message ?: "Operation stopped."
                     e is VaultFailure && e.fault == VaultFault.NO_SPACE -> "There is insufficient storage."
                     action == BackupAction.CREATE -> "Backup could not be verified. The destination may contain an incomplete file."
                     else -> "Couldn’t verify the passphrase, file integrity or document access. No existing media was replaced."

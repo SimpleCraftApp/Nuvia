@@ -119,8 +119,8 @@ internal class VaultSession(private val domain: SecurityDomain = SecurityDomain.
     internal class StorageAccess internal constructor(internal val issuer: VaultSession, internal val epoch: Long)
 
     @Synchronized
-    fun storageAccess(): StorageAccess {
-        if (domain != SecurityDomain.PRIVATE_VAULT || !isUnlocked()) throw VaultFailure(VaultFault.LOCKED)
+    fun storageAccess(expectedEpoch: Long = token()): StorageAccess {
+        if (domain != SecurityDomain.PRIVATE_VAULT || !authorized(expectedEpoch)) throw VaultFailure(VaultFault.LOCKED)
         return StorageAccess(this, epoch)
     }
 
@@ -249,7 +249,8 @@ internal data class VaultProfile(
 )
 
 internal enum class VaultOutcome { STATE, ACCEPTED, WRONG, WAIT, SAVED, LOCKED, UNAVAILABLE }
-internal data class VaultReply(val outcome: VaultOutcome, val profile: VaultProfile, val challenge: BiometricChallenge? = null)
+internal data class VaultReply(val outcome: VaultOutcome, val profile: VaultProfile, val challenge: BiometricChallenge? = null,
+                               val backupAccess: VaultSession.StorageAccess? = null)
 
 /** The Android service serializes calls to an engine. It returns only public settings, never verifier data. */
 internal class VaultEngine(
@@ -263,6 +264,16 @@ internal class VaultEngine(
     private var freshAt = 0L
     private var pending: java.lang.ref.WeakReference<BiometricChallenge>? = null
     private fun fresh(token: Long) = verifiedToken == token && clock().elapsed - freshAt in 0L..120_000L
+
+    fun authorizeBackup(token: Long) = protected {
+        val now = clock()
+        val record = current(now)
+        if (record == null || record.retries.remaining(now) > 0 || !session.authorized(token) || !fresh(token))
+            return@protected reply(VaultOutcome.LOCKED, record, now)
+        verifiedToken = null
+        val access = try { session.storageAccess(token) } catch (_: VaultFailure) { null }
+        reply(if (access == null) VaultOutcome.LOCKED else VaultOutcome.ACCEPTED, record, now).copy(backupAccess = access)
+    }
 
     fun beginBiometric(enroll: Boolean, token: Long): VaultReply {
         val state = status()

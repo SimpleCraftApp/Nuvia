@@ -31,13 +31,15 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
                     val cipher = VaultContainer.stream(root, item.id)
                     val media = File(dir, "media")
                     VaultContainer.sizeCheck(media, cipher, d.length)
-                    val hash = cipher.newDecryptingStream(media.inputStream(), VaultContainer.aad(item.id, d.length)).use { input ->
-                        VaultContainer.transfer(input, d.length, VaultFault.CORRUPT, check) { bytes, n ->
-                            out.write(bytes, 0, n)
-                            copied += n
-                            if (copied >= nextReport) {
-                                progress("Writing media " + (done + 1) + " of " + m.media + " · " + (copied shr 20) + " MiB")
-                                nextReport = copied + (1 shl 20)
+                    val hash = media.inputStream().use { encrypted ->
+                        cipher.newDecryptingStream(encrypted, VaultContainer.aad(item.id, d.length)).use { input ->
+                            VaultContainer.transfer(input, d.length, VaultFault.CORRUPT, check) { bytes, n ->
+                                out.write(bytes, 0, n)
+                                copied += n
+                                if (copied >= nextReport) {
+                                    progress("Writing media " + (done + 1) + " of " + m.media + " · " + (copied shr 20) + " MiB")
+                                    nextReport = copied + (1 shl 20)
+                                }
                             }
                         }
                     }
@@ -59,7 +61,10 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
         source().use { PortableBackup.read(it, pass, check) }
 
     fun restore(pass: CharArray, source: () -> InputStream, progress: (String) -> Unit): PortableBackup.Manifest {
-        if (!db.empty()) throw BackupProblem("Restore requires an empty vault. Your existing collection was kept.")
+        fun containsFiles(dir: File) = dir.isDirectory && Files.newDirectoryStream(dir.toPath()).use { it.iterator().hasNext() }
+        if (!db.empty() || containsFiles(objects) || containsFiles(File(home, "staging"))) {
+            throw BackupProblem("Restore requires an empty vault without pending transfers. Existing files were kept.")
+        }
         var count = 0
         val m = source().use { raw ->
             PortableBackup.read(raw, pass, check, prepare = { manifest ->

@@ -16,7 +16,7 @@ class BiometricPolicyTest {
         }
         override fun complete(record: VaultRecord, challenge: BiometricChallenge): VaultRecord {
             if (rejects) throw InvalidKeyException()
-            return if (challenge.enroll) record.copy(biometric = ByteArray(ENVELOPE)) else record
+            return if (challenge.enroll) record.copy(biometric = ByteArray(BiometricKeys.ENVELOPE)) else record
         }
         override fun remove() {}
     }
@@ -45,6 +45,28 @@ class BiometricPolicyTest {
         }
     }
 
+    @Test fun sealedProofRejectsAnotherCredentialDomainAndCorruptCiphertext() {
+        // Standard JCE here exercises the production AAD and proof format. Hardware authorization is separate.
+        val app = BiometricKeys(SecurityDomain.APP_LOCK)
+        val vault = BiometricKeys(SecurityDomain.PRIVATE_VAULT)
+        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val record = VaultRecord(VaultDerivation().create(VaultMethod.PIN4, "9386".toCharArray()))
+        val writer = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key) }
+        val sealed = app.complete(record, BiometricChallenge(writer, true, 1))
+        fun decrypt(keys: BiometricKeys, r: VaultRecord) {
+            val iv = requireNotNull(r.biometric)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
+                init(Cipher.DECRYPT_MODE, key, javax.crypto.spec.GCMParameterSpec(128, iv, 0, 12))
+            }
+            keys.complete(r, BiometricChallenge(cipher, false, 1))
+        }
+        decrypt(app, sealed)
+        assertThrows(Exception::class.java) { decrypt(vault, sealed) }
+        assertThrows(Exception::class.java) { decrypt(app, sealed.copy(credential = record.credential.copy(salt = ByteArray(16)))) }
+        val tampered = sealed.biometric!!.clone().also { it[it.lastIndex] = (it.last().toInt() xor 1).toByte() }
+        assertThrows(Exception::class.java) { decrypt(app, sealed.copy(biometric = tampered)) }
+    }
+
     @Test fun independentOneShotDomainAndLifecycleChallenges() {
         val app = Domain(SecurityDomain.APP_LOCK)
         val vault = Domain(SecurityDomain.PRIVATE_VAULT)
@@ -59,6 +81,22 @@ class BiometricPolicyTest {
         vault.session.pause()
         vault.session.resume(200, false)
         assertEquals(VaultOutcome.LOCKED, vault.engine.finishBiometric(stale, stale.cipher, vault.token).outcome)
+    }
+
+    @Test fun backupAccessConsumesFreshLocalVaultVerification() {
+        val d = Domain(SecurityDomain.PRIVATE_VAULT)
+        d.enroll()
+        val biometric = d.engine.beginBiometric(false, d.token).challenge!!
+        assertEquals(VaultOutcome.ACCEPTED, d.engine.finishBiometric(biometric, biometric.cipher, d.token).outcome)
+        assertNull(d.engine.authorizeBackup(d.token).backupAccess)
+        d.engine.verify(d.pin, d.token)
+        val permit = d.engine.authorizeBackup(d.token).backupAccess!!
+        assertNull(d.engine.authorizeBackup(d.token).backupAccess)
+        d.session.pause()
+        assertThrows(VaultFailure::class.java) { d.session.withStorageAccess(permit) {} }
+        val app = Domain(SecurityDomain.APP_LOCK)
+        app.engine.verify(app.pin, app.token)
+        assertNull(app.engine.authorizeBackup(app.token).backupAccess)
     }
 
     @Test fun cancellationInvalidationLockoutsAndFallbackKeepCredentialsUsable() {

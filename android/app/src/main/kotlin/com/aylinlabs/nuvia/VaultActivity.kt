@@ -267,6 +267,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
                 }
             }
             if (fresh == null && profile.biometrics) row("Use biometrics", null) { vaultBiometric(false) }
+            row("Recovery options", null) { showRecoveryGuidance(this@VaultActivity) }
         }
     }
 
@@ -386,6 +387,14 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     internal fun freshVault(action: () -> Unit) = showUnlock(fresh = action)
+    internal fun authorizeBackup(next: (VaultSession.StorageAccess) -> Unit) {
+        val token = session.token()
+        request(operation = { authorizeBackup(token) }) { reply ->
+            val access = reply.backupAccess
+            if (access != null) next(access) else showSettings("Verify the vault credential again to continue.")
+        }
+    }
+
     internal fun backupHome(message: String?) = showSettings(message)
     internal fun backupPage(title: String, message: String?, content: LinearLayout.() -> Unit) =
         screen(title, message, true, content)
@@ -502,6 +511,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     private fun unavailable() =
         screen("Private Vault unavailable", "Nuvia couldn’t open the credential record or device key.") {
             row("Retry", null, ::reload)
+            row("Recovery options", null) { showRecoveryGuidance(this@VaultActivity) }
             row("Close", null, ::finish)
         }
 

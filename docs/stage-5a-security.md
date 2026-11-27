@@ -33,3 +33,5 @@ Stage 5B should create a distinct device-bound wrapping key in Android Keystore 
 ## Physical-device verification
 
 Check Android system Back and rotation from setup, unlock, settings and the empty shell. Verify default Folder, Hidden gesture and Both with empty and populated galleries, scrolling, pinch, selection and search. Verify retries through process restart and reboot, screen locking with each policy, screenshot and recent-app behavior, TalkBack, font scaling and all themes. Verify coexistence with HyperOS App Lock on a physical device with both the OEM restriction and Nuvia Vault configured.
+
+For the current biometric unlock and portable media recovery workflows, see [Stage 5E](stage-5e-biometrics-backup-recovery.md).
