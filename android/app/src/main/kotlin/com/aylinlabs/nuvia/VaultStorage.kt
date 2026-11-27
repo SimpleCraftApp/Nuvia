@@ -205,6 +205,21 @@ internal class VaultStorage(
             }
         }
 
+    fun portable(access: VaultSession.StorageAccess, cancel: CancellationSignal,
+                 action: (VaultBackupFiles) -> PortableBackup.Manifest): PortableBackup.Manifest = run(access, cancel) { op ->
+        withRoot(op, true) { master ->
+            VaultCatalog.open(home, master, op::check) { commit -> op.publish(commit) }.use { db ->
+                val backup = VaultBackupFiles(home, master, db, op::check, available)
+                try { action(backup) } catch (failure: Exception) {
+                    if (File(home, VaultBackupFiles.JOURNAL).exists()) {
+                        try { op.check(); backup.recover() } catch (cleanup: Exception) { failure.addSuppressed(cleanup) }
+                    }
+                    throw failure
+                }
+            }
+        }
+    }
+
     fun reader(access: VaultSession.StorageAccess, id: UUID): PrivateReader = run(access, CancellationSignal()) { op ->
         withDescriptor(op, id) { master, item, d ->
             val media = File(item, "media")
@@ -262,9 +277,19 @@ internal class VaultStorage(
             // Also serialize separate store instances/processes. Process death releases the OS lock.
             RandomAccessFile(File(home, "operation.lock"), "rw").use { lockFile ->
                 val lock = lockFile.channel.tryLock() ?: throw VaultFailure(VaultFault.BUSY)
-                lock.use { op.check(); return action(op) }
+                lock.use {
+                    op.check()
+                    if (File(home, VaultBackupFiles.JOURNAL).exists()) withRoot(op, false) { master ->
+                        VaultCatalog.open(home, master, op::check) { commit -> op.publish(commit) }.use { db ->
+                            VaultBackupFiles(home, master, db, op::check, available).recover()
+                        }
+                    }
+                    return action(op)
+                }
             }
         } catch (failure: VaultFailure) {
+            throw failure
+        } catch (failure: BackupProblem) {
             throw failure
         } catch (failure: OverlappingFileLockException) {
             throw VaultFailure(VaultFault.BUSY, failure)

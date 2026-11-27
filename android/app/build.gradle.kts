@@ -52,6 +52,7 @@ flutter {
 }
 
 dependencies {
+    implementation("androidx.biometric:biometric:1.1.0")
     implementation("com.google.crypto.tink:tink-android:1.16.0")
     implementation("net.zetetic:sqlcipher-android:4.9.0@aar")
     implementation("androidx.sqlite:sqlite:2.4.0")

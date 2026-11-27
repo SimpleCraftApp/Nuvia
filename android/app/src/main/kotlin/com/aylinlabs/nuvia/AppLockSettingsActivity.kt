@@ -11,11 +11,12 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 
 /** Settings challenges require the current credential even when the application is already unlocked. */
-class AppLockSettingsActivity : Activity() {
+class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
     private val lock by lazy { AppLock.get(this) }
     private val gate by lazy { AppLockGate(this, ::settings, ::clear) }
     private val style by lazy { VaultStyle(this) }
     private val owner = Any()
+    private val biometric = BiometricDialog(this)
     private val timer = Handler(Looper.getMainLooper())
     private var input: VaultInput? = null
     private var first: CharArray? = null
@@ -36,6 +37,7 @@ class AppLockSettingsActivity : Activity() {
     }
     override fun onPause() {
         active = false
+        biometric.cancel()
         settingsShown = false
         clear()
         gate.pause()
@@ -66,6 +68,9 @@ class AppLockSettingsActivity : Activity() {
                     else verify { save { appLockEnabled(true,it) } }
                 }
             } else {
+                row(if (profile.biometrics) "Disable biometric unlocking" else "Enable biometric unlocking") {
+                    verify { if (profile.biometrics) save { disableBiometric(it) } else enrollBiometric() }
+                }
                 row("Change PIN or pattern") { verify(next = ::chooseMethod) }
                 row("Automatic locking · ${profile.options.autoLock.label}") { verify(next = ::chooseInterval) }
                 if (profile.method == VaultMethod.PATTERN) {
@@ -80,6 +85,17 @@ class AppLockSettingsActivity : Activity() {
             }
             addView(style.text("Private Vault has its own credential. Other apps can still open ordinary device media.",
                 color = style.secondary))
+        }
+    }
+
+    private fun enrollBiometric() {
+        page("Enable App Lock biometrics", null) {}
+        lock.request(owner, operation = { beginBiometric(true, it) }) { reply ->
+            val challenge = reply.challenge
+            biometric.show(challenge, "Enable App Lock biometrics") { cipher, message ->
+                if (cipher == null || challenge == null) settings(message ?: "Enrollment cancelled.")
+                else save { finishBiometric(challenge, cipher, it) }
+            }
         }
     }
 

@@ -234,7 +234,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     }
     private fun addMenu() = options("Add to Private Vault",listOf(
         "Copy photos or videos" to {host.pickMedia(parent?.id,false)},
-        "Experimental move…" to {confirm("Experimental original removal","Keep a separate backup. After a verified copy you can request permission to remove eligible MediaStore originals. Nuvia has no backup or recovery.", "Choose media"){host.pickMedia(parent?.id,true)}},
+        "Experimental move…" to {confirm("Experimental original removal","Keep a separate backup. After a verified copy you can request permission to remove eligible MediaStore originals. Verify a portable encrypted backup before removing any original.", "Choose media"){host.pickMedia(parent?.id,true)}},
         "Create album" to {nameDialog("Create album",""){ n -> change { it.create(n,parent?.id) } }}
     ))
     private fun more() = options("Private gallery",listOf(

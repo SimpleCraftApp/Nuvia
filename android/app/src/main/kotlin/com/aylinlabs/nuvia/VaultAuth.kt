@@ -119,8 +119,8 @@ internal class VaultSession(private val domain: SecurityDomain = SecurityDomain.
     internal class StorageAccess internal constructor(internal val issuer: VaultSession, internal val epoch: Long)
 
     @Synchronized
-    fun storageAccess(): StorageAccess {
-        if (domain != SecurityDomain.PRIVATE_VAULT || !isUnlocked()) throw VaultFailure(VaultFault.LOCKED)
+    fun storageAccess(expectedEpoch: Long = token()): StorageAccess {
+        if (domain != SecurityDomain.PRIVATE_VAULT || !authorized(expectedEpoch)) throw VaultFailure(VaultFault.LOCKED)
         return StorageAccess(this, epoch)
     }
 
@@ -198,7 +198,8 @@ internal data class VaultRecord(
     val credential: VaultCredential,
     val options: VaultOptions = VaultOptions(),
     val retries: VaultRetries = VaultRetries(),
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    val biometric: ByteArray? = null
 )
 
 internal interface VaultRecords {
@@ -243,19 +244,88 @@ internal data class VaultProfile(
     val method: VaultMethod? = null,
     val options: VaultOptions = VaultOptions(),
     val waitMillis: Long = 0,
-    val enabled: Boolean = false
+    val enabled: Boolean = false,
+    val biometrics: Boolean = false
 )
 
 internal enum class VaultOutcome { STATE, ACCEPTED, WRONG, WAIT, SAVED, LOCKED, UNAVAILABLE }
-internal data class VaultReply(val outcome: VaultOutcome, val profile: VaultProfile)
+internal data class VaultReply(val outcome: VaultOutcome, val profile: VaultProfile, val challenge: BiometricChallenge? = null,
+                               val backupAccess: VaultSession.StorageAccess? = null)
 
 /** The Android service serializes calls to an engine. It returns only public settings, never verifier data. */
 internal class VaultEngine(
     private val records: VaultRecords,
     private val clock: () -> VaultClock,
     private val session: VaultSession,
-    private val derive: VaultDerivation = VaultDerivation()
+    private val derive: VaultDerivation = VaultDerivation(),
+    private val biometrics: BiometricKeys? = null
 ) {
+    private var verifiedToken: Long? = null
+    private var freshAt = 0L
+    private var pending: java.lang.ref.WeakReference<BiometricChallenge>? = null
+    private fun fresh(token: Long) = verifiedToken == token && clock().elapsed - freshAt in 0L..120_000L
+
+    fun authorizeBackup(token: Long) = protected {
+        val now = clock()
+        val record = current(now)
+        if (record == null || record.retries.remaining(now) > 0 || !session.authorized(token) || !fresh(token))
+            return@protected reply(VaultOutcome.LOCKED, record, now)
+        verifiedToken = null
+        val access = try { session.storageAccess(token) } catch (_: VaultFailure) { null }
+        reply(if (access == null) VaultOutcome.LOCKED else VaultOutcome.ACCEPTED, record, now).copy(backupAccess = access)
+    }
+
+    fun beginBiometric(enroll: Boolean, token: Long): VaultReply {
+        val state = status()
+        if (state.outcome != VaultOutcome.STATE || !session.accepts(token)) return state
+        val keys = biometrics ?: return state
+        val record = try { records.read() } catch (_: Exception) { return status() } ?: return state
+        pending = null
+        if (!record.enabled || state.profile.waitMillis > 0) return state
+        if (enroll && (!fresh(token) || !session.authorized(token) || record.biometric != null)) return state
+        if (!enroll && record.biometric == null) return state
+        return try {
+            val challenge = keys.prepare(record, enroll, token)
+            pending = java.lang.ref.WeakReference(challenge)
+            state.copy(challenge = challenge)
+        } catch (_: Exception) { state }
+    }
+
+    fun finishBiometric(challenge: BiometricChallenge, cipher: javax.crypto.Cipher?, token: Long) = protected {
+        val now = clock()
+        val record = current(now)
+        val expected = pending?.get()
+        pending = null
+        if (expected !== challenge || cipher !== challenge.cipher || token != challenge.epoch ||
+            !session.accepts(token) || record == null || !record.enabled ||
+            record.retries.remaining(now) > 0 ||
+            (challenge.enroll && (!fresh(token) || !session.authorized(token)))) {
+            return@protected reply(VaultOutcome.LOCKED, record, now)
+        }
+        val updated = try {
+            requireNotNull(biometrics).complete(record, challenge)
+        } catch (_: Exception) { return@protected reply(VaultOutcome.LOCKED, record, now) }
+        if (!session.accepts(token)) return@protected reply(VaultOutcome.LOCKED, record, now)
+        if (challenge.enroll) {
+            verifiedToken = null
+            records.write(updated)
+        }
+        reply(if (challenge.enroll) VaultOutcome.SAVED else VaultOutcome.ACCEPTED, updated, now)
+    }
+
+    fun disableBiometric(token: Long) = protected {
+        val now = clock()
+        val record = current(now)
+        if (record == null || !session.authorized(token) || !fresh(token))
+            return@protected reply(VaultOutcome.LOCKED, record, now)
+        pending = null
+        verifiedToken = null
+        val updated = record.copy(biometric = null)
+        records.write(updated)
+        biometrics?.remove()
+        reply(VaultOutcome.SAVED, updated, now)
+    }
+
     fun status() = protected {
         val now = clock()
         reply(VaultOutcome.STATE, current(now), now)
@@ -266,11 +336,14 @@ internal class VaultEngine(
         val record = current(now)
         if (record == null || !session.accepts(token)) return@protected reply(VaultOutcome.LOCKED, record, now)
         if (record.retries.remaining(now) > 0) return@protected reply(VaultOutcome.WAIT, record, now)
+        pending = null
+        verifiedToken = null
         val matches = derive.matches(record.credential, secret)
         val checkedAt = clock()
         val updated = record.copy(retries = if (matches) VaultRetries() else record.retries.recordFailure(checkedAt))
         // An attempt that finishes after backgrounding still updates the throttle.
         records.write(updated)
+        if (matches && session.accepts(token)) { verifiedToken = token; freshAt = checkedAt.elapsed }
         reply(if (matches) VaultOutcome.ACCEPTED else VaultOutcome.WRONG, updated, checkedAt)
     }
 
@@ -279,10 +352,13 @@ internal class VaultEngine(
         val previous = current(now)
         fun allowed() = if (previous == null) session.accepts(token) else session.authorized(token)
         if (!allowed()) return@protected reply(VaultOutcome.LOCKED, previous, now)
+        pending = null
+        verifiedToken = null
         val credential = derive.create(method, secret)
         if (!allowed()) return@protected reply(VaultOutcome.LOCKED, previous, now)
         val updated = VaultRecord(credential, previous?.options ?: VaultOptions(), enabled = previous?.enabled ?: true)
         records.write(updated)
+        if (previous?.biometric != null) biometrics?.remove()
         reply(VaultOutcome.ACCEPTED, updated, now)
     }
 
@@ -299,8 +375,10 @@ internal class VaultEngine(
         val now = clock()
         val record = current(now)
         if (record == null || !session.authorized(token)) return@protected reply(VaultOutcome.LOCKED, record, now)
-        val updated = record.copy(enabled = enabled)
+        val updated = record.copy(enabled = enabled, biometric = record.biometric.takeIf { enabled })
+        pending = null
         records.write(updated)
+        if (!enabled && record.biometric != null) biometrics?.remove()
         reply(VaultOutcome.SAVED, updated, now)
     }
 
@@ -313,7 +391,7 @@ internal class VaultEngine(
 
     private fun reply(outcome: VaultOutcome, record: VaultRecord?, now: VaultClock) =
         VaultReply(outcome, VaultProfile(record?.credential?.method, record?.options ?: VaultOptions(),
-            record?.retries?.remaining(now) ?: 0, record?.enabled == true))
+            record?.retries?.remaining(now) ?: 0, record?.enabled == true, record?.biometric != null))
 
     private inline fun protected(block: () -> VaultReply): VaultReply = try {
         block()

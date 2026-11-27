@@ -83,7 +83,7 @@ internal object VaultContainer {
     }
 
     /** Read the actual EOF, including for empty files. All copying and hashing is bounded. */
-    private fun transfer(input: InputStream, length: Long, invalid: VaultFault, check: () -> Unit,
+    fun transfer(input: InputStream, length: Long, invalid: VaultFault, check: () -> Unit,
                          consume: (ByteArray, Int) -> Unit): ByteArray {
         val hash = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(BUFFER)

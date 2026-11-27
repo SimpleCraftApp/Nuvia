@@ -19,3 +19,5 @@ Cold startup reads one small record on the bounded native authentication worker.
 ## Device validation
 
 Use disposable media to exercise cold startup, launcher and supported entry routes, Home/recents, Back, rotation, process termination, each background interval, screen-off, permissions and document pickers. Check gallery navigation into the public viewer and into the Private Vault with both locks enabled. Confirm only the correct credential opens each boundary, playback stops when Nuvia is locked, and recents shows a protected preview when configured. On HyperOS, test Nuvia with the system App Lock enabled separately. A compromised operating system, root access or forensic memory access is outside this boundary. Keep a separate backup of important media.
+
+For the current biometric unlock and portable media recovery workflows, see [Stage 5E](stage-5e-biometrics-backup-recovery.md).

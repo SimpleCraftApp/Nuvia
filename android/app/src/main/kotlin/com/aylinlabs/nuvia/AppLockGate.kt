@@ -20,6 +20,7 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
     private val style by lazy { VaultStyle(activity) }
     private val handler = Handler(Looper.getMainLooper())
     private val owner = Any()
+    private val biometric = BiometricDialog(activity)
     private val watcher: () -> Unit = { update() }
     private var activityResumed = false
     private var started = false
@@ -49,6 +50,7 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
 
     fun pause() {
         activityResumed = false
+        biometric.cancel()
         lock.unsubscribe(watcher)
         lock.abandon(owner)
         clearChallenge()
@@ -61,6 +63,7 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
     }
 
     fun destroy() {
+        biometric.cancel()
         lock.unsubscribe(watcher)
         lock.abandon(owner)
         clearChallenge()
@@ -153,6 +156,7 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
             lock.unavailable -> show("App Lock unavailable") {
                 addView(style.text("Nuvia couldn’t open the App Lock credential.", color = style.secondary))
                 addView(style.button("Retry") { lock.load() })
+                addView(style.button("Recovery options") { showRecoveryGuidance(activity) })
             }
             method == null -> show("Opening Nuvia…") {}
             else -> {
@@ -191,7 +195,28 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
                         }
                         input = control as VaultInput
                         addView(control)
+                        if (profile.biometrics) addView(style.button("Use biometrics") { unlockBiometric() })
+                        addView(style.button("Recovery options") { showRecoveryGuidance(activity) })
                     }
+                }
+            }
+        }
+    }
+
+    private fun unlockBiometric() {
+        if (busy || !activityResumed) return
+        busy = true
+        input?.clear()
+        show("Unlock Nuvia") {}
+        lock.request(owner, operation = { beginBiometric(false, it) }) { reply ->
+            val challenge = reply.challenge
+            biometric.show(challenge, "Unlock Nuvia") { cipher, message ->
+                if (!activityResumed) return@show
+                if (cipher == null || challenge == null) {
+                    prompt(message ?: "Use your App Lock credential.")
+                } else lock.request(owner, authorizeApp = true, operation = { finishBiometric(challenge, cipher, it) }) {
+                    busy = false
+                    if (lock.allowed) update() else prompt("Use your App Lock credential.")
                 }
             }
         }

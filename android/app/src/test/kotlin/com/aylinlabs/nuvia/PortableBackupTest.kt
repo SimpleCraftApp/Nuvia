@@ -1,0 +1,74 @@
+package com.aylinlabs.nuvia
+
+import java.io.*
+import java.nio.ByteBuffer
+import java.security.MessageDigest
+import java.util.UUID
+import org.junit.Assert.*
+import org.junit.Test
+
+class PortableBackupTest {
+    private val pass = "synthetic café phrase only".toCharArray()
+    private fun album(parent: UUID? = null) = PrivateItem(UUID.randomUUID(), parent, "Folder", "album", 1, 2, 0, state = "ready")
+    private fun row() = PrivateItem(UUID.randomUUID(), null, "../display only.jpg", "image/jpeg", 10, 11, 3, state = "ready")
+    private fun manifest(vararg rows: PrivateItem) = PortableBackup.Manifest(UUID.randomUUID(), 100, rows.toList())
+    private fun archive(m: PortableBackup.Manifest, block: (PrivateItem, DataOutputStream) -> Unit): ByteArray {
+        val output = ByteArrayOutputStream()
+        PortableBackup.write(output, pass, m, payload = block)
+        return output.toByteArray()
+    }
+    private fun read(bytes: ByteArray, secret: CharArray = pass) = PortableBackup.read(bytes.inputStream(), secret, {})
+    private fun writeItem(out: DataOutputStream) {
+        val body = byteArrayOf(11, 22, 33)
+        out.writeInt(1); out.writeByte(1)
+        out.write(MessageDigest.getInstance("SHA-256").digest(body)); out.write(body)
+    }
+
+    @Test fun mixedAndEmptyArchivesAuthenticateToFinalEof() {
+        val first = album()
+        val nested = album(first.id)
+        val photo = row().copy(parent = nested.id, favorite = true)
+        val video = row().copy(mime = "video/mp4")
+        val m = manifest(photo, nested.copy(cover = photo.id), video, first)
+        val bytes = archive(m) { _, out -> writeItem(out) }
+        val decoded = read(bytes)
+        assertEquals(m, decoded)
+        assertEquals(1, decoded.duplicateMedia)
+        assertFalse(String(bytes, Charsets.ISO_8859_1).contains(photo.name))
+        val empty = manifest()
+        assertEquals(empty, read(archive(empty) { _, _ -> fail() }))
+    }
+
+    @Test fun incorrectPassphraseModifiedHeaderTagAndTruncationAreRejected() {
+        val bytes = archive(manifest(row())) { _, out -> writeItem(out) }
+        for (offset in listOf(0, 7, 11, 23, 38, 87, bytes.lastIndex)) {
+            val bad = bytes.clone()
+            bad[offset] = (bad[offset].toInt() xor 1).toByte()
+            assertThrows(Exception::class.java) { read(bad) }
+        }
+        assertThrows(Exception::class.java) { read(bytes.copyOf(bytes.size - 1)) }
+        assertThrows(Exception::class.java) { read(bytes, "different phrase".toCharArray()) }
+        val excessive = bytes.clone()
+        ByteBuffer.wrap(excessive).putInt(8, Int.MAX_VALUE)
+        assertThrows(IllegalArgumentException::class.java) { read(excessive) }
+        val malformed = archive(manifest(row())) { _, out -> out.writeInt(Int.MAX_VALUE) }
+        assertThrows(IllegalArgumentException::class.java) { read(malformed) }
+        val wrongDigest = archive(manifest(row())) { _, out ->
+            out.writeInt(0); out.write(ByteArray(32)); out.write(byteArrayOf(1,2,3))
+        }
+        assertThrows(IllegalArgumentException::class.java) { read(wrongDigest) }
+    }
+
+    @Test fun malformedRelationshipsAndExcessiveManifestsAreRejected() {
+        val a = album()
+        val b = album(a.id)
+        val media = row()
+        for (m in listOf(manifest(a, a), manifest(a.copy(parent = b.id), b),
+            manifest(a.copy(parent = media.id), media), manifest(a.copy(cover = media.id), media),
+            manifest(media.copy(parent = UUID.randomUUID())),
+            manifest(*Array(PortableBackup.LIMIT + 1) { a }))) {
+            assertThrows(IllegalArgumentException::class.java) { PortableBackup.validate(m) }
+        }
+        assertThrows(IllegalArgumentException::class.java) { media.copy(bytes = Long.MAX_VALUE) }
+    }
+}

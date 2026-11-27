@@ -68,6 +68,36 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
         }
         return result
     }
+    fun backupRows(): List<PrivateItem> {
+        if (outstanding() != null) throw BackupProblem("Open the private gallery to finish an interrupted transfer before creating a backup.")
+        val rows = ArrayList<PrivateItem>()
+        db.rawQuery("SELECT * FROM item ORDER BY id LIMIT ${PortableBackup.LIMIT + 1}", null).use { c ->
+            while (c.moveToNext()) {
+                checkAccess()
+                require(rows.size < PortableBackup.LIMIT) { "Backup item limit exceeded" }
+                rows.add(row(c))
+            }
+        }
+        return rows
+    }
+
+    fun empty() = db.rawQuery("SELECT 1 FROM item LIMIT 1", null).use { !it.moveToFirst() }
+
+    fun restore(m: PortableBackup.Manifest) = transaction {
+        check(empty())
+        for (v in m.rows) insert(v.copy(parent = null, cover = null))
+        for (v in m.rows) exec("UPDATE item SET parent=?,cover=?,favorite=? WHERE id=?",
+            v.parent?.toString(), v.cover?.toString(), if (v.favorite) 1 else 0, v.id.toString())
+    }
+
+    fun backupVerified(at: Long) =
+        exec("UPDATE backup_status SET verified=?,dirty=0 WHERE singleton=1", at)
+
+    fun backupStatus(): Pair<Long, Boolean> = db.rawQuery("SELECT verified,dirty FROM backup_status WHERE singleton=1", null).use {
+        check(it.moveToFirst())
+        it.getLong(0) to (it.getInt(1) != 0)
+    }
+
     fun outstanding(): PrivateItem? = db.rawQuery("SELECT * FROM item WHERE state!='ready' LIMIT 1", null).use {
         if (it.moveToFirst()) row(it) else null
     }
@@ -170,6 +200,18 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
                     } finally { db.endTransaction() }
                 }
                 if (db.version != 1) throw VaultFailure(VaultFault.UNSUPPORTED)
+                val hasBackupStatus = db.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name='backup_status'", null).use { it.moveToFirst() }
+                if (!hasBackupStatus) {
+                    db.beginTransaction()
+                    try {
+                        db.execSQL("CREATE TABLE IF NOT EXISTS backup_status(singleton INTEGER PRIMARY KEY,verified INTEGER NOT NULL,dirty INTEGER NOT NULL)")
+                        db.execSQL("INSERT OR IGNORE INTO backup_status VALUES(1,0,1)")
+                        for (event in listOf("INSERT","UPDATE","DELETE")) {
+                            db.execSQL("CREATE TRIGGER IF NOT EXISTS backup_dirty_$event AFTER $event ON item BEGIN UPDATE backup_status SET dirty=1 WHERE singleton=1 AND dirty=0; END")
+                        }
+                        check(); db.setTransactionSuccessful()
+                    } finally { db.endTransaction() }
+                }
                 if (!installed.exists()) { durableWrite(installed, byteArrayOf(1)); syncDirectory(dir) }
                 return VaultCatalog(db, check, publish)
             } catch (e: Throwable) { db.close(); throw e }

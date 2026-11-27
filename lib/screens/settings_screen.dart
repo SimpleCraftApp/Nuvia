@@ -162,7 +162,7 @@ class SettingsScreen extends StatelessWidget {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 20),
                 leading: const Icon(Icons.lock_outline),
                 title: const Text('Private Vault'),
-                subtitle: const Text('Entrance and authentication'),
+                subtitle: const Text('Authentication, backups and recovery'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: onPrivacySettings,
               ),
