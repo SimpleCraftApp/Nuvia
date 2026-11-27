@@ -21,7 +21,7 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
     private val handler = Handler(Looper.getMainLooper())
     private val owner = Any()
     private val watcher: () -> Unit = { update() }
-    private var foreground = false
+    private var activityResumed = false
     private var started = false
     private var exposed = false
     private var busy = false
@@ -42,13 +42,13 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
     }
 
     fun resume() {
-        foreground = true
+        activityResumed = true
         lock.refreshScreen()
         lock.subscribe(watcher)
     }
 
     fun pause() {
-        foreground = false
+        activityResumed = false
         lock.unsubscribe(watcher)
         lock.abandon(owner)
         clearChallenge()
@@ -79,7 +79,7 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
     }
 
     private fun update() {
-        if (!foreground || activity.isFinishing) return
+        if (!activityResumed || activity.isFinishing) return
         if (lock.allowed) {
             clearChallenge()
             removeOverlay()
@@ -176,7 +176,7 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
                     } else {
                         addView(style.text(message ?: "Enter your App Lock credential.", color = style.secondary))
                         val control = appCredentialInput(activity,style,method,requireNotNull(profile).options.hideTrail) { secret ->
-                            if (busy || !foreground) { secret.fill('\u0000'); return@appCredentialInput }
+                            if (busy || !activityResumed) { secret.fill('\u0000'); return@appCredentialInput }
                             input?.clear()
                             busy = true
                             show("Checking credential…") {}
