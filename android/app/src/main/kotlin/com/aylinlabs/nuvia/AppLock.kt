@@ -132,7 +132,11 @@ internal class AppLock private constructor(private val context: Context) {
     /** A verification result is actionable only for the current Activity challenge. */
     fun request(requester: Any, secret: CharArray? = null, authorizeApp: Boolean = false,
                 operation: VaultEngine.(Long) -> VaultReply, deliver: (VaultReply) -> Unit) {
-        if (screenLocked) { secret?.fill('\u0000'); return }
+        if (screenLocked) {
+            secret?.fill('\u0000')
+            deliver(VaultReply(VaultOutcome.LOCKED, profile ?: VaultProfile()))
+            return
+        }
         if (owner !== requester) {
             invalidateOwner()
             owner = requester

@@ -104,15 +104,18 @@ class AppLockActivityTest {
 
     private fun <A: Activity> awaitText(scenario: ActivityScenario<A>, label: String) {
         val deadline = SystemClock.uptimeMillis()+15000
+        var visibleLabels = emptyList<String>()
         do {
             var shown = false
             scenario.onActivity { activity ->
-                shown = views(activity.window.decorView).filterIsInstance<TextView>().any { it.isShown && it.text == label }
+                visibleLabels = views(activity.window.decorView).filterIsInstance<TextView>()
+                    .filter { it.isShown }.map { it.text.toString() }.filter { it.length > 1 }.toList()
+                shown = label in visibleLabels
             }
             if (shown) return
             SystemClock.sleep(50)
         } while (SystemClock.uptimeMillis()<deadline)
-        throw AssertionError("Visible label not found: $label")
+        throw AssertionError("Visible label not found: $label. Visible labels: $visibleLabels")
     }
 
     private fun views(view: View): Sequence<View> = sequence {
