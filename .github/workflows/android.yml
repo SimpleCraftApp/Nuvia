@@ -54,9 +54,11 @@ jobs:
       - name: Test native media logic
         working-directory: android
         run: ./gradlew :app:testDebugUnitTest :app:assembleDebugAndroidTest
-      - name: Record resolved runtime dependencies
+      - name: Review resolved runtime and lockfile advisories
         if: matrix.api == 35
-        run: ./android/gradlew -p android :app:dependencies --configuration debugRuntimeClasspath
+        run: |
+          ./android/gradlew -p android -q :app:dependencies --configuration debugRuntimeClasspath > "$RUNNER_TEMP/runtime.txt"
+          python3 .github/scripts/audit-dependencies.py "$RUNNER_TEMP/runtime.txt"
       - name: Build upgrade fixtures from the PR base and candidate
         if: matrix.api == 35 && github.event_name == 'pull_request'
         run: bash .github/scripts/development-apk.sh fixture

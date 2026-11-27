@@ -100,6 +100,36 @@ class AppLockActivityTest {
         }
     }
 
+    @Test fun launcherKeepsOnlyAppOwnedInputsAndPrivateActivitiesAreInternal() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val intent = Intent(context, MainActivity::class.java).putExtra("test-marker", "disposable")
+        ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+            scenario.onActivity {
+                assertEquals(Intent.ACTION_MAIN, it.intent.action)
+                assertTrue(it.intent.hasCategory(Intent.CATEGORY_LAUNCHER))
+                assertFalse(it.intent.hasExtra("test-marker"))
+                assertNull(it.intent.data)
+            }
+        }
+        for (type in listOf(VaultActivity::class.java, AppLockSettingsActivity::class.java, MediaViewerActivity::class.java)) {
+            val component = android.content.ComponentName(context,type)
+            assertFalse(context.packageManager.getActivityInfo(component,0).exported)
+        }
+        for ((id, count) in listOf(R.xml.backup_rules to 1, R.xml.data_extraction_rules to 2)) {
+            context.resources.getXml(id).use { xml ->
+                var seen = 0
+                while (xml.next() != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+                    if (xml.eventType == org.xmlpull.v1.XmlPullParser.START_TAG && xml.name == "include") {
+                        assertEquals("sharedpref", xml.getAttributeValue(null, "domain"))
+                        assertEquals("nuvia_preferences.xml", xml.getAttributeValue(null, "path"))
+                        seen++
+                    }
+                }
+                assertEquals(count, seen)
+            }
+        }
+    }
+
     private fun pin(activity: Activity, digits: String) {
         for (digit in digits) press(activity,digit.toString())
         press(activity,"Continue")

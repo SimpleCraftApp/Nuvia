@@ -84,7 +84,9 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             } catch (_: OutOfMemoryError) {
                 main.post { if (stamp == version && valid()) { trim(); failed(java.io.IOException("Memory limit")) } }
             } catch (e: Exception) { main.post { if (stamp == version && valid()) failed(e) } }
-        } } catch (_: java.util.concurrent.RejectedExecutionException) { /* Obsolete thumbnail work. */ }
+        } } catch (_: java.util.concurrent.RejectedExecutionException) {
+            if (stamp == version && valid()) failed(VaultFailure(VaultFault.BUSY))
+        }
     }
     private fun error(e: Exception) {
         busy = false
@@ -92,6 +94,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             VaultFault.NO_SPACE -> "Not enough storage. Free space and retry."
             VaultFault.KEY_UNAVAILABLE, VaultFault.CORRUPT -> "Private data is unavailable. Existing files have been kept."
             VaultFault.CANCELLED -> "Cancelled."
+            VaultFault.BUSY -> "The vault is busy. Try again."
+            VaultFault.COMMIT_UNCERTAIN -> "The change may have completed. Reopen the private gallery before retrying."
             else -> "Operation could not finish. Check access and available storage."
         }
     }
@@ -118,7 +122,11 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private fun show(builder: AlertDialog.Builder) {
         dialog?.dismiss()
         dialog = builder.create().apply {
-            window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            window?.let { w ->
+                w.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                w.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+                w.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+            }
             show(); window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         }
     }

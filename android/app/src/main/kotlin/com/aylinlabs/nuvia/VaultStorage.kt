@@ -67,7 +67,12 @@ internal class VaultStorage(
                 VaultCatalog.open(home, master, op::check) { commit -> op.publish(commit) }.use { db ->
                     db.insert(row)
                     writeStream(op, row.id, input, byteArrayOf(1), progress, recheckSource)
-                    db.mark(row.id, "pending", "ready")
+                    try {
+                        db.mark(row.id, "pending", "ready")
+                    } catch (failure: Exception) {
+                        // The verified bundle is already published and recovery owns the pending row.
+                        throw VaultFailure(VaultFault.COMMIT_UNCERTAIN, failure)
+                    }
                 }
             }
         }

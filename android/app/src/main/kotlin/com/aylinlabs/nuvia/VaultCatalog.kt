@@ -163,7 +163,8 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
             val installed = File(dir, "v1")
             if (!file.isFile) {
                 val objects = File(home,"objects")
-                val hasObjects = objects.isDirectory && java.nio.file.Files.newDirectoryStream(objects.toPath()).use { it.iterator().hasNext() }
+                val hasObjects = !java.nio.file.Files.notExists(objects.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS) &&
+                    java.nio.file.Files.newDirectoryStream(objects.toPath()).use { it.iterator().hasNext() }
                 val hasSidecar = listOf("index-journal", "index-wal", "index-shm").any {
                     !java.nio.file.Files.notExists(File(dir, it).toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)
                 }

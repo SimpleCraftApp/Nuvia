@@ -1,5 +1,7 @@
 # Encrypted private gallery
 
+Stage 5F supersedes the experimental source removal described below. Current vault imports copy the accessible bytes and keep the original.
+
 The native vault owns gallery navigation and media operations. Authentication still uses the Stage 5A session. The immutable Stage 5B media container, Keystore wrapping key, per-object keys, tags and verification pass are preserved.
 
 ## Collection and albums
