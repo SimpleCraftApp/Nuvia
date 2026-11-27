@@ -316,7 +316,7 @@ internal class VaultEngine(
     fun disableBiometric(token: Long) = protected {
         val now = clock()
         val record = current(now)
-        if (record == null || !session.authorized(token) || !fresh(token))
+        if (record == null || !session.authorized(token) || !fresh(token) || record.retries.remaining(now) > 0)
             return@protected reply(VaultOutcome.LOCKED, record, now)
         pending = null
         verifiedToken = null
@@ -350,12 +350,13 @@ internal class VaultEngine(
     fun setCredential(method: VaultMethod, secret: CharArray, token: Long) = protected {
         val now = clock()
         val previous = current(now)
-        fun allowed() = if (previous == null) session.accepts(token) else session.authorized(token)
+        fun allowed() = if (previous == null) session.accepts(token)
+            else session.authorized(token) && fresh(token) && previous.retries.remaining(clock()) == 0L
         if (!allowed()) return@protected reply(VaultOutcome.LOCKED, previous, now)
         pending = null
-        verifiedToken = null
         val credential = derive.create(method, secret)
         if (!allowed()) return@protected reply(VaultOutcome.LOCKED, previous, now)
+        verifiedToken = null
         val updated = VaultRecord(credential, previous?.options ?: VaultOptions(), enabled = previous?.enabled ?: true)
         records.write(updated)
         if (previous?.biometric != null) biometrics?.remove()
@@ -365,7 +366,9 @@ internal class VaultEngine(
     fun options(options: VaultOptions, token: Long) = protected {
         val now = clock()
         val record = current(now)
-        if (record == null || !session.authorized(token)) return@protected reply(VaultOutcome.LOCKED, record, now)
+        if (record == null || !session.authorized(token) || !fresh(token) || record.retries.remaining(now) > 0)
+            return@protected reply(VaultOutcome.LOCKED, record, now)
+        verifiedToken = null
         val updated = record.copy(options = options)
         records.write(updated)
         reply(VaultOutcome.SAVED, updated, now)
@@ -374,7 +377,9 @@ internal class VaultEngine(
     fun appLockEnabled(enabled: Boolean, token: Long) = protected {
         val now = clock()
         val record = current(now)
-        if (record == null || !session.authorized(token)) return@protected reply(VaultOutcome.LOCKED, record, now)
+        if (record == null || !session.authorized(token) || !fresh(token) || record.retries.remaining(now) > 0)
+            return@protected reply(VaultOutcome.LOCKED, record, now)
+        verifiedToken = null
         val updated = record.copy(enabled = enabled, biometric = record.biometric.takeIf { enabled })
         pending = null
         records.write(updated)

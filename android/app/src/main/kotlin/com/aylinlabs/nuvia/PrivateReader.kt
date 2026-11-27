@@ -34,9 +34,9 @@ internal class PrivateReader(channel: SeekableByteChannel, val length: Long, val
     override fun getSize(): Long = session.withStorageAccess(access) { length }
     @Synchronized override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
         session.withStorageAccess(access) { if (closed.get()) throw IOException("Closed reader") }
-        require(position in 0..length && offset >= 0 && size >= 0 && offset <= buffer.size - size)
+        if (position < 0 || offset < 0 || size < 0 || offset > buffer.size - size) throw IOException("Invalid read range")
         if (size == 0) return 0
-        if (position == length) return -1
+        if (position >= length) return -1
         val n = minOf(size.toLong(), scratch.size.toLong(), length-position).toInt()
         try {
             val input = stream ?: throw IOException("Closed reader")
@@ -94,13 +94,19 @@ internal object PrivateDecoder {
                 ParcelFileDescriptor.MODE_READ_ONLY, object : ProxyFileDescriptorCallback() {
                     override fun onGetSize() = r.size
                     override fun onRead(offset: Long, size: Int, data: ByteArray): Int {
+                        if (offset < 0 || size !in 0..data.size) throw android.system.ErrnoException("read", android.system.OsConstants.EINVAL)
                         var copied = 0
-                        while (copied < size) {
-                            val n = r.readAt(offset + copied, data, copied, size - copied)
-                            if (n <= 0) break
-                            copied += n
+                        try {
+                            while (copied < size && offset < r.length - copied) {
+                                val n = r.readAt(offset + copied, data, copied, size - copied)
+                                if (n <= 0) break
+                                copied += n
+                            }
+                            return copied
+                        } catch (_: IOException) {
+                            data.fill(0, 0, copied)
+                            throw android.system.ErrnoException("read", android.system.OsConstants.EIO)
                         }
-                        return copied
                     }
                     override fun onRelease() = r.close()
                 }, handler)
@@ -131,7 +137,8 @@ internal object PrivateDecoder {
         return descriptor(context, open).use { asset ->
             if (asset.length > 32L*1024*1024) return@use null
             val copy=ParcelFileDescriptor.dup(asset.fileDescriptor)
-            PhotoRegion.open(copy,frame.source,frame.bitmap?.colorSpace)?.use { region ->
+            PhotoRegion.open(copy, frame.source, frame.bitmap?.colorSpace,
+                readProxyAsStream = android.os.Build.VERSION.SDK_INT == 29)?.use { region ->
                 val plan=photoTiles(region.raw,region.orientation.rawRect(viewport.visible),viewport.scale,8)
                 val tiles=mutableListOf<DecodedPhotoTile>()
                 for(tile in plan.tiles) {

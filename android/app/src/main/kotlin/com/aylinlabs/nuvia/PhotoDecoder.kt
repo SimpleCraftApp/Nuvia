@@ -142,13 +142,22 @@ internal class PhotoRegion private constructor(
 
     companion object {
         @Suppress("DEPRECATION")
-        fun open(descriptor: ParcelFileDescriptor, oriented: PhotoSize, colorSpace: ColorSpace?): PhotoRegion? {
+        fun open(descriptor: ParcelFileDescriptor, oriented: PhotoSize, colorSpace: ColorSpace?,
+                 readProxyAsStream: Boolean = false): PhotoRegion? {
             var decoder: BitmapRegionDecoder? = null
             var keep = false
             try {
                 val exif = ExifInterface(descriptor.fileDescriptor)
                 val orientation = PhotoOrientation(exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, 1))
-                val instance = BitmapRegionDecoder.newInstance(descriptor.fileDescriptor, false) ?: return null
+                val instance = if (readProxyAsStream) {
+                    // Use the stream overload for Android 10 private proxy descriptors.
+                    // The private caller caps the encoded input before choosing this overload.
+                    android.system.Os.lseek(descriptor.fileDescriptor, 0L, android.system.OsConstants.SEEK_SET)
+                    ParcelFileDescriptor.AutoCloseInputStream(ParcelFileDescriptor.dup(descriptor.fileDescriptor)).use {
+                        BitmapRegionDecoder.newInstance(it, false)
+                    }
+                } else BitmapRegionDecoder.newInstance(descriptor.fileDescriptor, false)
+                if (instance == null) return null
                 decoder = instance
                 val raw = PhotoSize(instance.width, instance.height)
                 if (orientation.orientedSize(raw) != oriented) return null

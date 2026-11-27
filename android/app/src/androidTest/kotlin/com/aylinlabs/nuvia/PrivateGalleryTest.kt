@@ -95,7 +95,7 @@ class PrivateGalleryTest {
         } finally {source.delete()}
     }
 
-    @Test fun copyAndExportPreserveSyntheticMediaAndDeclinedRemovalLeavesOriginal() {
+    @Test fun copyAndExportLeaveOriginalIntactAndRejectStaleSourceIdentity() {
         val resolver=host.contentResolver
         val values=android.content.ContentValues().apply {
             put("_display_name","Nuvia-test-"+UUID.randomUUID()+".png")
@@ -114,10 +114,16 @@ class PrivateGalleryTest {
             assertThrows(android.os.OperationCanceledException::class.java){transfers.copy(access,uri,null,cancelled)}
             transfers.copy(access,uri,null,CancellationSignal())
             val item=store.catalog(access){it.page(null,false,PrivateSort.NEWEST,0,true).single()}
-            val stale=Original(uri,item.id,-1,-1)
             assertEquals(VaultFault.SOURCE_CHANGED,assertThrows(VaultFailure::class.java) {
-                transfers.removeOriginal(access,stale,CancellationSignal())
+                transfers.copy(access,uri,null,CancellationSignal(),expectedAdded = -1L)
             }.fault)
+            assertThrows(VaultFailure::class.java) {
+                transfers.export(access,item,true,CancellationSignal()) { session.pause() }
+            }
+            resolver.query(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, arrayOf("_id"),
+                "_display_name=?", arrayOf(item.name), null)!!.use { assertFalse(it.moveToFirst()) }
+            session.resume(0,false)
+            assertTrue(session.grant(session.token()))
             exported=transfers.export(access,item,true,CancellationSignal()){}
             assertArrayEquals(bytes,resolver.openInputStream(exported!!)!!.use{it.readBytes()})
             assertArrayEquals(bytes,resolver.openInputStream(uri)!!.use{it.readBytes()})
@@ -127,6 +133,23 @@ class PrivateGalleryTest {
             exported?.let{resolver.delete(it,null,null)}
             resolver.delete(uri,null,null)
         }
+    }
+
+    @Test fun undecodablePrivateMediaLeavesOtherObjectsReadable() {
+        val file = File(host.cacheDir, alias)
+        try {
+            val first = UUID.randomUUID()
+            val bad = UUID.randomUUID()
+            file.writeBytes(byteArrayOf(7, 8, 9))
+            store.write(access, first, file, byteArrayOf(1))
+            file.writeBytes(ByteArray(97) { 17 })
+            store.write(access, bad, file, byteArrayOf(2))
+            assertThrows(Exception::class.java) { PrivateDecoder.image(host) { store.reader(access,bad) } }
+            val frame = runCatching { PrivateDecoder.thumbnail(host,true) { store.reader(access,bad) } }.getOrNull()
+            assertNull(frame)
+            store.verify(access,first)
+            assertArrayEquals(byteArrayOf(1), store.metadata(access,first))
+        } finally { file.delete() }
     }
 
     @Test fun media3PreparesTheEncryptedVideoFixture() {

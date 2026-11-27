@@ -42,10 +42,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     private var gallery: PrivateGallery? = null
     private var picked = emptyList<String>()
     private var pickedAlbum: java.util.UUID? = null
-    private var removal: List<Original> = emptyList()
-    private var consentReturned = false
     private var pickerOutstanding = false
-    private var moveRequested = false
     private var expected = emptyMap<String, Pair<Long?,Long?>>()
     private fun clearGallery() {
         gallery?.close()
@@ -58,7 +55,6 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             session.pause()
             session.lock()
             clearGallery()
-            removal = emptyList()
             abandonInput()
             if (active) progress()
         }
@@ -67,9 +63,10 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+        window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         session.lock()
         if (savedInstanceState == null) {
-            moveRequested = intent.getBooleanExtra("vaultMoveRequested",false)
             picked = intent.getStringArrayListExtra("vaultSources").orEmpty().take(100)
             val gen = intent.getLongArrayExtra("vaultGenerations")
             val added = intent.getLongArrayExtra("vaultAdded")
@@ -127,7 +124,6 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         active = false
         session.lock()
         clearGallery()
-        removal = emptyList()
         abandonInput()
         progress()
     }
@@ -326,7 +322,8 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
                         val token = session.token()
                         progress("Saving credential…")
                         request(secret, { setCredential(method, secret, token) }) { reply ->
-                            if (reply.outcome == VaultOutcome.ACCEPTED && session.grant(token)) route() else reload()
+                            if (reply.outcome == VaultOutcome.ACCEPTED && session.grant(token)) route()
+                            else showSettings("Credential was not changed. Verify the current credential again.")
                         }
                     }
                 }
@@ -427,7 +424,9 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 
-    private fun save(options: VaultOptions) {
+    private fun save(options: VaultOptions) = freshVault { persistOptions(options) }
+
+    private fun persistOptions(options: VaultOptions) {
         val token = session.token()
         progress("Saving settings…")
         request(operation = { this.options(options, token) }) { reply ->
@@ -446,17 +445,13 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         val album = pickedAlbum
         picked = emptyList()
         expected = emptyMap()
-        val originals = if (consentReturned) removal else emptyList()
-        if (consentReturned) { removal = emptyList(); consentReturned = false }
         ui.start {
-            if (sources.isNotEmpty()) ui.confirmImport(sources, album, moveRequested, fingerprints)
-            else if (originals.isNotEmpty()) ui.confirmRemoval(originals)
+            if (sources.isNotEmpty()) ui.confirmImport(sources, album, fingerprints)
         }
     }
 
-    internal fun pickMedia(album: java.util.UUID?, move: Boolean) {
+    internal fun pickMedia(album: java.util.UUID?) {
         pickedAlbum = album
-        moveRequested = move
         pickerOutstanding = true
         try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
@@ -466,14 +461,6 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             pickerOutstanding=false
             android.widget.Toast.makeText(this,"No document picker is available.",0).show()
         }
-    }
-
-    internal fun writeConsent(items: List<Original>) {
-        if (Build.VERSION.SDK_INT < 30 || items.isEmpty()) return
-        removal = items
-        val request = android.provider.MediaStore.createWriteRequest(contentResolver, items.map { it.uri })
-        try { startIntentSenderForResult(request.intentSender,7402,null,0,0,0) }
-        catch (e: Exception) { removal = emptyList(); throw e }
     }
 
     @Deprecated("Legacy native activity result")
@@ -488,13 +475,6 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
                     android.widget.Toast.makeText(this,"Choose at most 100 items per import.",0).show()
                 } else picked = (if (clip != null) (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
                     else listOfNotNull(data?.data)).filter { it.scheme == "content" }.distinct().map { it.toString() }
-            }
-        }
-        if (requestCode == 7402) {
-            consentReturned = resultCode == RESULT_OK
-            if (!consentReturned) {
-                removal = emptyList()
-                android.widget.Toast.makeText(this,"Removal cancelled. Originals kept.",0).show()
             }
         }
     }

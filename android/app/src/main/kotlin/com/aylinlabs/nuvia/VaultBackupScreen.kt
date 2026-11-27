@@ -161,6 +161,8 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                     if (m.duplicateMedia > 0) " Matching content under separate media entries: " + m.duplicateMedia + "." else ""
             } catch (e: Exception) {
                 when {
+                    e is VaultFailure && e.fault == VaultFault.COMMIT_UNCERTAIN ->
+                        "Restore may have committed. Reopen the private gallery before retrying."
                     cancel.isCanceled -> "Operation cancelled."
                     e is BackupProblem -> e.message ?: "Operation stopped."
                     e is VaultFailure && e.fault == VaultFault.NO_SPACE -> "There is insufficient storage."
@@ -204,12 +206,33 @@ private class BackupDocument(private val host: Activity, private val uri: Uri, p
         return fd
     }
     fun input() = ParcelFileDescriptor.AutoCloseInputStream(open("r"))
-    fun output() = ParcelFileDescriptor.AutoCloseOutputStream(open("rwt"))
+    fun output() = emptyBackupOutput(open("rw"))
     @Synchronized fun cancelAsync() {
         if (closing) return
         closing = true
         operation.cancel()
         Thread({ signal.cancel(); close() }, "Nuvia-document-cancel").start()
     }
-    @Synchronized fun close() { runCatching { active?.close() }; active = null }
+    fun close() {
+        val descriptor = synchronized(this) { active.also { active = null } }
+        runCatching { descriptor?.close() }
+    }
+}
+
+/** Open with rw (never truncate). Decline pipes, nonempty files and unverifiable provider semantics. */
+internal fun emptyBackupOutput(descriptor: ParcelFileDescriptor): ParcelFileDescriptor.AutoCloseOutputStream {
+    try {
+        val fd = descriptor.fileDescriptor
+        val stat = android.system.Os.fstat(fd)
+        if (!android.system.OsConstants.S_ISREG(stat.st_mode) || stat.st_size != 0L ||
+            android.system.Os.pread(fd, ByteArray(1), 0, 1, 0L) != 0 ||
+            android.system.Os.lseek(fd, 0L, android.system.OsConstants.SEEK_SET) != 0L) {
+            throw BackupProblem("Choose a new empty local document. No backup bytes were written.")
+        }
+        return ParcelFileDescriptor.AutoCloseOutputStream(descriptor)
+    } catch (failure: Exception) {
+        descriptor.close()
+        if (failure is BackupProblem) throw failure
+        throw BackupProblem("The provider could not confirm a new empty file. Choose another local destination.")
+    }
 }

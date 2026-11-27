@@ -68,6 +68,8 @@ class VaultActivityTest {
             awaitText(scenario, "Set up Private Vault")
             scenario.onActivity { activity ->
                 assertTrue(activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+                assertEquals(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS, activity.window.decorView.importantForAutofill)
+                assertEquals(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS, activity.window.decorView.importantForContentCapture)
                 button(activity, "6-digit PIN").performClick()
                 for (digit in "085716") button(activity, digit.toString()).performClick()
                 assertTrue(button(activity, "Continue").performClick())

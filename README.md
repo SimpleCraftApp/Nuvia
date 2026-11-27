@@ -37,7 +37,7 @@ Choose the system, light, dark or AMOLED theme, with Manrope typography, an opti
 
 Gallery discovery, search, playback and metadata inspection run on the device. Favorites store media references in a local SQLite database without copying the original files. Nuvia uses Android’s scoped-storage APIs and supports selected-media access on Android 14 and later.
 
-Photo coordinates appear only when the file contains GPS data and Android permits access. The media details sheet offers a separate opt-in for photo location permission. Private Vault supports a separate Nuvia PIN or pattern, a configurable entry, and an authenticated private gallery. See the [Stage 5A security design](docs/stage-5a-security.md) for credential handling and limitations. The [native storage engine](docs/stage-5b-vault-storage.md) supports encrypted objects and metadata. [Private Photos and Albums](docs/stage-5c-private-gallery.md) support verified local import and export, nested albums, and authenticated image and video viewing. Keep an independent backup before using experimental original removal.
+Photo coordinates appear only when the file contains GPS data and Android permits access. The media details sheet offers a separate opt-in for photo location permission. Private Vault supports a separate Nuvia PIN or pattern, a configurable entry, and an authenticated private gallery. See the [Stage 5A security design](docs/stage-5a-security.md) for credential handling and limitations. The [native storage engine](docs/stage-5b-vault-storage.md) supports encrypted objects and metadata. [Private Photos and Albums](docs/stage-5c-private-gallery.md) support verified local import and export, nested albums, and authenticated image and video viewing. Vault imports leave the original in place. The [security and data-loss review](docs/stage-5f-security-audit.md) documents backup limits, recovery behavior and device checks.
 
 App Lock and Private Vault each support their own optional strong biometric unlock and PIN or pattern fallback. From Settings → Private Vault → Backups and device transfer, create a passphrase-protected backup, verify a saved file, or restore into an empty vault on another device. Keep the recovery passphrase separately. [Biometrics, encrypted backup and recovery](docs/stage-5e-biometrics-backup-recovery.md)
 
@@ -61,11 +61,11 @@ Use Git, Flutter 3.29.3, JDK 17, and a configured Android SDK with Platform 35 a
 | --- | --- |
 | Flutter / bundled Dart | 3.29.3 / 3.7.2 |
 | Gradle / Android Gradle Plugin | 8.10.2 / 8.7.0 |
-| Kotlin Android plugin / Java and Kotlin bytecode target | 1.8.22 / JVM 11 |
+| Kotlin Android plugin / Java and Kotlin bytecode target | 2.1.21 / JVM 11 |
 | Android SDK | Minimum 29, compile and target 35 with the pinned Flutter SDK |
 | Android NDK | 26.3.11579264 with the pinned Flutter SDK |
 | Vault streaming encryption | Tink Android 1.16.0, AES-256-GCM-HKDF |
-| Encrypted catalog / biometric prompt | SQLCipher Android 4.9.0 / AndroidX Biometric 1.1.0 |
+| Encrypted catalog / biometric prompt | SQLCipher Android 4.17.0 / AndroidX Biometric 1.1.0 |
 | Application ID | `com.aylinlabs.nuvia` |
 | AndroidX Media3 / ExifInterface | 1.9.4 / 1.4.2 |
 | Direct hosted Dart packages | `cupertino_icons` 1.0.8, `flutter_lints` 5.0.0 (development) |

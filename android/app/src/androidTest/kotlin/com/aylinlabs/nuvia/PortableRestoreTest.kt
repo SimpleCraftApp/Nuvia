@@ -148,6 +148,27 @@ class PortableRestoreTest {
         source.store.verify(source.access, id)
     }
 
+    @Test fun revocationDuringCreateAndRestoreLeavesCommittedVaultIntact() {
+        val fixture = File(sandbox, "fixture").apply { writeBytes(ByteArray(65539) { 17 }) }
+        val item = PrivateItem(UUID.randomUUID(), null, "sample", "image/jpeg", 1, 2, fixture.length())
+        source.importFixture(item, fixture, byteArrayOf(3))
+        assertThrows(VaultFailure::class.java) {
+            source.portable { files -> files.create(pass, backup::outputStream, backup::inputStream) { source.session.pause() } }
+        }
+        source.session.resume(0, false)
+        source.session.grant(source.session.token())
+        val reopened = source.session.storageAccess()
+        assertEquals(0L, source.store.catalog(reopened) { it.backupStatus().first })
+        source.store.portable(reopened, CancellationSignal()) { it.create(pass, backup::outputStream, backup::inputStream) {} }
+        assertThrows(VaultFailure::class.java) {
+            target.portable { files -> files.restore(pass, backup::inputStream) { target.session.pause() } }
+        }
+        target.session.resume(0, false)
+        target.session.grant(target.session.token())
+        assertTrue(target.store.catalog(target.session.storageAccess()) { it.empty() })
+        source.store.verify(reopened, item.id)
+    }
+
     @Test fun interruptedPublicationCleansOnlyOwnedUncommittedObjects() {
         val stored = File(sandbox, "fixture").apply { writeBytes(byteArrayOf(1, 2, 3)) }
         val committed = UUID.randomUUID()
@@ -165,6 +186,36 @@ class PortableRestoreTest {
         target.store.verify(target.access, unrelated)
         assertFalse(File(target.home, "objects/$abandoned").exists())
         assertFalse(journal.exists())
+    }
+
+    @Test fun refusesNonemptyAndUnverifiableDestinationsWithoutAlteringPriorBytes() {
+        val flags = android.os.ParcelFileDescriptor.MODE_READ_WRITE
+        val saved = "synthetic previous backup".toByteArray()
+        backup.writeBytes(saved)
+        assertThrows(BackupProblem::class.java) {
+            emptyBackupOutput(android.os.ParcelFileDescriptor.open(backup, flags)).close()
+        }
+        assertArrayEquals(saved, backup.readBytes())
+        val pipe = android.os.ParcelFileDescriptor.createPipe()
+        pipe[0].use { assertThrows(BackupProblem::class.java) { emptyBackupOutput(pipe[1]).close() } }
+        val fresh = File(sandbox, "new-document").apply { createNewFile() }
+        emptyBackupOutput(android.os.ParcelFileDescriptor.open(fresh, flags)).use { it.write(saved) }
+        assertArrayEquals(saved, fresh.readBytes())
+    }
+
+    @Test fun orphanedCiphertextStopsBackupBeforeOpeningDestination() {
+        val orphan = UUID.randomUUID()
+        val fixture = File(sandbox, "fixture").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        source.catalog { assertTrue(it.empty()) }
+        source.store.write(source.access, orphan, fixture, byteArrayOf(1))
+        var opened = false
+        assertThrows(BackupProblem::class.java) {
+            source.portable { it.create(pass, { opened = true; backup.outputStream() }, backup::inputStream) {} }
+        }
+        assertFalse(opened)
+        assertFalse(backup.exists())
+        assertEquals(0L, source.catalog { it.backupStatus() }.first)
+        source.store.verify(source.access, orphan)
     }
 
     @Test fun recordKdfCostForSyntheticPassphrase() {

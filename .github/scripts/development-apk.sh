@@ -12,7 +12,7 @@ build_signed() {
     sdkmanager 'build-tools;35.0.0'
   fi
 
-  NUVIA_DEVELOPMENT_SIGNING=1 flutter build apk --debug --build-number="$version"
+  NUVIA_DEVELOPMENT_SIGNING=1 flutter build apk --debug --no-pub --build-number="$version"
   local report observed identity
   report=$("$signer" verify --verbose --print-certs "$apk")
   if ! grep -Fxq 'Number of signers: 1' <<<"$report"; then
@@ -62,17 +62,43 @@ case "${1:-}" in
       -storepass "$NUVIA_DEV_STORE_PASSWORD" -keyalg RSA -keysize 2048 -validity 2 -dname 'CN=CI update fixture'
     certificate=$(keytool -exportcert -keystore "$NUVIA_DEV_KEYSTORE_PATH" -alias "$NUVIA_DEV_KEY_ALIAS" \
       -storepass "$NUVIA_DEV_STORE_PASSWORD" | sha256sum | cut -d ' ' -f1)
-    build_signed 1001 "$certificate" "$dir/old.apk"
+    git worktree add --detach "$dir/base" HEAD^1
+    (cd "$dir/base"; flutter pub get --enforce-lockfile; build_signed 1001 "$certificate" "$dir/old.apk")
+    git worktree remove --force "$dir/base"
     build_signed 1002 "$certificate" "$dir/new.apk"
+    sdk=${ANDROID_SDK_ROOT:-${ANDROID_HOME:?}}
+    "$sdk/build-tools/35.0.0/apksigner" sign --ks "$NUVIA_DEV_KEYSTORE_PATH" --ks-key-alias "$NUVIA_DEV_KEY_ALIAS" \
+      --ks-pass env:NUVIA_DEV_STORE_PASSWORD --key-pass env:NUVIA_DEV_KEY_PASSWORD \
+      --out "$dir/test.apk" build/app/outputs/apk/androidTest/debug/app-debug-androidTest.apk
     rm -f -- "$NUVIA_DEV_KEYSTORE_PATH"
     echo "NUVIA_UPDATE_FIXTURE_DIR=$dir" >> "$GITHUB_ENV"
     ;;
   smoke-install)
     # This runs only on the disposable CI emulator, after instrumentation installs the test build.
+    [[ "${GITHUB_ACTIONS:-}" == true ]]
+    if [[ "$(adb shell getprop ro.boot.qemu | tr -d '\r')" != 1 &&
+          "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" != 1 ]]; then
+      echo 'The signing compatibility fixture requires the disposable CI emulator.' >&2
+      exit 1
+    fi
+    dir=${NUVIA_UPDATE_FIXTURE_DIR:?}
+    tag=$(cat /proc/sys/kernel/random/uuid)
+    probe() {
+      local phase=$1
+      adb shell am instrument -w -r -e class "$package.VaultUpgradeTest#preserveAuthenticatedVaultAcrossUpdate" \
+        -e nuviaUpgradePhase "$phase" -e nuviaUpgradeId "$tag" "$package.test/androidx.test.runner.AndroidJUnitRunner" \
+        | tr -d '\r' | tee "$dir/$phase.log"
+      grep -Fq 'OK (1 test)' "$dir/$phase.log"
+      grep -Fxq 'INSTRUMENTATION_CODE: -1' "$dir/$phase.log"
+    }
+    if adb shell pm path "$package.test" | grep -q "^package:"; then adb uninstall "$package.test"; fi
     if adb shell pm path "$package" | grep -q "^package:"; then adb uninstall "$package"; fi
     adb install "$NUVIA_UPDATE_FIXTURE_DIR/old.apk"
+    adb install -t "$dir/test.apk"
+    probe seed
     printf 'retained-across-update\n' | adb shell run-as "$package" sh -c '"cat > nuvia_update_probe"'
     adb install -r "$NUVIA_UPDATE_FIXTURE_DIR/new.apk"
+    probe verify
     adb shell run-as "$package" cat nuvia_update_probe | tr -d '\r' | grep -Fx 'retained-across-update'
     adb shell dumpsys package "$package" | grep -E 'versionCode=1002( |$)'
     ;;

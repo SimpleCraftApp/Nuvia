@@ -18,6 +18,20 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
     fun create(pass: CharArray, destination: () -> OutputStream, reopen: () -> InputStream,
                progress: (String) -> Unit): PortableBackup.Manifest {
         val m = PortableBackup.Manifest(UUID.randomUUID(), System.currentTimeMillis(), db.backupRows())
+        PortableBackup.validate(m)
+        val expected = m.rows.asSequence().filterNot { it.album }.map { it.id.toString() }.toMutableSet()
+        if (!Files.notExists(objects.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            Files.newDirectoryStream(objects.toPath()).use { entries ->
+                for (path in entries) {
+                    check()
+                    if (!Files.isDirectory(path, java.nio.file.LinkOption.NOFOLLOW_LINKS) ||
+                        !expected.remove(path.fileName.toString())) {
+                        throw BackupProblem("The vault contains unindexed data. Its files were kept. Backup stopped.")
+                    }
+                }
+            }
+        }
+        if (expected.isNotEmpty()) throw BackupProblem("Cataloged media is missing. Backup stopped.")
         var done = 0
         destination().use { raw ->
             PortableBackup.write(raw, pass, m, check) { item, out ->
@@ -61,7 +75,8 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
         source().use { PortableBackup.read(it, pass, check) }
 
     fun restore(pass: CharArray, source: () -> InputStream, progress: (String) -> Unit): PortableBackup.Manifest {
-        fun containsFiles(dir: File) = dir.isDirectory && Files.newDirectoryStream(dir.toPath()).use { it.iterator().hasNext() }
+        fun containsFiles(dir: File) = !Files.notExists(dir.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS) &&
+            Files.newDirectoryStream(dir.toPath()).use { it.iterator().hasNext() }
         if (!db.empty() || containsFiles(objects) || containsFiles(File(home, "staging"))) {
             throw BackupProblem("Restore requires an empty vault without pending transfers. Existing files were kept.")
         }
@@ -120,8 +135,13 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
         }
         syncDirectory(objects)
         syncDirectory(journal)
-        db.restore(m)
-        recover()
+        try {
+            db.restore(m)
+            recover()
+        } catch (failure: Exception) {
+            // SQLite or directory sync may have finished before returning an error.
+            throw VaultFailure(VaultFault.COMMIT_UNCERTAIN, failure)
+        }
         return m
     }
 

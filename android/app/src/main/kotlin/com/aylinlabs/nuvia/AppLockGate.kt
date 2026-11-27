@@ -226,6 +226,8 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
         val decor = activity.window.decorView as ViewGroup
         overlay?.let(decor::removeView)
         val scroll = ScrollView(activity).apply {
+            importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
             setBackgroundColor(style.surface)
             isFillViewport = true
             isClickable = true
