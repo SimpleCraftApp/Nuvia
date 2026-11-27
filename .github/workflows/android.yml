@@ -77,6 +77,7 @@ jobs:
             adb shell svc power stayon true || exit 1;
             adb shell input keyevent KEYCODE_WAKEUP || exit 1;
             adb shell wm dismiss-keyguard || exit 1;
+            if adb shell pm path com.google.android.apps.messaging | grep -q package:; then adb shell pm disable-user --user 0 com.google.android.apps.messaging || exit 1; fi;
             if ! ./android/gradlew -p android :app:connectedDebugAndroidTest; then
             grep -r -A 16 --include='TEST-*.xml' '<failure' build/app/outputs/androidTest-results || true;
             adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|mShowingDream' || true;

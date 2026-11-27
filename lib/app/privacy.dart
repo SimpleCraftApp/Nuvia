@@ -15,6 +15,9 @@ class PrivacyClient {
 
   static const _channel = MethodChannel('com.aylinlabs.nuvia/privacy');
 
+  Future<void> appLockSettings() =>
+      _channel.invokeMethod<void>('appLockSettings');
+
   Future<VaultEntrance?> entrance() async {
     final mode = await _channel.invokeMethod<String>('entryMode');
     return switch (mode) {

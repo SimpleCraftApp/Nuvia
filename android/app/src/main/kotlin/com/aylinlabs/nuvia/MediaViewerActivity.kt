@@ -114,8 +114,17 @@ class MediaViewerActivity : Activity() {
         }
     }
 
+    private var pendingState: Bundle? = null
+    private var viewerRunning = false
+    private val appGate by lazy { AppLockGate(this, ::activateViewer, ::deactivateViewer) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingState = savedInstanceState
+        appGate.create()
+    }
+
+    private fun createViewer(savedInstanceState: Bundle?) {
         val open = ViewerLaunch.read(intent)
         if (open == null) {
             finish()
@@ -154,16 +163,27 @@ class MediaViewerActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
-        if (!::pager.isInitialized) return
-        work.start()
-        registerObserver()
-        renderCurrent()
+        appGate.start()
     }
 
-    override fun onResume() {
-        super.onResume()
-        resumed = true
+    private fun activateViewer() {
+        if (!appGate.allowed || isFinishing) return
+        if (!::pager.isInitialized) {
+            createViewer(pendingState)
+            pendingState = null
+        }
         if (!::pager.isInitialized) return
+        if (!viewerRunning) {
+            viewerRunning = true
+            work.start()
+            registerObserver()
+            renderCurrent()
+        }
+        resumeViewer()
+    }
+
+    private fun resumeViewer() {
+        resumed = true
         systemBars.showControls(controlsVisible)
         video?.setForeground(true)
         animatedImage?.start()
@@ -172,7 +192,23 @@ class MediaViewerActivity : Activity() {
         updatePlaybackControls()
     }
 
+    override fun onResume() {
+        super.onResume()
+        appGate.resume()
+        if (appGate.allowed && !resumed) activateViewer()
+    }
+
+    @Deprecated("Native navigation while App Lock is showing")
+    override fun onBackPressed() { if (!appGate.consumeBack()) super.onBackPressed() }
+
     override fun onPause() {
+        appGate.pause()
+        pauseViewer()
+        super.onPause()
+    }
+
+    private fun pauseViewer() {
+        if (!viewerRunning) return
         resumed = false
         if (!requestingPhotoLocation) dismissMediaDetails()
         detailsSnapshot = null
@@ -186,10 +222,18 @@ class MediaViewerActivity : Activity() {
         main.removeCallbacks(hideControls)
         clearSeekHint()
         if (::pager.isInitialized) pager.cancelInteraction()
-        super.onPause()
     }
 
     override fun onStop() {
+        deactivateViewer()
+        appGate.stop()
+        super.onStop()
+    }
+
+    private fun deactivateViewer() {
+        if (!viewerRunning) return
+        pauseViewer()
+        viewerRunning = false
         work.stop()
         main.removeCallbacks(refresh)
         if (observing) contentResolver.unregisterContentObserver(observer)
@@ -202,7 +246,6 @@ class MediaViewerActivity : Activity() {
             updatePreviews()
             previews.evictAll()
         }
-        super.onStop()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -220,6 +263,7 @@ class MediaViewerActivity : Activity() {
     }
 
     override fun onDestroy() {
+        appGate.destroy()
         if (::pager.isInitialized) releaseCurrent()
         mediaJobs.close()
         neighborJobs.close()

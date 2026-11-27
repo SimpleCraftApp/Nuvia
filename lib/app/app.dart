@@ -124,6 +124,8 @@ class _NuviaShellState extends State<NuviaShell> {
                 ),
                 SettingsScreen(
                   preferences: widget.preferences,
+                  onAppLockSettings:
+                      () => unawaited(widget.privacy.appLockSettings()),
                   onPrivacySettings:
                       () => unawaited(_privacy.open(settings: true)),
                 ),

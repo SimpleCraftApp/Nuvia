@@ -17,9 +17,12 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
-internal class VaultService private constructor(context: Context) {
-    val session = VaultSession()
-    val storage by lazy { VaultStorage(File(context.noBackupFilesDir, VaultRoot.DIRECTORY), session, VaultRoot.ALIAS) }
+internal class VaultService private constructor(context: Context, domain: SecurityDomain) {
+    val session = VaultSession(domain)
+    val storage by lazy {
+        check(domain == SecurityDomain.PRIVATE_VAULT)
+        VaultStorage(File(context.noBackupFilesDir, VaultRoot.DIRECTORY), session, VaultRoot.ALIAS)
+    }
     private val main = Handler(Looper.getMainLooper())
     private val executor = ThreadPoolExecutor(1, 1, 20, TimeUnit.SECONDS, ArrayBlockingQueue(8)).apply {
         allowCoreThreadTimeOut(true)
@@ -29,7 +32,7 @@ internal class VaultService private constructor(context: Context) {
         runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1) }
             .getOrDefault(-1).takeIf { it >= 0 } ?: fallbackBoot
     }
-    private val engine = VaultEngine(AndroidVaultRecords(context, SecurityDomain.PRIVATE_VAULT),
+    private val engine = VaultEngine(AndroidVaultRecords(context, domain),
         { VaultClock(boot, SystemClock.elapsedRealtime()) }, session)
 
     fun dispatch(secret: CharArray? = null, operation: VaultEngine.() -> VaultReply, deliver: (VaultReply) -> Unit) {
@@ -50,9 +53,9 @@ internal class VaultService private constructor(context: Context) {
     }
 
     companion object {
-        private var service: VaultService? = null
-        @Synchronized fun get(context: Context) =
-            service ?: VaultService(context.applicationContext).also { service = it }
+        private val services = mutableMapOf<SecurityDomain, VaultService>()
+        @Synchronized fun get(context: Context, domain: SecurityDomain = SecurityDomain.PRIVATE_VAULT) =
+            services.getOrPut(domain) { VaultService(context.applicationContext, domain) }
     }
 }
 
@@ -65,7 +68,17 @@ internal class PrivacyBridge(private val activity: Activity, messenger: BinaryMe
 
     init {
         channel.setMethodCallHandler { call, result ->
+            if (call.method != "entryMode" && !AppLock.get(activity).allowed) {
+                result.success(null)
+                return@setMethodCallHandler
+            }
             when (call.method) {
+                "appLockSettings" -> {
+                    if (activity.hasWindowFocus() && !activity.isFinishing) {
+                        activity.startActivity(Intent(activity,AppLockSettingsActivity::class.java))
+                    }
+                    result.success(null)
+                }
                 "vault", "vaultMove" -> {
                     val rows = (call.arguments as? List<*>)?.filterIsInstance<Map<*, *>>().orEmpty()
                     if (opening != null || rows.size !in 1..100 || !activity.hasWindowFocus()) result.success(null)
@@ -98,7 +111,7 @@ internal class PrivacyBridge(private val activity: Activity, messenger: BinaryMe
                         val hidden = call.method == "openHiddenVault"
                         if (hidden) {
                             VaultService.get(activity).dispatch(operation = { status() }) { reply ->
-                                if (opening === result && !closed && activity.hasWindowFocus() &&
+                                if (opening === result && !closed && AppLock.get(activity).allowed && activity.hasWindowFocus() &&
                                     reply.profile.options.entrance != VaultEntrance.FOLDER) {
                                     activity.window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                     launch(settings = false)

@@ -7,9 +7,11 @@ class SettingsScreen extends StatelessWidget {
     super.key,
     required this.preferences,
     this.onPrivacySettings,
+    this.onAppLockSettings,
   });
   final PreferencesController preferences;
   final VoidCallback? onPrivacySettings;
+  final VoidCallback? onAppLockSettings;
 
   String _appearanceName(Appearance value) => switch (value) {
     Appearance.system => 'Follow system',
@@ -151,8 +153,9 @@ class SettingsScreen extends StatelessWidget {
               onTap: () => _showDensityPicker(context),
             ),
           ),
-          if (onPrivacySettings != null) ...[
+          if (onPrivacySettings != null || onAppLockSettings != null)
             _section(context, 'PRIVACY & SECURITY'),
+          if (onPrivacySettings != null)
             Material(
               color: scheme.surfaceContainerLow,
               child: ListTile(
@@ -164,7 +167,18 @@ class SettingsScreen extends StatelessWidget {
                 onTap: onPrivacySettings,
               ),
             ),
-          ],
+          if (onAppLockSettings != null)
+            Material(
+              color: scheme.surfaceContainerLow,
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                leading: const Icon(Icons.shield_outlined),
+                title: const Text('App Lock'),
+                subtitle: const Text('Authentication for Nuvia'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: onAppLockSettings,
+              ),
+            ),
         ],
       ),
     );
