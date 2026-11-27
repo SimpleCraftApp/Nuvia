@@ -629,7 +629,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
             PopupMenuButton<String>(
               tooltip: 'Selection options',
               onSelected: (value) {
-                if (value == 'vault' || value == 'vaultMove') {
+                if (value == 'vault') {
                   final items = _selection.batch(100);
                   const channel = MethodChannel('com.aylinlabs.nuvia/privacy');
                   unawaited(
@@ -654,11 +654,6 @@ class _MediaTimelineState extends State<MediaTimeline> {
                       value: 'vault',
                       enabled: _selection.count <= 100,
                       child: const Text('Copy to Private Vault (up to 100)'),
-                    ),
-                    PopupMenuItem(
-                      value: 'vaultMove',
-                      enabled: _selection.count <= 100,
-                      child: const Text('Experimental move to Private Vault…'),
                     ),
                     const PopupMenuItem(
                       value: 'all',

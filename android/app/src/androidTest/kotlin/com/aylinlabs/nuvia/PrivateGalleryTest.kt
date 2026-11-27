@@ -114,9 +114,8 @@ class PrivateGalleryTest {
             assertThrows(android.os.OperationCanceledException::class.java){transfers.copy(access,uri,null,cancelled)}
             transfers.copy(access,uri,null,CancellationSignal())
             val item=store.catalog(access){it.page(null,false,PrivateSort.NEWEST,0,true).single()}
-            val stale=Original(uri,item.id,-1,-1)
             assertEquals(VaultFault.SOURCE_CHANGED,assertThrows(VaultFailure::class.java) {
-                transfers.removeOriginal(access,stale,CancellationSignal())
+                transfers.copy(access,uri,null,CancellationSignal(),expectedAdded = -1L)
             }.fault)
             exported=transfers.export(access,item,true,CancellationSignal()){}
             assertArrayEquals(bytes,resolver.openInputStream(exported!!)!!.use{it.readBytes()})

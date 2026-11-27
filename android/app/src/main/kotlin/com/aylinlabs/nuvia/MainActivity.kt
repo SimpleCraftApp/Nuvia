@@ -12,8 +12,19 @@ class MainActivity : FlutterFragmentActivity() {
     private var privacy: PrivacyBridge? = null
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        setIntent(launcherIntent())
         super.onCreate(savedInstanceState)
         gate.create()
+    }
+
+    // This exported component supports launcher entry only. Engine configuration is app-owned.
+    private fun launcherIntent() = Intent(Intent.ACTION_MAIN).setClass(this, MainActivity::class.java)
+        .addCategory(Intent.CATEGORY_LAUNCHER)
+
+    override fun onNewIntent(intent: Intent) {
+        val launch = launcherIntent()
+        setIntent(launch)
+        super.onNewIntent(launch)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {

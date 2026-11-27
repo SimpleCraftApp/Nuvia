@@ -211,7 +211,6 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     }
     private fun thumb(id: UUID, image: ImageView) {
         work({
-            if (!image.isAttachedToWindow) return@work null
             val bytes=store.catalog(access) { it.thumb(id) }
             if(bytes!=null) try { BitmapFactory.decodeByteArray(bytes,0,bytes.size) } finally { bytes.fill(0) }
             else {
@@ -233,8 +232,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         drawGrid()
     }
     private fun addMenu() = options("Add to Private Vault",listOf(
-        "Copy photos or videos" to {host.pickMedia(parent?.id,false)},
-        "Experimental move…" to {confirm("Experimental original removal","Keep a separate backup. After a verified copy you can request permission to remove eligible MediaStore originals. Verify a portable encrypted backup before removing any original.", "Choose media"){host.pickMedia(parent?.id,true)}},
+        "Copy photos or videos" to {host.pickMedia(parent?.id)},
         "Create album" to {nameDialog("Create album",""){ n -> change { it.create(n,parent?.id) } }}
     ))
     private fun more() = options("Private gallery",listOf(
@@ -250,7 +248,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             choices += "Toggle favorite" to {change { it.favorite(ids) }}
             choices += "Export…" to {options("Export unencrypted copies to", listOf(
                 "Downloads/Nuvia" to {export(ids,true)}, "Pictures or Movies/Nuvia" to {export(ids,false)}))}
-            choices += "Delete permanently…" to { confirm("Delete ${ids.size} private items?","This removes the encrypted copies. There is no vault trash or backup.","Delete"){delete(ids)} }
+            choices += "Delete permanently…" to { confirm("Delete ${ids.size} private items?","This removes the encrypted copies. Only an earlier verified backup can restore these private copies.","Delete"){delete(ids)} }
             if(ids.size==1 && v!=null) {
                 choices += "Details" to {confirm(v.name,"${v.mime} · ${v.bytes} bytes\n${v.width} × ${v.height} · ${v.duration} ms\nImported ${java.util.Date(v.added)}","OK"){}}
                 if(v.parent!=null) choices += "Use as album cover" to {change { it.cover(v.id) }}
@@ -318,25 +316,16 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             load { confirm(title,report,"Continue",finish) }
         })
     }
-    fun confirmImport(sources:List<String>, album:UUID?, move:Boolean, expected:Map<String,Pair<Long?,Long?>>) {
+    fun confirmImport(sources:List<String>, album:UUID?, expected:Map<String,Pair<Long?,Long?>>) {
         confirm("Copy ${sources.size} items to Private Vault?","Originals stay in place. Keep a separate backup. Uninstalling Nuvia or losing the device key can permanently prevent access.","Copy") {
-            val originals=mutableListOf<Original>()
             batch("Copy to Private Vault",sources,{ u,c,report ->
                 val fp=expected[u]
                 transfers.copy(access, Uri.parse(u), album,c,fp?.first,fp?.second){written,total ->
                     report(if(written==total) "Verifying encrypted copy…" else "${written*100/total.coerceAtLeast(1)}%")
-                }?.let(originals::add)
-            },{
-                if(move && originals.isNotEmpty()) confirm("Request access to remove originals?",
-                    "Only verified, unchanged MediaStore copies qualify. Android will ask for write access. Other apps, trash and backups may retain copies.",
-                    "Request access"){runCatching { host.writeConsent(originals) }.onFailure {status.text="No originals removed."}}
-                else if(move) status.text="Originals kept. These sources are ineligible for removal."
+                }
             })
         }
     }
-    fun confirmRemoval(items:List<Original>) = confirm("Permanently remove ${items.size} originals?",
-        "Each original will be checked again against the verified private copy. Removal cannot guarantee physical erasure. Other copies may remain.",
-        "Remove originals"){batch("Original removal",items,{ v,c,_ -> transfers.removeOriginal(access,v,c) })}
     private fun export(ids:List<UUID>,downloads:Boolean) = confirm("Export unencrypted copies?",
         "Exported files will be visible outside Private Vault. Encrypted originals stay here.","Export") {
         batch("Export",ids,{id,c,progress ->

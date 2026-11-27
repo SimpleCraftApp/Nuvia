@@ -54,8 +54,8 @@ flutter {
 dependencies {
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("com.google.crypto.tink:tink-android:1.16.0")
-    implementation("net.zetetic:sqlcipher-android:4.9.0@aar")
-    implementation("androidx.sqlite:sqlite:2.4.0")
+    implementation("net.zetetic:sqlcipher-android:4.14.1@aar")
+    implementation("androidx.sqlite:sqlite:2.6.2")
     val media3Version = "1.9.4"
     implementation("androidx.media3:media3-exoplayer:$media3Version")
     implementation("androidx.media3:media3-ui:$media3Version")

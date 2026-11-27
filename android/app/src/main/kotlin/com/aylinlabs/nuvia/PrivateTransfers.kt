@@ -17,23 +17,13 @@ import java.io.IOException
 import java.security.MessageDigest
 import java.util.UUID
 
-internal data class Original(val uri: Uri, val id: UUID, val generation: Long, val added: Long)
 internal class PrivateTransfers(private val context: Context, private val storage: VaultStorage,
                                private val session: VaultSession) {
     private val resolver = context.contentResolver
     private fun check(a: VaultSession.StorageAccess, c: CancellationSignal) = session.withStorageAccess(a) { c.throwIfCanceled() }
 
     fun recover(a: VaultSession.StorageAccess) {
-        storage.recover(a)
-        while (true) {
-            val pending = storage.catalog(a) { it.outstanding() } ?: return
-            if (pending.state == "deleting") { storage.finishDeletion(a, pending.id); continue }
-            try { storage.verify(a, pending.id) } catch (e: VaultFailure) {
-                if (e.fault != VaultFault.MISSING) throw e
-                storage.catalog(a) { it.removePending(pending.id) }; continue
-            }
-            storage.catalog(a) { it.mark(pending.id, "pending", "ready") }
-        }
+        storage.recoverImports(a)
     }
 
     private fun fingerprint(uri: Uri): Pair<Long, Long>? {
@@ -44,7 +34,7 @@ internal class PrivateTransfers(private val context: Context, private val storag
         }
     }
     fun copy(a: VaultSession.StorageAccess, uri: Uri, album: UUID?, cancel: CancellationSignal,
-             expectedGen: Long? = null, expectedAdded: Long? = null, progress: (Long, Long) -> Unit = { _, _ -> }): Original? {
+             expectedGen: Long? = null, expectedAdded: Long? = null, progress: (Long, Long) -> Unit = { _, _ -> }) {
         check(a, cancel)
         require(uri.scheme == "content" && uri.authority != null)
         val candidate = if (Build.VERSION.SDK_INT >= 30 && android.provider.DocumentsContract.isDocumentUri(context,uri))
@@ -113,39 +103,9 @@ internal class PrivateTransfers(private val context: Context, private val storag
             }
             input.channel.position(0L)
             val row = PrivateItem(id, album, name, mime, taken, now, stat.st_size, w,h,duration, orientation=orientation)
-            storage.catalog(a) { it.insert(row) }
-            storage.writeDescriptorSource(a, id, input, byteArrayOf(1), cancel, progress)
-            check(a, cancel)
-            storage.catalog(a) { it.mark(id, "pending", "ready") }
-        }
-        return stamp?.takeIf { it == runCatching { fingerprint(candidate) }.getOrNull() }?.let { Original(candidate,id,it.first,it.second) }
-    }
-
-    /** The OS grants write access first. The application still owns the final guarded delete. */
-    fun removeOriginal(a: VaultSession.StorageAccess, original: Original, cancel: CancellationSignal) {
-        check(a,cancel)
-        require(Build.VERSION.SDK_INT >= 30)
-        val expected = original.generation to original.added
-        if (fingerprint(original.uri) != expected) throw VaultFailure(VaultFault.SOURCE_CHANGED)
-        storage.verify(a, original.id, cancel)
-        val row = storage.catalog(a) { it.item(original.id) }; require(row?.state == "ready")
-        storage.reader(a, original.id).use { r ->
-            val digest = MessageDigest.getInstance("SHA-256")
-            val bytes = ByteArray(VaultContainer.BUFFER)
-            try {
-                resolver.openInputStream(MediaStore.setRequireOriginal(original.uri))?.use { input ->
-                    while (true) {
-                        check(a,cancel); val n = input.read(bytes); if (n < 0) break
-                        digest.update(bytes,0,n)
-                    }
-                } ?: throw IOException()
-                if (!MessageDigest.isEqual(digest.digest(), r.digest)) throw VaultFailure(VaultFault.SOURCE_CHANGED)
-            } finally { bytes.fill(0) }
-        }
-        session.withStorageAccess(a) {
-            cancel.throwIfCanceled()
-            if (resolver.delete(original.uri, "generation_modified=? AND date_added=?",
-                arrayOf(original.generation.toString(), original.added.toString())) != 1) throw VaultFailure(VaultFault.SOURCE_CHANGED)
+            storage.importItem(a, row, input, cancel, progress) {
+                if (stamp != null && stamp != fingerprint(candidate)) throw VaultFailure(VaultFault.SOURCE_CHANGED)
+            }
         }
     }
 

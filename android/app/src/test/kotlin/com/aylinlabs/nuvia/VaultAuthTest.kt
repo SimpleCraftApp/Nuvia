@@ -30,6 +30,8 @@ class VaultAuthTest {
         val hidden = engine.options(VaultOptions(entrance = VaultEntrance.HIDDEN), token)
         assertEquals(VaultOutcome.SAVED, hidden.outcome)
         assertEquals(VaultEntrance.HIDDEN, hidden.profile.options.entrance)
+        assertEquals(VaultOutcome.LOCKED, engine.setCredential(VaultMethod.PIN4, pin4, token).outcome)
+        assertEquals(VaultOutcome.ACCEPTED, engine.verify(pin6, token).outcome)
         assertEquals(VaultOutcome.ACCEPTED, engine.setCredential(VaultMethod.PIN4, pin4, token).outcome)
         assertEquals(VaultOutcome.ACCEPTED, engine.verify(pin4, token).outcome)
         assertEquals(VaultOutcome.ACCEPTED, engine.setCredential(VaultMethod.PATTERN, pattern, token).outcome)

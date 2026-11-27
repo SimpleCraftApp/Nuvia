@@ -73,6 +73,7 @@ class VaultStorageTest {
         assertEquals(0, store.readAt(access, id, offset.toLong(), buffer))
         fault(VaultFault.INVALID_RANGE) { store.readAt(access, id, Long.MAX_VALUE, buffer) }
         fault(VaultFault.ALREADY_EXISTS) { store.write(access, id, source, meta) }
+        assertEquals(VaultOutcome.ACCEPTED, engine.verify("903612".toCharArray(), token).outcome)
         assertEquals(VaultOutcome.ACCEPTED, engine.setCredential(VaultMethod.PATTERN, "0125".toCharArray(), token).outcome)
         session.lock()
         fault(VaultFault.LOCKED) { store.readAt(access, id, 0, buffer) }

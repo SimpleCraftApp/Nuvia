@@ -57,8 +57,23 @@ internal class VaultStorage(
         writeStream(op, id, input, metadata, progress)
     }
 
+    /** Keep the pending row, object publication and ready transition under the same vault lock. */
+    fun importItem(access: VaultSession.StorageAccess, row: PrivateItem, input: FileInputStream,
+                   cancel: CancellationSignal, progress: (Long, Long) -> Unit, recheckSource: () -> Unit) =
+        run(access, cancel) { op ->
+            require(!row.album && row.state == "pending" && input.channel.position() == 0L)
+            if (row.bytes != Os.fstat(input.fd).st_size) throw VaultFailure(VaultFault.SOURCE_CHANGED)
+            withRoot(op, true) { master ->
+                VaultCatalog.open(home, master, op::check) { commit -> op.publish(commit) }.use { db ->
+                    db.insert(row)
+                    writeStream(op, row.id, input, byteArrayOf(1), progress, recheckSource)
+                    db.mark(row.id, "pending", "ready")
+                }
+            }
+        }
+
     private fun writeStream(op: Operation, id: UUID, input: FileInputStream, metadata: ByteArray,
-                            progress: (Long, Long) -> Unit = { _, _ -> }) {
+                            progress: (Long, Long) -> Unit = { _, _ -> }, recheckSource: () -> Unit = {}) {
         if (metadata.size > VaultContainer.MAX_METADATA) throw VaultFailure(VaultFault.INVALID_RANGE)
         val final = File(objects, id.toString())
         if (final.exists()) throw VaultFailure(VaultFault.ALREADY_EXISTS)
@@ -104,6 +119,7 @@ internal class VaultStorage(
                 val last = Os.fstat(input.fd)
                 if (last.st_size != length || last.st_mtim != stat.st_mtim || last.st_ctim != stat.st_ctim)
                     throw VaultFailure(VaultFault.SOURCE_CHANGED)
+                recheckSource()
                 afterPhase(WritePhase.VERIFIED)
                 syncDirectory(stage)
                 op.publish {
@@ -184,6 +200,33 @@ internal class VaultStorage(
             }
         }
 
+    fun recoverImports(access: VaultSession.StorageAccess) {
+        recover(access)
+        run(access, CancellationSignal()) { op ->
+            withRoot(op, true) { master ->
+                VaultCatalog.open(home, master, op::check) { commit -> op.publish(commit) }.use { db ->
+                    while (true) {
+                        op.check()
+                        val row = db.outstanding() ?: break
+                        val bundle = File(objects, row.id.toString())
+                        if (row.state == "deleting") {
+                            deleteTombstone(op, db, row.id)
+                        } else if (Files.notExists(bundle.toPath(), NOFOLLOW_LINKS)) {
+                            db.removePending(row.id)
+                        } else {
+                            VaultContainer.descriptor(File(bundle, "descriptor"), master, row.id).use { d ->
+                                if (row.bytes != d.length) throw VaultFailure(VaultFault.CORRUPT)
+                                VaultContainer.verify(File(bundle, "media"), VaultContainer.stream(master, row.id),
+                                    VaultContainer.aad(row.id, d.length), d, op::check)
+                            }
+                            db.mark(row.id, "pending", "ready")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private fun <T> withRegularSource(source: File, action: (FileInputStream) -> T): T {
         // A stale path could become a FIFO. Nonblocking open allows fstat to reject it safely.
         val fd = Os.open(source.path, OsConstants.O_RDONLY or OsConstants.O_NONBLOCK or
@@ -237,12 +280,19 @@ internal class VaultStorage(
     fun finishDeletion(access: VaultSession.StorageAccess, id: UUID) = run(access, CancellationSignal()) { op ->
         withRoot(op, false) { master ->
             VaultCatalog.open(home, master, op::check) { commit -> op.publish(commit) }.use { db ->
-                check(db.item(id)?.state == "deleting")
-                val item = File(objects, id.toString())
-                if (item.exists()) { op.publish { discard(item) }; syncDirectory(objects) }
-                db.removeTombstone(id)
+                deleteTombstone(op, db, id)
             }
         }
+    }
+
+    private fun deleteTombstone(op: Operation, db: VaultCatalog, id: UUID) {
+        check(db.item(id)?.state == "deleting")
+        val item = File(objects, id.toString())
+        if (!Files.notExists(item.toPath(), NOFOLLOW_LINKS)) {
+            op.publish { discard(item) }
+            syncDirectory(objects)
+        }
+        db.removeTombstone(id)
     }
 
     private fun discard(dir: File) {
