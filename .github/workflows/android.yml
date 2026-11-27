@@ -74,9 +74,12 @@ jobs:
         with:
           api-level: ${{ matrix.api }}
           arch: x86_64
+          # AVD's tiny default heap can crash Android 10 system_server during system config updates.
+          heap-size: ${{ matrix.api == 29 && '256M' || '' }}
           target: google_apis
           disable-animations: true
           script: >-
+            if [ "${{ matrix.api }}" = 29 ]; then adb shell svc wifi disable && adb shell svc data disable || exit 1; fi;
             adb shell svc power stayon true || exit 1;
             adb shell input keyevent KEYCODE_WAKEUP || exit 1;
             adb shell wm dismiss-keyguard || exit 1;
