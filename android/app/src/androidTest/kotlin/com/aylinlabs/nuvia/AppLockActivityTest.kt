@@ -26,6 +26,7 @@ class AppLockActivityTest {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         val alias = SecurityDomain.APP_LOCK.alias
         val record = File(context.noBackupFilesDir, "nuvia-auth/app-lock.bin")
+        val authDirectoryExisted = record.parentFile?.exists() == true
         assumeTrue(!listOf(record, File(record.path+".new"), File(record.path+".bak")).any(File::exists) &&
             !keyStore.containsAlias(alias))
         var authority: AppLock? = null
@@ -78,6 +79,7 @@ class AppLockActivityTest {
         } finally {
             if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias)
             for (file in listOf(record, File(record.path+".new"), File(record.path+".bak"))) file.delete()
+            if (!authDirectoryExisted) record.parentFile?.delete()
             authority?.let { coordinator ->
                 instrumentation.runOnMainSync { coordinator.load() }
                 val deadline = SystemClock.uptimeMillis()+8000
