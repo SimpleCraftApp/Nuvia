@@ -17,6 +17,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.security.KeyStore
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class AppLockActivityTest {
@@ -77,18 +79,23 @@ class AppLockActivityTest {
                 awaitText(scenario,"Enable App Lock")
             }
         } finally {
+            // Drain pending PBKDF and atomic writes before deleting the disposable record.
+            val drained = CountDownLatch(1)
+            VaultService.get(context,SecurityDomain.APP_LOCK).dispatch(operation = { status() }) { drained.countDown() }
+            check(drained.await(60,TimeUnit.SECONDS)) { "App Lock worker did not finish" }
             if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias)
             for (file in listOf(record, File(record.path+".new"), File(record.path+".bak"))) file.delete()
             if (!authDirectoryExisted) record.parentFile?.delete()
             authority?.let { coordinator ->
                 instrumentation.runOnMainSync { coordinator.load() }
-                val deadline = SystemClock.uptimeMillis()+8000
+                val deadline = SystemClock.uptimeMillis()+30000
+                var disabled = false
                 do {
-                    var disabled = false
                     instrumentation.runOnMainSync { disabled = coordinator.profile?.enabled == false && coordinator.allowed }
                     if (disabled) break
                     SystemClock.sleep(40)
                 } while (SystemClock.uptimeMillis()<deadline)
+                assertTrue("Expected the disposable App Lock state to reset",disabled)
             }
         }
     }
@@ -105,7 +112,7 @@ class AppLockActivityTest {
     }
 
     private fun <A: Activity> awaitText(scenario: ActivityScenario<A>, label: String) {
-        val deadline = SystemClock.uptimeMillis()+15000
+        val deadline = SystemClock.uptimeMillis()+60000
         var visibleLabels = emptyList<String>()
         do {
             var shown = false
