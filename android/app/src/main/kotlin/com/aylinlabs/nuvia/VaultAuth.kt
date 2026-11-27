@@ -316,7 +316,7 @@ internal class VaultEngine(
     fun disableBiometric(token: Long) = protected {
         val now = clock()
         val record = current(now)
-        if (record == null || !session.authorized(token) || !fresh(token))
+        if (record == null || !session.authorized(token) || !fresh(token) || record.retries.remaining(now) > 0)
             return@protected reply(VaultOutcome.LOCKED, record, now)
         pending = null
         verifiedToken = null

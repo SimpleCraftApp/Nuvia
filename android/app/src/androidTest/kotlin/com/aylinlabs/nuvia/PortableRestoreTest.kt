@@ -167,6 +167,36 @@ class PortableRestoreTest {
         assertFalse(journal.exists())
     }
 
+    @Test fun refusesNonemptyAndUnverifiableDestinationsWithoutAlteringPriorBytes() {
+        val flags = android.os.ParcelFileDescriptor.MODE_READ_WRITE
+        val saved = "synthetic previous backup".toByteArray()
+        backup.writeBytes(saved)
+        assertThrows(BackupProblem::class.java) {
+            emptyBackupOutput(android.os.ParcelFileDescriptor.open(backup, flags)).close()
+        }
+        assertArrayEquals(saved, backup.readBytes())
+        val pipe = android.os.ParcelFileDescriptor.createPipe()
+        pipe[0].use { assertThrows(BackupProblem::class.java) { emptyBackupOutput(pipe[1]).close() } }
+        val fresh = File(sandbox, "new-document").apply { createNewFile() }
+        emptyBackupOutput(android.os.ParcelFileDescriptor.open(fresh, flags)).use { it.write(saved) }
+        assertArrayEquals(saved, fresh.readBytes())
+    }
+
+    @Test fun orphanedCiphertextStopsBackupBeforeOpeningDestination() {
+        val orphan = UUID.randomUUID()
+        val fixture = File(sandbox, "fixture").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        source.catalog { assertTrue(it.empty()) }
+        source.store.write(source.access, orphan, fixture, byteArrayOf(1))
+        var opened = false
+        assertThrows(BackupProblem::class.java) {
+            source.portable { it.create(pass, { opened = true; backup.outputStream() }, backup::inputStream) {} }
+        }
+        assertFalse(opened)
+        assertFalse(backup.exists())
+        assertEquals(0L, source.catalog { it.backupStatus() }.first)
+        source.store.verify(source.access, orphan)
+    }
+
     @Test fun recordKdfCostForSyntheticPassphrase() {
         val begin = SystemClock.elapsedRealtimeNanos()
         val spec = javax.crypto.spec.PBEKeySpec(pass, ByteArray(16) { 7 }, PortableBackup.ROUNDS, 256)

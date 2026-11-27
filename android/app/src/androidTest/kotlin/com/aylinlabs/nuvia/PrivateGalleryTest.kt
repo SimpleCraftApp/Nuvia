@@ -95,7 +95,7 @@ class PrivateGalleryTest {
         } finally {source.delete()}
     }
 
-    @Test fun copyAndExportPreserveSyntheticMediaAndDeclinedRemovalLeavesOriginal() {
+    @Test fun copyAndExportLeaveOriginalIntactAndRejectStaleSourceIdentity() {
         val resolver=host.contentResolver
         val values=android.content.ContentValues().apply {
             put("_display_name","Nuvia-test-"+UUID.randomUUID()+".png")

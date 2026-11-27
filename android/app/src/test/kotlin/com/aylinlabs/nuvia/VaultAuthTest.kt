@@ -129,6 +129,30 @@ class VaultAuthTest {
         assertFalse(session.isUnlocked())
     }
 
+    @Test fun sensitiveSettingsRequireSingleUseRecentCredentialInTheSameForegroundSession() {
+        var now = 5000L
+        val session = VaultSession(SecurityDomain.APP_LOCK).apply { resume(now, false) }
+        val engine = VaultEngine(MemoryRecords(), { VaultClock(1, now) }, session)
+        val pin = "7861".toCharArray()
+        val epoch = session.token()
+        assertEquals(VaultOutcome.ACCEPTED, engine.setCredential(VaultMethod.PIN4, pin, epoch).outcome)
+        assertTrue(session.grant(epoch))
+        assertEquals(VaultOutcome.LOCKED, engine.appLockEnabled(false, epoch).outcome)
+        assertEquals(VaultOutcome.ACCEPTED, engine.verify(pin, epoch).outcome)
+        now += 120001
+        assertEquals(VaultOutcome.LOCKED, engine.appLockEnabled(false, epoch).outcome)
+        assertEquals(VaultOutcome.ACCEPTED, engine.verify(pin, epoch).outcome)
+        session.pause()
+        session.resume(now, false)
+        val fresh = session.token()
+        assertTrue(session.grant(fresh))
+        assertEquals(VaultOutcome.LOCKED, engine.options(VaultOptions(hideTrail = true), fresh).outcome)
+        assertEquals(VaultOutcome.ACCEPTED, engine.verify(pin, fresh).outcome)
+        assertEquals(VaultOutcome.SAVED, engine.options(VaultOptions(hideTrail = true), fresh).outcome)
+        assertEquals(VaultOutcome.LOCKED, engine.appLockEnabled(false, fresh).outcome)
+        assertTrue(engine.status().profile.enabled)
+    }
+
     private class MemoryRecords : VaultRecords {
         var record: VaultRecord? = null
         override fun read() = record

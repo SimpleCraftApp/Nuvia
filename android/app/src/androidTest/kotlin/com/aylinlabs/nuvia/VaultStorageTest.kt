@@ -133,6 +133,45 @@ class VaultStorageTest {
         assertArrayEquals(original, source.readBytes())
     }
 
+    @Test fun recoveryCannotRemoveAnActiveImportOrPromoteDamagedCommittedData() {
+        val access = grant()
+        val row = PrivateItem(id, null, "fixture", "image/jpeg", 1, 2, source.length())
+        val importer = VaultStorage(home, session, alias, afterPhase = {
+            if (it == WritePhase.VERIFIED) fault(VaultFault.BUSY) { store.recoverImports(access) }
+        })
+        source.inputStream().use { importer.importItem(access, row, it, CancellationSignal(), { _, _ -> }, {}) }
+        assertEquals(row.copy(state = "ready"), store.catalog(access) { it.item(id) })
+        store.reader(access, id).use { reader ->
+            val scratch = ByteArray(8) { 7 }
+            assertEquals(-1, reader.readAt(Long.MAX_VALUE, scratch, 0, 1))
+            assertThrows(IOException::class.java) { reader.readAt(0, scratch, Int.MAX_VALUE, 2) }
+            assertArrayEquals(ByteArray(8) { 7 }, scratch)
+        }
+        val pending = UUID.randomUUID()
+        store.catalog(access) { it.insert(row.copy(id = pending)) }
+        store.write(access, pending, source, meta)
+        val descriptor = File(home, "objects/$pending/descriptor")
+        descriptor.writeBytes(byteArrayOf(1))
+        repeat(2) {
+            assertThrows(VaultFailure::class.java) { store.recoverImports(access) }
+            assertEquals("pending", store.catalog(access) { it.item(pending) }?.state)
+            assertTrue(File(home, "objects/$pending/media").isFile)
+        }
+        store.verify(access, id)
+    }
+
+    @Test fun missingCatalogWithRemainingJournalIsPreserved() {
+        val access = grant()
+        store.catalog(access) { assertTrue(it.empty()) }
+        val dir = File(home, "collection")
+        assertTrue(File(dir, "index").delete())
+        assertTrue(File(dir, "v1").delete())
+        val journal = File(dir, "index-journal").apply { writeBytes(meta) }
+        fault(VaultFault.CORRUPT) { store.catalog(access) { it.empty() } }
+        assertArrayEquals(meta, journal.readBytes())
+        assertFalse(File(dir, "index").exists())
+    }
+
     @Test fun interruptedRootInstallRecoveryAndRepeatedReadsReleaseDescriptors() {
         val access = grant()
         store.write(access, id, source, meta)

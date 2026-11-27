@@ -59,6 +59,23 @@ class PortableBackupTest {
         assertThrows(IllegalArgumentException::class.java) { read(wrongDigest) }
     }
 
+    @Test fun generatedAlbumTreesRejectCyclesAndDuplicateIdentifiersRegardlessOfRowOrder() {
+        val random = java.util.Random(5829)
+        repeat(64) {
+            val tree = mutableListOf(album())
+            repeat(2 + random.nextInt(30)) { tree.add(album(tree[random.nextInt(tree.size)].id)) }
+            val valid = tree.shuffled(random)
+            PortableBackup.validate(manifest(*valid.toTypedArray()))
+            val bad = tree.toMutableList().apply { this[0] = first().copy(parent = last().id) }
+            assertThrows(IllegalArgumentException::class.java) {
+                PortableBackup.validate(manifest(*bad.shuffled(random).toTypedArray()))
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                PortableBackup.validate(manifest(*(valid + valid.first()).toTypedArray()))
+            }
+        }
+    }
+
     @Test fun malformedRelationshipsAndExcessiveManifestsAreRejected() {
         val a = album()
         val b = album(a.id)
