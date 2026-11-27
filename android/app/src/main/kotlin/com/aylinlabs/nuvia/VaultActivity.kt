@@ -21,7 +21,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 
-class VaultActivity : Activity() {
+class VaultActivity : androidx.fragment.app.FragmentActivity() {
     private enum class Target { SHELL, SETTINGS }
 
     private var appAuthorized = false
@@ -34,6 +34,8 @@ class VaultActivity : Activity() {
     private var profile = VaultProfile()
     private var input: VaultInput? = null
     private var confirmation: CharArray? = null
+    private val backup by lazy { VaultBackupScreen(this, service, style) }
+    private val biometric = BiometricDialog(this)
     private var viewEpoch = 0
     private var active = false
     private var busy = false
@@ -157,6 +159,7 @@ class VaultActivity : Activity() {
     override fun onDestroy() {
         clearGallery()
         session.lock()
+        backup.close()
         appGate.destroy()
         unregisterReceiver(screen)
         abandonInput()
@@ -164,6 +167,8 @@ class VaultActivity : Activity() {
     }
 
     private fun abandonInput() {
+        backup.pause()
+        biometric.cancel()
         viewEpoch++
         busy = false
         input?.clear()
@@ -211,6 +216,8 @@ class VaultActivity : Activity() {
     private fun route() {
         if (profile.method == null) {
             if (target == Target.SETTINGS) showSettings() else chooseMethod()
+        } else if (backup.resumeSelected()) {
+            return
         } else if (!session.isUnlocked()) {
             showUnlock()
         } else if (target == Target.SETTINGS) {
@@ -220,7 +227,7 @@ class VaultActivity : Activity() {
         }
     }
 
-    private fun showUnlock(message: String? = null) {
+    private fun showUnlock(message: String? = null, fresh: (() -> Unit)? = null) {
         val method = profile.method ?: return route()
         val wait = profile.waitMillis
         if (wait > 0) {
@@ -233,7 +240,7 @@ class VaultActivity : Activity() {
                         val remaining = ends - SystemClock.elapsedRealtime()
                         if (remaining <= 0) {
                             profile = profile.copy(waitMillis = 0)
-                            showUnlock()
+                            showUnlock(fresh = fresh)
                         } else {
                             label.text = "Try again in ${(remaining + 999) / 1000} s."
                             main.postDelayed(this, minOf(remaining, 250L))
@@ -252,10 +259,32 @@ class VaultActivity : Activity() {
                 progress("Checking credential…")
                 request(secret, { verify(secret, token) }) { reply ->
                     when (reply.outcome) {
-                        VaultOutcome.ACCEPTED -> if (session.grant(token)) route() else reload()
-                        VaultOutcome.WRONG -> showUnlock("That credential didn’t match.")
-                        VaultOutcome.WAIT -> showUnlock()
+                        VaultOutcome.ACCEPTED -> if (session.grant(token)) { if (fresh == null) route() else fresh() } else reload()
+                        VaultOutcome.WRONG -> showUnlock("That credential didn’t match.", fresh)
+                        VaultOutcome.WAIT -> showUnlock(fresh = fresh)
                         else -> reload()
+                    }
+                }
+            }
+            if (fresh == null && profile.biometrics) row("Use biometrics", null) { vaultBiometric(false) }
+        }
+    }
+
+    private fun vaultBiometric(enroll: Boolean) {
+        val token = session.token()
+        val epoch = viewEpoch
+        progress()
+        request(operation = { beginBiometric(enroll, token) }) { reply ->
+            val challenge = reply.challenge
+            biometric.show(challenge, if (enroll) "Enable Private Vault biometrics" else "Unlock Private Vault") { cipher, message ->
+                if (!active || !session.accepts(token) || epoch != viewEpoch) return@show
+                if (cipher == null || challenge == null) {
+                    if (enroll) showSettings(message ?: "Enrollment cancelled.") else showUnlock(message)
+                } else request(operation = { finishBiometric(challenge, cipher, token) }) { result ->
+                    when (result.outcome) {
+                        VaultOutcome.ACCEPTED -> if (session.grant(token)) route()
+                        VaultOutcome.SAVED -> showSettings("Biometric unlocking enabled.")
+                        else -> if (enroll) showSettings("Couldn’t enable biometrics.") else showUnlock("Use your vault credential.")
                     }
                 }
             }
@@ -312,10 +341,12 @@ class VaultActivity : Activity() {
         return error == 0
     }
 
-    private fun showSettings() {
+    private fun showSettings() = showSettings(null)
+
+    private fun showSettings(message: String?) {
         val method = profile.method
         if (method != null && !session.isUnlocked()) return showUnlock()
-        screen("Privacy & Security", null) {
+        screen("Privacy & Security", message) {
             section("Private Vault")
             if (method == null) {
                 row("Set up Private Vault", "Create your Nuvia PIN or pattern", ::chooseMethod)
@@ -325,7 +356,16 @@ class VaultActivity : Activity() {
                     showVault()
                 }
                 row("Vault entry method", profile.options.entrance.label, ::chooseEntrance)
-                row("Change PIN or pattern", method.label, ::chooseMethod)
+                row("Change PIN or pattern", method.label) { showUnlock(fresh = ::chooseMethod) }
+                row(if (profile.biometrics) "Disable biometric unlocking" else "Enable biometric unlocking", null) {
+                    showUnlock(fresh = {
+                        if (!profile.biometrics) vaultBiometric(true)
+                        else {
+                            val token = session.token()
+                            request(operation = { disableBiometric(token) }) { showSettings() }
+                        }
+                    })
+                }
                 row("Automatic locking", profile.options.autoLock.label, ::chooseLock)
                 row("Hide pattern trail", if (profile.options.hideTrail) "On" else "Off") {
                     save(profile.options.copy(hideTrail = !profile.options.hideTrail))
@@ -337,11 +377,18 @@ class VaultActivity : Activity() {
                 } else {
                     note("Screenshot protection is on. Vault screenshot preferences are available on Android 13 and later.")
                 }
-                note("A lost credential or device key has no reset path. Uninstalling Nuvia or losing the device key can permanently prevent access to private media. There is no encrypted backup yet.")
+                section("Encrypted Backup & Recovery")
+                row("Backups and device transfer", "Create, verify or restore a portable encrypted backup", backup::status)
+                note("Keep your vault credential and backup passphrase safe. Losing access to the device key can permanently prevent access to the local vault.")
             }
 
         }
     }
+
+    internal fun freshVault(action: () -> Unit) = showUnlock(fresh = action)
+    internal fun backupHome(message: String?) = showSettings(message)
+    internal fun backupPage(title: String, message: String?, content: LinearLayout.() -> Unit) =
+        screen(title, message, true, content)
 
     private fun chooseEntrance() {
         if (!session.isUnlocked()) return showUnlock()
@@ -423,6 +470,7 @@ class VaultActivity : Activity() {
     @Deprecated("Legacy native activity result")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode,resultCode,data)
+        if (requestCode == VaultBackupScreen.REQUEST) backup.result(resultCode, data)
         if (requestCode == 7401 && pickerOutstanding) {
             pickerOutstanding = false
             if (resultCode == RESULT_OK) {

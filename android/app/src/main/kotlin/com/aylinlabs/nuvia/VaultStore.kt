@@ -135,6 +135,7 @@ internal class AndroidVaultRecords(
                 out.writeInt(record.retries.boot)
                 out.writeLong(record.retries.until)
                 if (domain == SecurityDomain.APP_LOCK) out.writeBoolean(record.enabled)
+                record.biometric?.let { require(it.size == BiometricKeys.ENVELOPE); out.write(it) }
             }
             raw.toByteArray()
         }
@@ -150,8 +151,12 @@ internal class AndroidVaultRecords(
             check(retry.failures in 0..VaultRetries.MAX_FAILURES && retry.until >= 0)
             check(retry.until == 0L || retry.failures >= 3)
             val enabled = if (domain == SecurityDomain.APP_LOCK) input.readBoolean() else true
-            check(input.read() == -1)
-            VaultRecord(VaultCredential(method, salt, verifier), options, retry, enabled)
+            val biometric = when (input.available()) {
+                0 -> null
+                BiometricKeys.ENVELOPE -> ByteArray(BiometricKeys.ENVELOPE).also(input::readFully)
+                else -> error("Invalid biometric binding")
+            }
+            VaultRecord(VaultCredential(method, salt, verifier), options, retry, enabled, biometric)
         }
     }
 }

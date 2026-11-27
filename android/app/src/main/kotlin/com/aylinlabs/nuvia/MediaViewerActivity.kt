@@ -39,7 +39,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 @UnstableApi
-class MediaViewerActivity : Activity() {
+class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private val main = Handler(Looper.getMainLooper())
     private val mediaJobs = LatestJob()
     private val neighborJobs = LatestJob()
