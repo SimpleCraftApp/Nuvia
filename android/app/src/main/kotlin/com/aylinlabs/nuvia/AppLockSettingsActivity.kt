@@ -78,13 +78,13 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
                     verify { if (profile.biometrics) save { disableBiometric(it) } else enrollBiometric() }
                 }
                 row("Change PIN or pattern") { verify(next = ::chooseMethod) }
-                row("Automatic locking Â· ${profile.options.autoLock.label}") { verify(next = ::chooseInterval) }
+                row("Automatic locking · ${profile.options.autoLock.label}") { verify(next = ::chooseInterval) }
                 if (profile.method == VaultMethod.PATTERN) {
-                    row("Hide pattern trail Â· ${if (profile.options.hideTrail) "On" else "Off"}") {
+                    row("Hide pattern trail · ${if (profile.options.hideTrail) "On" else "Off"}") {
                         verify { save { options(profile.options.copy(hideTrail = !profile.options.hideTrail),it) } }
                     }
                 }
-                row("Recent-app preview protection Â· ${if (profile.options.protectScreens) "On" else "Off"}") {
+                row("Recent-app preview protection · ${if (profile.options.protectScreens) "On" else "Off"}") {
                     verify { save { options(profile.options.copy(protectScreens = !profile.options.protectScreens),it) } }
                 }
                 row("Disable App Lock") { verify { save { appLockEnabled(false,it) } } }
@@ -138,14 +138,14 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
         }
         page("Verify App Lock", message ?: "Enter your current credential to continue.") {
             credential(method,profile.options.hideTrail) { secret ->
-                page("Checking credentialâ€¦",null) {}
+                page("Checking credential…",null) {}
                 lock.request(owner,secret,operation={ token -> this.verify(secret,token) }) { reply ->
                     if (!active) return@request
                     when (reply.outcome) {
                         VaultOutcome.ACCEPTED -> next()
-                        VaultOutcome.WRONG -> verify("That credential didnâ€™t match.",reply.profile.waitMillis,next)
+                        VaultOutcome.WRONG -> verify("That credential didn’t match.",reply.profile.waitMillis,next)
                         VaultOutcome.WAIT -> verify(wait=reply.profile.waitMillis,next=next)
-                        else -> settings("Couldnâ€™t verify the credential.")
+                        else -> settings("Couldn’t verify the credential.")
                     }
                 }
             }
@@ -172,11 +172,11 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
                     original.fill('\u0000')
                     if (difference != 0) {
                         secret.fill('\u0000')
-                        enter(method,"The entries didnâ€™t match. Start again.")
+                        enter(method,"The entries didn’t match. Start again.")
                     } else {
-                        page("Saving credentialâ€¦",null) {}
+                        page("Saving credential…",null) {}
                         lock.request(owner,secret,authorizeApp=true,operation={ token -> setCredential(method,secret,token) }) {
-                            if (active) settings(if (it.outcome == VaultOutcome.ACCEPTED) "Credential saved." else "Couldnâ€™t save the credential.")
+                            if (active) settings(if (it.outcome == VaultOutcome.ACCEPTED) "Credential saved." else "Couldn’t save the credential.")
                         }
                     }
                 }
@@ -186,9 +186,9 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun save(update: VaultEngine.(Long) -> VaultReply) {
-        page("Saving App Lock settingsâ€¦",null) {}
+        page("Saving App Lock settings…",null) {}
         lock.request(owner,authorizeApp=true,operation=update) {
-            if (active) settings(if (it.outcome == VaultOutcome.SAVED) "Settings saved." else "Couldnâ€™t save settings.")
+            if (active) settings(if (it.outcome == VaultOutcome.SAVED) "Settings saved." else "Couldn’t save settings.")
         }
     }
 

@@ -662,7 +662,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         if (player.jump(delta)) {
             clearSeekHint()
             val hint = TextView(this).apply {
-                text = if (delta < 0) "âˆ’10 s" else "+10 s"
+                text = if (delta < 0) "−10 s" else "+10 s"
                 setTextColor(Color.WHITE)
                 setPadding(dp(12), dp(8), dp(12), dp(8))
                 setBackgroundColor(0xB0000000.toInt())

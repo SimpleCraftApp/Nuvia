@@ -84,6 +84,6 @@ class PublicShareProvider : FileProvider() {
         val directory = File(requireNotNull(context).cacheDir, "public-jpeg-shares")
         val age = System.currentTimeMillis() - File(directory, name).lastModified()
         if (age !in 0 until PublicShareCopies.LIFETIME) throw java.io.FileNotFoundException()
-        return super.openFile(uri, "r")
+        return super.openFile(uri, "r") ?: throw java.io.FileNotFoundException()
     }
 }

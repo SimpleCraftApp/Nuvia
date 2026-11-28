@@ -526,7 +526,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
               ),
               content: Text(
                 trash
-                    ? '${batch.length} selected items will be moved to Androidâ€™s system trash. Recovery depends on your deviceâ€™s gallery app.'
+                    ? '${batch.length} selected items will be moved to Android’s system trash. Recovery depends on your device’s gallery app.'
                     : '${batch.length} selected items will be removed from this device. This cannot be undone. Android may ask you to confirm.',
               ),
               actions: [
@@ -575,7 +575,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
           '${result.failed} could not be completed or verified',
       ];
       _feedback(
-        summary.isEmpty ? 'No media was changed.' : '${summary.join(' Â· ')}.',
+        summary.isEmpty ? 'No media was changed.' : '${summary.join(' · ')}.',
       );
       if (action != MediaAction.share &&
           (changed > 0 || result.failed > 0 || result.skipped > 0)) {
@@ -598,9 +598,9 @@ class _MediaTimelineState extends State<MediaTimeline> {
     final progress = _collectRequest != null;
     final label =
         progress
-            ? (_scanned == 0 ? 'Selectingâ€¦' : 'Selectingâ€¦ $_scanned found')
+            ? (_scanned == 0 ? 'Selecting…' : 'Selecting… $_scanned found')
             : _actionRequest != null
-            ? 'Preparing media actionâ€¦'
+            ? 'Preparing media action…'
             : _selectingRange
             ? 'Tap the last item in the range'
             : '${_selection.count} selected';
