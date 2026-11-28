@@ -35,7 +35,7 @@ abstract final class NuviaMotion {
   static AnimationStyle sheet(bool reduced) =>
       reduced
           ? AnimationStyle.noAnimation
-          : const AnimationStyle(duration: control, reverseDuration: control);
+          : AnimationStyle(duration: control, reverseDuration: control);
 
   static ChipAnimationStyle chips(bool reduced) {
     final animation = sheet(reduced);
