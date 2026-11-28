@@ -12,6 +12,7 @@ import 'gallery_client.dart';
 import 'gallery_layout.dart';
 import 'gallery_options.dart';
 import 'gallery_session.dart';
+import 'gallery_timeline_navigation.dart';
 import 'gallery_selection.dart';
 import 'vault_pull.dart';
 
@@ -240,6 +241,8 @@ class MediaTimeline extends StatefulWidget {
     this.active = true,
     this.selectAlbum = false,
     this.onVaultPull,
+    this.onBackWithoutSelection,
+    this.reducedMotion = false,
   });
 
   final GallerySession session;
@@ -253,6 +256,8 @@ class MediaTimeline extends StatefulWidget {
   final bool active;
   final bool selectAlbum;
   final VoidCallback? onVaultPull;
+  final VoidCallback? onBackWithoutSelection;
+  final bool reducedMotion;
 
   @override
   State<MediaTimeline> createState() => _MediaTimelineState();
@@ -266,6 +271,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
     filter: widget.filter,
   );
   final _scroll = ScrollController(keepScrollOffset: false);
+  final _visibleMonth = ValueNotifier<DateTime?>(null);
   final _pointers = <int, Offset>{};
   final _vaultPull = VaultPull();
   GalleryLayout? _layout;
@@ -323,6 +329,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
     _cancelCollect();
     _hold?.cancel();
     _scroll.dispose();
+    _visibleMonth.dispose();
     _feed.dispose();
     super.dispose();
   }
@@ -452,6 +459,9 @@ class _MediaTimelineState extends State<MediaTimeline> {
     final action = await showModalBottomSheet<MediaAction>(
       context: context,
       useSafeArea: true,
+      sheetAnimationStyle: NuviaMotion.sheet(
+        NuviaMotion.reduced(context, widget.reducedMotion),
+      ),
       builder:
           (context) => SafeArea(
             child: Column(
@@ -585,94 +595,104 @@ class _MediaTimelineState extends State<MediaTimeline> {
             : _selectingRange
             ? 'Tap the last item in the range'
             : '${_selection.count} selected';
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerHigh,
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: _busy ? 'Cancel operation' : 'Clear selection',
-            onPressed:
-                progress
-                    ? () {
-                      _cancelCollect();
-                      setState(() {});
-                    }
-                    : _clearSelection,
-            icon: const Icon(Icons.close),
-          ),
-          Expanded(
-            child: Text(
-              label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleSmall,
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
+      child: Material(
+        color: colors.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(NuviaTokens.controlRadius),
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: _busy ? 'Cancel operation' : 'Clear selection',
+              onPressed:
+                  progress
+                      ? () {
+                        _cancelCollect();
+                        setState(() {});
+                      }
+                      : _clearSelection,
+              icon: const Icon(Icons.close),
             ),
-          ),
-          if (_busy)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: SizedBox.square(
-                dimension: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
+            Expanded(
+              child: Semantics(
+                liveRegion: !_busy,
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
               ),
-            )
-          else ...[
-            IconButton(
-              tooltip: 'Share selected',
-              onPressed: () => _runAction(MediaAction.share),
-              icon: const Icon(Icons.share_outlined),
             ),
-            IconButton(
-              tooltip: 'Trash or delete selected',
-              onPressed: _manage,
-              icon: const Icon(Icons.delete_outline),
-            ),
-            PopupMenuButton<String>(
-              tooltip: 'Selection options',
-              onSelected: (value) {
-                if (value == 'vault') {
-                  final items = _selection.batch(100);
-                  const channel = MethodChannel('com.aylinlabs.nuvia/privacy');
-                  unawaited(
-                    channel.invokeMethod<void>(value, [
-                      for (final item in items)
-                        {
-                          'uri': item.uri,
-                          'generation': item.generation,
-                          'added': item.added,
-                        },
-                    ]),
-                  );
-                } else if (value == 'all') {
-                  unawaited(_collect());
-                } else {
-                  setState(() => _selectingRange = true);
-                }
-              },
-              itemBuilder:
-                  (context) => [
-                    PopupMenuItem(
-                      value: 'vault',
-                      enabled: _selection.count <= 100,
-                      child: const Text('Copy to Private Vault (up to 100)'),
-                    ),
-                    const PopupMenuItem(
-                      value: 'all',
-                      child: Text('Select all matching items'),
-                    ),
-                    PopupMenuItem(
-                      value: 'range',
-                      enabled: _feed.items.any(
-                        (item) =>
-                            item.uri == _selection.anchor &&
-                            _selection.contains(item.identity),
+            if (_busy)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            else ...[
+              IconButton(
+                tooltip: 'Share selected',
+                onPressed: () => _runAction(MediaAction.share),
+                icon: const Icon(Icons.share_outlined),
+              ),
+              IconButton(
+                tooltip: 'Trash or delete selected',
+                onPressed: _manage,
+                icon: const Icon(Icons.delete_outline),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Selection options',
+                onSelected: (value) {
+                  if (value == 'vault') {
+                    final items = _selection.batch(100);
+                    const channel = MethodChannel(
+                      'com.aylinlabs.nuvia/privacy',
+                    );
+                    unawaited(
+                      channel.invokeMethod<void>(value, [
+                        for (final item in items)
+                          {
+                            'uri': item.uri,
+                            'generation': item.generation,
+                            'added': item.added,
+                          },
+                      ]),
+                    );
+                  } else if (value == 'all') {
+                    unawaited(_collect());
+                  } else {
+                    setState(() => _selectingRange = true);
+                  }
+                },
+                itemBuilder:
+                    (context) => [
+                      PopupMenuItem(
+                        value: 'vault',
+                        enabled: _selection.count <= 100,
+                        child: const Text('Copy to Private Vault (up to 100)'),
                       ),
-                      child: const Text('Select range in this window'),
-                    ),
-                  ],
-            ),
+                      const PopupMenuItem(
+                        value: 'all',
+                        child: Text('Select all matching items'),
+                      ),
+                      PopupMenuItem(
+                        value: 'range',
+                        enabled: _feed.items.any(
+                          (item) =>
+                              item.uri == _selection.anchor &&
+                              _selection.contains(item.identity),
+                        ),
+                        child: const Text('Select range in this window'),
+                      ),
+                    ],
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -706,6 +726,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
     if (_restoring || !_scroll.hasClients || _layout == null) return;
     final offset = _scroll.offset;
     final row = _layout!.near(offset);
+    _visibleMonth.value = row?.month;
     if (row != null) {
       _feed.anchor = row.items.first;
       _rowFraction = ((offset - row.offset) / row.extent).clamp(-1, .98);
@@ -789,8 +810,8 @@ class _MediaTimelineState extends State<MediaTimeline> {
     final grouping =
         widget.sort.isDate ? widget.grouping : GalleryGrouping.none;
     final height = math.max(
-      34.0,
-      MediaQuery.textScalerOf(context).scale(13) + 18,
+      _inSelection ? NuviaTokens.touch : 39.0,
+      MediaQuery.textScalerOf(context).scale(15) + 20,
     );
     final now = DateTime.now();
     final old = _layout;
@@ -841,9 +862,26 @@ class _MediaTimelineState extends State<MediaTimeline> {
           _onScroll();
         }
       });
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _layout == layout) _onScroll();
+      });
     }
     _schedulePaging();
     return layout;
+  }
+
+  void _jumpToMonth(DateTime month) {
+    if (!_scroll.hasClients) return;
+    final target = _layout?.monthOffsets[month];
+    if (target == null) {
+      _feedback('That month is outside the loaded timeline.');
+      return;
+    }
+    final position = _scroll.position;
+    _scroll.jumpTo(
+      target.clamp(position.minScrollExtent, position.maxScrollExtent),
+    );
   }
 
   void _open(MediaItem item, int edge) async {
@@ -883,18 +921,38 @@ class _MediaTimelineState extends State<MediaTimeline> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope<Object?>(
-    canPop: !widget.active || !_inSelection,
-    onPopInvokedWithResult: (didPop, _) {
-      if (!didPop && widget.active && _inSelection) _clearSelection();
-    },
-    child: Column(
-      children: [
-        if (_inSelection) _selectionToolbar(context),
-        Expanded(child: _vaultSurface(context, _timeline())),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final toolbar =
+        _inSelection ? _selectionToolbar(context) : const SizedBox();
+    final reduced = NuviaMotion.reduced(context, widget.reducedMotion);
+    return PopScope<Object?>(
+      canPop:
+          !widget.active ||
+          (!_inSelection && widget.onBackWithoutSelection == null),
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || !widget.active) return;
+        if (_inSelection) {
+          _clearSelection();
+        } else {
+          widget.onBackWithoutSelection?.call();
+        }
+      },
+      child: Column(
+        children: [
+          if (reduced)
+            toolbar
+          else
+            AnimatedSize(
+              duration: NuviaMotion.control,
+              curve: NuviaMotion.settle,
+              alignment: Alignment.topCenter,
+              child: toolbar,
+            ),
+          Expanded(child: _vaultSurface(context, _timeline())),
+        ],
+      ),
+    );
+  }
 
   bool get _canPullForVault =>
       widget.onVaultPull != null &&
@@ -984,6 +1042,10 @@ class _MediaTimelineState extends State<MediaTimeline> {
           final pixels =
               (layout.tile * MediaQuery.devicePixelRatioOf(context)).ceil();
           final edge = ((pixels + 63) ~/ 64 * 64).clamp(96, 384);
+          final showDateRail =
+              widget.columns != null &&
+              !_inSelection &&
+              layout.monthOffsets.length > 1;
           final view = CustomScrollView(
             controller: _scroll,
             key: const PageStorageKey('media-timeline'),
@@ -1055,6 +1117,8 @@ class _MediaTimelineState extends State<MediaTimeline> {
                   );
                 },
               ),
+              if (showDateRail)
+                const SliverToBoxAdapter(child: SizedBox(height: 54)),
               if (_feed.failed)
                 SliverToBoxAdapter(
                   child: TextButton(
@@ -1064,98 +1128,122 @@ class _MediaTimelineState extends State<MediaTimeline> {
                 ),
             ],
           );
-          if (widget.onColumnsChanged == null) return view;
+          final timeline = GalleryTimelineNavigation(
+            controller: _scroll,
+            current: _visibleMonth,
+            months: layout.monthOffsets.keys,
+            enabled: showDateRail,
+            reducedMotion: widget.reducedMotion,
+            onJump: _jumpToMonth,
+            child: view,
+          );
+          if (widget.onColumnsChanged == null) return timeline;
           return Listener(
             onPointerDown: (event) => _pointerDown(event, columns),
             onPointerMove: (event) => _pointerMove(event, maxColumns),
             onPointerUp: _pointerEnd,
             onPointerCancel: _pointerEnd,
-            child: view,
+            child: timeline,
           );
         },
       );
     },
   );
 
-  Widget _tile(BuildContext context, MediaItem item, int edge) => Semantics(
-    key: ValueKey(item.uri),
-    label: item.name.isEmpty ? (item.video ? 'Video' : 'Photo') : item.name,
-    button: true,
-    selected: _inSelection ? _selection.contains(item.identity) : null,
-    onTap: () => _toggle(item, edge),
-    onLongPress: () => _toggle(item, edge, enter: true),
-    excludeSemantics: true,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
+  Widget _tile(BuildContext context, MediaItem item, int edge) {
+    final colors = Theme.of(context).colorScheme;
+    final selected = _inSelection && _selection.contains(item.identity);
+    final favorite = widget.filter.favorites;
+    final kind = item.video ? 'Video' : 'Photo';
+    final name = item.name.isEmpty ? kind : item.name;
+    const radius = BorderRadius.all(
+      Radius.circular(NuviaTokens.thumbnailRadius),
+    );
+    return Semantics(
+      key: ValueKey(item.uri),
+      label: favorite ? '$name, favorite' : name,
+      button: true,
+      selected: _inSelection ? selected : null,
       onTap: () => _toggle(item, edge),
       onLongPress: () => _toggle(item, edge, enter: true),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          MediaThumbnail(
-            key: ValueKey(widget.session.revision),
-            session: widget.session,
-            item: item,
-            edge: edge,
-          ),
-          if (_inSelection)
-            PositionedDirectional(
-              top: 5,
-              end: 5,
-              child: DecoratedBox(
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _toggle(item, edge),
+        onLongPress: () => _toggle(item, edge, enter: true),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ClipRRect(
+              borderRadius: radius,
+              child: MediaThumbnail(
+                key: ValueKey(widget.session.revision),
+                session: widget.session,
+                item: item,
+                edge: edge,
+              ),
+            ),
+            if (selected)
+              DecoratedBox(
                 decoration: BoxDecoration(
-                  color:
-                      _selection.contains(item.identity)
-                          ? Theme.of(context).colorScheme.primary
-                          : Colors.black54,
-                  shape: BoxShape.circle,
+                  borderRadius: radius,
+                  border: Border.all(color: colors.primary, width: 2),
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.all(3),
-                  child: Icon(
-                    _selection.contains(item.identity)
-                        ? Icons.check
-                        : Icons.circle_outlined,
-                    size: 20,
-                    color:
-                        _selection.contains(item.identity)
-                            ? Theme.of(context).colorScheme.onPrimary
-                            : Colors.white,
+              ),
+            if (_inSelection || favorite)
+              PositionedDirectional(
+                top: 5,
+                end: 5,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: selected ? colors.primary : NuviaTokens.mediaScrim,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(
+                      _inSelection
+                          ? (selected ? Icons.check : Icons.circle_outlined)
+                          : Icons.favorite,
+                      size: 15,
+                      color: selected ? colors.onPrimary : NuviaTokens.onMedia,
+                    ),
                   ),
                 ),
               ),
-            ),
-          if (item.video || item.gif)
-            PositionedDirectional(
-              bottom: 4,
-              end: 4,
-              child: DecoratedBox(
-                decoration: const BoxDecoration(
-                  color: Colors.black87,
-                  borderRadius: BorderRadius.all(
-                    Radius.circular(NuviaTokens.smallGap),
+            if (item.video || item.gif)
+              PositionedDirectional(
+                bottom: 5,
+                end: 5,
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(
+                    color: NuviaTokens.mediaScrim,
+                    borderRadius: BorderRadius.all(
+                      Radius.circular(NuviaTokens.smallGap),
+                    ),
                   ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 2,
-                  ),
-                  child: Text(
-                    item.video
-                        ? (item.duration == null
-                            ? 'Video'
-                            : _duration(item.duration))
-                        : 'GIF',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.labelSmall?.copyWith(color: Colors.white),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 2,
+                    ),
+                    child: Text(
+                      item.video
+                          ? (item.duration == null
+                              ? 'Video'
+                              : _duration(item.duration))
+                          : 'GIF',
+                      maxLines: 1,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: NuviaTokens.onMedia,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

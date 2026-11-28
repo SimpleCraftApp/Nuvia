@@ -16,11 +16,13 @@ class AlbumsScreen extends StatefulWidget {
     required this.density,
     required this.active,
     this.onOpenVault,
+    this.reducedMotion = false,
   });
   final GallerySession session;
   final GalleryDensity density;
   final bool active;
   final VoidCallback? onOpenVault;
+  final bool reducedMotion;
 
   @override
   State<AlbumsScreen> createState() => _AlbumsScreenState();
@@ -98,35 +100,27 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
     super.dispose();
   }
 
-  void _open(DeviceAlbum album, {bool select = false}) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder:
-            (context) => Scaffold(
-              appBar: AppBar(title: Text(album.name)),
-              body: SafeArea(
-                top: false,
-                child: GalleryGate(
-                  session: widget.session,
-                  child: MediaTimeline(
-                    session: widget.session,
-                    density: widget.density,
-                    album: album.key,
-                    selectAlbum: select,
-                  ),
-                ),
-              ),
-            ),
-      ),
-    );
-  }
+  void _open(DeviceAlbum album, {bool select = false}) =>
+      _openCollection(album.name, album: album.key, select: select);
 
-  void _openFavorites() {
+  void _openFavorites() =>
+      _openCollection('Favorites', filter: favoriteGalleryItems);
+
+  void _openCollection(
+    String title, {
+    AlbumKey? album,
+    GalleryFilter filter = allGalleryItems,
+    bool select = false,
+  }) {
+    final reduced = NuviaMotion.reduced(context, widget.reducedMotion);
+    final duration = NuviaMotion.duration(reduced, NuviaMotion.control);
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder:
-            (context) => Scaffold(
-              appBar: AppBar(title: const Text('Favorites')),
+      PageRouteBuilder<void>(
+        transitionDuration: duration,
+        reverseTransitionDuration: duration,
+        pageBuilder:
+            (context, _, _) => Scaffold(
+              appBar: AppBar(title: Text(title)),
               body: SafeArea(
                 top: false,
                 child: GalleryGate(
@@ -134,11 +128,24 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
                   child: MediaTimeline(
                     session: widget.session,
                     density: widget.density,
-                    filter: favoriteGalleryItems,
+                    album: album,
+                    filter: filter,
+                    selectAlbum: select,
+                    reducedMotion: widget.reducedMotion,
                   ),
                 ),
               ),
             ),
+        transitionsBuilder:
+            (context, animation, _, child) =>
+                reduced
+                    ? child
+                    : FadeTransition(
+                      opacity: animation.drive(
+                        CurveTween(curve: NuviaMotion.settle),
+                      ),
+                      child: child,
+                    ),
       ),
     );
   }
@@ -148,37 +155,56 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
     child: Column(
       children: [
         const ScreenHeader(title: 'Albums'),
-        if (widget.onOpenVault != null) _privateFolder(context),
-        if (widget.session.allowed && !widget.session.checking)
-          ListTile(
-            leading: const Icon(Icons.favorite_border),
-            title: const Text('Favorites'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: _openFavorites,
-          ),
+        _collections(context),
         Expanded(child: GalleryGate(session: widget.session, child: _body())),
       ],
     ),
   );
 
-  Widget _privateFolder(BuildContext context) {
-    final style = Theme.of(context);
-    const shape = BorderRadius.all(Radius.circular(NuviaTokens.mediaRadius));
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 2, 14, 6),
-      child: Material(
-        color: style.colorScheme.surfaceContainerLow,
-        borderRadius: shape,
-        child: ListTile(
-          shape: RoundedRectangleBorder(borderRadius: shape),
-          leading: Icon(
-            Icons.folder_outlined,
-            color: style.colorScheme.onSurfaceVariant,
-          ),
-          title: Text('Private', style: style.textTheme.titleSmall),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: widget.onOpenVault,
+  Widget _collections(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final entries = [
+      if (widget.session.allowed && !widget.session.checking)
+        _CollectionShortcut(
+          title: 'Favorites',
+          icon: Icons.favorite_border,
+          color: colors.primaryContainer,
+          onTap: _openFavorites,
         ),
+      if (widget.onOpenVault != null)
+        _CollectionShortcut(
+          title: 'Private',
+          icon: Icons.lock_outline,
+          color: colors.surfaceContainerLow,
+          onTap: widget.onOpenVault!,
+        ),
+    ];
+    if (entries.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+          final across = constraints.maxWidth >= 300 * textScale;
+          if (across) {
+            return Row(
+              children: [
+                for (final (index, entry) in entries.indexed) ...[
+                  if (index != 0) const SizedBox(width: NuviaTokens.gap),
+                  Expanded(child: entry),
+                ],
+              ],
+            );
+          }
+          return Column(
+            children: [
+              for (final (index, entry) in entries.indexed) ...[
+                if (index != 0) const SizedBox(height: NuviaTokens.smallGap),
+                entry,
+              ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -206,39 +232,105 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
         final columns = (constraints.maxWidth / (compact ? 120 : 165))
             .floor()
             .clamp(2, 8);
-        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        return GridView.builder(
+        final theme = Theme.of(context);
+        final titleHeight = MediaQuery.textScalerOf(context).scale(14) * 1.32;
+        final footHeight = MediaQuery.textScalerOf(context).scale(12) * 1.4;
+        final width =
+            (constraints.maxWidth - 32 - (columns - 1) * 12) / columns;
+        return CustomScrollView(
           key: const PageStorageKey('albums-scroll'),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columns,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 14,
-            mainAxisExtent:
-                (constraints.maxWidth - 28 - (columns - 1) * 12) / columns +
-                46 * scale,
-          ),
-          itemCount: _albums.length,
-          itemBuilder: (context, index) {
-            final album = _albums[index];
-            return InkWell(
-              key: ValueKey(album.key),
-              onTap: () => _open(album),
-              onLongPress: () => _open(album, select: true),
-              child: AlbumTile(
-                title: album.name,
-                count: album.count,
-                thumbnail: MediaThumbnail(
-                  key: ValueKey(widget.session.revision),
-                  session: widget.session,
-                  item: album.cover,
-                  edge: 320,
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 3, 16, 10),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    'On this device',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
               ),
-            );
-          },
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              sliver: SliverGrid.builder(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  mainAxisExtent: width * .78 + titleHeight + footHeight + 22,
+                ),
+                itemCount: _albums.length,
+                itemBuilder: (context, index) {
+                  final album = _albums[index];
+                  return AlbumTile(
+                    key: ValueKey(album.key),
+                    title: album.name,
+                    count: album.count,
+                    onTap: () => _open(album),
+                    onLongPress: () => _open(album, select: true),
+                    thumbnail: MediaThumbnail(
+                      key: ValueKey(widget.session.revision),
+                      session: widget.session,
+                      item: album.cover,
+                      edge: 320,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         );
       },
+    );
+  }
+}
+
+class _CollectionShortcut extends StatelessWidget {
+  const _CollectionShortcut({
+    required this.title,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String title;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    const radius = BorderRadius.all(Radius.circular(NuviaTokens.controlRadius));
+    return Material(
+      color: color,
+      borderRadius: radius,
+      child: InkWell(
+        borderRadius: radius,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: NuviaTokens.touch),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                Icon(icon, size: 20, color: theme.colorScheme.primary),
+                const SizedBox(width: NuviaTokens.gap),
+                Expanded(child: Text(title, style: theme.textTheme.titleSmall)),
+                Icon(
+                  Icons.chevron_right,
+                  size: 18,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -249,35 +341,78 @@ class AlbumTile extends StatelessWidget {
     required this.title,
     required this.count,
     required this.thumbnail,
+    required this.onTap,
+    required this.onLongPress,
   });
   final String title;
   final int count;
   final Widget thumbnail;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Expanded(
-        child: ClipRRect(
-          borderRadius: const BorderRadius.all(
-            Radius.circular(NuviaTokens.mediaRadius),
-          ),
-          child: SizedBox.expand(child: thumbnail),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final total = count == 1 ? '1 item' : '$count items';
+    const radius = BorderRadius.all(Radius.circular(NuviaTokens.mediaRadius));
+    return Semantics(
+      label: '$title, $total',
+      button: true,
+      onTap: onTap,
+      onLongPress: onLongPress,
+      excludeSemantics: true,
+      child: Material(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: radius,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(NuviaTokens.mediaRadius),
+                    ),
+                    child: SizedBox.expand(child: thumbnail),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall,
+                      ),
+                      Text(
+                        total,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: radius,
+                onTap: onTap,
+                onLongPress: onLongPress,
+              ),
+            ),
+          ],
         ),
       ),
-      const SizedBox(height: 8),
-      Text(
-        title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.titleSmall,
-      ),
-      Text(
-        count == 1 ? '1 item' : '$count items',
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
-      ),
-    ],
-  );
+    );
+  }
 }

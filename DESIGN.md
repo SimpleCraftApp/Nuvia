@@ -35,6 +35,14 @@ Use 16 dp side gutters, 4 and 8 dp internal spacing, 12 dp media corners, 14 dp 
 - **Feedback.** Use small progress indicators and quiet contextual messages. Actionable states keep one clear next action. Place short action outcomes in a tonal floating snackbar.
 - **Authentication and viewer.** Native PIN and pattern controls share the same neutral and accent roles, Manrope and platform ripple. Security gates, visibility, consent and screenshot flags remain owned by native authentication. The native viewer keeps a black canvas and high-contrast chrome over media.
 
+## Photos and Albums
+
+Photos aligns the Nuvia wordmark, toolbar and filter pills above the photo grid. Search occupies the same toolbar and Back clears selection before closing search. A counted reset clears the media filters while keeping the text query. A compact duration or GIF marker sits over media. Favorite markers appear when results are known to be favorites. Selected tiles add an accent outline and a check, with a separate count and media action strip.
+
+Timeline navigation uses chronological dates from the current paginated window. The month label tracks the first visible row. A draggable scrollbar and the loaded-date picker allow movement within that window; regular edge paging makes more dates available. This avoids a library-wide index, estimated calendar dates or queries during scrubbing. The last row can scroll clear of the date control.
+
+Albums places Favorites and the available Private shortcut above device folders. Library cards use a shallow rectangular cover and a compact name/count footer. Private access remains a shortcut without media or counts. Collection entry uses a short fade, while the dock animates one indicator without reparenting the retained tab screens.
+
 ## Motion and performance
 
 Use the 160 ms ease-out cubic control transition and 180 ms theme interpolation for simple state changes. The dock can retarget its tint mid-transition. With Android animation reduction or Nuvia's preference enabled, the dock and theme settle immediately. Touch ripple and keyboard focus retain feedback. Native viewer entry continues to honor reduced motion and existing activity transitions. A spring is appropriate for a future direct-manipulation release with velocity, such as a viewer gesture. Keep that work in Stage 7E and give each animated surface a static reduced-motion equivalent.

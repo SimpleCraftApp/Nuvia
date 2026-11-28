@@ -61,9 +61,19 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Build debug APK
+        env:
+          NUVIA_DEVELOPMENT_SIGNING: '0'
         run: |
           flutter build apk --debug --no-pub
           stat --printf="Debug APK size %s bytes\\n" build/app/outputs/flutter-apk/app-debug.apk
+      - name: Preserve APK signed by the standard debug keystore
+        if: matrix.api == 35
+        run: |
+          apk="$RUNNER_TEMP/nuvia-testing/app-debug.apk"
+          install -Dm644 build/app/outputs/flutter-apk/app-debug.apk "$apk"
+          signer="${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools/35.0.0/apksigner"
+          if [[ ! -x "$signer" ]]; then sdkmanager 'build-tools;35.0.0'; fi
+          "$signer" verify --verbose --print-certs "$apk"
       - name: Test native media logic
         working-directory: android
         run: ./gradlew :app:testDebugUnitTest :app:assembleDebugAndroidTest
@@ -107,6 +117,14 @@ jobs:
             exit 1; fi;
             adb logcat -d -s NuviaViewerPerf:I NuviaVaultPerf:I || exit 1;
             if [ -n "$NUVIA_UPDATE_FIXTURE_DIR" ]; then bash .github/scripts/development-apk.sh smoke-install; fi
+      - name: Upload testing-only debug APK
+        if: matrix.api == 35
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Nuvia-Testing-Debug-APK-${{ github.sha }}
+          path: ${{ runner.temp }}/nuvia-testing/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
   distribute:
     name: Sign and publish development APK
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')

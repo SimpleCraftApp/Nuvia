@@ -90,10 +90,10 @@ void main() {
         ),
       ),
     );
-    for (final indicator in tester.widgetList<AnimatedContainer>(
+    for (final indicator in tester.widgetList<AnimatedAlign>(
       find.descendant(
         of: find.byType(NuviaNavigationDock),
-        matching: find.byType(AnimatedContainer),
+        matching: find.byType(AnimatedAlign),
       ),
     )) {
       expect(indicator.duration, Duration.zero);
@@ -136,49 +136,71 @@ void main() {
           ),
         ),
       );
+      Future<void> capture(String label, {bool photos = false}) async {
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {
+          final images = tester.widgetList<Image>(find.byType(Image));
+          for (final image in images) {
+            await precacheImage(image.image, boundary.currentContext!);
+          }
+        });
+        await tester.pump();
+        if (photos) expect(find.byType(Image), findsWidgets);
+        expect(tester.takeException(), isNull);
+        final render =
+            boundary.currentContext!.findRenderObject()!
+                as RenderRepaintBoundary;
+        await tester.runAsync(() async {
+          final image = await render.toImage(pixelRatio: 2);
+          try {
+            final png = await image.toByteData(format: ui.ImageByteFormat.png);
+            final output = Directory('build/design-previews')
+              ..createSync(recursive: true);
+            File(
+              '${output.path}/$label.png',
+            ).writeAsBytesSync(png!.buffer.asUint8List());
+          } finally {
+            image.dispose();
+          }
+        });
+      }
+
+      Future<void> openTab(String tab) async {
+        final control = find.descendant(
+          of: find.byType(NuviaNavigationDock),
+          matching: find.text(tab),
+        );
+        await tester.tap(control);
+        await tester.pumpAndSettle();
+      }
+
       for (final theme in [
         Appearance.light,
         Appearance.dark,
         Appearance.amoled,
       ]) {
         prefs.setAppearance(theme);
-        for (final tab in ['Photos', 'Albums', 'Settings']) {
-          final control = find.descendant(
-            of: find.byType(NuviaNavigationDock),
-            matching: find.text(tab),
-          );
-          await tester.tap(control);
-          await tester.pumpAndSettle();
-          // Decode fixtures outside the widget test's fake clock.
-          await tester.runAsync(() async {
-            final images = tester.widgetList<Image>(find.byType(Image));
-            for (final image in images) {
-              await precacheImage(image.image, boundary.currentContext!);
-            }
-          });
-          await tester.pump();
-          if (tab == 'Photos') expect(find.byType(Image), findsWidgets);
-          expect(tester.takeException(), isNull);
-          final render =
-              boundary.currentContext!.findRenderObject()!
-                  as RenderRepaintBoundary;
-          await tester.runAsync(() async {
-            final image = await render.toImage(pixelRatio: 2);
-            try {
-              final png = await image.toByteData(
-                format: ui.ImageByteFormat.png,
-              );
-              final output = Directory('build/design-previews')
-                ..createSync(recursive: true);
-              File(
-                '${output.path}/${theme.name}-${tab.toLowerCase()}.png',
-              ).writeAsBytesSync(png!.buffer.asUint8List());
-            } finally {
-              image.dispose();
-            }
-          });
+        await openTab('Photos');
+        await capture('${theme.name}-photos', photos: true);
+        if (theme != Appearance.amoled) {
+          await openTab('Albums');
+          await capture('${theme.name}-albums');
         }
       }
+      prefs.setAppearance(Appearance.dark);
+      await tester.pumpAndSettle();
+      await tester.longPress(find.byKey(ValueKey(gallery.items.first.uri)));
+      await tester.pumpAndSettle();
+      expect(find.text('1 selected'), findsOneWidget);
+      await capture('dark-selection');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Search photos'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Photo');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Photos'));
+      await capture('dark-search-filters');
       await tester.pumpWidget(const SizedBox());
       prefs.dispose();
       await gallery.events.close();
@@ -194,10 +216,11 @@ class _PreviewGallery extends FakeGallery {
       row['added'] =
           DateTime(
             today.year,
-            today.month,
+            today.month - (i >= 12 ? 2 : 0),
             today.day - i ~/ 9,
             10,
-          ).millisecondsSinceEpoch;
+          ).millisecondsSinceEpoch ~/
+          1000;
       return MediaItem.fromMap(row);
     });
     deviceAlbums = [

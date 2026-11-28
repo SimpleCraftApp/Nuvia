@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'gallery_client.dart';
 import 'gallery_options.dart';
 
-const galleryGutter = 2.0;
+const galleryGutter = 3.0;
 
 int availableColumns(double width) =>
     ((width + galleryGutter) ~/ 74).clamp(2, 5);
@@ -63,12 +63,14 @@ class GalleryRow {
     this.items, {
     this.label,
     this.section,
+    this.month,
   });
   final double offset;
   final double extent;
   final List<MediaItem> items;
   final String? label;
   final DateTime? section;
+  final DateTime? month;
 }
 
 class GalleryLayout {
@@ -84,6 +86,11 @@ class GalleryLayout {
     required this.today,
     bool relativeLabels = false,
   }) {
+    DateTime? monthOf(MediaItem item) {
+      final date = sort.isDate ? galleryDate(item, sort) : null;
+      return date == null ? null : DateTime(date.year, date.month);
+    }
+
     var offset = 0.0;
     var index = 0;
     while (index < items.length) {
@@ -118,14 +125,20 @@ class GalleryLayout {
       }
       while (index < end) {
         final next = (index + columns).clamp(index + 1, end);
+        final month = monthOf(items[index]);
         final row = GalleryRow(
           offset,
           tile + galleryGutter,
           items.sublist(index, next),
+          month: month,
         );
         rows.add(row);
         for (final item in row.items) {
           byUri[item.uri] = row;
+          final represented = monthOf(item);
+          if (represented != null) {
+            monthOffsets.putIfAbsent(represented, () => offset);
+          }
         }
         offset += row.extent;
         index = next;
@@ -142,6 +155,7 @@ class GalleryLayout {
   final int version;
   final DateTime today;
   final rows = <GalleryRow>[];
+  final monthOffsets = <DateTime, double>{};
   final byUri = <String, GalleryRow>{};
   double get tile => (width - galleryGutter * (columns - 1)) / columns;
 

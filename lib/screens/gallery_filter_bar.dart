@@ -18,6 +18,8 @@ class GalleryFilterBar extends StatelessWidget {
     required this.onDates,
     required this.onFolder,
     required this.onFavorites,
+    required this.onReset,
+    required this.reducedMotion,
   });
 
   final GallerySession session;
@@ -29,6 +31,8 @@ class GalleryFilterBar extends StatelessWidget {
   final ValueChanged<DateTimeRange?> onDates;
   final ValueChanged<AlbumKey?> onFolder;
   final ValueChanged<bool> onFavorites;
+  final VoidCallback onReset;
+  final bool reducedMotion;
 
   Future<void> _chooseDates(BuildContext context) async {
     final today = DateUtils.dateOnly(DateTime.now());
@@ -46,6 +50,9 @@ class GalleryFilterBar extends StatelessWidget {
       context: context,
       useSafeArea: true,
       showDragHandle: true,
+      sheetAnimationStyle: NuviaMotion.sheet(
+        NuviaMotion.reduced(context, reducedMotion),
+      ),
       builder: (context) => _FolderPicker(session: session, selected: folder),
     );
     if (context.mounted && selected != null) onFolder(selected);
@@ -58,53 +65,90 @@ class GalleryFilterBar extends StatelessWidget {
       if (!session.allowed || session.checking) return const SizedBox.shrink();
       final strings = MaterialLocalizations.of(context);
       final range = dates;
-      return SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(
-          NuviaTokens.gutter,
-          0,
-          NuviaTokens.gutter,
-          NuviaTokens.smallGap,
+      final motion = NuviaMotion.chips(
+        NuviaMotion.reduced(context, reducedMotion),
+      );
+      final count =
+          [
+            type != GalleryMediaType.all,
+            range != null,
+            folder != null,
+            favorites,
+          ].where((active) => active).length;
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(
+          start: NuviaTokens.gutter,
+          end: NuviaTokens.gap,
+          bottom: NuviaTokens.smallGap,
         ),
         child: Row(
           children: [
-            for (final value in GalleryMediaType.values)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: NuviaTokens.gap),
-                child: ChoiceChip(
-                  label: Text(value.label),
-                  selected: type == value,
-                  onSelected: (_) => onType(value),
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final value in GalleryMediaType.values)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          end: NuviaTokens.gap,
+                        ),
+                        child: ChoiceChip(
+                          chipAnimationStyle: motion,
+                          label: Text(value.label),
+                          selected: type == value,
+                          onSelected: (_) => onType(value),
+                        ),
+                      ),
+                    FilterChip(
+                      chipAnimationStyle: motion,
+                      avatar: const Icon(Icons.favorite_border, size: 16),
+                      label: const Text('Favorites only'),
+                      selected: favorites,
+                      onSelected: onFavorites,
+                    ),
+                    const SizedBox(width: NuviaTokens.gap),
+                    InputChip(
+                      chipAnimationStyle: motion,
+                      avatar: const Icon(
+                        Icons.calendar_today_outlined,
+                        size: 16,
+                      ),
+                      label: Text(
+                        range == null
+                            ? 'Date range'
+                            : '${strings.formatShortDate(range.start)} – ${strings.formatShortDate(range.end)}',
+                      ),
+                      onPressed: () => _chooseDates(context),
+                      onDeleted: range == null ? null : () => onDates(null),
+                      deleteButtonTooltipMessage: 'Clear date range',
+                      selected: range != null,
+                    ),
+                    const SizedBox(width: NuviaTokens.gap),
+                    InputChip(
+                      chipAnimationStyle: motion,
+                      avatar: const Icon(Icons.folder_outlined, size: 16),
+                      label: Text(
+                        folder == null ? 'Folder' : 'Folder selected',
+                      ),
+                      onPressed: () => _chooseFolder(context),
+                      onDeleted: folder == null ? null : () => onFolder(null),
+                      deleteButtonTooltipMessage: 'Clear folder',
+                      selected: folder != null,
+                    ),
+                  ],
                 ),
               ),
-            const SizedBox(width: 4),
-            InputChip(
-              avatar: const Icon(Icons.calendar_today_outlined, size: 16),
-              label: Text(
-                range == null
-                    ? 'Date range'
-                    : '${strings.formatShortDate(range.start)} – ${strings.formatShortDate(range.end)}',
+            ),
+            if (count > 0)
+              IconButton(
+                tooltip: 'Reset filters ($count active)',
+                onPressed: onReset,
+                icon: Badge(
+                  label: Text('$count'),
+                  child: const Icon(Icons.filter_alt_off_outlined),
+                ),
               ),
-              onPressed: () => _chooseDates(context),
-              onDeleted: range == null ? null : () => onDates(null),
-              deleteButtonTooltipMessage: 'Clear date range',
-              selected: range != null,
-            ),
-            const SizedBox(width: 6),
-            InputChip(
-              avatar: const Icon(Icons.folder_outlined, size: 16),
-              label: Text(folder == null ? 'Folder' : 'Folder selected'),
-              onPressed: () => _chooseFolder(context),
-              onDeleted: folder == null ? null : () => onFolder(null),
-              deleteButtonTooltipMessage: 'Clear folder',
-              selected: folder != null,
-            ),
-            const SizedBox(width: 6),
-            FilterChip(
-              label: const Text('Favorites only'),
-              selected: favorites,
-              onSelected: onFavorites,
-            ),
           ],
         ),
       );

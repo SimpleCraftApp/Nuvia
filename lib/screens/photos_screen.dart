@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../app/preferences.dart';
+import '../app/theme.dart';
 import '../media/gallery_client.dart';
 import '../media/gallery_layout.dart';
 import '../media/gallery_options.dart';
@@ -31,6 +32,7 @@ class PhotosScreen extends StatefulWidget {
 
 class _PhotosScreenState extends State<PhotosScreen> {
   final _searchField = TextEditingController();
+  final _searchFocus = FocusNode();
   Timer? _debounce;
   bool _searching = false;
   String _search = '';
@@ -42,9 +44,16 @@ class _PhotosScreenState extends State<PhotosScreen> {
   PreferencesController get preferences => widget.preferences;
 
   @override
+  void didUpdateWidget(PhotosScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.active && oldWidget.active) _searchFocus.unfocus();
+  }
+
+  @override
   void dispose() {
     _debounce?.cancel();
     _searchField.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -63,7 +72,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
 
   void _clearSearch({bool close = false}) {
     _debounce?.cancel();
-    if (close) FocusManager.instance.primaryFocus?.unfocus();
+    if (close) _searchFocus.unfocus();
     _searchField.clear();
     setState(() {
       _search = '';
@@ -92,66 +101,24 @@ class _PhotosScreenState extends State<PhotosScreen> {
     return SafeArea(
       child: Column(
         children: [
-          if (_searching)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Close search',
-                    icon: const Icon(Icons.arrow_back),
-                    onPressed: () => _clearSearch(close: true),
-                  ),
-                  Expanded(
-                    child: TextField(
-                      controller: _searchField,
-                      autofocus: true,
-                      maxLength: 200,
-                      textInputAction: TextInputAction.search,
-                      onChanged: _queueSearch,
-                      onSubmitted: (value) {
-                        _debounce?.cancel();
-                        setState(() => _search = value.trim());
-                      },
-                      decoration: InputDecoration(
-                        hintText: 'Search files and folders',
-                        isDense: true,
-                        counterText: '',
-                        suffixIcon:
-                            _searchField.text.isEmpty
-                                ? null
-                                : IconButton(
-                                  tooltip: 'Clear search',
-                                  icon: const Icon(Icons.close),
-                                  onPressed: () => _clearSearch(),
-                                ),
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Organize gallery',
-                    icon: const Icon(Icons.tune_outlined),
-                    onPressed: () => _showOptions(context),
-                  ),
-                ],
-              ),
-            )
-          else
-            ScreenHeader(
-              title: 'Nuvia',
-              actions: [
-                IconButton(
-                  tooltip: 'Search photos',
-                  icon: const Icon(Icons.search_outlined),
-                  onPressed: () => setState(() => _searching = true),
-                ),
-                IconButton(
-                  tooltip: 'Organize gallery',
-                  icon: const Icon(Icons.tune_outlined),
-                  onPressed: () => _showOptions(context),
-                ),
-              ],
+          AnimatedSwitcher(
+            duration: NuviaMotion.duration(
+              NuviaMotion.reduced(context, preferences.reduceMotion),
+              NuviaMotion.control,
             ),
+            switchInCurve: NuviaMotion.settle,
+            switchOutCurve: Curves.easeOut,
+            layoutBuilder:
+                (current, outgoing) => Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    for (final previous in outgoing)
+                      ExcludeSemantics(child: IgnorePointer(child: previous)),
+                    if (current != null) current,
+                  ],
+                ),
+            child: _searching ? _searchBar(context) : _header(context),
+          ),
           GalleryFilterBar(
             session: widget.session,
             type: _type,
@@ -162,6 +129,14 @@ class _PhotosScreenState extends State<PhotosScreen> {
             onDates: (value) => setState(() => _dates = value),
             onFolder: (value) => setState(() => _folder = value),
             onFavorites: (value) => setState(() => _favorites = value),
+            reducedMotion: preferences.reduceMotion,
+            onReset:
+                () => setState(() {
+                  _type = GalleryMediaType.all;
+                  _dates = null;
+                  _folder = null;
+                  _favorites = false;
+                }),
           ),
           Expanded(
             child: GalleryGate(
@@ -175,6 +150,9 @@ class _PhotosScreenState extends State<PhotosScreen> {
                 onColumnsChanged: preferences.setGalleryColumns,
                 filter: filter,
                 active: widget.active,
+                reducedMotion: preferences.reduceMotion,
+                onBackWithoutSelection:
+                    _searching ? () => _clearSearch(close: true) : null,
                 onVaultPull:
                     !_searching && filter == allGalleryItems
                         ? widget.onVaultPull
@@ -187,18 +165,87 @@ class _PhotosScreenState extends State<PhotosScreen> {
     );
   }
 
+  Widget _header(BuildContext context) => ScreenHeader(
+    key: const ValueKey('photos-header'),
+    title: 'Nuvia',
+    actions: [
+      IconButton(
+        tooltip: 'Search photos',
+        icon: const Icon(Icons.search_outlined),
+        onPressed: () => setState(() => _searching = true),
+      ),
+      IconButton.filledTonal(
+        tooltip: 'Organize gallery',
+        icon: const Icon(Icons.tune_outlined),
+        onPressed: () => _showOptions(context),
+      ),
+    ],
+  );
+
+  Widget _searchBar(BuildContext context) => Padding(
+    key: const ValueKey('photos-search'),
+    padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),
+    child: Row(
+      children: [
+        IconButton(
+          tooltip: 'Close search',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => _clearSearch(close: true),
+        ),
+        Expanded(
+          child: TextField(
+            controller: _searchField,
+            focusNode: _searchFocus,
+            autofocus: true,
+            maxLength: 200,
+            textInputAction: TextInputAction.search,
+            onChanged: _queueSearch,
+            onSubmitted: (value) {
+              _debounce?.cancel();
+              setState(() => _search = value.trim());
+            },
+            decoration: InputDecoration(
+              hintText: 'Search files and folders',
+              isDense: true,
+              counterText: '',
+              suffixIcon:
+                  _searchField.text.isEmpty
+                      ? null
+                      : IconButton(
+                        tooltip: 'Clear search',
+                        icon: const Icon(Icons.close),
+                        onPressed: _clearSearch,
+                      ),
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Organize gallery',
+          icon: const Icon(Icons.tune_outlined),
+          onPressed: () => _showOptions(context),
+        ),
+      ],
+    ),
+  );
+
   void _showOptions(BuildContext context) {
     final maxColumns = availableColumns(MediaQuery.sizeOf(context).width);
     showModalBottomSheet<void>(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
+      sheetAnimationStyle: NuviaMotion.sheet(
+        NuviaMotion.reduced(context, preferences.reduceMotion),
+      ),
       showDragHandle: true,
       builder:
           (context) => ListenableBuilder(
             listenable: preferences,
             builder: (context, _) {
               final style = Theme.of(context).textTheme;
+              final motion = NuviaMotion.chips(
+                NuviaMotion.reduced(context, preferences.reduceMotion),
+              );
               return SafeArea(
                 top: false,
                 child: SingleChildScrollView(
@@ -235,6 +282,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
                         children: [
                           for (final grouping in GalleryGrouping.values)
                             ChoiceChip(
+                              chipAnimationStyle: motion,
                               label: Text(grouping.label),
                               selected:
                                   preferences.gallerySort.isDate &&
@@ -255,6 +303,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
                         children: [
                           for (var count = 2; count <= maxColumns; count++)
                             ChoiceChip(
+                              chipAnimationStyle: motion,
                               label: Text('$count'),
                               selected:
                                   preferences.galleryColumns.clamp(
