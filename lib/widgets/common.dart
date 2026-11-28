@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../app/theme.dart';
+
 class ScreenHeader extends StatelessWidget {
   const ScreenHeader({
     super.key,
@@ -12,7 +14,12 @@ class ScreenHeader extends StatelessWidget {
   final List<Widget> actions;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 14, 12, 12),
+    padding: const EdgeInsetsDirectional.fromSTEB(
+      NuviaTokens.gutter,
+      10,
+      12,
+      8,
+    ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -20,7 +27,13 @@ class ScreenHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: Theme.of(context).textTheme.headlineMedium),
+              Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
+              ),
               if (subtitle != null) ...[
                 const SizedBox(height: 3),
                 Text(
@@ -119,8 +132,11 @@ class GalleryLoadingState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const CircularProgressIndicator(),
-          const SizedBox(height: 16),
+          const SizedBox.square(
+            dimension: 24,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(height: NuviaTokens.gap),
           Text(
             'Loading your gallery',
             style: Theme.of(context).textTheme.bodyMedium,
@@ -142,4 +158,60 @@ class MediaTile extends StatelessWidget {
     label: label,
     child: ClipRect(child: SizedBox.expand(child: thumbnail)),
   );
+}
+
+class SettingsSection extends StatelessWidget {
+  const SettingsSection({
+    super.key,
+    required this.title,
+    required this.children,
+  });
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    const radius = BorderRadius.all(Radius.circular(NuviaTokens.panelRadius));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        NuviaTokens.gutter,
+        10,
+        NuviaTokens.gutter,
+        4,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 4, bottom: 8),
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+          Material(
+            color: theme.colorScheme.surfaceContainerLow,
+            borderRadius: radius,
+            clipBehavior: Clip.hardEdge,
+            child: Column(
+              children: [
+                for (final (index, child) in children.indexed) ...[
+                  if (index != 0)
+                    const Divider(indent: 50, endIndent: NuviaTokens.gutter),
+                  child,
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

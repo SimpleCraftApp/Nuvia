@@ -366,7 +366,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 })
             }
         }
-        val pager=ViewerPager(host,ViewerWindow.reducedMotion(host),{ d ->
+        val pager=ViewerPager(host,NuviaVisualTheme.reducedMotion(host),{ d ->
             indexFor(d) in rows.indices || if(d==PageDirection.NEXT) rows.size==48 else offset>0
         },::move,{playerView?.let {if(it.isControllerFullyVisible) it.hideController() else it.showController()}})
         pager.setBackgroundColor(Color.BLACK)

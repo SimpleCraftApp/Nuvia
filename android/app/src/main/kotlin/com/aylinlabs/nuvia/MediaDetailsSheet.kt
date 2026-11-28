@@ -5,7 +5,6 @@ import android.app.Dialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.res.ColorStateList
-import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
@@ -33,17 +32,13 @@ internal class MediaDetailsSheet(
     private val canCopy: (Boolean) -> Boolean,
     onDismiss: () -> Unit
 ) {
-    private val appearance = activity.getSharedPreferences("nuvia_preferences", Activity.MODE_PRIVATE).getString("appearance", "system")
-    private val dark = when (appearance) {
-        "light" -> false
-        "dark", "amoled" -> true
-        else -> activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-    }
-    private val surface = if (appearance == "amoled") Color.BLACK else if (dark) 0xFF161819.toInt() else 0xFFFAF9F7.toInt()
-    private val ink = if (dark) 0xFFF3F3F2.toInt() else 0xFF232626.toInt()
-    private val secondary = if (dark) 0xFFB2B6B7.toInt() else 0xFF555C5B.toInt()
-    private val divider = if (dark) 0xFF303435.toInt() else 0xFFE4E6E3.toInt()
-    private val font = ViewerWindow.typeface(activity)
+    private val theme = NuviaVisualTheme(activity)
+    private val dark = theme.dark
+    private val surface = theme.raised
+    private val ink = theme.ink
+    private val secondary = theme.muted
+    private val divider = theme.outlineVariant
+    private val font = NuviaVisualTheme.typeface(activity)
     private val bold = Typeface.create(font, 700, false)
     private val content = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
     private val expanded = mutableSetOf<String>()
@@ -65,10 +60,10 @@ internal class MediaDetailsSheet(
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
                 setColor(surface)
-                val radius = dp(22).toFloat()
+                val radius = dp(NuviaVisualTheme.PANEL_RADIUS).toFloat()
                 cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
             }
-            setPadding(dp(20), dp(8), dp(20), dp(12))
+            setPadding(dp(NuviaVisualTheme.GUTTER), dp(8), dp(NuviaVisualTheme.GUTTER), dp(12))
             addView(header(), LinearLayout.LayoutParams(-1, dp(54)))
             addView(scroll, LinearLayout.LayoutParams(-1, -2))
         })

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../app/preferences.dart';
+import '../app/theme.dart';
 import '../widgets/common.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -85,113 +86,85 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return SafeArea(
       child: ListView(
         key: const PageStorageKey('settings-scroll'),
+        padding: const EdgeInsets.only(bottom: NuviaTokens.gap),
         children: [
-          const ScreenHeader(title: 'Settings', subtitle: 'Make Nuvia yours'),
-          _section(context, 'APPEARANCE'),
-          Material(
-            color: scheme.surfaceContainerLow,
-            child: ListTileTheme(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 0,
+          const ScreenHeader(title: 'Settings'),
+          SettingsSection(
+            title: 'Appearance',
+            children: [
+              ListTile(
+                title: const Text('Theme'),
+                subtitle: Text(_appearanceName(preferences.appearance)),
+                leading: const Icon(Icons.palette_outlined),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _showThemePicker(context),
               ),
-              minLeadingWidth: 24,
-              horizontalTitleGap: 12,
-              iconColor: scheme.onSurfaceVariant,
-              child: Column(
-                children: [
-                  ListTile(
-                    title: const Text('Theme'),
-                    subtitle: Text(_appearanceName(preferences.appearance)),
-                    leading: const Icon(Icons.palette_outlined),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _showThemePicker(context),
-                  ),
-                  SwitchListTile(
-                    secondary: const Icon(Icons.color_lens_outlined),
-                    title: const Text('Use device colours'),
-                    subtitle: Text(
-                      preferences.systemAccent == null
-                          ? 'Available on supported devices'
-                          : 'Use your wallpaper accent',
-                    ),
-                    value:
-                        preferences.dynamicColor &&
-                        preferences.systemAccent != null,
-                    onChanged:
-                        preferences.systemAccent == null
-                            ? null
-                            : preferences.setDynamicColor,
-                  ),
-                  SwitchListTile(
-                    secondary: const Icon(Icons.motion_photos_off_outlined),
-                    title: const Text('Reduce motion'),
-                    subtitle: const Text('Use fewer interface animations'),
-                    value: preferences.reduceMotion,
-                    onChanged: preferences.setReduceMotion,
-                  ),
-                ],
+              SwitchListTile(
+                secondary: const Icon(Icons.color_lens_outlined),
+                title: const Text('Use device colours'),
+                subtitle: Text(
+                  preferences.systemAccent == null
+                      ? 'Available on supported devices'
+                      : 'Use your wallpaper accent',
+                ),
+                value:
+                    preferences.dynamicColor &&
+                    preferences.systemAccent != null,
+                onChanged:
+                    preferences.systemAccent == null
+                        ? null
+                        : preferences.setDynamicColor,
               ),
-            ),
+              SwitchListTile(
+                secondary: const Icon(Icons.motion_photos_off_outlined),
+                title: const Text('Reduce motion'),
+                subtitle: const Text('Use fewer interface animations'),
+                value: preferences.reduceMotion,
+                onChanged: preferences.setReduceMotion,
+              ),
+            ],
           ),
-          _section(context, 'GALLERY'),
-          Material(
-            color: scheme.surfaceContainerLow,
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-              minLeadingWidth: 24,
-              horizontalTitleGap: 12,
-              iconColor: scheme.onSurfaceVariant,
-              leading: const Icon(Icons.grid_view_outlined),
-              title: const Text('Album grid'),
-              subtitle: Text(_densityName(preferences.density)),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _showDensityPicker(context),
-            ),
+          SettingsSection(
+            title: 'Gallery',
+            children: [
+              ListTile(
+                leading: const Icon(Icons.grid_view_outlined),
+                title: const Text('Album grid'),
+                subtitle: Text(_densityName(preferences.density)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _showDensityPicker(context),
+              ),
+            ],
           ),
           if (onPrivacySettings != null || onAppLockSettings != null)
-            _section(context, 'PRIVACY & SECURITY'),
-          if (onPrivacySettings != null)
-            Material(
-              color: scheme.surfaceContainerLow,
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-                leading: const Icon(Icons.lock_outline),
-                title: const Text('Private Vault'),
-                subtitle: const Text('Authentication, backups and recovery'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: onPrivacySettings,
-              ),
-            ),
-          if (onAppLockSettings != null)
-            Material(
-              color: scheme.surfaceContainerLow,
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-                leading: const Icon(Icons.shield_outlined),
-                title: const Text('App Lock'),
-                subtitle: const Text('Authentication for Nuvia'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: onAppLockSettings,
-              ),
+            SettingsSection(
+              title: 'Privacy & security',
+              children: [
+                if (onPrivacySettings != null)
+                  ListTile(
+                    leading: const Icon(Icons.lock_outline),
+                    title: const Text('Private Vault'),
+                    subtitle: const Text(
+                      'Authentication, backups and recovery',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: onPrivacySettings,
+                  ),
+                if (onAppLockSettings != null)
+                  ListTile(
+                    leading: const Icon(Icons.shield_outlined),
+                    title: const Text('App Lock'),
+                    subtitle: const Text('Authentication for Nuvia'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: onAppLockSettings,
+                  ),
+              ],
             ),
         ],
       ),
     );
   }
-
-  Widget _section(BuildContext context, String title) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-    child: Text(
-      title,
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-        letterSpacing: .8,
-      ),
-    ),
-  );
 }

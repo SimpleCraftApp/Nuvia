@@ -141,7 +141,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         controlsVisible = savedInstanceState?.getBoolean("controls") ?: current.key.video
         val suppliedPreview = ViewerLaunchPreview.take(intent)
         if (savedInstanceState == null && current == open.initial) launchPreview = suppliedPreview
-        reducedMotion = ViewerWindow.reducedMotion(this)
+        reducedMotion = NuviaVisualTheme.reducedMotion(this)
         systemBars.configureClose(this, reducedMotion)
         pager = ViewerPager(this, reducedMotion, { detailsSheet == null && navigation.neighbor(it) != null }, ::move) {
             setControlsVisible(!controlsVisible)
@@ -593,7 +593,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             setPadding(dp(24), dp(16), dp(24), dp(16))
             addView(TextView(this@MediaViewerActivity).apply {
                 text = message
-                typeface = ViewerWindow.typeface(context)
+                typeface = NuviaVisualTheme.typeface(context)
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
                 accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE

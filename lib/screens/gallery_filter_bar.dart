@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../app/theme.dart';
 import '../media/gallery_client.dart';
 import '../media/gallery_session.dart';
 
@@ -59,12 +60,17 @@ class GalleryFilterBar extends StatelessWidget {
       final range = dates;
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.fromLTRB(
+          NuviaTokens.gutter,
+          0,
+          NuviaTokens.gutter,
+          NuviaTokens.smallGap,
+        ),
         child: Row(
           children: [
             for (final value in GalleryMediaType.values)
               Padding(
-                padding: const EdgeInsetsDirectional.only(end: 6),
+                padding: const EdgeInsetsDirectional.only(end: NuviaTokens.gap),
                 child: ChoiceChip(
                   label: Text(value.label),
                   selected: type == value,

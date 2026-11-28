@@ -1,11 +1,8 @@
 package com.aylinlabs.nuvia
 
-import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.ActivityOptions
-import android.content.Context
 import android.content.Intent
-import android.graphics.Typeface
 import android.os.Build
 import android.view.View
 import android.view.Window
@@ -81,18 +78,8 @@ internal class ViewerWindow(private val window: Window) {
     }
 
     companion object {
-        private var manrope: Typeface? = null
-
-        fun typeface(context: Context): Typeface = manrope ?: runCatching {
-            Typeface.createFromAsset(context.assets, "flutter_assets/assets/fonts/Manrope.ttf")
-        }.getOrDefault(Typeface.DEFAULT).also { manrope = it }
-
-        fun reducedMotion(activity: Activity): Boolean =
-            activity.getSharedPreferences("nuvia_preferences", Activity.MODE_PRIVATE).getBoolean("reduceMotion", false) ||
-                !ValueAnimator.areAnimatorsEnabled()
-
         fun open(activity: Activity, intent: Intent) {
-            val reduced = reducedMotion(activity)
+            val reduced = NuviaVisualTheme.reducedMotion(activity)
             val options = ActivityOptions.makeCustomAnimation(activity,
                 if (reduced) 0 else R.anim.viewer_window_enter,
                 if (reduced) 0 else R.anim.viewer_window_hold)
