@@ -34,6 +34,8 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
     private var picking: Pair<BackupAction, Boolean>? = null
     private var selected: Selection? = null
     private val main = Handler(Looper.getMainLooper())
+    private data class PendingKey(val uri: Uri, val digest: ByteArray, val expires: Long)
+    private var pendingKey: PendingKey? = null
     private var key: CharArray? = null
     private var keyText: TextView? = null
     private var keyReveal: android.widget.Button? = null
@@ -61,7 +63,16 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
     }
 
     fun resumeSelected(): Boolean {
-        val selection = selected ?: return false
+        val selection = selected
+        if (selection == null) {
+            val pending = pendingKey ?: return false
+            if (SystemClock.elapsedRealtime() >= pending.expires) {
+                clearPendingKey()
+                return false
+            }
+            authorizeResume(pending)
+            return true
+        }
         selected = null
         host.freshVault {
             host.authorizeBackup { access ->
@@ -77,6 +88,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
 
     fun status(message: String? = null) {
         clearKey()
+        clearPendingKey()
         val access = service.session.storageAccess()
         host.backupPage("Encrypted Backup", "Checking backup history…") {}
         worker.execute {
@@ -130,9 +142,16 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
     private fun freshKey(uri: Uri, access: VaultSession.StorageAccess) {
         worker.execute {
             val secret = BackupRecoveryKey.generate()
+            val digest = requireNotNull(BackupRecoveryKey.fingerprint(secret))
             main.post {
-                if (!service.session.authorized(access.epoch) || host.isFinishing) secret.fill('\u0000')
-                else keyPage(uri, access, secret)
+                if (!service.session.authorized(access.epoch) || host.isFinishing) {
+                    secret.fill('\u0000')
+                    digest.fill(0)
+                } else {
+                    clearPendingKey()
+                    pendingKey = PendingKey(uri, digest, SystemClock.elapsedRealtime() + 10 * 60_000L)
+                    keyPage(uri, access, secret)
+                }
             }
         }
     }
@@ -174,6 +193,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                 if (!authorized() || !saved.isChecked) return@button
                 val operatingCopy = secret.copyOf()
                 clearKey()
+                clearPendingKey()
                 execute(BackupAction.CREATE, uri, operatingCopy, access, BackupUnlock.RECOVERY_KEY)
             }.apply { isEnabled = false }
             saved.setOnCheckedChangeListener { _, checked -> create.isEnabled = checked }
@@ -183,10 +203,77 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
         keyExpiry = Runnable {
             if (key === secret) {
                 clearKey()
-                if (service.session.authorized(access.epoch) && !host.isFinishing)
-                    status("The recovery key expired. No backup was created.")
+                val pending = pendingKey
+                if (pending != null && service.session.authorized(access.epoch) && !host.isFinishing)
+                    authorizeResume(pending)
             }
         }.also { main.postDelayed(it, 120_000L) }
+    }
+
+    private fun authorizeResume(pending: PendingKey) {
+        host.freshVault {
+            host.authorizeBackup { access ->
+                if (pendingKey !== pending || SystemClock.elapsedRealtime() >= pending.expires) {
+                    status("The recovery session expired. Choose a new backup destination.")
+                } else resumeKeyPage(pending, access)
+            }
+        }
+    }
+
+    private fun resumeKeyPage(pending: PendingKey, access: VaultSession.StorageAccess) {
+        val reauthorizeAt = SystemClock.elapsedRealtime() + 120_000L
+        host.backupPage("Resume keyed backup",
+            "Enter the key you just saved. Nuvia cleared the displayed key when you left this screen.") {
+            val field = secretField("Saved recovery key").also { addView(it) }
+            fields = listOf(field)
+            val saved = CheckBox(host).apply { text = "I saved the key outside Nuvia"; setTextColor(style.ink) }
+            addView(saved)
+            val create = style.button("Create encrypted backup", true) {
+                val now = SystemClock.elapsedRealtime()
+                if (pendingKey !== pending || !saved.isChecked || !host.hasWindowFocus() ||
+                    !service.session.authorized(access.epoch)) return@button
+                if (now >= pending.expires) {
+                    clearFields()
+                    status("The recovery session expired. Choose a new backup destination.")
+                    return@button
+                }
+                if (now >= reauthorizeAt) {
+                    clearFields()
+                    authorizeResume(pending)
+                    return@button
+                }
+                val text = CharArray(field.length()).also { field.text.getChars(0, it.size, it, 0) }
+                val digest = BackupRecoveryKey.fingerprint(text)
+                val matches = digest != null && java.security.MessageDigest.isEqual(digest, pending.digest)
+                digest?.fill(0)
+                if (!matches) {
+                    text.fill('\u0000')
+                    field.error = "Enter the recovery key generated for this backup."
+                } else {
+                    clearFields()
+                    clearPendingKey()
+                    execute(BackupAction.CREATE, pending.uri, text, access, BackupUnlock.RECOVERY_KEY)
+                }
+            }.apply { isEnabled = false }
+            saved.setOnCheckedChangeListener { _, checked -> create.isEnabled = checked }
+            addView(create)
+            addView(style.button("Cancel") { clearFields(); status() })
+        }
+    }
+
+    private fun clearPendingKey() {
+        pendingKey?.digest?.fill(0)
+        pendingKey = null
+    }
+
+    private fun secretField(label: String) = EditText(host).apply {
+        hint = label
+        setSingleLine()
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        isSaveEnabled = false
+        filters = arrayOf(InputFilter.LengthFilter(256))
     }
 
     fun hideKey() {
@@ -235,17 +322,9 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
             else if (unlock == BackupUnlock.RECOVERY_KEY) "Enter the recovery key saved for this backup."
             else if (action == BackupAction.RESTORE) "Enter the backup passphrase. Restore requires an empty destination vault."
             else "Enter the passphrase to authenticate every item in this file.") {
-            fun field(label: String) = EditText(host).apply {
-                hint = label
-                setSingleLine()
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
-                importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-                isSaveEnabled = false
-                filters = arrayOf(InputFilter.LengthFilter(256))
-            }.also { addView(it) }
-            val pass = field(if (unlock == BackupUnlock.RECOVERY_KEY) "Recovery key" else "Backup passphrase")
-            val again = if (create) field("Confirm passphrase") else null
+            val pass = secretField(if (unlock == BackupUnlock.RECOVERY_KEY) "Recovery key" else "Backup passphrase")
+                .also { addView(it) }
+            val again = if (create) secretField("Confirm passphrase").also { addView(it) } else null
             fields = listOfNotNull(pass, again)
             addView(style.button(action.title) {
                 if (SystemClock.elapsedRealtime() >= deadline) {
@@ -333,7 +412,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
         open.cancelAsync()
     }
     fun pause() { clearFields(); clearKey(); cancelWork() }
-    fun close() { pause(); worker.shutdown() }
+    fun close() { pause(); clearPendingKey(); worker.shutdown() }
 
     private fun date(time: Long) = DateFormat.getDateTimeInstance().format(Date(time))
     companion object {

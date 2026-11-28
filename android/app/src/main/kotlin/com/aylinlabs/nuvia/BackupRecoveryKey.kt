@@ -30,6 +30,11 @@ internal object BackupRecoveryKey {
         }
     }
 
+    fun fingerprint(text: CharArray): ByteArray? {
+        val key = decode(text) ?: return null
+        return try { MessageDigest.getInstance("SHA-256").digest(key) } finally { key.fill(0) }
+    }
+
     fun decode(text: CharArray): ByteArray? {
         if (text.size !in 76..256) return null
         val raw = ByteArray(KEY_BYTES + CHECK_BYTES)

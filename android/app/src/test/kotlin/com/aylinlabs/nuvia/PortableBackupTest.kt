@@ -66,6 +66,10 @@ class PortableBackupTest {
         val m = manifest(row())
         try {
             assertNull(BackupRecoveryKey.decode(transcribed))
+            val before = requireNotNull(BackupRecoveryKey.fingerprint(key))
+            val pasted = String(key).lowercase(java.util.Locale.ROOT).replace('-', ' ').toCharArray()
+            val resumed = requireNotNull(BackupRecoveryKey.fingerprint(pasted))
+            try { assertArrayEquals(before, resumed) } finally { before.fill(0); resumed.fill(0); pasted.fill('\u0000') }
             val output = ByteArrayOutputStream()
             PortableBackup.write(output, key, m, unlock = BackupUnlock.RECOVERY_KEY) { _, out -> writeItem(out) }
             val sealed = output.toByteArray()
