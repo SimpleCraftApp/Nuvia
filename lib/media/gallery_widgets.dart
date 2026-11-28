@@ -235,6 +235,7 @@ class MediaTimeline extends StatefulWidget {
     this.album,
     this.sort = GallerySort.addedNewest,
     this.grouping = GalleryGrouping.none,
+    this.labels = defaultLabels,
     this.filter = allGalleryItems,
     this.columns,
     this.onColumnsChanged,
@@ -249,6 +250,12 @@ class MediaTimeline extends StatefulWidget {
   final GalleryDensity density;
   final AlbumKey? album;
   final GallerySort sort;
+  static const defaultLabels = {
+    GalleryLabel.durations,
+    GalleryLabel.animatedBadges,
+    GalleryLabel.headings,
+  };
+  final Set<GalleryLabel> labels;
   final GalleryGrouping grouping;
   final GalleryFilter filter;
   final int? columns;
@@ -519,7 +526,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
               ),
               content: Text(
                 trash
-                    ? '${batch.length} selected items will be moved to Android’s system trash. Recovery depends on your device’s gallery app.'
+                    ? '${batch.length} selected items will be moved to Androidâ€™s system trash. Recovery depends on your deviceâ€™s gallery app.'
                     : '${batch.length} selected items will be removed from this device. This cannot be undone. Android may ask you to confirm.',
               ),
               actions: [
@@ -561,12 +568,14 @@ class _MediaTimelineState extends State<MediaTimeline> {
           'Share sheet opened for ${result.shared} items',
         if (changed > 0) trash ? '$changed moved to trash' : '$changed deleted',
         if (result.status == 'cancelled') 'Action cancelled',
+        if (result.status == 'sanitizeFailed')
+          'Nothing shared. Only supported JPEG photos can be shared without location. Check access and available space',
         if (result.skipped > 0) '${result.skipped} unavailable',
         if (result.failed > 0)
           '${result.failed} could not be completed or verified',
       ];
       _feedback(
-        summary.isEmpty ? 'No media was changed.' : '${summary.join(' · ')}.',
+        summary.isEmpty ? 'No media was changed.' : '${summary.join(' Â· ')}.',
       );
       if (action != MediaAction.share &&
           (changed > 0 || result.failed > 0 || result.skipped > 0)) {
@@ -589,9 +598,9 @@ class _MediaTimelineState extends State<MediaTimeline> {
     final progress = _collectRequest != null;
     final label =
         progress
-            ? (_scanned == 0 ? 'Selecting…' : 'Selecting… $_scanned found')
+            ? (_scanned == 0 ? 'Selectingâ€¦' : 'Selectingâ€¦ $_scanned found')
             : _actionRequest != null
-            ? 'Preparing media action…'
+            ? 'Preparing media actionâ€¦'
             : _selectingRange
             ? 'Tap the last item in the range'
             : '${_selection.count} selected';
@@ -808,7 +817,9 @@ class _MediaTimelineState extends State<MediaTimeline> {
   GalleryLayout _measure(BuildContext context, double width, int columns) {
     final strings = MaterialLocalizations.of(context);
     final grouping =
-        widget.sort.isDate ? widget.grouping : GalleryGrouping.none;
+        widget.sort.isDate && widget.labels.contains(GalleryLabel.headings)
+            ? widget.grouping
+            : GalleryGrouping.none;
     final height = math.max(
       _inSelection ? NuviaTokens.touch : 39.0,
       MediaQuery.textScalerOf(context).scale(15) + 20,
@@ -1211,7 +1222,40 @@ class _MediaTimelineState extends State<MediaTimeline> {
                   ),
                 ),
               ),
-            if (item.video || item.gif)
+            if (widget.labels.contains(GalleryLabel.filenames) &&
+                item.name.isNotEmpty)
+              PositionedDirectional(
+                top: 4,
+                start: 4,
+                end: _inSelection || favorite ? 28 : 4,
+                child: Align(
+                  alignment: AlignmentDirectional.topStart,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: NuviaTokens.mediaScrim,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 2,
+                      ),
+                      child: Text(
+                        item.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: NuviaTokens.onMedia,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if ((item.video &&
+                    widget.labels.contains(GalleryLabel.durations)) ||
+                (item.gif &&
+                    widget.labels.contains(GalleryLabel.animatedBadges)))
               PositionedDirectional(
                 bottom: 5,
                 end: 5,

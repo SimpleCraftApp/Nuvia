@@ -15,6 +15,8 @@ class PrivacyClient {
 
   static const _channel = MethodChannel('com.aylinlabs.nuvia/privacy');
 
+  Future<void> backups() => _channel.invokeMethod<void>('vaultBackups');
+
   Future<void> appLockSettings() =>
       _channel.invokeMethod<void>('appLockSettings');
 

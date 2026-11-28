@@ -7,9 +7,13 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
-    private val gate by lazy { AppLockGate(this, { gallery?.unlock() }, { gallery?.stop() }) }
+    private val gate by lazy { AppLockGate(this, { gallery?.unlock(); storage?.start() }, { gallery?.stop(); storage?.stop() }) }
+    private var storage: StorageBridge? = null
     private var gallery: GalleryBridge? = null
     private var privacy: PrivacyBridge? = null
+
+    override fun attachBaseContext(base: android.content.Context) =
+        super.attachBaseContext(GalleryPreferences.localized(base))
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         setIntent(launcherIntent())
@@ -30,38 +34,23 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         gallery = GalleryBridge(this, flutterEngine.dartExecutor.binaryMessenger) { gate.allowed }
+        storage = StorageBridge(this, flutterEngine.dartExecutor.binaryMessenger, { gate.allowed },
+            { gallery?.thumbnailBytes() ?: 0 }, { gallery?.trim() })
         privacy = PrivacyBridge(this, flutterEngine.dartExecutor.binaryMessenger)
-        val prefs = getSharedPreferences("nuvia_preferences", MODE_PRIVATE)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.aylinlabs.nuvia/platform")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "androidApiLevel" -> result.success(Build.VERSION.SDK_INT)
-                    "loadPreferences" -> {
-                        val accent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            getColor(android.R.color.system_accent1_500).toLong() and 0xffffffffL
-                        } else null
-                        result.success(mapOf(
-                            "appearance" to prefs.getString("appearance", "system"),
-                            "density" to prefs.getString("density", "comfortable"),
-                            "reduceMotion" to prefs.getBoolean("reduceMotion", false),
-                            "dynamicColor" to prefs.getBoolean("dynamicColor", false),
-                            "systemAccent" to accent,
-                            "gallerySort" to prefs.getString("gallerySort", "addedNewest"),
-                            "galleryGrouping" to prefs.getString("galleryGrouping", "none"),
-                            "galleryColumns" to prefs.getInt("galleryColumns", 3)
-                        ))
-                    }
+                    "aboutNuvia" -> result.success(AboutNuvia.info(this))
+                    "composeFeedback" -> result.success(gate.allowed && AboutNuvia.composeFeedback(this))
+                    "loadPreferences" -> result.success(GalleryPreferences.load(this))
                     "savePreference" -> {
-                        val key = call.argument<String>("key")
-                        val value = call.argument<Any>("value")
-                        val editor = prefs.edit()
-                        when {
-                            key in listOf("appearance", "density", "gallerySort", "galleryGrouping") && value is String -> editor.putString(key, value)
-                            key == "galleryColumns" && value is Int -> editor.putInt(key, value.coerceIn(2, 5))
-                            key in listOf("reduceMotion", "dynamicColor") && value is Boolean -> editor.putBoolean(key, value)
-                            else -> { result.error("invalid_preference", "Unsupported preference", null); return@setMethodCallHandler }
-                        }
-                        editor.apply()
+                        if (GalleryPreferences.save(this, call.argument<String>("key"), call.argument<Any>("value"))) {
+                            result.success(null)
+                        } else result.error("invalid_preference", "Unsupported preference", null)
+                    }
+                    "resetGalleryPreferences" -> {
+                        GalleryPreferences.reset(this)
                         result.success(null)
                     }
                     else -> result.notImplemented()
@@ -73,6 +62,7 @@ class MainActivity : FlutterFragmentActivity() {
         super.onStart()
         gate.start()
         if (gate.allowed) gallery?.start()
+        if (gate.allowed) storage?.start()
     }
 
     override fun onResume() { super.onResume(); gate.resume() }
@@ -83,6 +73,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onBackPressed() { if (!gate.consumeBack()) super.onBackPressed() }
 
     override fun onStop() {
+        storage?.stop()
         gallery?.stop()
         gate.stop()
         super.onStop()
@@ -96,15 +87,19 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         gallery?.permissionsResult(requestCode)
+        storage?.permissionResult(requestCode)
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         gallery?.activityResult(requestCode, resultCode)
+        storage?.activityResult(requestCode, resultCode)
         privacy?.activityResult(requestCode)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        storage?.close()
+        storage = null
         gallery?.close()
         gallery = null
         privacy?.close()

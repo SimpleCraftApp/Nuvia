@@ -94,6 +94,8 @@ internal class ThumbnailLoader(private val resolver: ContentResolver, private va
 
     fun trim() = cache.evictAll()
 
+    fun cachedBytes() = cache.snapshot().values.sumOf { it.size }
+
     fun close() {
         clear()
         workers.shutdownNow()

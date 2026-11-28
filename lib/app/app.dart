@@ -28,9 +28,22 @@ class NuviaApp extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: preferences,
     builder: (context, _) {
-      final accent = preferences.dynamicColor ? preferences.systemAccent : null;
+      final accent = preferences.accent;
       return MaterialApp(
         title: 'Nuvia',
+        locale: preferences.english ? const Locale('en') : null,
+        builder: (context, child) {
+          final media = MediaQuery.of(context);
+          final disable = switch (preferences.motion) {
+            AppMotion.full => false,
+            AppMotion.minimal => true,
+            _ => media.disableAnimations,
+          };
+          return MediaQuery(
+            data: media.copyWith(disableAnimations: disable),
+            child: child!,
+          );
+        },
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         supportedLocales: [
           const Locale('en'),
@@ -81,13 +94,14 @@ class NuviaShell extends StatefulWidget {
 }
 
 class _NuviaShellState extends State<NuviaShell> {
-  int selected = 0;
+  late int selected = widget.preferences.startupIndex;
   late final _library = GallerySession(widget.gallery);
   late final _privacy = VaultEntryController(widget.privacy);
 
   @override
   void initState() {
     super.initState();
+    widget.preferences.rememberTab(selected);
     unawaited(_privacy.refresh());
   }
 
@@ -125,6 +139,7 @@ class _NuviaShellState extends State<NuviaShell> {
                   ),
                   AlbumsScreen(
                     session: _library,
+                    preferences: widget.preferences,
                     density: widget.preferences.density,
                     active: selected == 1,
                     reducedMotion: widget.preferences.reduceMotion,
@@ -134,6 +149,8 @@ class _NuviaShellState extends State<NuviaShell> {
                             : null,
                   ),
                   SettingsScreen(
+                    active: selected == 2,
+                    onBackup: () => unawaited(widget.privacy.backups()),
                     preferences: widget.preferences,
                     onAppLockSettings:
                         () => unawaited(widget.privacy.appLockSettings()),
@@ -147,7 +164,10 @@ class _NuviaShellState extends State<NuviaShell> {
           selected: selected,
           reducedMotion: reduced,
           onDestinationSelected: (index) {
-            if (index != selected) setState(() => selected = index);
+            if (index != selected) {
+              widget.preferences.rememberTab(index);
+              setState(() => selected = index);
+            }
           },
         ),
       ),

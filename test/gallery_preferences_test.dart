@@ -1,0 +1,104 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nuvia/app/app.dart';
+import 'package:nuvia/app/preferences.dart';
+import 'package:nuvia/media/gallery_options.dart';
+import 'package:nuvia/widgets/navigation_dock.dart';
+
+import 'widget_test.dart' show FakeGallery, FakePrivacy;
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('gallery-preferences-test');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  late Map<String, dynamic> stored;
+
+  setUp(() {
+    stored = {'reduceMotion': true, 'systemAccent': 0xff517ea7};
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'loadPreferences') return stored;
+      if (call.method == 'savePreference') {
+        final args = call.arguments as Map;
+        stored[args['key'] as String] = args['value'];
+      }
+      if (call.method == 'resetGalleryPreferences') {
+        stored.removeWhere((key, _) => key != 'systemAccent');
+      }
+      return null;
+    });
+  });
+  tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+  test(
+    'legacy motion migrates and display choices survive a new controller',
+    () async {
+      final prefs = PreferencesController(channel: channel);
+      await prefs.load();
+      expect(prefs.motion, AppMotion.reduced);
+      prefs.setMotion(AppMotion.minimal);
+      prefs.setEnglish(true);
+      prefs.setGalleryColumns(4);
+      prefs.setGallerySort(GallerySort.sizeLargest);
+      prefs.setGalleryGrouping(GalleryGrouping.month);
+      prefs.setLabel(GalleryLabel.filenames, true);
+      prefs.setLabel(GalleryLabel.durations, false);
+      prefs.setLabel(GalleryLabel.animatedBadges, false);
+      prefs.setLabel(GalleryLabel.headings, false);
+      prefs.setAccent(0x1453a0);
+      prefs.setStartup(StartupTab.last);
+      prefs.rememberTab(1);
+      prefs.rememberTab(2);
+      await Future<void>.delayed(Duration.zero);
+      final restored = PreferencesController(channel: channel);
+      await restored.load();
+      expect(restored.motion, AppMotion.minimal);
+      expect(restored.english, isTrue);
+      expect(restored.galleryColumns, 4);
+      expect(restored.gallerySort, GallerySort.sizeLargest);
+      expect(restored.galleryGrouping, GalleryGrouping.month);
+      expect(restored.labels, {GalleryLabel.filenames});
+      expect(restored.accent, 0xff1453a0);
+      expect(restored.startupIndex, 1);
+      await restored.resetGalleryPreferences();
+      expect(restored.startupIndex, 0);
+      expect(restored.galleryColumns, 3);
+      expect(restored.motion, AppMotion.system);
+      expect(restored.english, isFalse);
+      expect(restored.labels.contains(GalleryLabel.filenames), isFalse);
+      expect(restored.accent, isNull);
+      expect(restored.systemAccent, 0xff517ea7);
+    },
+  );
+
+  testWidgets(
+    'launches the saved album tab and skips Settings in tab history',
+    (tester) async {
+      stored['startup'] = 'albums';
+      final prefs = PreferencesController(channel: channel);
+      await prefs.load();
+      final gallery = FakeGallery();
+      addTearDown(gallery.events.close);
+      await tester.pumpWidget(
+        NuviaApp(preferences: prefs, gallery: gallery, privacy: FakePrivacy()),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('No albums yet'), findsOneWidget);
+      final dock = find.byType(NuviaNavigationDock);
+      await tester.tap(
+        find.descendant(of: dock, matching: find.text('Photos')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: dock, matching: find.text('Albums')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: dock, matching: find.text('Settings')),
+      );
+      await tester.pumpAndSettle();
+      expect(stored['lastTab'], 1);
+    },
+  );
+}

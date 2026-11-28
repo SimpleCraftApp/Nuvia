@@ -2,169 +2,103 @@ import 'package:flutter/material.dart';
 import '../app/preferences.dart';
 import '../app/theme.dart';
 import '../widgets/common.dart';
+import 'about_nuvia.dart';
+import 'gallery_preferences_section.dart';
+import 'playback_preferences.dart';
+import 'storage_widgets.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
     super.key,
     required this.preferences,
+    this.active = true,
+    this.onBackup,
     this.onPrivacySettings,
     this.onAppLockSettings,
   });
   final PreferencesController preferences;
+  final bool active;
+  final VoidCallback? onBackup;
   final VoidCallback? onPrivacySettings;
   final VoidCallback? onAppLockSettings;
 
-  String _appearanceName(Appearance value) => switch (value) {
-    Appearance.system => 'Follow system',
-    Appearance.light => 'Light',
-    Appearance.dark => 'Dark',
-    Appearance.amoled => 'AMOLED black',
-  };
-
-  String _densityName(GalleryDensity value) => switch (value) {
-    GalleryDensity.comfortable => 'Comfortable',
-    GalleryDensity.compact => 'Compact',
-  };
-
-  void _showThemePicker(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder:
-          (sheetContext) => SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const ListTile(title: Text('Choose a theme')),
-                for (final option in Appearance.values)
-                  RadioListTile<Appearance>(
-                    title: Text(_appearanceName(option)),
-                    value: option,
-                    groupValue: preferences.appearance,
-                    onChanged: (value) {
-                      if (value != null) {
-                        preferences.setAppearance(value);
-                      }
-                      Navigator.pop(sheetContext);
-                    },
-                  ),
-              ],
-            ),
-          ),
-    );
-  }
-
-  void _showDensityPicker(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder:
-          (sheetContext) => SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const ListTile(title: Text('Album grid')),
-                for (final option in GalleryDensity.values)
-                  RadioListTile<GalleryDensity>(
-                    title: Text(_densityName(option)),
-                    value: option,
-                    groupValue: preferences.density,
-                    onChanged: (value) {
-                      if (value != null) {
-                        preferences.setDensity(value);
-                      }
-                      Navigator.pop(sheetContext);
-                    },
-                  ),
-              ],
-            ),
-          ),
-    );
-  }
-
   @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: ListView(
-        key: const PageStorageKey('settings-scroll'),
-        padding: const EdgeInsets.only(bottom: NuviaTokens.gap),
-        children: [
-          const ScreenHeader(title: 'Settings'),
-          SettingsSection(
-            title: 'Appearance',
-            children: [
-              ListTile(
-                title: const Text('Theme'),
-                subtitle: Text(_appearanceName(preferences.appearance)),
-                leading: const Icon(Icons.palette_outlined),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _showThemePicker(context),
-              ),
-              SwitchListTile(
-                secondary: const Icon(Icons.color_lens_outlined),
-                title: const Text('Use device colours'),
-                subtitle: Text(
-                  preferences.systemAccent == null
-                      ? 'Available on supported devices'
-                      : 'Use your wallpaper accent',
-                ),
-                value:
-                    preferences.dynamicColor &&
-                    preferences.systemAccent != null,
-                onChanged:
-                    preferences.systemAccent == null
-                        ? null
-                        : preferences.setDynamicColor,
-              ),
-              SwitchListTile(
-                secondary: const Icon(Icons.motion_photos_off_outlined),
-                title: const Text('Reduce motion'),
-                subtitle: const Text('Use fewer interface animations'),
-                value: preferences.reduceMotion,
-                onChanged: preferences.setReduceMotion,
-              ),
-            ],
-          ),
-          SettingsSection(
-            title: 'Gallery',
-            children: [
-              ListTile(
-                leading: const Icon(Icons.grid_view_outlined),
-                title: const Text('Album grid'),
-                subtitle: Text(_densityName(preferences.density)),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _showDensityPicker(context),
-              ),
-            ],
-          ),
-          if (onPrivacySettings != null || onAppLockSettings != null)
+  Widget build(BuildContext context) => SafeArea(
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 680),
+        child: ListView(
+          key: const PageStorageKey('settings-scroll'),
+          padding: const EdgeInsets.only(bottom: NuviaTokens.gutter),
+          children: [
+            const ScreenHeader(title: 'Settings'),
+            StorageDashboard(active: active),
+            GeneralPreferencesSection(preferences: preferences),
+            GalleryPreferencesSection(preferences: preferences),
+            const SettingsSection(
+              title: 'Video playback',
+              children: [PlaybackPreferences()],
+            ),
             SettingsSection(
               title: 'Privacy & security',
               children: [
                 if (onPrivacySettings != null)
-                  ListTile(
-                    leading: const Icon(Icons.lock_outline),
-                    title: const Text('Private Vault'),
-                    subtitle: const Text(
-                      'Authentication, backups and recovery',
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
+                  SettingsRow(
+                    icon: Icons.lock_outline_rounded,
+                    title: 'Private Vault',
+                    subtitle:
+                        'Vault credential, biometrics and screen protection',
                     onTap: onPrivacySettings,
                   ),
                 if (onAppLockSettings != null)
-                  ListTile(
-                    leading: const Icon(Icons.shield_outlined),
-                    title: const Text('App Lock'),
-                    subtitle: const Text('Authentication for Nuvia'),
-                    trailing: const Icon(Icons.chevron_right),
+                  SettingsRow(
+                    icon: Icons.shield_outlined,
+                    title: 'App Lock',
+                    subtitle: 'Unlocking, automatic lock and recent apps',
                     onTap: onAppLockSettings,
+                  ),
+                const SharePrivacyPreference(),
+              ],
+            ),
+            SettingsSection(
+              title: 'Storage & backup',
+              children: [
+                SettingsRow(
+                  icon: Icons.delete_outline_rounded,
+                  title: 'Recycle Bin',
+                  subtitle: 'Review and restore trashed media',
+                  onTap: () => StorageTools.openBin(context),
+                ),
+                SettingsRow(
+                  icon: Icons.copy_all_outlined,
+                  title: 'Duplicate finder',
+                  subtitle: 'Compare files for exact matches',
+                  onTap: () => StorageTools.openDuplicates(context),
+                ),
+                if (onBackup != null)
+                  SettingsRow(
+                    icon: Icons.enhanced_encryption_outlined,
+                    title: 'Encrypted backup',
+                    subtitle: 'Back up, verify or transfer your vault',
+                    onTap: onBackup,
                   ),
               ],
             ),
-        ],
+            const AboutSection(),
+            SettingsSection(
+              title: 'Preferences',
+              children: [
+                SettingsRow(
+                  icon: Icons.settings_backup_restore_rounded,
+                  title: 'Reset preferences',
+                  subtitle: 'Restore appearance and gallery defaults',
+                  onTap: () => resetGalleryPreferences(context, preferences),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
-    );
-  }
+    ),
+  );
 }

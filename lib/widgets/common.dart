@@ -97,6 +97,103 @@ class GalleryEmptyState extends StatelessWidget {
   }
 }
 
+/// Settings row that stacks long values at larger text sizes.
+class SettingsRow extends StatelessWidget {
+  const SettingsRow({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.value,
+    this.trailing,
+    this.onTap,
+  });
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final String? value;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final scaled = MediaQuery.textScalerOf(context).scale(16) > 20;
+    final narrow = MediaQuery.sizeOf(context).width < 360;
+    final stacked = value != null && (scaled || narrow || value!.length > 14);
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 58),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 9, 12, 9),
+          child: Row(
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.primary.withValues(alpha: .11),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: SizedBox.square(
+                  dimension: 36,
+                  child: Icon(icon, size: 21, color: colors.primary),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.textTheme.titleSmall),
+                    if (subtitle != null)
+                      Text(
+                        subtitle!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    if (stacked)
+                      Text(
+                        value!,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: colors.primary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (value != null && !stacked) ...[
+                const SizedBox(width: 6),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.sizeOf(context).width * .28,
+                  ),
+                  child: Text(
+                    value!,
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: colors.primary,
+                    ),
+                  ),
+                ),
+              ],
+              if (trailing != null)
+                trailing!
+              else if (onTap != null)
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: colors.onSurfaceVariant,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Reusable grid for real media or albums once a data source is connected.
 class GalleryGrid extends StatelessWidget {
   const GalleryGrid({
@@ -189,8 +286,10 @@ class SettingsSection extends StatelessWidget {
             child: Semantics(
               header: true,
               child: Text(
-                title,
+                title.toUpperCase(),
                 style: theme.textTheme.labelLarge?.copyWith(
+                  letterSpacing: 1.4,
+                  fontWeight: FontWeight.w700,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
@@ -198,13 +297,20 @@ class SettingsSection extends StatelessWidget {
           ),
           Material(
             color: theme.colorScheme.surfaceContainerLow,
-            borderRadius: radius,
+            shape: RoundedRectangleBorder(
+              borderRadius: radius,
+              side: BorderSide(color: theme.dividerColor),
+            ),
             clipBehavior: Clip.hardEdge,
             child: Column(
               children: [
                 for (final (index, child) in children.indexed) ...[
                   if (index != 0)
-                    const Divider(indent: 50, endIndent: NuviaTokens.gutter),
+                    const Divider(
+                      height: 1,
+                      indent: 64,
+                      endIndent: NuviaTokens.gutter,
+                    ),
                   child,
                 ],
               ],

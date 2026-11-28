@@ -42,10 +42,16 @@ internal class NuviaVisualTheme(context: Context) {
     val onAccent = if (dark) 0xff0b1912.toInt() else Color.WHITE
     val accent = run {
         val mint = if (dark) 0xff83e5b7.toInt() else 0xff1b6649.toInt()
-        if (Build.VERSION.SDK_INT >= 31 && preferences.getBoolean("dynamicColor", false)) {
-            val wallpaper = context.getColor(android.R.color.system_accent1_500)
-            blend(mint, if (dark) wallpaper else blend(wallpaper, Color.BLACK, .55), .28)
-        } else mint
+        val rgb = preferences.getInt("accentRgb", -1)
+        var color = when {
+            Build.VERSION.SDK_INT >= 31 && preferences.getBoolean("dynamicColor", false) -> context.getColor(android.R.color.system_accent1_500)
+            rgb in 0..0xffffff -> Color.BLACK or rgb
+            else -> mint
+        }
+        while (if (dark) Color.luminance(color) < .43f else Color.luminance(color) > .13f) {
+            color = blend(color, if (dark) Color.WHITE else Color.BLACK, .12)
+        }
+        color
     }
 
     @Suppress("DEPRECATION")
@@ -76,9 +82,14 @@ internal class NuviaVisualTheme(context: Context) {
             Typeface.createFromAsset(context.assets, "flutter_assets/assets/fonts/Manrope.ttf")
         }.getOrDefault(Typeface.DEFAULT).also { manrope = it }
 
-        fun reducedMotion(context: Context): Boolean =
-            context.getSharedPreferences("nuvia_preferences", Context.MODE_PRIVATE)
-                .getBoolean("reduceMotion", false) || !ValueAnimator.areAnimatorsEnabled()
+        fun reducedMotion(context: Context): Boolean {
+            val prefs = context.getSharedPreferences("nuvia_preferences", Context.MODE_PRIVATE)
+            return when (prefs.getString("motion", null)) {
+                "minimal", "reduced" -> true
+                "full" -> false
+                else -> prefs.getBoolean("reduceMotion", false) || !ValueAnimator.areAnimatorsEnabled()
+            }
+        }
 
         private fun blend(from: Int, to: Int, fraction: Double): Int {
             fun mix(a: Int, b: Int) = (a + (b - a) * fraction).roundToInt()

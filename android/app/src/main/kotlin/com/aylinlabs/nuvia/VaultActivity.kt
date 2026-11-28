@@ -21,7 +21,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 
 class VaultActivity : androidx.fragment.app.FragmentActivity() {
-    private enum class Target { SHELL, SETTINGS }
+    override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(GalleryPreferences.localized(base))
+
+    private enum class Target { SHELL, SETTINGS, BACKUPS }
 
     private var appAuthorized = false
     private val appGate by lazy { AppLockGate(this, ::resumeVault, ::revokeVault) }
@@ -71,7 +73,11 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             val added = intent.getLongArrayExtra("vaultAdded")
             expected = picked.mapIndexed { index, uri -> uri to (gen?.getOrNull(index)?.takeIf { it >= 0 } to added?.getOrNull(index)?.takeIf { it >= 0 }) }.toMap()
         }
-        target = if (intent.getBooleanExtra(EXTRAS_SETTINGS, false)) Target.SETTINGS else Target.SHELL
+        target = when {
+            intent.getBooleanExtra(EXTRAS_BACKUPS, false) -> Target.BACKUPS
+            intent.getBooleanExtra(EXTRAS_SETTINGS, false) -> Target.SETTINGS
+            else -> Target.SHELL
+        }
         setSecure(true)
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         if (NuviaVisualTheme.reducedMotion(this)) window.setWindowAnimations(0)
@@ -206,6 +212,9 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             return
         } else if (!session.isUnlocked()) {
             showUnlock()
+        } else if (target == Target.BACKUPS) {
+            target = Target.SETTINGS
+            backup.status()
         } else if (target == Target.SETTINGS) {
             showSettings()
         } else {
@@ -242,11 +251,11 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             addInput(method, profile.options.hideTrail) { secret ->
                 val token = session.token()
                 input?.clear()
-                progress("Checking credential…")
+                progress("Checking credentialâ€¦")
                 request(secret, { verify(secret, token) }) { reply ->
                     when (reply.outcome) {
                         VaultOutcome.ACCEPTED -> if (session.grant(token)) { if (fresh == null) route() else fresh() } else reload()
-                        VaultOutcome.WRONG -> showUnlock("That credential didn’t match.", fresh)
+                        VaultOutcome.WRONG -> showUnlock("That credential didnâ€™t match.", fresh)
                         VaultOutcome.WAIT -> showUnlock(fresh = fresh)
                         else -> reload()
                     }
@@ -271,7 +280,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
                     when (result.outcome) {
                         VaultOutcome.ACCEPTED -> if (session.grant(token)) route()
                         VaultOutcome.SAVED -> showSettings("Biometric unlocking enabled.")
-                        else -> if (enroll) showSettings("Couldn’t enable biometrics.") else showUnlock("Use your vault credential.")
+                        else -> if (enroll) showSettings("Couldnâ€™t enable biometrics.") else showUnlock("Use your vault credential.")
                     }
                 }
             }
@@ -307,10 +316,10 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
                     confirmation = null
                     if (!match) {
                         secret.fill('\u0000')
-                        credentialInput(method, "The entries didn’t match. Start again.")
+                        credentialInput(method, "The entries didnâ€™t match. Start again.")
                     } else {
                         val token = session.token()
-                        progress("Saving credential…")
+                        progress("Saving credentialâ€¦")
                         request(secret, { setCredential(method, secret, token) }) { reply ->
                             if (reply.outcome == VaultOutcome.ACCEPTED && session.grant(token)) route()
                             else showSettings("Credential was not changed. Verify the current credential again.")
@@ -418,7 +427,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun persistOptions(options: VaultOptions) {
         val token = session.token()
-        progress("Saving settings…")
+        progress("Saving settingsâ€¦")
         request(operation = { this.options(options, token) }) { reply ->
             if (reply.outcome == VaultOutcome.SAVED && session.isUnlocked()) showSettings() else reload()
         }
@@ -479,13 +488,13 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun unavailable() =
-        screen("Private Vault unavailable", "Nuvia couldn’t open the credential record or device key.") {
+        screen("Private Vault unavailable", "Nuvia couldnâ€™t open the credential record or device key.") {
             row("Retry", null, ::reload)
             row("Recovery options", null) { showRecoveryGuidance(this@VaultActivity) }
             row("Close", null, ::finish)
         }
 
-    private fun progress(message: String = "Opening Private Vault…") = screen("Private Vault", message) {}
+    private fun progress(message: String = "Opening Private Vaultâ€¦") = screen("Private Vault", message) {}
 
     private fun screen(title: String, subtitle: String?, secure: Boolean = true, build: LinearLayout.() -> Unit) {
         input?.clear()
@@ -553,6 +562,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     internal companion object {
+        const val EXTRAS_BACKUPS = "showVaultBackups"
         const val EXTRAS_SETTINGS = "showPrivacySettings"
     }
 }
