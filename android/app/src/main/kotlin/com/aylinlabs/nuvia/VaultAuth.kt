@@ -199,7 +199,8 @@ internal data class VaultRecord(
     val options: VaultOptions = VaultOptions(),
     val retries: VaultRetries = VaultRetries(),
     val enabled: Boolean = true,
-    val biometric: ByteArray? = null
+    val biometric: ByteArray? = null,
+    val recovery: ByteArray? = null
 )
 
 internal interface VaultRecords {
@@ -245,12 +246,17 @@ internal data class VaultProfile(
     val options: VaultOptions = VaultOptions(),
     val waitMillis: Long = 0,
     val enabled: Boolean = false,
-    val biometrics: Boolean = false
+    val biometrics: Boolean = false,
+    val recovery: Boolean = false
 )
 
-internal enum class VaultOutcome { STATE, ACCEPTED, WRONG, WAIT, SAVED, LOCKED, UNAVAILABLE }
+internal enum class VaultOutcome { STATE, ACCEPTED, WRONG, WAIT, SAVED, RECOVERY_READY, LOCKED, UNAVAILABLE }
 internal data class VaultReply(val outcome: VaultOutcome, val profile: VaultProfile, val challenge: BiometricChallenge? = null,
-                               val backupAccess: VaultSession.StorageAccess? = null)
+                               val backupAccess: VaultSession.StorageAccess? = null,
+                               val recoveryGrant: RecoveryGrant? = null)
+
+internal class RecoveryGrant internal constructor(internal val epoch: Long, internal val issuedAt: Long,
+                                                  internal val salt: ByteArray)
 
 /** The Android service serializes calls to an engine. It returns only public settings, never verifier data. */
 internal class VaultEngine(
@@ -258,11 +264,15 @@ internal class VaultEngine(
     private val clock: () -> VaultClock,
     private val session: VaultSession,
     private val derive: VaultDerivation = VaultDerivation(),
-    private val biometrics: BiometricKeys? = null
+    private val biometrics: BiometricKeys? = null,
+    private val recoveryBiometrics: BiometricKeys? = null
 ) {
     private var verifiedToken: Long? = null
     private var freshAt = 0L
     private var pending: java.lang.ref.WeakReference<BiometricChallenge>? = null
+    private var recoveryPrompt: java.lang.ref.WeakReference<BiometricChallenge>? = null
+    private var recoveryStarted = 0L
+    private var recoveryGrant: RecoveryGrant? = null
     private fun fresh(token: Long) = verifiedToken == token && clock().elapsed - freshAt in 0L..120_000L
 
     fun authorizeBackup(token: Long) = protected {
@@ -281,6 +291,7 @@ internal class VaultEngine(
         val keys = biometrics ?: return state
         val record = try { records.read() } catch (_: Exception) { return status() } ?: return state
         pending = null
+        cancelRecovery()
         if (!record.enabled || state.profile.waitMillis > 0) return state
         if (enroll && (!fresh(token) || !session.authorized(token) || record.biometric != null)) return state
         if (!enroll && record.biometric == null) return state
@@ -313,6 +324,86 @@ internal class VaultEngine(
         reply(if (challenge.enroll) VaultOutcome.SAVED else VaultOutcome.ACCEPTED, updated, now)
     }
 
+    fun cancelRecovery() {
+        recoveryPrompt = null
+        recoveryGrant = null
+    }
+
+    fun beginRecovery(enroll: Boolean, token: Long) = protected {
+        cancelRecovery()
+        pending = null
+        val now = clock()
+        val record = current(now)
+        val state = reply(VaultOutcome.STATE, record, now)
+        val keys = recoveryBiometrics ?: return@protected state
+        if (!session.accepts(token) || record == null || !record.enabled || record.retries.remaining(now) > 0 ||
+            enroll != (record.recovery == null) ||
+            (enroll && (!fresh(token) || !session.authorized(token)))) return@protected state
+        val challenge = runCatching { keys.prepare(record, enroll, token) }.getOrNull() ?: return@protected state
+        recoveryStarted = now.elapsed
+        recoveryPrompt = java.lang.ref.WeakReference(challenge)
+        state.copy(challenge = challenge)
+    }
+
+    fun finishRecovery(challenge: BiometricChallenge, cipher: javax.crypto.Cipher?, token: Long) = protected {
+        val expected = recoveryPrompt?.get()
+        recoveryPrompt = null
+        val now = clock()
+        val record = current(now)
+        if (expected !== challenge || cipher !== challenge.cipher || token != challenge.epoch ||
+            !session.accepts(token) || record == null || !record.enabled || record.retries.remaining(now) > 0 ||
+            now.elapsed - recoveryStarted !in 0L..120_000L ||
+            (challenge.enroll && (!fresh(token) || !session.authorized(token)))) {
+            return@protected reply(VaultOutcome.LOCKED, record, now)
+        }
+        val authenticated = runCatching { requireNotNull(recoveryBiometrics).complete(record, challenge) }.getOrNull()
+            ?: return@protected reply(VaultOutcome.LOCKED, record, now)
+        if (!session.accepts(token)) return@protected reply(VaultOutcome.LOCKED, record, now)
+        verifiedToken = null
+        if (challenge.enroll) {
+            records.write(authenticated)
+            reply(VaultOutcome.SAVED, authenticated, now)
+        } else {
+            val grant = RecoveryGrant(token, now.elapsed, record.credential.salt.copyOf())
+            recoveryGrant = grant
+            reply(VaultOutcome.RECOVERY_READY, record, now).copy(recoveryGrant = grant)
+        }
+    }
+
+    fun recoverCredential(grant: RecoveryGrant, method: VaultMethod, secret: CharArray, token: Long) = protected {
+        val expected = recoveryGrant
+        cancelRecovery()
+        val now = clock()
+        val record = current(now)
+        fun allowed(): Boolean = expected === grant && token == grant.epoch && session.accepts(token) &&
+            clock().elapsed - grant.issuedAt in 0L..120_000L && record?.enabled == true &&
+            record.recovery != null && record.retries.remaining(clock()) == 0L &&
+            MessageDigest.isEqual(grant.salt, record.credential.salt)
+        if (!allowed() || record == null) return@protected reply(VaultOutcome.LOCKED, record, now)
+        val credential = derive.create(method, secret)
+        if (!allowed()) return@protected reply(VaultOutcome.LOCKED, record, clock())
+        // AtomicFile is the commit point. The vault root and catalog are independent of this record.
+        val replacement = record.copy(credential = credential, retries = VaultRetries(), biometric = null, recovery = null)
+        records.write(replacement)
+        verifiedToken = null
+        biometrics?.remove()
+        recoveryBiometrics?.remove()
+        reply(VaultOutcome.SAVED, replacement, clock())
+    }
+
+    fun disableRecovery(token: Long) = protected {
+        val now = clock()
+        val record = current(now)
+        if (record == null || !session.authorized(token) || !fresh(token) || record.retries.remaining(now) > 0)
+            return@protected reply(VaultOutcome.LOCKED, record, now)
+        cancelRecovery()
+        verifiedToken = null
+        val updated = record.copy(recovery = null)
+        records.write(updated)
+        recoveryBiometrics?.remove()
+        reply(VaultOutcome.SAVED, updated, now)
+    }
+
     fun disableBiometric(token: Long) = protected {
         val now = clock()
         val record = current(now)
@@ -337,6 +428,7 @@ internal class VaultEngine(
         if (record == null || !session.accepts(token)) return@protected reply(VaultOutcome.LOCKED, record, now)
         if (record.retries.remaining(now) > 0) return@protected reply(VaultOutcome.WAIT, record, now)
         pending = null
+        cancelRecovery()
         verifiedToken = null
         val matches = derive.matches(record.credential, secret)
         val checkedAt = clock()
@@ -354,12 +446,14 @@ internal class VaultEngine(
             else session.authorized(token) && fresh(token) && previous.retries.remaining(clock()) == 0L
         if (!allowed()) return@protected reply(VaultOutcome.LOCKED, previous, now)
         pending = null
+        cancelRecovery()
         val credential = derive.create(method, secret)
         if (!allowed()) return@protected reply(VaultOutcome.LOCKED, previous, now)
         verifiedToken = null
         val updated = VaultRecord(credential, previous?.options ?: VaultOptions(), enabled = previous?.enabled ?: true)
         records.write(updated)
         if (previous?.biometric != null) biometrics?.remove()
+        if (previous?.recovery != null) recoveryBiometrics?.remove()
         reply(VaultOutcome.ACCEPTED, updated, now)
     }
 
@@ -380,10 +474,13 @@ internal class VaultEngine(
         if (record == null || !session.authorized(token) || !fresh(token) || record.retries.remaining(now) > 0)
             return@protected reply(VaultOutcome.LOCKED, record, now)
         verifiedToken = null
-        val updated = record.copy(enabled = enabled, biometric = record.biometric.takeIf { enabled })
+        val updated = record.copy(enabled = enabled, biometric = record.biometric.takeIf { enabled },
+            recovery = record.recovery.takeIf { enabled })
         pending = null
         records.write(updated)
+        cancelRecovery()
         if (!enabled && record.biometric != null) biometrics?.remove()
+        if (!enabled && record.recovery != null) recoveryBiometrics?.remove()
         reply(VaultOutcome.SAVED, updated, now)
     }
 
@@ -396,7 +493,7 @@ internal class VaultEngine(
 
     private fun reply(outcome: VaultOutcome, record: VaultRecord?, now: VaultClock) =
         VaultReply(outcome, VaultProfile(record?.credential?.method, record?.options ?: VaultOptions(),
-            record?.retries?.remaining(now) ?: 0, record?.enabled == true, record?.biometric != null))
+            record?.retries?.remaining(now) ?: 0, record?.enabled == true, record?.biometric != null, record?.recovery != null))
 
     private inline fun protected(block: () -> VaultReply): VaultReply = try {
         block()

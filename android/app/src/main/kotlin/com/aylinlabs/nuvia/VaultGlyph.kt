@@ -1,0 +1,48 @@
+package com.aylinlabs.nuvia
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.view.View
+import androidx.core.graphics.PathParser
+
+internal enum class VaultGlyph(private val shape: String) {
+    KEY("M14,6 A4,4 0,1 1,18,10 L13,15 L10,15 L10,18 L6,18 L6,14 L14,6 M17,7 L17.1,7"),
+    SHIELD("M12,3 L19,6 V11 C19,16 16,19 12,21 C8,19 5,16 5,11 V6 Z"),
+    LOCK("M7,11 V8 A5,5 0,0 1,17,8 V11 M5,11 H19 V21 H5 Z M12,15 V17"),
+    CLOCK("M12,3 A9,9 0,1 1,11.9,3 M12,7 V12 L15,14"),
+    VAULT("M4,5 H20 V19 H4 Z M8,9 H16 V15 H8 Z M12,10 V14 M10,12 H14"),
+    ADD("M12,5 V19 M5,12 H19"),
+    UPLOAD("M12,16 V4 M7,9 L12,4 L17,9 M5,16 V20 H19 V16"),
+    DOWNLOAD("M12,4 V16 M7,11 L12,16 L17,11 M5,16 V20 H19 V16"),
+    CHECK("M5,12 L10,17 L19,7"),
+    ARROW("M6,18 L18,6 M9,6 H18 V15"),
+    MORE("M5,12 H5.1 M12,12 H12.1 M19,12 H19.1"),
+    SEARCH("M10,4 A6,6 0,1 1,9.9,4 M14,14 L20,20"),
+    SORT("M5,6 H19 M5,12 H15 M5,18 H11"),
+    CHEVRON("M9,5 L16,12 L9,19"),
+    BACKSPACE("M9,5 H21 V19 H9 L2,12 Z M12,9 L17,15 M17,9 L12,15"),
+    PHOTOS("M3,5 H21 V19 H3 Z M3,16 L8,11 L12,15 L15,12 L21,17 M15,9 H15.1"),
+    ALBUMS("M3,7 H9 L11,9 H21 V20 H3 Z M6,4 H17");
+
+    fun view(context: Context, color: Int, size: Int = 22): View {
+        val shape = requireNotNull(PathParser.createPathFromPathData(this.shape))
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            style = Paint.Style.STROKE
+            strokeWidth = 1.7f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        return object : View(context) {
+            override fun onDraw(canvas: Canvas) {
+                val edge = minOf(width.toFloat(), height.toFloat(), size * resources.displayMetrics.density)
+                canvas.save()
+                canvas.translate((width - edge) / 2f, (height - edge) / 2f)
+                canvas.scale(edge / 24f, edge / 24f)
+                canvas.drawPath(shape, paint)
+                canvas.restore()
+            }
+        }.apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+    }
+}

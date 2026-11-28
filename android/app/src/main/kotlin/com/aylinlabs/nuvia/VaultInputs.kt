@@ -26,6 +26,54 @@ internal class VaultStyle(private val context: Context) {
     val ink get() = theme.ink
     val secondary get() = theme.muted
     val accent get() = theme.accent
+    val raised get() = theme.raised
+    val outline get() = theme.outlineVariant
+    val recessed get() = theme.recessed
+    val onAccent get() = theme.onAccent
+
+    fun panel(fill: Int = raised, radius: Int = NuviaVisualTheme.PANEL_RADIUS) =
+        GradientDrawable().apply {
+            setColor(fill)
+            cornerRadius = dp(radius).toFloat()
+            setStroke(dp(1), outline)
+        }
+
+    fun ripple(fill: Int = raised, radius: Int = NuviaVisualTheme.CONTROL_RADIUS) =
+        RippleDrawable(ColorStateList.valueOf(if (dark) 0x33ffffff else 0x22000000), panel(fill, radius), null)
+
+    fun groupHeading(title: String) = text(title, 13f, secondary, true).apply {
+        isAccessibilityHeading = true
+        setPadding(0, dp(18), 0, dp(8))
+    }
+
+    fun infoPanel(title: String, description: String) = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        background = panel()
+        setPadding(dp(14), dp(12), dp(14), dp(12))
+        addView(text(title, 15f, strong = true))
+        addView(text(description, 13f, secondary).apply { setPadding(0, dp(4), 0, 0) })
+    }
+
+    fun setting(title: String, description: String?, icon: VaultGlyph, click: () -> Unit) = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(56)
+        background = ripple()
+        setPaddingRelative(dp(10), dp(8), dp(10), dp(8))
+        addView(icon.view(context, accent).apply { background = panel(recessed, 10) },
+            LinearLayout.LayoutParams(dp(34), dp(34)))
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPaddingRelative(dp(12), 0, dp(5), 0)
+            addView(text(title, 15f, strong = true))
+            if (description != null) addView(text(description, 12f, secondary))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(VaultGlyph.CHEVRON.view(context, secondary, 16), LinearLayout.LayoutParams(dp(20), dp(28)))
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) }
+        contentDescription = listOfNotNull(title, description).joinToString(". ")
+        isFocusable = true
+        setOnClickListener { click() }
+    }
     fun applySystemBars(window: android.view.Window) = theme.applySystemBars(window)
     private val font = NuviaVisualTheme.typeface(context)
     private val medium = Typeface.create(font, 500, false)
@@ -75,14 +123,23 @@ internal class VaultPinPad(
     private val secret = CharArray(digits)
     private var size = 0
     private lateinit var submit: Button
-    private val indicators = style.text("", 24f, style.accent, true).apply {
-        gravity = Gravity.CENTER
-        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-    }
+    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val indicators = object : View(context) {
+        override fun onDraw(canvas: Canvas) {
+            val gap = style.dp(19)
+            val center = (width - (digits - 1) * gap) / 2f
+            for (i in 0 until digits) {
+                dotPaint.color = if (i < size) style.accent else style.secondary
+                dotPaint.style = if (i < size) Paint.Style.FILL else Paint.Style.STROKE
+                dotPaint.strokeWidth = style.dp(1).toFloat()
+                canvas.drawCircle(center + i * gap, height / 2f, style.dp(4).toFloat(), dotPaint)
+            }
+        }
+    }.apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
 
     init {
         orientation = VERTICAL
-        addView(indicators, LayoutParams(-1, style.dp(52)))
+        addView(indicators, LayoutParams(-1, style.dp(46)))
         for (row in listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"),
             listOf("Clear", "0", "⌫"))) {
             addView(LinearLayout(context).apply {
@@ -100,6 +157,8 @@ internal class VaultPinPad(
                             }
                         }
                     }.apply {
+                        background = style.ripple(radius = 17)
+                        textSize = if (value == "Clear") 13f else 23f
                         if (value == "⌫") contentDescription = "Backspace"
                     }, LayoutParams(0, style.dp(52), 1f).apply {
                         setMargins(style.dp(3), style.dp(3), style.dp(3), style.dp(3))
@@ -115,8 +174,7 @@ internal class VaultPinPad(
     }
 
     private fun update() {
-        indicators.text = (0 until digits).joinToString("  ") { if (it < size) "●" else "○" }
-        indicators.contentDescription = "$size of $digits digits entered"
+        indicators.invalidate()
         submit.isEnabled = size == digits
         submit.alpha = if (submit.isEnabled) 1f else .58f
     }
@@ -138,7 +196,7 @@ internal class VaultPatternPad(
     private val submit: Button
     private val count = style.text("Connect at least four dots", 13f, style.secondary).apply {
         gravity = Gravity.CENTER
-        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     private val board = Board(context, hideTrail)
 
@@ -175,11 +233,11 @@ internal class VaultPatternPad(
             strokeWidth = this@VaultPatternPad.style.dp(3).toFloat()
             strokeCap = Paint.Cap.ROUND
         }
+        private val dotsPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val touchExploration = context.getSystemService(AccessibilityManager::class.java)
         private var pointer = -1
         private var x = 0f
         private var y = 0f
-        private val labels = ArrayList<TextView>(9)
 
         init {
             val rows = LinearLayout(context).apply { orientation = VERTICAL }
@@ -187,13 +245,12 @@ internal class VaultPatternPad(
                 val line = LinearLayout(context)
                 repeat(3) { col ->
                     val dot = row * 3 + col
-                    val label = style.text("●", 24f, style.secondary).apply {
+                    val label = style.text("", 24f, style.secondary).apply {
                         contentDescription = "Dot ${dot + 1}"
                         gravity = Gravity.CENTER
                         isFocusable = true
                         setOnClickListener { append(dot) }
                     }
-                    labels += label
                     line.addView(label, LinearLayout.LayoutParams(0, -1, 1f))
                 }
                 rows.addView(line, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -217,11 +274,6 @@ internal class VaultPatternPad(
         }
 
         fun redraw() {
-            labels.forEachIndexed { index, label ->
-                val selected = dots.contains(index)
-                label.isSelected = selected
-                label.setTextColor(if (!hideTrail && selected) style.accent else style.secondary)
-            }
             invalidate()
         }
 
@@ -279,6 +331,17 @@ internal class VaultPatternPad(
                 }
             }
             super.dispatchDraw(canvas)
+            repeat(9) { index ->
+                val selected = !hideTrail && dots.contains(index)
+                dotsPaint.color = if (selected) style.accent else style.secondary
+                dotsPaint.style = Paint.Style.FILL
+                if (selected) {
+                    dotsPaint.alpha = 68
+                    canvas.drawCircle(centerX(index), centerY(index), style.dp(14).toFloat(), dotsPaint)
+                    dotsPaint.alpha = 255
+                }
+                canvas.drawCircle(centerX(index), centerY(index), style.dp(if (selected) 6 else 4).toFloat(), dotsPaint)
+            }
         }
     }
 }

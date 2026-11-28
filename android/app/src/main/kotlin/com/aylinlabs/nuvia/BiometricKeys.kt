@@ -12,9 +12,11 @@ import javax.crypto.spec.GCMParameterSpec
 
 internal class BiometricChallenge(val cipher: Cipher, val enroll: Boolean, val epoch: Long)
 
-internal open class BiometricKeys(private val domain: SecurityDomain) {
-    private val alias = domain.alias + ".biometric"
+internal open class BiometricKeys(private val domain: SecurityDomain, private val recovery: Boolean = false) {
+    private val alias = domain.alias + if (recovery) ".biometric-recovery" else ".biometric"
     private fun store() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+
+    private fun binding(record: VaultRecord) = if (recovery) record.recovery else record.biometric
 
     @Suppress("DEPRECATION")
     private fun newKey(): SecretKey {
@@ -32,10 +34,10 @@ internal open class BiometricKeys(private val domain: SecurityDomain) {
     open fun prepare(record: VaultRecord, enroll: Boolean, epoch: Long): BiometricChallenge {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         if (enroll) {
-            check(record.biometric == null)
+            check(binding(record) == null)
             cipher.init(Cipher.ENCRYPT_MODE, newKey())
         } else {
-            val sealed = requireNotNull(record.biometric)
+            val sealed = requireNotNull(binding(record))
             cipher.init(Cipher.DECRYPT_MODE, store().getKey(alias, null), GCMParameterSpec(128, sealed, 0, 12))
         }
         return BiometricChallenge(cipher, enroll, epoch)
@@ -43,13 +45,14 @@ internal open class BiometricKeys(private val domain: SecurityDomain) {
 
     open fun complete(record: VaultRecord, challenge: BiometricChallenge): VaultRecord {
         val cipher = challenge.cipher
-        cipher.updateAAD(("Nuvia/biometric/v1/" + domain.id).toByteArray() + record.credential.salt)
+        cipher.updateAAD(((if (recovery) "Nuvia/biometric-recovery/v1/" else "Nuvia/biometric/v1/") + domain.id).toByteArray() + record.credential.salt)
         // The encrypted record and this per-use key must both match the current local credential.
         return if (challenge.enroll) {
-            check(record.biometric == null && cipher.iv.size == 12)
-            record.copy(biometric = cipher.iv + cipher.doFinal(record.credential.verifier))
+            check(binding(record) == null && cipher.iv.size == 12)
+            val envelope = cipher.iv + cipher.doFinal(record.credential.verifier)
+            if (recovery) record.copy(recovery = envelope) else record.copy(biometric = envelope)
         } else {
-            val sealed = requireNotNull(record.biometric)
+            val sealed = requireNotNull(binding(record))
             val clear = cipher.doFinal(sealed, 12, sealed.size - 12)
             try { check(MessageDigest.isEqual(clear, record.credential.verifier)) } finally { clear.fill(0) }
             record

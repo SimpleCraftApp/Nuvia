@@ -59,6 +59,33 @@ class PortableBackupTest {
         assertThrows(IllegalArgumentException::class.java) { read(wrongDigest) }
     }
 
+    @Test fun recoveryKeyFormatAuthenticatesItsHeaderAndPayloadAndRejectsWrongKeys() {
+        val key = BackupRecoveryKey.generate()
+        val wrong = BackupRecoveryKey.generate()
+        val transcribed = key.clone().also { it[it.lastIndex] = if (it.last() == 'A') 'B' else 'A' }
+        val m = manifest(row())
+        try {
+            assertNull(BackupRecoveryKey.decode(transcribed))
+            val output = ByteArrayOutputStream()
+            PortableBackup.write(output, key, m, unlock = BackupUnlock.RECOVERY_KEY) { _, out -> writeItem(out) }
+            val sealed = output.toByteArray()
+            assertEquals(BackupUnlock.RECOVERY_KEY, PortableBackup.inspect(sealed.inputStream()))
+            assertEquals(BackupUnlock.PASSPHRASE, PortableBackup.inspect(archive(manifest()) { _, _ -> }.inputStream()))
+            assertEquals(m, read(sealed, key))
+            assertEquals(2, read(sealed, key).version)
+            assertThrows(Exception::class.java) { read(sealed, wrong) }
+            assertThrows(Exception::class.java) { read(sealed, pass) }
+            for (offset in listOf(4, 8, 16, 29, 43, sealed.lastIndex)) {
+                val modified = sealed.clone().also { it[offset] = (it[offset].toInt() xor 1).toByte() }
+                assertThrows(Exception::class.java) { read(modified, key) }
+            }
+        } finally {
+            key.fill('\u0000')
+            wrong.fill('\u0000')
+            transcribed.fill('\u0000')
+        }
+    }
+
     @Test fun generatedAlbumTreesRejectCyclesAndDuplicateIdentifiersRegardlessOfRowOrder() {
         val random = java.util.Random(5829)
         repeat(64) {

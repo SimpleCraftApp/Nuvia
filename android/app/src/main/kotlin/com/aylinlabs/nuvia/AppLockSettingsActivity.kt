@@ -67,40 +67,80 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
         clear()
         val profile = lock.profile ?: return
         settingsShown = true
-        page("App Lock", message ?: if (profile.enabled) "Protect access to Nuvia." else "App Lock is off.") {
+        page("App Lock", message) {
+            val method = profile.method
             if (!profile.enabled) {
+                addView(style.infoPanel("App Lock is off", "Require a credential to open Nuvia."))
                 row("Enable App Lock") {
-                    if (profile.method == null) chooseMethod()
-                    else verify { save { appLockEnabled(true,it) } }
+                    if (method == null) chooseMethod()
+                    else verify { save { appLockEnabled(true, it) } }
                 }
             } else {
-                row(if (profile.biometrics) "Disable biometric unlocking" else "Enable biometric unlocking") {
-                    verify { if (profile.biometrics) save { disableBiometric(it) } else enrollBiometric() }
-                }
-                row("Change PIN or pattern") { verify(next = ::chooseMethod) }
-                row("Automatic locking · ${profile.options.autoLock.label}") { verify(next = ::chooseInterval) }
-                if (profile.method == VaultMethod.PATTERN) {
-                    row("Hide pattern trail · ${if (profile.options.hideTrail) "On" else "Off"}") {
-                        verify { save { options(profile.options.copy(hideTrail = !profile.options.hideTrail),it) } }
+                addView(style.groupHeading("Access"))
+                addView(style.setting("Change PIN or pattern", "Current method: ${method?.label.orEmpty()}", VaultGlyph.KEY) {
+                    verify(next = ::chooseMethod)
+                })
+                addView(style.setting("Biometric unlock & recovery",
+                    if (profile.recovery) "Credential recovery enabled" else "Manage biometric access",
+                    VaultGlyph.SHIELD) { biometricSettings() })
+                addView(style.groupHeading("Protection"))
+                addView(style.setting("Automatic locking", profile.options.autoLock.label, VaultGlyph.CLOCK) {
+                    verify(next = ::chooseInterval)
+                })
+                if (method == VaultMethod.PATTERN) addView(style.setting("Pattern trail",
+                    if (profile.options.hideTrail) "Hidden" else "Visible", VaultGlyph.KEY) {
+                    verify { save { options(profile.options.copy(hideTrail = !profile.options.hideTrail), it) } }
+                })
+                addView(style.setting("Recent-app preview protection",
+                    if (profile.options.protectScreens) "On" else "Off", VaultGlyph.SHIELD) {
+                    verify { save { options(profile.options.copy(protectScreens = !profile.options.protectScreens), it) } }
+                })
+                row("Disable App Lock") {
+                    verify {
+                        page("Turn off App Lock?", "Nuvia will stop asking for this credential when it opens.") {
+                            row("Turn off App Lock") { save { appLockEnabled(false, it) } }
+                            row("Cancel", ::settingsPage)
+                        }
                     }
                 }
-                row("Recent-app preview protection · ${if (profile.options.protectScreens) "On" else "Off"}") {
-                    verify { save { options(profile.options.copy(protectScreens = !profile.options.protectScreens),it) } }
-                }
-                row("Disable App Lock") { verify { save { appLockEnabled(false,it) } } }
             }
-            addView(style.text("Private Vault has its own credential. Other apps can still open ordinary device media.",
-                color = style.secondary))
+            addView(style.groupHeading("Important information"))
+            addView(style.infoPanel("Keep your App Lock credential safe",
+                "Enable biometric recovery before losing your PIN or pattern. Changes to device biometrics can invalidate recovery. Private Vault uses its own credential and biometric authorization."))
         }
     }
 
-    private fun enrollBiometric() {
-        page("Enable App Lock biometrics", null) {}
-        lock.request(owner, operation = { beginBiometric(true, it) }) { reply ->
+    private fun biometricSettings(message: String? = null) {
+        val profile = lock.profile ?: return
+        page("Biometric unlock & recovery", message) {
+            addView(style.setting("Biometric unlock", if (profile.biometrics) "On" else "Off", VaultGlyph.LOCK) {
+                verify { if (profile.biometrics) saveBiometrics { disableBiometric(it) } else enrollBiometric(false) }
+            })
+            addView(style.setting("Credential recovery", if (profile.recovery) "On" else "Off", VaultGlyph.SHIELD) {
+                verify { if (profile.recovery) saveBiometrics { disableRecovery(it) } else enrollBiometric(true) }
+            })
+            addView(style.text("Unlock opens Nuvia. Recovery can replace this lock’s forgotten credential using a separate strong biometric check.", 13f, style.secondary))
+            row("Back to App Lock settings", ::settingsPage)
+        }
+    }
+
+    private fun saveBiometrics(update: VaultEngine.(Long) -> VaultReply) {
+        lock.request(owner, operation = update) { reply ->
+            if (active) biometricSettings(if (reply.outcome == VaultOutcome.SAVED) "Settings saved." else "Couldn’t save settings.")
+        }
+    }
+
+    private fun enrollBiometric(forRecovery: Boolean) {
+        val title = if (forRecovery) "Enable App Lock recovery" else "Enable biometric unlock"
+        page(title, null) {}
+        lock.request(owner, operation = { if (forRecovery) beginRecovery(true, it) else beginBiometric(true, it) }) { reply ->
             val challenge = reply.challenge
-            biometric.show(challenge, "Enable App Lock biometrics") { cipher, message ->
-                if (cipher == null || challenge == null) settings(message ?: "Enrollment cancelled.")
-                else save { finishBiometric(challenge, cipher, it) }
+            biometric.show(challenge, title) { cipher, message ->
+                if (!active) return@show
+                if (cipher == null || challenge == null) biometricSettings(message ?: "Enrollment cancelled.")
+                else saveBiometrics {
+                    if (forRecovery) finishRecovery(challenge, cipher, it) else finishBiometric(challenge, cipher, it)
+                }
             }
         }
     }
@@ -211,7 +251,11 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
             orientation = LinearLayout.VERTICAL
             val gutter = style.dp(NuviaVisualTheme.GUTTER)
             setPadding(gutter, style.dp(20), gutter, style.dp(20))
-            addView(style.text(title,26f,strong=true).apply { isAccessibilityHeading = true })
+            addView(style.text(title,27f,strong=true).apply {
+                isAccessibilityHeading = true
+                letterSpacing = -.025f
+                setPadding(0, 0, 0, style.dp(8))
+            })
             description?.let { addView(style.text(it,color=style.secondary)) }
             content()
         }

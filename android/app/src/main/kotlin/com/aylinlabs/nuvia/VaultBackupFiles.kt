@@ -16,6 +16,11 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
     private val journal = File(home, JOURNAL)
 
     fun create(pass: CharArray, destination: () -> OutputStream, reopen: () -> InputStream,
+               progress: (String) -> Unit): PortableBackup.Manifest =
+        create(pass, destination, reopen, BackupUnlock.PASSPHRASE, progress)
+
+    fun create(pass: CharArray, destination: () -> OutputStream, reopen: () -> InputStream,
+               unlock: BackupUnlock,
                progress: (String) -> Unit): PortableBackup.Manifest {
         val m = PortableBackup.Manifest(UUID.randomUUID(), System.currentTimeMillis(), db.backupRows())
         PortableBackup.validate(m)
@@ -34,7 +39,7 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
         if (expected.isNotEmpty()) throw BackupProblem("Cataloged media is missing. Backup stopped.")
         var done = 0
         destination().use { raw ->
-            PortableBackup.write(raw, pass, m, check) { item, out ->
+            PortableBackup.write(raw, pass, m, check, unlock) { item, out ->
                 check()
                 var copied = 0L
                 var nextReport = 0L

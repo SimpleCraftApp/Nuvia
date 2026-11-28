@@ -5,12 +5,16 @@ import android.content.Intent
 import android.net.Uri
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.text.InputFilter
 import android.text.InputType
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.TextView
 import android.widget.LinearLayout
 import java.io.IOException
 import java.text.DateFormat
@@ -26,12 +30,17 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
     private val worker = Executors.newSingleThreadExecutor()
     private var signal: CancellationSignal? = null
     private var doc: BackupDocument? = null
-    private var picking: BackupAction? = null
-    private var selected: Pair<BackupAction, Uri>? = null
+    private data class Selection(val action: BackupAction, val uri: Uri, val newKey: Boolean)
+    private var picking: Pair<BackupAction, Boolean>? = null
+    private var selected: Selection? = null
+    private val main = Handler(Looper.getMainLooper())
+    private var key: CharArray? = null
+    private var keyText: TextView? = null
+    private var keyExpiry: Runnable? = null
     private var fields = emptyList<EditText>()
 
-    fun pick(action: BackupAction) {
-        picking = action
+    fun pick(action: BackupAction, newKey: Boolean = false) {
+        picking = action to newKey
         val create = action == BackupAction.CREATE
         val intent = Intent(if (create) Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -47,46 +56,178 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
         val action = picking
         picking = null
         val uri = data?.data
-        if (code == Activity.RESULT_OK && action != null && uri?.scheme == "content") selected = action to uri
+        if (code == Activity.RESULT_OK && action != null && uri?.scheme == "content") selected = Selection(action.first, uri, action.second)
     }
 
     fun resumeSelected(): Boolean {
         val selection = selected ?: return false
         selected = null
-        host.freshVault { host.authorizeBackup { access -> passphrase(selection.first, selection.second, access) } }
+        host.freshVault {
+            host.authorizeBackup { access ->
+                when {
+                    selection.newKey -> freshKey(selection.uri, access)
+                    selection.action == BackupAction.CREATE -> passphrase(selection.action, selection.uri, access)
+                    else -> identify(selection, access)
+                }
+            }
+        }
         return true
     }
 
-    fun status() {
+    fun status(message: String? = null) {
+        clearKey()
         val access = service.session.storageAccess()
-        host.backupPage("Encrypted Backup & Recovery", "Checking backup history…") {}
+        host.backupPage("Encrypted Backup", "Checking backup history…") {}
         worker.execute {
             val result = runCatching { service.storage.catalog(access) { it.backupStatus() } }
             host.runOnUiThread {
                 if (!service.session.authorized(access.epoch) || host.isFinishing) return@runOnUiThread
                 val status = result.getOrNull()
-                host.backupPage("Encrypted Backup & Recovery", when {
-                    status == null -> "Backup history is unavailable."
-                    status.first == 0L -> "No verified backup has been created on this device."
-                    else -> "Last created and verified: " + date(status.first) + ". " +
-                        (if (status.second) "The vault has changed since then." else "No subsequent catalog changes recorded.") +
-                        " Verify the file again to check it is still readable."
-                }) {
-                    for (a in BackupAction.values()) addView(style.button(a.title) { host.freshVault { pick(a) } })
-                    addView(style.text("For a transfer, copy the encrypted file to your other device, set up an empty Private Vault there and restore with the backup passphrase. Keep a separate copy. A provider may leave a partial file after interruption.", color = style.secondary))
-                    addView(style.text("A backup recovers its contents. It cannot unlock App Lock or a live vault with a lost PIN, pattern or device key. Losing the backup passphrase can make that backup permanently unreadable. Uninstalling can destroy local keys.", color = style.secondary))
-                    addView(style.button("Back to privacy settings") { host.backupHome(null) })
+                host.backupPage("Encrypted Backup", message) {
+                    addView(style.groupHeading("Backup status"))
+                    val label = when {
+                        status == null -> "Backup history unavailable"
+                        status.first == 0L -> "No verified backup yet"
+                        else -> "Created and verified"
+                    }
+                    val description = status?.takeIf { it.first != 0L }?.let {
+                        date(it.first) + "\n" + (if (it.second) "Vault changed since this backup." else "No vault changes recorded.")
+                    }
+                    addView(style.infoPanel(label, description ?: "After creation, Nuvia rereads and verifies the new file."))
+                    addView(style.groupHeading("Backup & transfer"))
+                    addView(style.setting("Create encrypted backup", "Protect a new file with a passphrase", VaultGlyph.UPLOAD) {
+                        host.freshVault { pick(BackupAction.CREATE) }
+                    })
+                    addView(style.setting("Recovery key", "Generate a key for a new encrypted backup", VaultGlyph.KEY, ::keyOverview))
+                    addView(style.setting("Verify backup", "Check a saved backup and its contents", VaultGlyph.CHECK) {
+                        host.freshVault { pick(BackupAction.VERIFY) }
+                    })
+                    addView(style.setting("Restore encrypted backup", "Recover into an initialized, empty vault", VaultGlyph.DOWNLOAD) {
+                        host.freshVault { pick(BackupAction.RESTORE) }
+                    })
+                    addView(style.setting("Transfer to another device", null, VaultGlyph.ARROW, ::transfer))
+                    addView(style.groupHeading("Important information"))
+                    addView(style.infoPanel("Keep the file and its key separate",
+                        "Store the encrypted backup and its key or passphrase outside Nuvia, in separate secure places. Never share the recovery key. Nuvia cannot retrieve a lost key. A key needs its corresponding backup, and a backup contains only the media included when it was created. Without access to the live vault or a recoverable backup, private media can be permanently inaccessible."))
                 }
             }
         }
     }
 
-    private fun passphrase(action: BackupAction, uri: Uri, access: VaultSession.StorageAccess) {
+    private fun transfer() = host.backupPage("Transfer to another device",
+        "Copy the encrypted file to the new device. Set up an empty Private Vault there and restore it with its recovery key or passphrase. The new vault has its own credential.") {
+        addView(style.button("Create encrypted backup", true) { host.freshVault { pick(BackupAction.CREATE) } })
+        addView(style.button("Back to Encrypted Backup") { status() })
+    }
+
+    private fun keyOverview() = host.backupPage("Recovery key",
+        "Generate a one-time key for a new encrypted backup. Save it separately from that file. The key restores that backup on another device and cannot open your live vault.") {
+        addView(style.button("Generate for a new backup", true) { host.freshVault { pick(BackupAction.CREATE, newKey = true) } })
+        addView(style.button("Back to Encrypted Backup") { status() })
+    }
+
+    private fun freshKey(uri: Uri, access: VaultSession.StorageAccess) {
+        worker.execute {
+            val secret = BackupRecoveryKey.generate()
+            main.post {
+                if (!service.session.authorized(access.epoch) || host.isFinishing) secret.fill('\u0000')
+                else keyPage(uri, access, secret)
+            }
+        }
+    }
+
+    private fun keyPage(uri: Uri, access: VaultSession.StorageAccess, secret: CharArray) {
+        clearKey()
+        key = secret
+        val deadline = SystemClock.elapsedRealtime() + 120_000L
+        fun authorized() = key === secret && service.session.authorized(access.epoch) &&
+            SystemClock.elapsedRealtime() < deadline && !host.isFinishing
+        host.backupPage("Save your recovery key",
+            "This key protects this new backup. Save it outside Nuvia before continuing. Your clipboard may be accessible to other apps.") {
+            val masked = "•••• •••••••• ••••••••"
+            val value = style.text(masked, 16f, strong = true).apply {
+                isSaveEnabled = false
+                importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                setPadding(0, style.dp(10), 0, style.dp(10))
+            }
+            keyText = value
+            addView(value)
+            var revealed = false
+            lateinit var reveal: android.widget.Button
+            reveal = style.button("Reveal key") {
+                if (!authorized()) return@button
+                revealed = !revealed
+                value.text = if (revealed) String(secret) else masked
+                reveal.text = if (revealed) "Hide key" else "Reveal key"
+            }
+            addView(reveal)
+            addView(style.button("Copy recovery key") {
+                if (!authorized()) return@button
+                runCatching { SensitiveRecoveryClipboard.copy(host, secret) }.onFailure {
+                    android.widget.Toast.makeText(host, "Couldn’t copy the key. Save it manually.", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            })
+            val saved = CheckBox(host).apply { text = "I saved the key outside Nuvia"; setTextColor(style.ink) }
+            addView(saved)
+            val create = style.button("Create encrypted backup", true) {
+                if (!authorized() || !saved.isChecked) return@button
+                val operatingCopy = secret.copyOf()
+                clearKey()
+                execute(BackupAction.CREATE, uri, operatingCopy, access, BackupUnlock.RECOVERY_KEY)
+            }.apply { isEnabled = false }
+            saved.setOnCheckedChangeListener { _, checked -> create.isEnabled = checked }
+            addView(create)
+            addView(style.button("Cancel") { clearKey(); status() })
+        }
+        keyExpiry = Runnable {
+            if (key === secret) {
+                clearKey()
+                if (service.session.authorized(access.epoch) && !host.isFinishing)
+                    status("The recovery key expired. No backup was created.")
+            }
+        }.also { main.postDelayed(it, 120_000L) }
+    }
+
+    private fun clearKey() {
+        keyExpiry?.let(main::removeCallbacks)
+        keyExpiry = null
+        keyText?.text = ""
+        keyText = null
+        key?.fill('\u0000')
+        key = null
+    }
+
+    private fun identify(selection: Selection, access: VaultSession.StorageAccess) {
+        val cancel = CancellationSignal()
+        val document = BackupDocument(host, selection.uri, cancel)
+        doc = document
+        signal = cancel
+        host.backupPage(selection.action.title, "Reading backup format…") {
+            addView(style.button("Cancel") { cancelWork(); status() })
+        }
+        worker.execute {
+            val unlock = try { document.input().use(PortableBackup::inspect) }
+                catch (_: Exception) { null } finally { document.close() }
+            main.post {
+                if (signal !== cancel) return@post
+                signal = null
+                doc = null
+                if (!service.session.authorized(access.epoch) || cancel.isCanceled || host.isFinishing) return@post
+                if (unlock == null) status("This backup format is unavailable or unsupported.")
+                else passphrase(selection.action, selection.uri, access, unlock)
+            }
+        }
+    }
+
+    private fun passphrase(action: BackupAction, uri: Uri, access: VaultSession.StorageAccess,
+                           unlock: BackupUnlock = BackupUnlock.PASSPHRASE) {
         val create = action == BackupAction.CREATE
         val deadline = SystemClock.elapsedRealtime() + 120_000L
         host.backupPage(action.title, if (create)
             "Use at least 14 non-space characters with at least four distinct characters. Choose several unrelated words and keep the passphrase somewhere safe. Losing it can permanently prevent recovery. An interrupted write may leave a partial document."
-            else if (action == BackupAction.RESTORE) "Use the backup passphrase. Restore requires an empty destination vault."
+            else if (unlock == BackupUnlock.RECOVERY_KEY) "Enter the recovery key saved for this backup."
+            else if (action == BackupAction.RESTORE) "Enter the backup passphrase. Restore requires an empty destination vault."
             else "Enter the passphrase to authenticate every item in this file.") {
             fun field(label: String) = EditText(host).apply {
                 hint = label
@@ -97,13 +238,13 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                 isSaveEnabled = false
                 filters = arrayOf(InputFilter.LengthFilter(256))
             }.also { addView(it) }
-            val pass = field("Recovery passphrase")
+            val pass = field(if (unlock == BackupUnlock.RECOVERY_KEY) "Recovery key" else "Backup passphrase")
             val again = if (create) field("Confirm passphrase") else null
             fields = listOfNotNull(pass, again)
             addView(style.button(action.title) {
                 if (SystemClock.elapsedRealtime() >= deadline) {
                     clearFields()
-                    host.freshVault { host.authorizeBackup { renewed -> passphrase(action, uri, renewed) } }
+                    host.freshVault { host.authorizeBackup { renewed -> passphrase(action, uri, renewed, unlock) } }
                     return@button
                 }
                 val secret = CharArray(pass.length()).also { pass.text.getChars(0, it.size, it, 0) }
@@ -113,17 +254,17 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                 confirm?.fill('\u0000')
                 if (!valid) {
                     secret.fill('\u0000')
-                    pass.error = "Check the length and confirmation."
+                    pass.error = if (create) "Check the length and confirmation." else "Enter the backup secret."
                 } else {
                     clearFields()
-                    execute(action, uri, secret, access)
+                    execute(action, uri, secret, access, unlock)
                 }
             })
             addView(style.button("Cancel") { clearFields(); host.backupHome(null) })
         }
     }
 
-    private fun execute(action: BackupAction, uri: Uri, secret: CharArray, access: VaultSession.StorageAccess) {
+    private fun execute(action: BackupAction, uri: Uri, secret: CharArray, access: VaultSession.StorageAccess, unlock: BackupUnlock) {
         if (!service.session.authorized(access.epoch)) { secret.fill('\u0000'); return }
         val cancel = CancellationSignal()
         val document = BackupDocument(host, uri, cancel)
@@ -147,7 +288,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
             val result = try {
                 val m = service.storage.portable(access, cancel) { backup ->
                     when (action) {
-                        BackupAction.CREATE -> backup.create(secret, document::output, document::input, progress)
+                        BackupAction.CREATE -> backup.create(secret, document::output, document::input, unlock, progress)
                         BackupAction.VERIFY -> backup.verify(secret, document::input)
                         BackupAction.RESTORE -> backup.restore(secret, document::input, progress)
                     }
@@ -157,7 +298,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                     BackupAction.VERIFY -> "Verified"
                     BackupAction.RESTORE -> "Restored and verified"
                 }
-                "$outcome · format 1 · " + date(m.date) + " · " + m.media + " media · " + m.albums + " albums." +
+                "$outcome · format ${m.version} · " + date(m.date) + " · " + m.media + " media · " + m.albums + " albums." +
                     if (m.duplicateMedia > 0) " Matching content under separate media entries: " + m.duplicateMedia + "." else ""
             } catch (e: Exception) {
                 when {
@@ -167,7 +308,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                     e is BackupProblem -> e.message ?: "Operation stopped."
                     e is VaultFailure && e.fault == VaultFault.NO_SPACE -> "There is insufficient storage."
                     action == BackupAction.CREATE -> "Backup could not be verified. The destination may contain an incomplete file."
-                    else -> "Couldn’t verify the passphrase, file integrity or document access. No existing media was replaced."
+                    else -> "Couldn’t verify the recovery secret, file integrity or document access. No existing media was replaced."
                 } + if (action == BackupAction.CREATE && cancel.isCanceled) " The destination may contain a partial file." else ""
             } finally { secret.fill('\u0000'); document.close() }
             host.runOnUiThread {
@@ -185,7 +326,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
         // Closing a remote provider or cancelling a Binder operation can block.
         open.cancelAsync()
     }
-    fun pause() { clearFields(); cancelWork() }
+    fun pause() { clearFields(); clearKey(); cancelWork() }
     fun close() { pause(); worker.shutdown() }
 
     private fun date(time: Long) = DateFormat.getDateTimeInstance().format(Date(time))
