@@ -921,33 +921,37 @@ class _MediaTimelineState extends State<MediaTimeline> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope<Object?>(
-    canPop:
-        !widget.active ||
-        (!_inSelection && widget.onBackWithoutSelection == null),
-    onPopInvokedWithResult: (didPop, _) {
-      if (didPop || !widget.active) return;
-      if (_inSelection) {
-        _clearSelection();
-      } else {
-        widget.onBackWithoutSelection?.call();
-      }
-    },
-    child: Column(
-      children: [
-        AnimatedSize(
-          duration: NuviaMotion.duration(
-            NuviaMotion.reduced(context, widget.reducedMotion),
-            NuviaMotion.control,
-          ),
-          curve: NuviaMotion.settle,
-          alignment: Alignment.topCenter,
-          child: _inSelection ? _selectionToolbar(context) : const SizedBox(),
-        ),
-        Expanded(child: _vaultSurface(context, _timeline())),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final toolbar = _inSelection ? _selectionToolbar(context) : const SizedBox();
+    final reduced = NuviaMotion.reduced(context, widget.reducedMotion);
+    return PopScope<Object?>(
+      canPop:
+          !widget.active ||
+          (!_inSelection && widget.onBackWithoutSelection == null),
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || !widget.active) return;
+        if (_inSelection) {
+          _clearSelection();
+        } else {
+          widget.onBackWithoutSelection?.call();
+        }
+      },
+      child: Column(
+        children: [
+          if (reduced)
+            toolbar
+          else
+            AnimatedSize(
+              duration: NuviaMotion.control,
+              curve: NuviaMotion.settle,
+              alignment: Alignment.topCenter,
+              child: toolbar,
+            ),
+          Expanded(child: _vaultSurface(context, _timeline())),
+        ],
+      ),
+    );
+  }
 
   bool get _canPullForVault =>
       widget.onVaultPull != null &&
