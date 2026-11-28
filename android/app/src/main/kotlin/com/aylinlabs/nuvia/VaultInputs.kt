@@ -2,9 +2,7 @@ package com.aylinlabs.nuvia
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.content.res.Configuration
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -22,28 +20,23 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 internal class VaultStyle(private val context: Context) {
-    private val appearance = context.getSharedPreferences("nuvia_preferences", Context.MODE_PRIVATE)
-        .getString("appearance", "system")
-    val dark = when (appearance) {
-        "light" -> false
-        "dark", "amoled" -> true
-        else -> context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-    }
-    val surface = if (appearance == "amoled") Color.BLACK else if (dark) 0xFF131716.toInt() else 0xFFFAF9F6.toInt()
-    private val raised = if (dark) 0xFF242A28.toInt() else 0xFFECEFEB.toInt()
-    val ink = if (dark) 0xFFF1F4EF.toInt() else 0xFF202622.toInt()
-    val secondary = if (dark) 0xFFB4C1B9.toInt() else 0xFF4B5A53.toInt()
-    val accent = if (dark) 0xFFA7DCC1.toInt() else 0xFF245744.toInt()
-    private val font = ViewerWindow.typeface(context)
+    private val theme = NuviaVisualTheme(context)
+    val dark get() = theme.dark
+    val surface get() = theme.surface
+    val ink get() = theme.ink
+    val secondary get() = theme.muted
+    val accent get() = theme.accent
+    private val font = NuviaVisualTheme.typeface(context)
+    private val medium = Typeface.create(font, 500, false)
     private val bold = Typeface.create(font, 700, false)
 
     fun dp(value: Int) = (value * context.resources.displayMetrics.density).roundToInt()
 
-    fun text(value: String, size: Float = 15f, color: Int = ink, strong: Boolean = false) =
+    fun text(value: String, size: Float = NuviaVisualTheme.BODY, color: Int = ink, strong: Boolean = false) =
         TextView(context).apply {
             text = value
             textSize = size
-            typeface = if (strong) bold else font
+            typeface = if (strong) bold else medium
             setTextColor(color)
         }
 
@@ -51,18 +44,19 @@ internal class VaultStyle(private val context: Context) {
         text = title
         isAllCaps = false
         typeface = bold
-        textSize = 15f
-        setTextColor(if (emphasized) surface else ink)
-        minimumHeight = dp(50)
-        minHeight = dp(50)
+        textSize = NuviaVisualTheme.BODY
+        setTextColor(if (emphasized) theme.onAccent else ink)
+        minimumHeight = dp(NuviaVisualTheme.TOUCH)
+        minHeight = dp(NuviaVisualTheme.TOUCH)
         minWidth = 0
         minimumWidth = 0
         background = RippleDrawable(ColorStateList.valueOf(if (dark) 0x33FFFFFF else 0x22000000),
             GradientDrawable().apply {
-                setColor(if (emphasized) accent else raised)
-                cornerRadius = dp(12).toFloat()
+                setColor(if (emphasized) accent else theme.recessed)
+                cornerRadius = dp(NuviaVisualTheme.CONTROL_RADIUS).toFloat()
             }, null)
-        setPadding(dp(10), dp(8), dp(10), dp(8))
+        stateListAnimator = null
+        setPadding(dp(12), dp(8), dp(12), dp(8))
         setOnClickListener { click() }
     }
 }

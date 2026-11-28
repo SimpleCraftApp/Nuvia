@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MethodChannel;
 
 import '../app/preferences.dart';
+import '../app/theme.dart';
 import '../widgets/common.dart';
 import 'gallery_client.dart';
 import 'gallery_layout.dart';
@@ -1006,7 +1007,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
                       key: ValueKey(row.section),
                       header: true,
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        padding: const EdgeInsets.symmetric(horizontal: NuviaTokens.gutter),
                         child: Row(
                           children: [
                             Expanded(
@@ -1129,7 +1130,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
               child: DecoratedBox(
                 decoration: const BoxDecoration(
                   color: Colors.black87,
-                  borderRadius: BorderRadius.all(Radius.circular(4)),
+                  borderRadius: BorderRadius.all(Radius.circular(NuviaTokens.smallGap)),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(

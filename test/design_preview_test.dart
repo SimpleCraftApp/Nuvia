@@ -1,0 +1,235 @@
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nuvia/app/app.dart';
+import 'package:nuvia/app/preferences.dart';
+import 'package:nuvia/app/theme.dart';
+import 'package:nuvia/media/gallery_client.dart';
+import 'package:nuvia/media/gallery_options.dart';
+import 'package:nuvia/widgets/navigation_dock.dart';
+
+import 'widget_test.dart' show FakeGallery, FakePrivacy, mediaRow;
+
+const _capture = bool.fromEnvironment('NUVIA_CAPTURE_DESIGN');
+
+double _contrast(Color a, Color b) {
+  final first = a.computeLuminance();
+  final second = b.computeLuminance();
+  return first > second
+      ? (first + .05) / (second + .05)
+      : (second + .05) / (first + .05);
+}
+
+void main() {
+  test('palette keeps text and focus legible across wallpaper extremes', () {
+    for (final appearance in Appearance.values) {
+      final brightness =
+          appearance == Appearance.light
+              ? Brightness.light
+              : Brightness.dark;
+      for (final wallpaper in [null, 0xff000000, 0xffffffff, 0xffad52d3]) {
+        final colors = NuviaTheme.build(
+          brightness,
+          amoled: appearance == Appearance.amoled,
+          accent: wallpaper,
+        ).colorScheme;
+        for (final surface in [
+          colors.surface,
+          colors.surfaceContainerLow,
+          colors.surfaceContainerHigh,
+        ]) {
+          expect(_contrast(colors.onSurface, surface), greaterThanOrEqualTo(4.5));
+          expect(_contrast(colors.onSurfaceVariant, surface), greaterThanOrEqualTo(4.5));
+        }
+        expect(_contrast(colors.onPrimary, colors.primary), greaterThanOrEqualTo(4.5));
+        expect(_contrast(colors.outline, colors.surfaceContainerLow), greaterThanOrEqualTo(3));
+      }
+    }
+  });
+
+  testWidgets('compact dock honors reduced motion and large labels', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(2),
+            disableAnimations: true,
+          ),
+          child: child!,
+        ),
+        home: Center(
+          child: SizedBox(
+            width: 240,
+            child: Builder(
+              builder: (context) => NuviaNavigationDock(
+                selected: 0,
+                onDestinationSelected: (_) {},
+                reducedMotion: NuviaMotion.reduced(context, false),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    for (final indicator in tester.widgetList<AnimatedContainer>(
+      find.descendant(
+        of: find.byType(NuviaNavigationDock),
+        matching: find.byType(AnimatedContainer),
+      ),
+    )) {
+      expect(indicator.duration, Duration.zero);
+    }
+    expect(tester.getSize(find.text('Photos')).height, greaterThan(18));
+    expect(tester.takeException(), isNull);
+  });
+
+  if (_capture) {
+    testWidgets('capture all three themes with synthetic media', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      tester.view.padding = const FakeViewPadding(top: 26, bottom: 24);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPadding);
+      final thumbnails = await tester.runAsync(() async {
+        final font = FontLoader(NuviaTokens.fontFamily)
+          ..addFont(rootBundle.load('assets/fonts/Manrope.ttf'));
+        await font.load();
+        return Future.wait(List.generate(9, _syntheticImage));
+      });
+      final gallery = _PreviewGallery(thumbnails!);
+      final privacy = FakePrivacy();
+      final prefs = PreferencesController()
+        ..appearance = Appearance.light
+        ..galleryGrouping = GalleryGrouping.day
+        ..reduceMotion = true;
+      final boundary = GlobalKey();
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: boundary,
+          child: NuviaApp(
+            preferences: prefs,
+            gallery: gallery,
+            privacy: privacy,
+          ),
+        ),
+      );
+      for (final theme in [Appearance.light, Appearance.dark, Appearance.amoled]) {
+        prefs.setAppearance(theme);
+        for (final tab in ['Photos', 'Albums', 'Settings']) {
+          final control = find.descendant(
+            of: find.byType(NuviaNavigationDock),
+            matching: find.text(tab),
+          );
+          await tester.tap(control);
+          await tester.pumpAndSettle();
+          // Decode fixtures outside the widget test's fake clock.
+          await tester.runAsync(() async {
+            final images = tester.widgetList<Image>(find.byType(Image));
+            for (final image in images) {
+              await precacheImage(image.image, boundary.currentContext!);
+            }
+          });
+          await tester.pump();
+          if (tab == 'Photos') expect(find.byType(Image), findsWidgets);
+          expect(tester.takeException(), isNull);
+          final render = boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+          await tester.runAsync(() async {
+            final image = await render.toImage(pixelRatio: 2);
+            try {
+              final png = await image.toByteData(format: ui.ImageByteFormat.png);
+              final output = Directory('build/design-previews')..createSync(recursive: true);
+              File('${output.path}/${theme.name}-${tab.toLowerCase()}.png')
+                  .writeAsBytesSync(png!.buffer.asUint8List());
+            } finally {
+              image.dispose();
+            }
+          });
+        }
+      }
+      await tester.pumpWidget(const SizedBox());
+      prefs.dispose();
+      await gallery.events.close();
+    });
+  }
+}
+
+class _PreviewGallery extends FakeGallery {
+  _PreviewGallery(this.images) {
+    final today = DateTime.now();
+    items = List.generate(18, (i) {
+      final row = mediaRow(i + 1, video: i == 5);
+      row['added'] =
+          DateTime(today.year, today.month, today.day - i ~/ 9, 10)
+              .millisecondsSinceEpoch;
+      return MediaItem.fromMap(row);
+    });
+    deviceAlbums = [
+      for (final (index, name) in ['Weekend', 'Coast', 'Camera', 'Walks'].indexed)
+        DeviceAlbum.fromMap({
+          'name': name,
+          'volume': 'external_primary',
+          'bucket': '$index',
+          'count': 7 + 8 * index,
+          'cover': mediaRow(index + 1),
+        }),
+    ];
+  }
+
+  final List<Uint8List> images;
+
+  @override
+  Future<Uint8List?> thumbnail(int request, MediaItem item, int edge) async =>
+      images[(item.id - 1) % images.length];
+}
+
+Future<Uint8List> _syntheticImage(int index) async {
+  const skies = [
+    0xffb7cfd5, 0xffe3b89f, 0xff9fb8ad, 0xffdacaaa, 0xff91b4c0,
+    0xffd5a89d, 0xffaec2b4, 0xffc6b5ce, 0xffbccad6,
+  ];
+  const ground = [
+    0xff395d62, 0xff943f37, 0xff2c5848, 0xff76644a, 0xff2c5368,
+    0xff663949, 0xff546344, 0xff3a3f61, 0xff3f526c,
+  ];
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  final paint = Paint()..color = Color(skies[index]);
+  canvas.drawRect(const Rect.fromLTWH(0, 0, 196, 196), paint);
+  paint.color = const Color(0xffffecce);
+  canvas.drawCircle(Offset(38 + (index * 23 % 114), 35 + index * 3), 23, paint);
+  paint.color = Color.lerp(Color(skies[index]), Color(ground[index]), .58)!;
+  canvas.drawPath(
+    Path()
+      ..moveTo(0, 118)
+      ..lineTo(52, 64 + index * 4)
+      ..lineTo(117, 119)
+      ..lineTo(158, 90 - index * 3)
+      ..lineTo(196, 116)
+      ..lineTo(196, 196)
+      ..lineTo(0, 196)
+      ..close(),
+    paint,
+  );
+  paint.color = Color(ground[index]);
+  canvas.drawPath(
+    Path()
+      ..moveTo(0, 138)
+      ..quadraticBezierTo(67, 172 - index * 5, 196, 127 + index * 3)
+      ..lineTo(196, 196)
+      ..lineTo(0, 196)
+      ..close(),
+    paint,
+  );
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(196, 196);
+  final png = await image.toByteData(format: ui.ImageByteFormat.png);
+  image.dispose();
+  picture.dispose();
+  return png!.buffer.asUint8List();
+}

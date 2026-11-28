@@ -75,7 +75,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         target = if (intent.getBooleanExtra(EXTRAS_SETTINGS, false)) Target.SETTINGS else Target.SHELL
         setSecure(true)
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
-        if (ViewerWindow.reducedMotion(this)) window.setWindowAnimations(0)
+        if (NuviaVisualTheme.reducedMotion(this)) window.setWindowAnimations(0)
         window.statusBarColor = style.surface
         window.navigationBarColor = style.surface
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(
@@ -518,8 +518,9 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(style.dp(24), style.dp(22), style.dp(24), style.dp(24))
-            addView(style.text(title, 26f, strong = true).apply { isAccessibilityHeading = true })
+            val gutter = style.dp(NuviaVisualTheme.GUTTER)
+            setPadding(gutter, style.dp(20), gutter, style.dp(20))
+            addView(style.text(title, NuviaVisualTheme.TITLE, strong = true).apply { isAccessibilityHeading = true })
             if (subtitle != null) note(subtitle)
             build()
         }

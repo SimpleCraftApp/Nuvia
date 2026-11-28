@@ -205,7 +205,8 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
         timer.removeCallbacksAndMessages(null)
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(style.dp(24),style.dp(24),style.dp(24),style.dp(24))
+            val gutter = style.dp(NuviaVisualTheme.GUTTER)
+            setPadding(gutter, style.dp(20), gutter, style.dp(20))
             addView(style.text(title,26f,strong=true).apply { isAccessibilityHeading = true })
             description?.let { addView(style.text(it,color=style.secondary)) }
             content()

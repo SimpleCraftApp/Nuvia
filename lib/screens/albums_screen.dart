@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../app/preferences.dart';
+import '../app/theme.dart';
 import '../media/gallery_client.dart';
 import '../media/gallery_session.dart';
 import '../media/gallery_widgets.dart';
@@ -146,7 +147,7 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
   Widget build(BuildContext context) => SafeArea(
     child: Column(
       children: [
-        const ScreenHeader(title: 'Albums', subtitle: 'Your collections'),
+        const ScreenHeader(title: 'Albums'),
         if (widget.onOpenVault != null) _privateFolder(context),
         if (widget.session.allowed && !widget.session.checking)
           ListTile(
@@ -162,7 +163,7 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
 
   Widget _privateFolder(BuildContext context) {
     final style = Theme.of(context);
-    final shape = BorderRadius.circular(12);
+    const shape = BorderRadius.all(Radius.circular(NuviaTokens.mediaRadius));
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 2, 14, 6),
       child: Material(
@@ -258,7 +259,9 @@ class AlbumTile extends StatelessWidget {
     children: [
       Expanded(
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: const BorderRadius.all(
+            Radius.circular(NuviaTokens.mediaRadius),
+          ),
           child: SizedBox.expand(child: thumbnail),
         ),
       ),
@@ -271,7 +274,9 @@ class AlbumTile extends StatelessWidget {
       ),
       Text(
         count == 1 ? '1 item' : '$count items',
-        style: Theme.of(context).textTheme.bodySmall,
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
       ),
     ],
   );

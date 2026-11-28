@@ -64,7 +64,7 @@ internal class VideoViewerControls(
         minWidth = 0
         minimumWidth = 0
         textSize = 14f
-        typeface = ViewerWindow.typeface(context)
+        typeface = NuviaVisualTheme.typeface(context)
         setTextColor(Color.WHITE)
         setPadding(dp(8), 0, dp(8), 0)
         setOnClickListener { onSpeed() }

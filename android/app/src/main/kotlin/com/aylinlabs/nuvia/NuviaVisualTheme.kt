@@ -1,0 +1,69 @@
+package com.aylinlabs.nuvia
+
+import android.animation.ValueAnimator
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.Typeface
+import android.os.Build
+import kotlin.math.roundToInt
+
+/** Native counterparts to the Flutter design roles in lib/app/theme.dart. */
+internal class NuviaVisualTheme(context: Context) {
+    private val preferences = context.getSharedPreferences("nuvia_preferences", Context.MODE_PRIVATE)
+    private val appearance = preferences.getString("appearance", "system")
+    val dark = when (appearance) {
+        "light" -> false
+        "dark", "amoled" -> true
+        else -> context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+            Configuration.UI_MODE_NIGHT_YES
+    }
+    val surface = when {
+        appearance == "amoled" -> Color.BLACK
+        dark -> 0xff0d1210.toInt()
+        else -> 0xfff4f7f5.toInt()
+    }
+    val raised = when {
+        appearance == "amoled" -> 0xff101512.toInt()
+        dark -> 0xff161e1a.toInt()
+        else -> Color.WHITE
+    }
+    val recessed = when {
+        appearance == "amoled" -> 0xff18201b.toInt()
+        dark -> 0xff1c2721.toInt()
+        else -> 0xffe8efea.toInt()
+    }
+    val ink = if (dark) 0xffeef5f0.toInt() else 0xff14221a.toInt()
+    val muted = if (dark) 0xffaab9b0.toInt() else 0xff52645a.toInt()
+    val onAccent = if (dark) 0xff0b1912.toInt() else Color.WHITE
+    val accent = run {
+        val mint = if (dark) 0xff83e5b7.toInt() else 0xff1b6649.toInt()
+        if (Build.VERSION.SDK_INT >= 31 && preferences.getBoolean("dynamicColor", false)) {
+            val wallpaper = context.getColor(android.R.color.system_accent1_500)
+            blend(mint, if (dark) wallpaper else blend(wallpaper, Color.BLACK, .55), .28)
+        } else mint
+    }
+
+    companion object {
+        const val GUTTER = 16
+        const val CONTROL_RADIUS = 14
+        const val TOUCH = 48
+        const val BODY = 15f
+        const val TITLE = 24f
+        @Volatile private var manrope: Typeface? = null
+
+        fun typeface(context: Context): Typeface = manrope ?: runCatching {
+            Typeface.createFromAsset(context.assets, "flutter_assets/assets/fonts/Manrope.ttf")
+        }.getOrDefault(Typeface.DEFAULT).also { manrope = it }
+
+        fun reducedMotion(context: Context): Boolean =
+            context.getSharedPreferences("nuvia_preferences", Context.MODE_PRIVATE)
+                .getBoolean("reduceMotion", false) || !ValueAnimator.areAnimatorsEnabled()
+
+        private fun blend(from: Int, to: Int, fraction: Double): Int {
+            fun mix(a: Int, b: Int) = (a + (b - a) * fraction).roundToInt()
+            return Color.rgb(mix(Color.red(from), Color.red(to)),
+                mix(Color.green(from), Color.green(to)), mix(Color.blue(from), Color.blue(to)))
+        }
+    }
+}

@@ -49,6 +49,17 @@ jobs:
         run: flutter analyze
       - name: Test
         run: flutter test
+      - name: Render theme previews with synthetic media
+        if: matrix.api == 35 && github.event_name == 'pull_request'
+        run: flutter test --dart-define=NUVIA_CAPTURE_DESIGN=true test/design_preview_test.dart
+      - name: Upload theme previews
+        if: matrix.api == 35 && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: nuvia-theme-previews
+          path: build/design-previews/*.png
+          if-no-files-found: error
+          retention-days: 14
       - name: Build debug APK
         run: flutter build apk --debug --no-pub
       - name: Test native media logic

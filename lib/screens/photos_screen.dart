@@ -115,7 +115,6 @@ class _PhotosScreenState extends State<PhotosScreen> {
                       },
                       decoration: InputDecoration(
                         hintText: 'Search files and folders',
-                        border: const OutlineInputBorder(),
                         isDense: true,
                         counterText: '',
                         suffixIcon:
@@ -140,7 +139,6 @@ class _PhotosScreenState extends State<PhotosScreen> {
           else
             ScreenHeader(
               title: 'Nuvia',
-              subtitle: 'Your moments, together',
               actions: [
                 IconButton(
                   tooltip: 'Search photos',
