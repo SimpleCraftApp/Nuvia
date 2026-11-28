@@ -24,8 +24,9 @@ internal class StorageBridge(
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
     private val media = StorageMedia(activity)
+    private val cache = RemovableCache(activity.cacheDir)
     private val scratch = File(activity.cacheDir, "duplicate-review")
-    private val detector = DuplicateScan(media, activity.contentResolver, scratch)
+    private val detector = DuplicateScan(media::scanBySize, activity.contentResolver, scratch)
     private val signals = mutableSetOf<CancellationSignal>()
     private var scan: CancellationSignal? = null
     @Volatile private var checked = 0
@@ -69,7 +70,7 @@ internal class StorageBridge(
                     clearThumbnails()
                     work(reply) {
                         val before = removableBytes()
-                        orphanIndexes().forEach { it.delete() }
+                        cache.orphanIndexes().forEach { it.delete() }
                         PublicShareCopies(activity).prune()
                         before - removableBytes()
                     }
@@ -101,16 +102,7 @@ internal class StorageBridge(
         } catch (_: Exception) { reply.error("invalid", "This storage action is unavailable.", null) }
     }
 
-    private fun orphanIndexes() = scratch.listFiles().orEmpty().filter {
-        it.isFile && it.canonicalFile.parentFile == scratch.canonicalFile &&
-            Regex("scan-[0-9]+\\.db(?:-journal|-wal|-shm)?").matches(it.name)
-    }
-    private fun removableBytes(): Long {
-        val shares = File(activity.cacheDir, "public-jpeg-shares")
-        val expired = System.currentTimeMillis() - PublicShareCopies.LIFETIME
-        return orphanIndexes().sumOf { it.length() } + shares.listFiles().orEmpty()
-            .filter { it.isFile && it.canonicalFile.parentFile == shares.canonicalFile && it.lastModified() <= expired }.sumOf { it.length() }
-    }
+    private fun removableBytes() = cache.size(System.currentTimeMillis() - PublicShareCopies.LIFETIME)
 
     private fun requestOriginal(reply: MethodChannel.Result) {
         if (activity.checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED) {

@@ -16,7 +16,7 @@ internal class PublicShareCopies(private val context: Context) {
 
     fun prune() {
         val expired = System.currentTimeMillis() - LIFETIME
-        directory.listFiles()?.filter { it.isFile && it.lastModified() <= expired }?.forEach(::discard)
+        RemovableCache(context.cacheDir).expiredShares(expired).forEach(::discard)
     }
 
     fun scheduleCleanup() {

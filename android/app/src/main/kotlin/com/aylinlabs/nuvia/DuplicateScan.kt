@@ -52,7 +52,7 @@ internal object ExactBytes {
     }
 }
 
-internal class DuplicateScan(private val media: StorageMedia, private val resolver: ContentResolver, private val scratch: File) {
+internal class DuplicateScan(private val visitBySize: (CancellationSignal, (StorageItem) -> Boolean) -> Unit, private val resolver: ContentResolver, private val scratch: File) {
     private fun original(item: StorageItem, signal: CancellationSignal): InputStream {
         val descriptor = resolver.openAssetFileDescriptor(MediaStore.setRequireOriginal(item.uri), "r", signal)
             ?: throw java.io.FileNotFoundException()
@@ -115,7 +115,7 @@ internal class DuplicateScan(private val media: StorageMedia, private val resolv
                     catch (_: SecurityException) { skipped++ }
                     catch (_: UnsupportedOperationException) { skipped++ }
                 }
-                media.scanBySize(signal) { item ->
+                visitBySize(signal) { item ->
                     progress(++visited)
                     val prev = previous
                     if (prev != null && prev.bytes == item.bytes) {

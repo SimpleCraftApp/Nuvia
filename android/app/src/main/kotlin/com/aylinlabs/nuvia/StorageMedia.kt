@@ -1,6 +1,7 @@
 package com.aylinlabs.nuvia
 
 import android.app.Activity
+import android.content.Context
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.database.Cursor
@@ -39,26 +40,26 @@ internal data class StorageItem(
 }
 
 /** Only public MediaStore rows. Media size in the dashboard uses the same primary volume as StatFs. */
-internal class StorageMedia(private val activity: Activity) {
-    private val resolver get() = activity.contentResolver
-    val access = MediaAccess(activity)
+internal class StorageMedia(private val context: Context, private val allowedKinds: () -> List<MediaKind>) {
+    constructor(activity: Activity) : this(activity, MediaAccess(activity)::kinds)
+
+    private val resolver get() = context.contentResolver
     private val columns = (FavoriteIdentity.columns() + arrayOf(MediaStore.Files.FileColumns.MEDIA_TYPE, C.SIZE, C.DISPLAY_NAME, C.DATE_MODIFIED, C.RELATIVE_PATH) +
-        if (Build.VERSION.SDK_INT >= 30) arrayOf(C.DATE_EXPIRES) else emptyArray()).distinct().toTypedArray()
+        if (Build.VERSION.SDK_INT >= 30) arrayOf(C.DATE_EXPIRES, C.IS_TRASHED) else emptyArray()).distinct().toTypedArray()
     private data class Totals(val key: String, val time: Long, val images: Long, val videos: Long)
     @Volatile private var cached: Totals? = null
 
     fun invalidate() { cached = null }
 
-    private fun types() = access.kinds().map {
+    private fun types() = allowedKinds().map {
         if (it.video) MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO else MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE
     }
 
     fun stats(signal: CancellationSignal): Map<String, Any> {
         val fs = StatFs(Environment.getExternalStorageDirectory().absolutePath)
         val primary = MediaStore.VOLUME_EXTERNAL_PRIMARY
-        val mode = access.status()["mode"]
-        val revision = if (Build.VERSION.SDK_INT >= 30) MediaStore.getGeneration(activity, primary) else 0
-        val key = "${types()}:$mode:$revision"
+        val revision = if (Build.VERSION.SDK_INT >= 30) MediaStore.getGeneration(context, primary) else 0
+        val key = "${types()}:$revision"
         val now = SystemClock.elapsedRealtime()
         val totals = cached?.takeIf { it.key == key && now - it.time < 120_000 } ?: run {
             var photos = 0L
@@ -97,13 +98,14 @@ internal class StorageMedia(private val activity: Activity) {
     }
 
     fun current(item: StorageItem, trashed: Boolean, signal: CancellationSignal): StorageItem? {
-        if (!access.kinds().any { it.video == item.identity.video }) return null
+        if (!allowedKinds().any { it.video == item.identity.video }) return null
         val args = Bundle().apply {
             if (Build.VERSION.SDK_INT >= 30) putInt(MediaStore.QUERY_ARG_MATCH_TRASHED,
                 if (trashed) MediaStore.MATCH_ONLY else MediaStore.MATCH_EXCLUDE)
         }
         return resolver.query(item.uri, columns.filter { it != MediaStore.Files.FileColumns.MEDIA_TYPE }.toTypedArray(), args, signal)?.use { c ->
             if (!c.moveToFirst()) return@use null
+            if (Build.VERSION.SDK_INT >= 30 && (c.getInt(c.getColumnIndexOrThrow(C.IS_TRASHED)) != 0) != trashed) return@use null
             StorageItem(FavoriteIdentity.read(item.identity.uri, c), c.getString(c.getColumnIndexOrThrow(C.DISPLAY_NAME)) ?: "",
                 c.getLong(c.getColumnIndexOrThrow(C.SIZE)), c.getLong(c.getColumnIndexOrThrow(C.DATE_MODIFIED)),
                 c.getColumnIndex(C.DATE_EXPIRES).takeIf { it >= 0 && !c.isNull(it) }?.let(c::getLong), c.getString(c.getColumnIndexOrThrow(C.RELATIVE_PATH)) ?: "")
