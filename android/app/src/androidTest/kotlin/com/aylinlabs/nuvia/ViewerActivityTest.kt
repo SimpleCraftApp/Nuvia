@@ -15,6 +15,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.KeyEvent
@@ -578,10 +579,18 @@ class ViewerActivityTest {
         if (InstrumentationRegistry.getArguments().getString("captureViewer") != "true") return
         instrumentation.waitForIdleSync()
         SystemClock.sleep(280)
-        val root = File(context.filesDir, "viewer-previews").apply { check(isDirectory || mkdirs()) }
-        val image = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        check(Build.VERSION.SDK_INT >= 31 && name.matches(Regex("[a-z-]+")))
+        val automation = instrumentation.uiAutomation
+        val image = requireNotNull(automation.takeScreenshot())
         try {
-            File(root, "$name.png").outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            // The test runner can uninstall the instrumented app before artifact collection.
+            val pipes = automation.executeShellCommandRw("dd of=/data/local/tmp/nuvia-viewer-$name.png")
+            ParcelFileDescriptor.AutoCloseInputStream(pipes[0]).use { stdout ->
+                ParcelFileDescriptor.AutoCloseOutputStream(pipes[1]).use { input ->
+                    assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, input))
+                }
+                assertEquals(-1, stdout.read())
+            }
         } finally {
             image.recycle()
         }

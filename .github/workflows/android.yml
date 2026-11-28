@@ -121,9 +121,10 @@ jobs:
             if [ "${{ matrix.api }}" = 35 ] && [ "${{ github.event_name }}" = pull_request ]; then
             mkdir -p build/viewer-previews || exit 1;
             for shot in immersive-photo photo-controls-amoled media-details video-controls playback-speed audio-tracks subtitle-tracks landscape-video; do
-            adb exec-out run-as com.aylinlabs.nuvia cat "files/viewer-previews/$shot.png" > "build/viewer-previews/$shot.png" || exit 1;
-            test -s "build/viewer-previews/$shot.png" || exit 1;
-            done; fi;
+            adb pull "/data/local/tmp/nuvia-viewer-$shot.png" "build/viewer-previews/$shot.png" || exit 1;
+            done;
+            python3 -c 'from pathlib import Path; files = list(Path("build/viewer-previews").glob("*.png")); assert len(files) == 8 and all(p.read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a")) for p in files)' || exit 1;
+            fi;
             if [ -n "$NUVIA_UPDATE_FIXTURE_DIR" ]; then bash .github/scripts/development-apk.sh smoke-install; fi
       - name: Upload immersive viewer previews
         if: matrix.api == 35 && github.event_name == 'pull_request'
