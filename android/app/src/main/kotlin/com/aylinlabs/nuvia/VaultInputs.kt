@@ -26,6 +26,7 @@ internal class VaultStyle(private val context: Context) {
     val ink get() = theme.ink
     val secondary get() = theme.muted
     val accent get() = theme.accent
+    fun applySystemBars(window: android.view.Window) = theme.applySystemBars(window)
     private val font = NuviaVisualTheme.typeface(context)
     private val medium = Typeface.create(font, 500, false)
     private val bold = Typeface.create(font, 700, false)

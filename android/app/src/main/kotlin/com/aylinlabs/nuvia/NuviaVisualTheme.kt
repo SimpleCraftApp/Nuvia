@@ -6,6 +6,9 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Build
+import android.view.View
+import android.view.Window
+import android.view.WindowInsetsController
 import kotlin.math.roundToInt
 
 /** Native counterparts to the Flutter design roles in lib/app/theme.dart. */
@@ -33,6 +36,7 @@ internal class NuviaVisualTheme(context: Context) {
         dark -> 0xff1c2721.toInt()
         else -> 0xffe8efea.toInt()
     }
+    val outlineVariant = if (dark) 0xff36453b.toInt() else 0xffc9d8cf.toInt()
     val ink = if (dark) 0xffeef5f0.toInt() else 0xff14221a.toInt()
     val muted = if (dark) 0xffaab9b0.toInt() else 0xff52645a.toInt()
     val onAccent = if (dark) 0xff0b1912.toInt() else Color.WHITE
@@ -44,9 +48,25 @@ internal class NuviaVisualTheme(context: Context) {
         } else mint
     }
 
+    @Suppress("DEPRECATION")
+    fun applySystemBars(window: Window) {
+        window.statusBarColor = surface
+        window.navigationBarColor = surface
+        if (Build.VERSION.SDK_INT >= 30) {
+            val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (dark) 0 else mask, mask)
+        } else {
+            val mask = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            val flags = window.decorView.systemUiVisibility
+            window.decorView.systemUiVisibility = if (dark) flags and mask.inv() else flags or mask
+        }
+    }
+
     companion object {
         const val GUTTER = 16
         const val CONTROL_RADIUS = 14
+        const val PANEL_RADIUS = 20
         const val TOUCH = 48
         const val BODY = 15f
         const val TITLE = 24f

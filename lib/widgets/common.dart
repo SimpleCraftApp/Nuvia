@@ -14,7 +14,12 @@ class ScreenHeader extends StatelessWidget {
   final List<Widget> actions;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.fromSTEB(NuviaTokens.gutter, 10, 12, 8),
+    padding: const EdgeInsetsDirectional.fromSTEB(
+      NuviaTokens.gutter,
+      10,
+      12,
+      8,
+    ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -24,7 +29,10 @@ class ScreenHeader extends StatelessWidget {
             children: [
               Semantics(
                 header: true,
-                child: Text(title, style: Theme.of(context).textTheme.headlineMedium),
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
               ),
               if (subtitle != null) ...[
                 const SizedBox(height: 3),
@@ -153,7 +161,11 @@ class MediaTile extends StatelessWidget {
 }
 
 class SettingsSection extends StatelessWidget {
-  const SettingsSection({super.key, required this.title, required this.children});
+  const SettingsSection({
+    super.key,
+    required this.title,
+    required this.children,
+  });
 
   final String title;
   final List<Widget> children;
@@ -163,7 +175,12 @@ class SettingsSection extends StatelessWidget {
     final theme = Theme.of(context);
     const radius = BorderRadius.all(Radius.circular(NuviaTokens.panelRadius));
     return Padding(
-      padding: const EdgeInsets.fromLTRB(NuviaTokens.gutter, 10, NuviaTokens.gutter, 4),
+      padding: const EdgeInsets.fromLTRB(
+        NuviaTokens.gutter,
+        10,
+        NuviaTokens.gutter,
+        4,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

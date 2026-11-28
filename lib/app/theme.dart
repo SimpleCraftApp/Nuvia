@@ -47,9 +47,7 @@ abstract final class NuviaTheme {
             ? const Color(0xff0d1210)
             : const Color(0xfff4f7f5);
     final raised =
-        dark
-            ? Color(amoled ? 0xff101512 : 0xff161e1a)
-            : Colors.white;
+        dark ? Color(amoled ? 0xff101512 : 0xff161e1a) : Colors.white;
     final recessed =
         dark
             ? Color(amoled ? 0xff18201b : 0xff1c2721)
@@ -130,7 +128,9 @@ abstract final class NuviaTheme {
       labelSmall: type(text.labelSmall, 11, 700),
     );
     const control = RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(NuviaTokens.controlRadius)),
+      borderRadius: BorderRadius.all(
+        Radius.circular(NuviaTokens.controlRadius),
+      ),
     );
     const panel = RoundedRectangleBorder(
       borderRadius: BorderRadius.all(Radius.circular(NuviaTokens.panelRadius)),
@@ -196,7 +196,7 @@ abstract final class NuviaTheme {
         focusedBorder: input.copyWith(
           borderSide: BorderSide(color: primary, width: 2),
         ),
-          hintStyle: typography.bodyMedium?.copyWith(color: muted),
+        hintStyle: typography.bodyMedium?.copyWith(color: muted),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: NuviaTokens.gutter,
           vertical: 12,
@@ -258,7 +258,9 @@ abstract final class NuviaTheme {
 
   static SystemUiOverlayStyle systemBars(ColorScheme scheme) {
     final icons =
-        scheme.brightness == Brightness.dark ? Brightness.light : Brightness.dark;
+        scheme.brightness == Brightness.dark
+            ? Brightness.light
+            : Brightness.dark;
     return SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: icons,

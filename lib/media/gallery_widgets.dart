@@ -1007,7 +1007,9 @@ class _MediaTimelineState extends State<MediaTimeline> {
                       key: ValueKey(row.section),
                       header: true,
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: NuviaTokens.gutter),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: NuviaTokens.gutter,
+                        ),
                         child: Row(
                           children: [
                             Expanded(
@@ -1130,7 +1132,9 @@ class _MediaTimelineState extends State<MediaTimeline> {
               child: DecoratedBox(
                 decoration: const BoxDecoration(
                   color: Colors.black87,
-                  borderRadius: BorderRadius.all(Radius.circular(NuviaTokens.smallGap)),
+                  borderRadius: BorderRadius.all(
+                    Radius.circular(NuviaTokens.smallGap),
+                  ),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(

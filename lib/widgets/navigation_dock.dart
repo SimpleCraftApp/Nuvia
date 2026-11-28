@@ -28,7 +28,10 @@ class NuviaNavigationDock extends StatelessWidget {
       child: SafeArea(
         top: false,
         minimum: const EdgeInsets.fromLTRB(
-          NuviaTokens.gutter, NuviaTokens.smallGap, NuviaTokens.gutter, NuviaTokens.gap,
+          NuviaTokens.gutter,
+          NuviaTokens.smallGap,
+          NuviaTokens.gutter,
+          NuviaTokens.gap,
         ),
         child: Padding(
           padding: const EdgeInsets.only(bottom: NuviaTokens.smallGap),
@@ -41,7 +44,9 @@ class NuviaNavigationDock extends StatelessWidget {
               ),
               child: Material(
                 color: colors.surfaceContainerLow,
-                shape: StadiumBorder(side: BorderSide(color: colors.outlineVariant)),
+                shape: StadiumBorder(
+                  side: BorderSide(color: colors.outlineVariant),
+                ),
                 child: Padding(
                   padding: const EdgeInsets.all(NuviaTokens.smallGap),
                   child: Row(
@@ -109,7 +114,10 @@ class _Destination extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: NuviaTokens.touch),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 5,
+                  ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     mainAxisSize: MainAxisSize.min,
@@ -117,14 +125,18 @@ class _Destination extends StatelessWidget {
                       Icon(
                         icon,
                         size: NuviaTokens.icon,
-                        color: selected ? colors.primary : colors.onSurfaceVariant,
+                        color:
+                            selected ? colors.primary : colors.onSurfaceVariant,
                       ),
                       const SizedBox(height: 2),
                       Text(
                         label,
                         textAlign: TextAlign.center,
                         style: theme.textTheme.labelSmall?.copyWith(
-                          color: selected ? colors.onSurface : colors.onSurfaceVariant,
+                          color:
+                              selected
+                                  ? colors.onSurface
+                                  : colors.onSurfaceVariant,
                         ),
                       ),
                     ],

@@ -15,7 +15,6 @@ import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
-import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -76,8 +75,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         setSecure(true)
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         if (NuviaVisualTheme.reducedMotion(this)) window.setWindowAnimations(0)
-        window.statusBarColor = style.surface
-        window.navigationBarColor = style.surface
+        style.applySystemBars(window)
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(
             android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { if (!appGate.consumeBack() && gallery?.back() != true) finish() }
         val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
@@ -107,15 +105,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         val locked = getSystemService(KeyguardManager::class.java).isDeviceLocked ||
             !getSystemService(PowerManager::class.java).isInteractive
         session.resume(SystemClock.elapsedRealtime(), locked)
-        val light = if (style.dark) 0 else 1
-        if (Build.VERSION.SDK_INT >= 30) {
-            val bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            window.insetsController?.setSystemBarsAppearance(if (light == 1) bars else 0, bars)
-        } else {
-            window.decorView.systemUiVisibility = if (light == 1) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
-                View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0
-        }
+        style.applySystemBars(window)
         if (!locked) reload()
     }
 

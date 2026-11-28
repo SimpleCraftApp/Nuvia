@@ -28,6 +28,8 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
         super.onCreate(state)
         window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        style.applySystemBars(window)
+        if (NuviaVisualTheme.reducedMotion(this)) window.setWindowAnimations(0)
         gate.create()
     }
     override fun onStart() { super.onStart(); gate.start() }

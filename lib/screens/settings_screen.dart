@@ -110,10 +110,13 @@ class SettingsScreen extends StatelessWidget {
                       ? 'Available on supported devices'
                       : 'Use your wallpaper accent',
                 ),
-                value: preferences.dynamicColor && preferences.systemAccent != null,
-                onChanged: preferences.systemAccent == null
-                    ? null
-                    : preferences.setDynamicColor,
+                value:
+                    preferences.dynamicColor &&
+                    preferences.systemAccent != null,
+                onChanged:
+                    preferences.systemAccent == null
+                        ? null
+                        : preferences.setDynamicColor,
               ),
               SwitchListTile(
                 secondary: const Icon(Icons.motion_photos_off_outlined),
@@ -144,7 +147,9 @@ class SettingsScreen extends StatelessWidget {
                   ListTile(
                     leading: const Icon(Icons.lock_outline),
                     title: const Text('Private Vault'),
-                    subtitle: const Text('Authentication, backups and recovery'),
+                    subtitle: const Text(
+                      'Authentication, backups and recovery',
+                    ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: onPrivacySettings,
                   ),

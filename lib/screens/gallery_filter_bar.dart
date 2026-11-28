@@ -60,7 +60,12 @@ class GalleryFilterBar extends StatelessWidget {
       final range = dates;
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(NuviaTokens.gutter, 0, NuviaTokens.gutter, NuviaTokens.smallGap),
+        padding: const EdgeInsets.fromLTRB(
+          NuviaTokens.gutter,
+          0,
+          NuviaTokens.gutter,
+          NuviaTokens.smallGap,
+        ),
         child: Row(
           children: [
             for (final value in GalleryMediaType.values)
