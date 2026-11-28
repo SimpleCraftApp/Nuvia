@@ -47,6 +47,7 @@
         </activity>
         <activity
             android:name=".MediaViewerActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
             android:exported="false"
             android:enableOnBackInvokedCallback="true"
             android:theme="@style/MediaViewerTheme" />

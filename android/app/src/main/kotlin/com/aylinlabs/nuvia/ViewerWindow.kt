@@ -4,7 +4,9 @@ import android.app.Activity
 import android.app.ActivityOptions
 import android.content.Intent
 import android.os.Build
+import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
 import android.view.Window
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -13,6 +15,8 @@ import kotlin.math.roundToInt
 
 @Suppress("DEPRECATION")
 internal class ViewerWindow(private val window: Window) {
+    private val systemScrims = mutableListOf<View>()
+    private var showing = false
     fun configureClose(activity: Activity, reducedMotion: Boolean) {
         if (Build.VERSION.SDK_INT >= 34) {
             activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE,
@@ -28,7 +32,7 @@ internal class ViewerWindow(private val window: Window) {
         }
     }
 
-    fun configure(root: View, controls: View) {
+    fun configure(root: FrameLayout, controls: View) {
         window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
@@ -36,27 +40,58 @@ internal class ViewerWindow(private val window: Window) {
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         window.isNavigationBarContrastEnforced = false
+        val above = addScrim(root, controls, Gravity.TOP, 0xaa000000.toInt())
+        val below = addScrim(root, controls, Gravity.BOTTOM, 0xaa000000.toInt())
         root.setOnApplyWindowInsetsListener { _, insets ->
             val padding = (12 * root.resources.displayMetrics.density).roundToInt()
             if (Build.VERSION.SDK_INT >= 30) {
                 val safe = insets.getInsetsIgnoringVisibility(
                     WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
                 )
-                controls.setPadding(padding + safe.left, 0, padding + safe.right, safe.bottom)
+                controls.setPadding(padding + safe.left, padding + safe.top, padding + safe.right, padding + safe.bottom)
+                resize(above, safe.top)
+                resize(below, safe.bottom)
             } else {
                 val cutout = insets.displayCutout
                 controls.setPadding(
                     padding + maxOf(insets.stableInsetLeft, cutout?.safeInsetLeft ?: 0),
-                    0,
+                    padding + maxOf(insets.stableInsetTop, cutout?.safeInsetTop ?: 0),
                     padding + maxOf(insets.stableInsetRight, cutout?.safeInsetRight ?: 0),
-                    maxOf(insets.stableInsetBottom, cutout?.safeInsetBottom ?: 0)
+                    padding + maxOf(insets.stableInsetBottom, cutout?.safeInsetBottom ?: 0)
                 )
+                resize(above, maxOf(insets.stableInsetTop, cutout?.safeInsetTop ?: 0))
+                resize(below, maxOf(insets.stableInsetBottom, cutout?.safeInsetBottom ?: 0))
             }
             insets
         }
     }
 
+    private fun addScrim(root: FrameLayout, controls: View, gravity: Int, color: Int) =
+        View(root.context).apply {
+            setBackgroundColor(color)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            visibility = if (showing) View.VISIBLE else View.GONE
+            root.addView(this, root.indexOfChild(controls), FrameLayout.LayoutParams(-1, 0, gravity))
+            systemScrims += this
+        }
+
+    private fun resize(scrim: View, height: Int) {
+        val layout = scrim.layoutParams
+        if (layout.height != height) {
+            layout.height = height
+            scrim.layoutParams = layout
+        }
+    }
+
+    fun restore() {
+        showControls(true)
+        if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(true)
+        else window.decorView.systemUiVisibility = 0
+    }
+
     fun showControls(show: Boolean) {
+        showing = show
+        systemScrims.forEach { it.visibility = if (show) View.VISIBLE else View.GONE }
         if (Build.VERSION.SDK_INT >= 30) {
             window.insetsController?.let { controller ->
                 controller.setSystemBarsAppearance(

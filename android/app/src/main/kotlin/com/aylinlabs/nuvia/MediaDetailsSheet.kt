@@ -18,6 +18,7 @@ import android.view.View
 import android.view.Window
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -64,7 +65,14 @@ internal class MediaDetailsSheet(
                 cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
             }
             setPadding(dp(NuviaVisualTheme.GUTTER), dp(8), dp(NuviaVisualTheme.GUTTER), dp(12))
-            addView(header(), LinearLayout.LayoutParams(-1, dp(54)))
+            addView(View(activity).apply {
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(2).toFloat()
+                    setColor(divider)
+                }
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, LinearLayout.LayoutParams(dp(32), dp(4)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            addView(header(), LinearLayout.LayoutParams(-1, -2))
             addView(scroll, LinearLayout.LayoutParams(-1, -2))
         })
         window?.apply {
@@ -119,6 +127,7 @@ internal class MediaDetailsSheet(
 
     private fun header() = LinearLayout(activity).apply {
         gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(54)
         addView(label("Media details", 20f, ink, true).apply { isAccessibilityHeading = true },
             LinearLayout.LayoutParams(0, -2, 1f))
         addView(label("Close", 14f, ink, true).apply {
@@ -139,8 +148,8 @@ internal class MediaDetailsSheet(
         }
         val title = LinearLayout(activity).apply {
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(44)
-            addView(label(section.label, 14f, ink, true).apply { isAccessibilityHeading = true },
+            minimumHeight = dp(NuviaVisualTheme.TOUCH)
+            addView(label(section.label, 13f, theme.accent, true).apply { isAccessibilityHeading = true },
                 LinearLayout.LayoutParams(0, -2, 1f))
             if (section.advanced) {
                 val sign = label(if (body.visibility == View.VISIBLE) "−" else "+", 18f, secondary)
@@ -162,15 +171,23 @@ internal class MediaDetailsSheet(
     }
 
     private fun copyRow(value: DetailValue) = LinearLayout(activity).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(0, dp(4), 0, dp(6))
-        minimumHeight = dp(46)
+        gravity = Gravity.CENTER_VERTICAL
+        setPaddingRelative(dp(10), dp(6), dp(9), dp(8))
+        minimumHeight = dp(NuviaVisualTheme.TOUCH)
         background = feedback()
-        addView(label(value.label, 11f, secondary))
-        addView(label(value.value, 14f, ink).apply {
-            maxLines = 4
-            ellipsize = TextUtils.TruncateAt.END
-        })
+        addView(LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(label(value.label, 11f, secondary))
+            addView(label(value.value, 14f, ink).apply {
+                maxLines = 4
+                ellipsize = TextUtils.TruncateAt.END
+            })
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(ImageView(activity).apply {
+            setImageResource(R.drawable.viewer_copy)
+            imageTintList = ColorStateList.valueOf(secondary)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginStart = dp(10) })
         contentDescription = "${value.label}, ${value.value}. Tap to copy."
         setOnClickListener {
             if (!canCopy(value.sensitive)) return@setOnClickListener
@@ -210,6 +227,9 @@ internal class MediaDetailsSheet(
     }
 
     private fun feedback() = RippleDrawable(ColorStateList.valueOf(if (dark) 0x28FFFFFF else 0x16000000),
-        null, ColorDrawable(Color.WHITE))
+        null, GradientDrawable().apply {
+            setColor(Color.WHITE)
+            cornerRadius = dp(NuviaVisualTheme.CONTROL_RADIUS).toFloat()
+        })
     private fun dp(value: Int) = (activity.resources.displayMetrics.density * value).roundToInt()
 }
