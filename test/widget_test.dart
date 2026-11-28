@@ -647,8 +647,11 @@ void main() {
     expect(find.text('Private'), findsNothing);
   });
 
-  testWidgets('back leaves selection before search and reset preserves query', (tester) async {
-    final gallery = FakeGallery()..items = List.generate(12, (i) => media(i + 1));
+  testWidgets('back leaves selection before search and reset preserves query', (
+    tester,
+  ) async {
+    final gallery =
+        FakeGallery()..items = List.generate(12, (i) => media(i + 1));
     final prefs = PreferencesController(channel: channel)..reduceMotion = true;
     await tester.pumpWidget(
       NuviaApp(preferences: prefs, gallery: gallery, privacy: FakePrivacy()),
@@ -689,21 +692,28 @@ void main() {
           'added': (i <= 18 ? recent : earlier).millisecondsSinceEpoch ~/ 1000,
         }),
     ];
-    final prefs = PreferencesController(channel: channel)
-      ..reduceMotion = true
-      ..galleryGrouping = GalleryGrouping.month;
+    final prefs =
+        PreferencesController(channel: channel)
+          ..reduceMotion = true
+          ..galleryGrouping = GalleryGrouping.month;
     await tester.pumpWidget(
       NuviaApp(preferences: prefs, gallery: gallery, privacy: FakePrivacy()),
     );
     await tester.pumpAndSettle();
     final dateButton = find.byTooltip('Jump to date');
-    expect(find.descendant(of: dateButton, matching: find.text('September 2025')), findsOneWidget);
+    expect(
+      find.descendant(of: dateButton, matching: find.text('September 2025')),
+      findsOneWidget,
+    );
     expect(dateButton, findsOneWidget);
     await tester.tap(dateButton);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Jump to 2024'));
     await tester.pumpAndSettle();
-    expect(find.descendant(of: dateButton, matching: find.text('April 2024')), findsOneWidget);
+    expect(
+      find.descendant(of: dateButton, matching: find.text('April 2024')),
+      findsOneWidget,
+    );
     expect(gallery.pageCalls, 1);
   });
 

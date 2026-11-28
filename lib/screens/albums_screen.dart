@@ -100,16 +100,11 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
     super.dispose();
   }
 
-  void _open(DeviceAlbum album, {bool select = false}) => _openCollection(
-    album.name,
-    album: album.key,
-    select: select,
-  );
+  void _open(DeviceAlbum album, {bool select = false}) =>
+      _openCollection(album.name, album: album.key, select: select);
 
-  void _openFavorites() => _openCollection(
-    'Favorites',
-    filter: favoriteGalleryItems,
-  );
+  void _openFavorites() =>
+      _openCollection('Favorites', filter: favoriteGalleryItems);
 
   void _openCollection(
     String title, {
@@ -123,29 +118,34 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
       PageRouteBuilder<void>(
         transitionDuration: duration,
         reverseTransitionDuration: duration,
-        pageBuilder: (context, _, _) => Scaffold(
-          appBar: AppBar(title: Text(title)),
-          body: SafeArea(
-            top: false,
-            child: GalleryGate(
-              session: widget.session,
-              child: MediaTimeline(
-                session: widget.session,
-                density: widget.density,
-                album: album,
-                filter: filter,
-                selectAlbum: select,
-                reducedMotion: widget.reducedMotion,
+        pageBuilder:
+            (context, _, _) => Scaffold(
+              appBar: AppBar(title: Text(title)),
+              body: SafeArea(
+                top: false,
+                child: GalleryGate(
+                  session: widget.session,
+                  child: MediaTimeline(
+                    session: widget.session,
+                    density: widget.density,
+                    album: album,
+                    filter: filter,
+                    selectAlbum: select,
+                    reducedMotion: widget.reducedMotion,
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-        transitionsBuilder: (context, animation, _, child) => reduced
-            ? child
-            : FadeTransition(
-                opacity: animation.drive(CurveTween(curve: NuviaMotion.settle)),
-                child: child,
-              ),
+        transitionsBuilder:
+            (context, animation, _, child) =>
+                reduced
+                    ? child
+                    : FadeTransition(
+                      opacity: animation.drive(
+                        CurveTween(curve: NuviaMotion.settle),
+                      ),
+                      child: child,
+                    ),
       ),
     );
   }
@@ -235,7 +235,8 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
         final theme = Theme.of(context);
         final titleHeight = MediaQuery.textScalerOf(context).scale(14) * 1.32;
         final footHeight = MediaQuery.textScalerOf(context).scale(12) * 1.4;
-        final width = (constraints.maxWidth - 32 - (columns - 1) * 12) / columns;
+        final width =
+            (constraints.maxWidth - 32 - (columns - 1) * 12) / columns;
         return CustomScrollView(
           key: const PageStorageKey('albums-scroll'),
           slivers: [
@@ -320,7 +321,11 @@ class _CollectionShortcut extends StatelessWidget {
                 Icon(icon, size: 20, color: theme.colorScheme.primary),
                 const SizedBox(width: NuviaTokens.gap),
                 Expanded(child: Text(title, style: theme.textTheme.titleSmall)),
-                Icon(Icons.chevron_right, size: 18, color: theme.colorScheme.onSurfaceVariant),
+                Icon(
+                  Icons.chevron_right,
+                  size: 18,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ],
             ),
           ),
@@ -378,12 +383,19 @@ class AlbumTile extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleSmall),
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall,
+                      ),
                       Text(
                         total,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),

@@ -108,14 +108,15 @@ class _PhotosScreenState extends State<PhotosScreen> {
             ),
             switchInCurve: NuviaMotion.settle,
             switchOutCurve: Curves.easeOut,
-            layoutBuilder: (current, outgoing) => Stack(
-              alignment: Alignment.center,
-              children: [
-                for (final previous in outgoing)
-                  ExcludeSemantics(child: IgnorePointer(child: previous)),
-                if (current != null) current,
-              ],
-            ),
+            layoutBuilder:
+                (current, outgoing) => Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    for (final previous in outgoing)
+                      ExcludeSemantics(child: IgnorePointer(child: previous)),
+                    if (current != null) current,
+                  ],
+                ),
             child: _searching ? _searchBar(context) : _header(context),
           ),
           GalleryFilterBar(
@@ -129,12 +130,13 @@ class _PhotosScreenState extends State<PhotosScreen> {
             onFolder: (value) => setState(() => _folder = value),
             onFavorites: (value) => setState(() => _favorites = value),
             reducedMotion: preferences.reduceMotion,
-            onReset: () => setState(() {
-              _type = GalleryMediaType.all;
-              _dates = null;
-              _folder = null;
-              _favorites = false;
-            }),
+            onReset:
+                () => setState(() {
+                  _type = GalleryMediaType.all;
+                  _dates = null;
+                  _folder = null;
+                  _favorites = false;
+                }),
           ),
           Expanded(
             child: GalleryGate(
@@ -149,7 +151,8 @@ class _PhotosScreenState extends State<PhotosScreen> {
                 filter: filter,
                 active: widget.active,
                 reducedMotion: preferences.reduceMotion,
-                onBackWithoutSelection: _searching ? () => _clearSearch(close: true) : null,
+                onBackWithoutSelection:
+                    _searching ? () => _clearSearch(close: true) : null,
                 onVaultPull:
                     !_searching && filter == allGalleryItems
                         ? widget.onVaultPull
@@ -205,13 +208,14 @@ class _PhotosScreenState extends State<PhotosScreen> {
               hintText: 'Search files and folders',
               isDense: true,
               counterText: '',
-              suffixIcon: _searchField.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Clear search',
-                      icon: const Icon(Icons.close),
-                      onPressed: _clearSearch,
-                    ),
+              suffixIcon:
+                  _searchField.text.isEmpty
+                      ? null
+                      : IconButton(
+                        tooltip: 'Clear search',
+                        icon: const Icon(Icons.close),
+                        onPressed: _clearSearch,
+                      ),
             ),
           ),
         ),
@@ -239,6 +243,9 @@ class _PhotosScreenState extends State<PhotosScreen> {
             listenable: preferences,
             builder: (context, _) {
               final style = Theme.of(context).textTheme;
+              final motion = NuviaMotion.chips(
+                NuviaMotion.reduced(context, preferences.reduceMotion),
+              );
               return SafeArea(
                 top: false,
                 child: SingleChildScrollView(
@@ -275,6 +282,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
                         children: [
                           for (final grouping in GalleryGrouping.values)
                             ChoiceChip(
+                              chipAnimationStyle: motion,
                               label: Text(grouping.label),
                               selected:
                                   preferences.gallerySort.isDate &&
@@ -295,6 +303,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
                         children: [
                           for (var count = 2; count <= maxColumns; count++)
                             ChoiceChip(
+                              chipAnimationStyle: motion,
                               label: Text('$count'),
                               selected:
                                   preferences.galleryColumns.clamp(

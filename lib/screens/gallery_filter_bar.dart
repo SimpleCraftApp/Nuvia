@@ -65,12 +65,16 @@ class GalleryFilterBar extends StatelessWidget {
       if (!session.allowed || session.checking) return const SizedBox.shrink();
       final strings = MaterialLocalizations.of(context);
       final range = dates;
-      final count = [
-        type != GalleryMediaType.all,
-        range != null,
-        folder != null,
-        favorites,
-      ].where((active) => active).length;
+      final motion = NuviaMotion.chips(
+        NuviaMotion.reduced(context, reducedMotion),
+      );
+      final count =
+          [
+            type != GalleryMediaType.all,
+            range != null,
+            folder != null,
+            favorites,
+          ].where((active) => active).length;
       return Padding(
         padding: const EdgeInsetsDirectional.only(
           start: NuviaTokens.gutter,
@@ -86,14 +90,18 @@ class GalleryFilterBar extends StatelessWidget {
                   children: [
                     for (final value in GalleryMediaType.values)
                       Padding(
-                        padding: const EdgeInsetsDirectional.only(end: NuviaTokens.gap),
+                        padding: const EdgeInsetsDirectional.only(
+                          end: NuviaTokens.gap,
+                        ),
                         child: ChoiceChip(
+                          chipAnimationStyle: motion,
                           label: Text(value.label),
                           selected: type == value,
                           onSelected: (_) => onType(value),
                         ),
                       ),
                     FilterChip(
+                      chipAnimationStyle: motion,
                       avatar: const Icon(Icons.favorite_border, size: 16),
                       label: const Text('Favorites only'),
                       selected: favorites,
@@ -101,7 +109,11 @@ class GalleryFilterBar extends StatelessWidget {
                     ),
                     const SizedBox(width: NuviaTokens.gap),
                     InputChip(
-                      avatar: const Icon(Icons.calendar_today_outlined, size: 16),
+                      chipAnimationStyle: motion,
+                      avatar: const Icon(
+                        Icons.calendar_today_outlined,
+                        size: 16,
+                      ),
                       label: Text(
                         range == null
                             ? 'Date range'
@@ -114,8 +126,11 @@ class GalleryFilterBar extends StatelessWidget {
                     ),
                     const SizedBox(width: NuviaTokens.gap),
                     InputChip(
+                      chipAnimationStyle: motion,
                       avatar: const Icon(Icons.folder_outlined, size: 16),
-                      label: Text(folder == null ? 'Folder' : 'Folder selected'),
+                      label: Text(
+                        folder == null ? 'Folder' : 'Folder selected',
+                      ),
                       onPressed: () => _chooseFolder(context),
                       onDeleted: folder == null ? null : () => onFolder(null),
                       deleteButtonTooltipMessage: 'Clear folder',

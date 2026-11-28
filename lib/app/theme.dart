@@ -32,9 +32,20 @@ abstract final class NuviaMotion {
   static bool reduced(BuildContext context, bool preference) =>
       preference || MediaQuery.disableAnimationsOf(context);
 
-  static AnimationStyle sheet(bool reduced) => reduced
-      ? AnimationStyle.noAnimation
-      : const AnimationStyle(duration: control, reverseDuration: control);
+  static AnimationStyle sheet(bool reduced) =>
+      reduced
+          ? AnimationStyle.noAnimation
+          : const AnimationStyle(duration: control, reverseDuration: control);
+
+  static ChipAnimationStyle chips(bool reduced) {
+    final animation = sheet(reduced);
+    return ChipAnimationStyle(
+      selectAnimation: animation,
+      avatarDrawerAnimation: animation,
+      deleteDrawerAnimation: animation,
+      enableAnimation: animation,
+    );
+  }
 
   static Duration duration(bool reduced, Duration normal) =>
       reduced ? Duration.zero : normal;

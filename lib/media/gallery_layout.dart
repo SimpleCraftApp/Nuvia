@@ -86,6 +86,11 @@ class GalleryLayout {
     required this.today,
     bool relativeLabels = false,
   }) {
+    DateTime? monthOf(MediaItem item) {
+      final date = sort.isDate ? galleryDate(item, sort) : null;
+      return date == null ? null : DateTime(date.year, date.month);
+    }
+
     var offset = 0.0;
     var index = 0;
     while (index < items.length) {
@@ -120,20 +125,20 @@ class GalleryLayout {
       }
       while (index < end) {
         final next = (index + columns).clamp(index + 1, end);
-        final date = sort.isDate ? galleryDate(items[index], sort) : null;
-        final month = date == null ? null : DateTime(date.year, date.month);
+        final month = monthOf(items[index]);
         final row = GalleryRow(
           offset,
           tile + galleryGutter,
           items.sublist(index, next),
           month: month,
         );
-        if (month != null) {
-          monthOffsets.putIfAbsent(month, () => offset);
-        }
         rows.add(row);
         for (final item in row.items) {
           byUri[item.uri] = row;
+          final represented = monthOf(item);
+          if (represented != null) {
+            monthOffsets.putIfAbsent(represented, () => offset);
+          }
         }
         offset += row.extent;
         index = next;

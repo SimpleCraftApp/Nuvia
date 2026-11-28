@@ -459,6 +459,9 @@ class _MediaTimelineState extends State<MediaTimeline> {
     final action = await showModalBottomSheet<MediaAction>(
       context: context,
       useSafeArea: true,
+      sheetAnimationStyle: NuviaMotion.sheet(
+        NuviaMotion.reduced(context, widget.reducedMotion),
+      ),
       builder:
           (context) => SafeArea(
             child: Column(
@@ -600,93 +603,95 @@ class _MediaTimelineState extends State<MediaTimeline> {
         borderRadius: BorderRadius.circular(NuviaTokens.controlRadius),
         child: Row(
           children: [
-          IconButton(
-            tooltip: _busy ? 'Cancel operation' : 'Clear selection',
-            onPressed:
-                progress
-                    ? () {
-                      _cancelCollect();
-                      setState(() {});
-                    }
-                    : _clearSelection,
-            icon: const Icon(Icons.close),
-          ),
-          Expanded(
-            child: Semantics(
-              liveRegion: !_busy,
-              child: Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleSmall,
+            IconButton(
+              tooltip: _busy ? 'Cancel operation' : 'Clear selection',
+              onPressed:
+                  progress
+                      ? () {
+                        _cancelCollect();
+                        setState(() {});
+                      }
+                      : _clearSelection,
+              icon: const Icon(Icons.close),
+            ),
+            Expanded(
+              child: Semantics(
+                liveRegion: !_busy,
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
               ),
             ),
-          ),
-          if (_busy)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: SizedBox.square(
-                dimension: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
+            if (_busy)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            else ...[
+              IconButton(
+                tooltip: 'Share selected',
+                onPressed: () => _runAction(MediaAction.share),
+                icon: const Icon(Icons.share_outlined),
               ),
-            )
-          else ...[
-            IconButton(
-              tooltip: 'Share selected',
-              onPressed: () => _runAction(MediaAction.share),
-              icon: const Icon(Icons.share_outlined),
-            ),
-            IconButton(
-              tooltip: 'Trash or delete selected',
-              onPressed: _manage,
-              icon: const Icon(Icons.delete_outline),
-            ),
-            PopupMenuButton<String>(
-              tooltip: 'Selection options',
-              onSelected: (value) {
-                if (value == 'vault') {
-                  final items = _selection.batch(100);
-                  const channel = MethodChannel('com.aylinlabs.nuvia/privacy');
-                  unawaited(
-                    channel.invokeMethod<void>(value, [
-                      for (final item in items)
-                        {
-                          'uri': item.uri,
-                          'generation': item.generation,
-                          'added': item.added,
-                        },
-                    ]),
-                  );
-                } else if (value == 'all') {
-                  unawaited(_collect());
-                } else {
-                  setState(() => _selectingRange = true);
-                }
-              },
-              itemBuilder:
-                  (context) => [
-                    PopupMenuItem(
-                      value: 'vault',
-                      enabled: _selection.count <= 100,
-                      child: const Text('Copy to Private Vault (up to 100)'),
-                    ),
-                    const PopupMenuItem(
-                      value: 'all',
-                      child: Text('Select all matching items'),
-                    ),
-                    PopupMenuItem(
-                      value: 'range',
-                      enabled: _feed.items.any(
-                        (item) =>
-                            item.uri == _selection.anchor &&
-                            _selection.contains(item.identity),
+              IconButton(
+                tooltip: 'Trash or delete selected',
+                onPressed: _manage,
+                icon: const Icon(Icons.delete_outline),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Selection options',
+                onSelected: (value) {
+                  if (value == 'vault') {
+                    final items = _selection.batch(100);
+                    const channel = MethodChannel(
+                      'com.aylinlabs.nuvia/privacy',
+                    );
+                    unawaited(
+                      channel.invokeMethod<void>(value, [
+                        for (final item in items)
+                          {
+                            'uri': item.uri,
+                            'generation': item.generation,
+                            'added': item.added,
+                          },
+                      ]),
+                    );
+                  } else if (value == 'all') {
+                    unawaited(_collect());
+                  } else {
+                    setState(() => _selectingRange = true);
+                  }
+                },
+                itemBuilder:
+                    (context) => [
+                      PopupMenuItem(
+                        value: 'vault',
+                        enabled: _selection.count <= 100,
+                        child: const Text('Copy to Private Vault (up to 100)'),
                       ),
-                      child: const Text('Select range in this window'),
-                    ),
-                  ],
-            ),
+                      const PopupMenuItem(
+                        value: 'all',
+                        child: Text('Select all matching items'),
+                      ),
+                      PopupMenuItem(
+                        value: 'range',
+                        enabled: _feed.items.any(
+                          (item) =>
+                              item.uri == _selection.anchor &&
+                              _selection.contains(item.identity),
+                        ),
+                        child: const Text('Select range in this window'),
+                      ),
+                    ],
+              ),
+            ],
           ],
-        ],
         ),
       ),
     );
@@ -874,7 +879,9 @@ class _MediaTimelineState extends State<MediaTimeline> {
       return;
     }
     final position = _scroll.position;
-    _scroll.jumpTo(target.clamp(position.minScrollExtent, position.maxScrollExtent));
+    _scroll.jumpTo(
+      target.clamp(position.minScrollExtent, position.maxScrollExtent),
+    );
   }
 
   void _open(MediaItem item, int edge) async {
@@ -915,7 +922,8 @@ class _MediaTimelineState extends State<MediaTimeline> {
 
   @override
   Widget build(BuildContext context) => PopScope<Object?>(
-    canPop: !widget.active ||
+    canPop:
+        !widget.active ||
         (!_inSelection && widget.onBackWithoutSelection == null),
     onPopInvokedWithResult: (didPop, _) {
       if (didPop || !widget.active) return;
@@ -1029,8 +1037,10 @@ class _MediaTimelineState extends State<MediaTimeline> {
           final pixels =
               (layout.tile * MediaQuery.devicePixelRatioOf(context)).ceil();
           final edge = ((pixels + 63) ~/ 64 * 64).clamp(96, 384);
-          final showDateRail = widget.columns != null &&
-              !_inSelection && layout.monthOffsets.length > 1;
+          final showDateRail =
+              widget.columns != null &&
+              !_inSelection &&
+              layout.monthOffsets.length > 1;
           final view = CustomScrollView(
             controller: _scroll,
             key: const PageStorageKey('media-timeline'),
@@ -1141,7 +1151,9 @@ class _MediaTimelineState extends State<MediaTimeline> {
     final favorite = widget.filter.favorites;
     final kind = item.video ? 'Video' : 'Photo';
     final name = item.name.isEmpty ? kind : item.name;
-    const radius = BorderRadius.all(Radius.circular(NuviaTokens.thumbnailRadius));
+    const radius = BorderRadius.all(
+      Radius.circular(NuviaTokens.thumbnailRadius),
+    );
     return Semantics(
       key: ValueKey(item.uri),
       label: favorite ? '$name, favorite' : name,
@@ -1206,10 +1218,15 @@ class _MediaTimelineState extends State<MediaTimeline> {
                     ),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 2,
+                    ),
                     child: Text(
                       item.video
-                          ? (item.duration == null ? 'Video' : _duration(item.duration))
+                          ? (item.duration == null
+                              ? 'Video'
+                              : _duration(item.duration))
                           : 'GIF',
                       maxLines: 1,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(

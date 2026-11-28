@@ -147,13 +147,18 @@ void main() {
         await tester.pump();
         if (photos) expect(find.byType(Image), findsWidgets);
         expect(tester.takeException(), isNull);
-        final render = boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final render =
+            boundary.currentContext!.findRenderObject()!
+                as RenderRepaintBoundary;
         await tester.runAsync(() async {
           final image = await render.toImage(pixelRatio: 2);
           try {
             final png = await image.toByteData(format: ui.ImageByteFormat.png);
-            final output = Directory('build/design-previews')..createSync(recursive: true);
-            File('${output.path}/$label.png').writeAsBytesSync(png!.buffer.asUint8List());
+            final output = Directory('build/design-previews')
+              ..createSync(recursive: true);
+            File(
+              '${output.path}/$label.png',
+            ).writeAsBytesSync(png!.buffer.asUint8List());
           } finally {
             image.dispose();
           }
@@ -214,7 +219,8 @@ class _PreviewGallery extends FakeGallery {
             today.month - (i >= 12 ? 2 : 0),
             today.day - i ~/ 9,
             10,
-          ).millisecondsSinceEpoch ~/ 1000;
+          ).millisecondsSinceEpoch ~/
+          1000;
       return MediaItem.fromMap(row);
     });
     deviceAlbums = [

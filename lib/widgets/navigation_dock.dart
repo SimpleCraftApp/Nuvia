@@ -146,7 +146,8 @@ class _Destination extends StatelessWidget {
                     label,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: selected ? colors.onSurface : colors.onSurfaceVariant,
+                      color:
+                          selected ? colors.onSurface : colors.onSurfaceVariant,
                     ),
                   ),
                 ],
