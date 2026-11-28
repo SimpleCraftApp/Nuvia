@@ -237,6 +237,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             verticalSpacing = style.dp(if (albums) 8 else 3)
             clipToPadding = false
         }.also { this.grid = it }
+        val showFilenames = host.getSharedPreferences("nuvia_preferences", android.content.Context.MODE_PRIVATE)
+            .getBoolean("showFilenames", false)
         grid.adapter = object : BaseAdapter() {
             override fun getCount()=rows.size
             override fun getItem(i:Int)=rows[i]
@@ -260,8 +262,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     cell.addView(VaultGlyph.ALBUMS.view(host, style.secondary, 32),
                         FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
                 }
-                val visibility = host.getSharedPreferences("nuvia_preferences", android.content.Context.MODE_PRIVATE)
-                if (albums || visibility.getBoolean("showFilenames", false)) {
+                if (albums || showFilenames) {
                     val label = style.text(v.name, 12f, Color.WHITE, true).apply {
                         setBackgroundColor(0xd9000000.toInt())
                         setPadding(style.dp(7), style.dp(5), style.dp(7), style.dp(5))

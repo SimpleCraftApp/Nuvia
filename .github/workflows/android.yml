@@ -110,7 +110,7 @@ jobs:
             suite="";
             if [ "${{ matrix.api }}" = 29 ]; then suite="-Pandroid.testInstrumentationRunnerArguments.class=com.aylinlabs.nuvia.PrivateGalleryTest,com.aylinlabs.nuvia.PortableRestoreTest,com.aylinlabs.nuvia.VaultStorageTest,com.aylinlabs.nuvia.VaultUpgradeTest,com.aylinlabs.nuvia.GalleryPreferencesInstrumentedTest,com.aylinlabs.nuvia.StorageToolsInstrumentedTest"; fi;
             if [ "${{ matrix.api }}" = 35 ] && [ "${{ github.event_name }}" = pull_request ]; then
-            suite="$suite -Pandroid.testInstrumentationRunnerArguments.captureViewer=true"; fi;
+            suite="$suite -Pandroid.testInstrumentationRunnerArguments.captureViewer=true -Pandroid.testInstrumentationRunnerArguments.captureSecurity=true"; fi;
             if ! ./android/gradlew -p android '-Dorg.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=768m' :app:connectedDebugAndroidTest $suite; then
             grep -r -A 16 --include='TEST-*.xml' '<failure' build/app/outputs/androidTest-results || true;
             adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|mShowingDream' || true;
@@ -125,6 +125,13 @@ jobs:
             done;
             python3 -c 'from pathlib import Path; files = list(Path("build/viewer-previews").glob("*.png")); assert len(files) == 8 and all(p.read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a")) for p in files)' || exit 1;
             fi;
+            if [ "${{ matrix.api }}" = 35 ] && [ "${{ github.event_name }}" = pull_request ]; then
+            mkdir -p build/security-previews || exit 1;
+            for shot in app-lock-pin app-lock-pattern vault-authentication forgot-credential vault-settings app-lock-settings encrypted-backup recovery-key restore-backup vault-photos vault-albums; do
+            adb pull "/data/local/tmp/nuvia-security-$shot.png" "build/security-previews/$shot.png" || exit 1;
+            done;
+            python3 -c 'from pathlib import Path; files = list(Path("build/security-previews").glob("*.png")); assert len(files) == 11 and all(p.read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a")) for p in files)' || exit 1;
+            fi;
             if [ -n "$NUVIA_UPDATE_FIXTURE_DIR" ]; then bash .github/scripts/development-apk.sh smoke-install; fi
       - name: Upload immersive viewer previews
         if: matrix.api == 35 && github.event_name == 'pull_request'
@@ -132,6 +139,14 @@ jobs:
         with:
           name: nuvia-viewer-previews
           path: build/viewer-previews/*.png
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload synthetic security previews
+        if: matrix.api == 35 && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: nuvia-security-previews
+          path: build/security-previews/*.png
           if-no-files-found: error
           retention-days: 14
       - name: Upload testing-only debug APK

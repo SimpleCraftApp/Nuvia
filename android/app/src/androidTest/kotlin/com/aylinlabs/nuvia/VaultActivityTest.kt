@@ -59,6 +59,74 @@ class VaultActivityTest {
     }
 
     @Test
+    fun credentialRecoveryPreservesTheExistingEncryptedVault() {
+        val id = UUID.randomUUID()
+        val authDir = File(context.noBackupFilesDir, "recovery-auth-$id")
+        val mediaDir = File(context.noBackupFilesDir, "recovery-media-$id")
+        val authAlias = "nuvia.test.recovery.auth.$id"
+        val rootAlias = "nuvia.test.recovery.media.$id"
+        val domain = SecurityDomain.PRIVATE_VAULT
+        val records = AndroidVaultRecords(context, domain, authDir, authAlias)
+        val session = VaultSession(domain)
+        val media = VaultStorage(mediaDir, session, rootAlias)
+        val source = File(context.cacheDir, "recovery-source-$id")
+        val pin = "486073".toCharArray()
+        val pattern = "01258".toCharArray()
+        val cipherKey = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val biometric = object : BiometricKeys(domain, recovery = true) {
+            override fun prepare(record: VaultRecord, enroll: Boolean, epoch: Long): BiometricChallenge {
+                val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+                if (enroll) cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, cipherKey)
+                else cipher.init(javax.crypto.Cipher.DECRYPT_MODE, cipherKey,
+                    javax.crypto.spec.GCMParameterSpec(128, requireNotNull(record.recovery), 0, 12))
+                return BiometricChallenge(cipher, enroll, epoch)
+            }
+            override fun remove() {}
+        }
+        val engine = VaultEngine(records, { VaultClock(1, SystemClock.elapsedRealtime()) }, session,
+            recoveryBiometrics = biometric)
+        try {
+            session.resume(0L, false)
+            val initial = session.token()
+            assertEquals(VaultOutcome.ACCEPTED, engine.setCredential(VaultMethod.PIN6, pin, initial).outcome)
+            assertTrue(session.grant(initial))
+            source.writeBytes(ByteArray(4096) { (it % 181).toByte() })
+            val access = session.storageAccess()
+            media.write(access, id, source, byteArrayOf(8))
+            val wrappedRoot = File(mediaDir, "root.v1").readBytes()
+            assertEquals(VaultOutcome.ACCEPTED, engine.verify(pin, initial).outcome)
+            val enabled = requireNotNull(engine.beginRecovery(true, initial).challenge)
+            assertEquals(VaultOutcome.SAVED, engine.finishRecovery(enabled, enabled.cipher, initial).outcome)
+            assertTrue(requireNotNull(records.read()).recovery != null)
+
+            session.lock()
+            val epoch = session.token()
+            val proof = requireNotNull(engine.beginRecovery(false, epoch).challenge)
+            val grant = requireNotNull(engine.finishRecovery(proof, proof.cipher, epoch).recoveryGrant)
+            assertFalse(session.isUnlocked())
+            assertEquals(VaultOutcome.SAVED, engine.recoverCredential(grant, VaultMethod.PATTERN, pattern, epoch).outcome)
+            assertFalse(session.isUnlocked())
+            assertEquals(VaultOutcome.WRONG, engine.verify(pin, epoch).outcome)
+            assertEquals(VaultOutcome.ACCEPTED, engine.verify(pattern, epoch).outcome)
+            assertTrue(session.grant(epoch))
+            assertTrue(wrappedRoot.contentEquals(File(mediaDir, "root.v1").readBytes()))
+            media.reader(session.storageAccess(), id).use { reader ->
+                val restored = ByteArray(source.length().toInt())
+                assertEquals(restored.size, reader.readAt(0L, restored, 0, restored.size))
+                assertTrue(source.readBytes().contentEquals(restored))
+            }
+        } finally {
+            session.lock()
+            pin.fill('\u0000')
+            pattern.fill('\u0000')
+            source.delete()
+            authDir.deleteRecursively()
+            mediaDir.deleteRecursively()
+            KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(authAlias); deleteEntry(rootAlias) }
+        }
+    }
+
+    @Test
     fun firstCredentialEntryAndSystemBackKeepTheWindowProtected() {
         val directory = File(context.noBackupFilesDir, "nuvia-auth")
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

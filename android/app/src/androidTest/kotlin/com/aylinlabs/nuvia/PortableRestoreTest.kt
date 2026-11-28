@@ -65,7 +65,7 @@ class PortableRestoreTest {
             assertArrayEquals(byteArrayOf(7, 2), target.store.metadata(target.access, item.id))
             target.store.reader(target.access, item.id).use { reader ->
                 val bytes = ByteArray(media.length().toInt())
-                assertEquals(bytes.size, reader.read(0, bytes, 0, bytes.size))
+                assertEquals(bytes.size, reader.readAt(0L, bytes, 0, bytes.size))
                 assertArrayEquals(media.readBytes(), bytes)
             }
             assertFalse(File(source.home, "root.v1").readBytes().contentEquals(File(target.home, "root.v1").readBytes()))
