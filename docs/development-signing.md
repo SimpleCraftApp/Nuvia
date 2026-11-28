@@ -1,5 +1,12 @@
 # Development APK signing
 
+## Testing APKs
+
+The Android workflow publishes one `Nuvia-Testing-Debug-APK-<commit>` artifact from its API 35 job. Open the successful workflow run, download the ZIP from **Artifacts**, and extract `app-debug.apk`. This build uses Android's standard debug signing and is available independently of persistent signing on main.
+
+Debug certificates can differ between CI runs and from the persistent development certificate. Android may reject an in-place update. **Uninstalling Nuvia or clearing its data can permanently remove Private Vault data and device keys.** Install the testing APK on a spare device or emulator if your current installation holds important private media. Use an APK signed with the same established certificate for in-place updates.
+
+
 Successful `main` pushes and manual Android workflow runs on `main` publish a development APK after both emulator test jobs pass. Pull requests run the regular tests without signing secrets. Changes to signing also test an in-place update using an isolated test key and confirm that an app-private file survives.
 
 ## One-time setup

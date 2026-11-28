@@ -647,6 +647,65 @@ void main() {
     expect(find.text('Private'), findsNothing);
   });
 
+  testWidgets('back leaves selection before search and reset preserves query', (tester) async {
+    final gallery = FakeGallery()..items = List.generate(12, (i) => media(i + 1));
+    final prefs = PreferencesController(channel: channel)..reduceMotion = true;
+    await tester.pumpWidget(
+      NuviaApp(preferences: prefs, gallery: gallery, privacy: FakePrivacy()),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Search photos'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Photo');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Photos'));
+    await tester.pumpAndSettle();
+    expect(gallery.lastFilter?.type, GalleryMediaType.photos);
+    await tester.tap(find.byTooltip('Reset filters (1 active)'));
+    await tester.pumpAndSettle();
+    expect(gallery.lastFilter?.type, GalleryMediaType.all);
+    expect(gallery.lastFilter?.search, 'Photo');
+    await tester.longPress(find.byKey(ValueKey(gallery.items.first.uri)));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsNothing);
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('timeline month jump reuses loaded rows', (tester) async {
+    final gallery = FakeGallery();
+    final recent = DateTime(2025, 9, 1);
+    final earlier = DateTime(2024, 4, 1);
+    gallery.items = [
+      for (var i = 1; i <= 36; i++)
+        MediaItem.fromMap({
+          ...mediaRow(i),
+          'added': (i <= 18 ? recent : earlier).millisecondsSinceEpoch ~/ 1000,
+        }),
+    ];
+    final prefs = PreferencesController(channel: channel)
+      ..reduceMotion = true
+      ..galleryGrouping = GalleryGrouping.month;
+    await tester.pumpWidget(
+      NuviaApp(preferences: prefs, gallery: gallery, privacy: FakePrivacy()),
+    );
+    await tester.pumpAndSettle();
+    final dateButton = find.widgetWithText(FilledButton, 'September 2025');
+    expect(dateButton, findsOneWidget);
+    await tester.tap(dateButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jump to 2024'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, 'April 2024'), findsOneWidget);
+    expect(gallery.pageCalls, 1);
+  });
+
   test('loads defaults for unknown stored values', () async {
     stored['appearance'] = 'unknown';
     final prefs = PreferencesController(channel: channel);

@@ -9,6 +9,9 @@ abstract final class NuviaTokens {
   static const icon = 22.0;
   static const touch = 48.0;
   static const mediaRadius = 12.0;
+  static const thumbnailRadius = 7.0;
+  static const mediaScrim = Color(0xd9000000);
+  static const onMedia = Colors.white;
   static const controlRadius = 14.0;
   static const panelRadius = 20.0;
   static const hairline = 1.0;
@@ -28,6 +31,10 @@ abstract final class NuviaMotion {
 
   static bool reduced(BuildContext context, bool preference) =>
       preference || MediaQuery.disableAnimationsOf(context);
+
+  static AnimationStyle sheet(bool reduced) => reduced
+      ? AnimationStyle.noAnimation
+      : const AnimationStyle(duration: control, reverseDuration: control);
 
   static Duration duration(bool reduced, Duration normal) =>
       reduced ? Duration.zero : normal;

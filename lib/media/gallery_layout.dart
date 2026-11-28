@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'gallery_client.dart';
 import 'gallery_options.dart';
 
-const galleryGutter = 2.0;
+const galleryGutter = 3.0;
 
 int availableColumns(double width) =>
     ((width + galleryGutter) ~/ 74).clamp(2, 5);
@@ -63,12 +63,14 @@ class GalleryRow {
     this.items, {
     this.label,
     this.section,
+    this.month,
   });
   final double offset;
   final double extent;
   final List<MediaItem> items;
   final String? label;
   final DateTime? section;
+  final DateTime? month;
 }
 
 class GalleryLayout {
@@ -118,11 +120,17 @@ class GalleryLayout {
       }
       while (index < end) {
         final next = (index + columns).clamp(index + 1, end);
+        final date = sort.isDate ? galleryDate(items[index], sort) : null;
+        final month = date == null ? null : DateTime(date.year, date.month);
         final row = GalleryRow(
           offset,
           tile + galleryGutter,
           items.sublist(index, next),
+          month: month,
         );
+        if (month != null) {
+          monthOffsets.putIfAbsent(month, () => offset);
+        }
         rows.add(row);
         for (final item in row.items) {
           byUri[item.uri] = row;
@@ -142,6 +150,7 @@ class GalleryLayout {
   final int version;
   final DateTime today;
   final rows = <GalleryRow>[];
+  final monthOffsets = <DateTime, double>{};
   final byUri = <String, GalleryRow>{};
   double get tile => (width - galleryGutter * (columns - 1)) / columns;
 

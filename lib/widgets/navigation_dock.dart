@@ -49,18 +49,46 @@ class NuviaNavigationDock extends StatelessWidget {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(NuviaTokens.smallGap),
-                  child: Row(
+                  child: Stack(
                     children: [
-                      for (final (index, item) in _destinations.indexed)
-                        Expanded(
-                          child: _Destination(
-                            label: item.$1,
-                            icon: selected == index ? item.$3 : item.$2,
-                            selected: selected == index,
-                            reducedMotion: reducedMotion,
-                            onTap: () => onDestinationSelected(index),
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: AnimatedAlign(
+                            alignment: AlignmentDirectional(-1.0 + selected, 0),
+                            duration: NuviaMotion.duration(
+                              reducedMotion,
+                              NuviaMotion.control,
+                            ),
+                            curve: NuviaMotion.settle,
+                            child: FractionallySizedBox(
+                              widthFactor: 1 / _destinations.length,
+                              heightFactor: 1,
+                              child: DecoratedBox(
+                                decoration: ShapeDecoration(
+                                  shape: const StadiumBorder(),
+                                  color: colors.primaryContainer,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
+                      ),
+                      Material(
+                        type: MaterialType.transparency,
+                        child: Row(
+                          children: [
+                            for (final (index, item) in _destinations.indexed)
+                              Expanded(
+                                child: _Destination(
+                                  label: item.$1,
+                                  icon: selected == index ? item.$3 : item.$2,
+                                  selected: selected == index,
+                                  onTap: () => onDestinationSelected(index),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -78,14 +106,12 @@ class _Destination extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.selected,
-    required this.reducedMotion,
     required this.onTap,
   });
 
   final String label;
   final IconData icon;
   final bool selected;
-  final bool reducedMotion;
   final VoidCallback onTap;
 
   @override
@@ -99,49 +125,31 @@ class _Destination extends StatelessWidget {
       onTap: onTap,
       label: label,
       child: ExcludeSemantics(
-        child: AnimatedContainer(
-          duration: NuviaMotion.duration(reducedMotion, NuviaMotion.control),
-          curve: NuviaMotion.settle,
-          decoration: ShapeDecoration(
-            shape: shape,
-            color: selected ? colors.primaryContainer : Colors.transparent,
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              onTap: onTap,
-              customBorder: shape,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: NuviaTokens.touch),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 5,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: shape,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: NuviaTokens.touch),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    icon,
+                    size: NuviaTokens.icon,
+                    color: selected ? colors.primary : colors.onSurfaceVariant,
                   ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        icon,
-                        size: NuviaTokens.icon,
-                        color:
-                            selected ? colors.primary : colors.onSurfaceVariant,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        label,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color:
-                              selected
-                                  ? colors.onSurface
-                                  : colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: selected ? colors.onSurface : colors.onSurfaceVariant,
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ),

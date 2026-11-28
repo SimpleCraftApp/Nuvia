@@ -127,6 +127,7 @@ class _NuviaShellState extends State<NuviaShell> {
                     session: _library,
                     density: widget.preferences.density,
                     active: selected == 1,
+                    reducedMotion: widget.preferences.reduceMotion,
                     onOpenVault:
                         _privacy.showsFolder
                             ? () => unawaited(_privacy.open())
