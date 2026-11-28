@@ -45,10 +45,13 @@ class GalleryTimelineNavigation extends StatelessWidget {
           child: RepaintBoundary(
             child: ValueListenableBuilder<DateTime?>(
               valueListenable: current,
-              builder: (context, month, _) => FilledButton.tonalIcon(
-                icon: const Icon(Icons.date_range_outlined, size: 17),
-                label: Text(month == null ? 'Timeline' : strings.formatMonthYear(month)),
-                onPressed: () => _chooseDate(context),
+              builder: (context, month, _) => Tooltip(
+                message: 'Jump to date',
+                child: FilledButton.tonalIcon(
+                  icon: const Icon(Icons.date_range_outlined, size: 17),
+                  label: Text(month == null ? 'Timeline' : strings.formatMonthYear(month)),
+                  onPressed: () => _chooseDate(context),
+                ),
               ),
             ),
           ),

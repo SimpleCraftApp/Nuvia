@@ -696,13 +696,14 @@ void main() {
       NuviaApp(preferences: prefs, gallery: gallery, privacy: FakePrivacy()),
     );
     await tester.pumpAndSettle();
-    final dateButton = find.widgetWithText(FilledButton, 'September 2025');
+    final dateButton = find.byTooltip('Jump to date');
+    expect(find.descendant(of: dateButton, matching: find.text('September 2025')), findsOneWidget);
     expect(dateButton, findsOneWidget);
     await tester.tap(dateButton);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Jump to 2024'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(FilledButton, 'April 2024'), findsOneWidget);
+    expect(find.descendant(of: dateButton, matching: find.text('April 2024')), findsOneWidget);
     expect(gallery.pageCalls, 1);
   });
 
