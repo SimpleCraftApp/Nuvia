@@ -36,6 +36,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
     private val main = Handler(Looper.getMainLooper())
     private var key: CharArray? = null
     private var keyText: TextView? = null
+    private var keyReveal: android.widget.Button? = null
     private var keyExpiry: Runnable? = null
     private var fields = emptyList<EditText>()
 
@@ -141,11 +142,10 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
         key = secret
         val deadline = SystemClock.elapsedRealtime() + 120_000L
         fun authorized() = key === secret && service.session.authorized(access.epoch) &&
-            SystemClock.elapsedRealtime() < deadline && !host.isFinishing
+            SystemClock.elapsedRealtime() < deadline && host.hasWindowFocus() && !host.isFinishing
         host.backupPage("Save your recovery key",
             "This key protects this new backup. Save it outside Nuvia before continuing. Your clipboard may be accessible to other apps.") {
-            val masked = "•••• •••••••• ••••••••"
-            val value = style.text(masked, 16f, strong = true).apply {
+            val value = style.text(MASKED_KEY, 16f, strong = true).apply {
                 isSaveEnabled = false
                 importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -153,14 +153,14 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
             }
             keyText = value
             addView(value)
-            var revealed = false
-            lateinit var reveal: android.widget.Button
-            reveal = style.button("Reveal key") {
+            val reveal = style.button("Reveal key") {
                 if (!authorized()) return@button
-                revealed = !revealed
-                value.text = if (revealed) String(secret) else masked
-                reveal.text = if (revealed) "Hide key" else "Reveal key"
+                if (value.text == MASKED_KEY) {
+                    value.text = String(secret)
+                    keyReveal?.text = "Hide key"
+                } else hideKey()
             }
+            keyReveal = reveal
             addView(reveal)
             addView(style.button("Copy recovery key") {
                 if (!authorized()) return@button
@@ -189,11 +189,17 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
         }.also { main.postDelayed(it, 120_000L) }
     }
 
+    fun hideKey() {
+        keyText?.text = MASKED_KEY
+        keyReveal?.text = "Reveal key"
+    }
+
     private fun clearKey() {
         keyExpiry?.let(main::removeCallbacks)
         keyExpiry = null
         keyText?.text = ""
         keyText = null
+        keyReveal = null
         key?.fill('\u0000')
         key = null
     }
@@ -330,7 +336,10 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
     fun close() { pause(); worker.shutdown() }
 
     private fun date(time: Long) = DateFormat.getDateTimeInstance().format(Date(time))
-    companion object { const val REQUEST = 7453 }
+    companion object {
+        const val REQUEST = 7453
+        private const val MASKED_KEY = "•••• •••••••• ••••••••"
+    }
 }
 
 private class BackupDocument(private val host: Activity, private val uri: Uri, private val operation: CancellationSignal) {

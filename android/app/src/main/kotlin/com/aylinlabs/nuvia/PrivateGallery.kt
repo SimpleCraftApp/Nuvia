@@ -134,7 +134,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     isAccessibilityHeading = true
                     letterSpacing = -.024f
                 }, LinearLayout.LayoutParams(0, -2, 1f))
-                addView(action(VaultGlyph.LOCK, "Lock vault") {
+                addView(action(VaultGlyph.LOCK, "Lock vault", allowBusy = true) {
                     service.session.lock()
                     host.finish()
                 }, LinearLayout.LayoutParams(style.dp(48), style.dp(48)))
@@ -144,7 +144,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         root.addView(status)
         host.setContentView(root)
     }
-    private fun action(icon: VaultGlyph, label: String, onClick: () -> Unit) =
+    private fun action(icon: VaultGlyph, label: String, allowBusy: Boolean = false, onClick: () -> Unit) =
         FrameLayout(host).apply {
             contentDescription = label
             tooltipText = label
@@ -153,7 +153,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             minimumWidth = style.dp(48)
             isFocusable = true
             addView(icon.view(host, style.accent), FrameLayout.LayoutParams(-1, -1))
-            setOnClickListener { if (valid() && !busy) onClick() }
+            setOnClickListener { if (valid() && (allowBusy || !busy)) onClick() }
         }
 
     private fun buttons(vararg choices: Pair<String, () -> Unit>) {
@@ -216,16 +216,16 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 val summary = when {
                     search.isNotEmpty() -> "Search results"
                     favoritesOnly && !albums -> "Favorites"
-                    parent != null -> "In album"
+                    this@PrivateGallery.parent != null -> "In album"
                     else -> ""
                 }
-                if (parent != null) addView(style.button("Up one album", click = ::up))
+                if (this@PrivateGallery.parent != null) addView(style.button("Up one album", click = ::up))
                 addView(style.text(summary, 13f, style.secondary, true), LinearLayout.LayoutParams(0, -2, 1f))
                 for ((icon, text, callback) in listOf(
                     Triple(VaultGlyph.SEARCH, "Search Private Vault", ::findMedia),
                     Triple(VaultGlyph.ADD, "Import or create album", ::addMenu),
                     Triple(VaultGlyph.MORE, "More options", ::more)
-                )) addView(action(icon, text, callback), LinearLayout.LayoutParams(style.dp(48), style.dp(48)).apply {
+                )) addView(action(icon, text, onClick = callback), LinearLayout.LayoutParams(style.dp(48), style.dp(48)).apply {
                     marginStart = style.dp(4)
                 })
             })
@@ -300,9 +300,9 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             setPadding(style.dp(4), style.dp(4), style.dp(4), style.dp(4))
             for ((label, isAlbum) in listOf("Photos" to false, "Albums" to true)) {
                 addView(style.button(label, emphasized = albums == isAlbum) {
-                    if (valid() && (albums != isAlbum || parent != null)) {
+                    if (valid() && (albums != isAlbum || this@PrivateGallery.parent != null)) {
                         albums = isAlbum
-                        parent = null
+                        this@PrivateGallery.parent = null
                         offset = 0
                         search = ""
                         favoritesOnly = false
@@ -359,6 +359,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             }
             .setNeutralButton("Clear search") { _, _ -> if (valid()) { search = ""; offset = 0; load() } }
             .setNegativeButton("Cancel", null))
+        dialog?.setOnDismissListener { field.text.clear() }
     }
 
     private fun more() = options("Private gallery", buildList {

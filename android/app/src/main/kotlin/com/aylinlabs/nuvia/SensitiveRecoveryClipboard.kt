@@ -20,18 +20,12 @@ internal object SensitiveRecoveryClipboard {
         val text = String(secret)
         val token = UUID.randomUUID().toString()
         val expected = digest(text)
-        val clip = ClipData.newPlainText("Nuvia recovery key", text)
-        clip.description.extras = PersistableBundle().apply {
-            putBoolean(SENSITIVE, true)
-            putString(TOKEN, token)
-        }
-        manager.setPrimaryClip(clip)
+        manager.setPrimaryClip(marked(text, token))
         main.postDelayed({
             try {
                 if (manager.primaryClipDescription?.extras?.getString(TOKEN) == token) {
                     val current = manager.primaryClip
-                    if (current?.description?.extras?.getString(TOKEN) == token &&
-                        current.itemCount == 1 && current.getItemAt(0).text?.let { same(it, expected) } == true) {
+                    if (unchanged(current, token, expected)) {
                         manager.clearPrimaryClip()
                     }
                 }
@@ -41,12 +35,21 @@ internal object SensitiveRecoveryClipboard {
         }, 60_000L)
     }
 
-    private fun same(text: CharSequence, expected: ByteArray): Boolean {
+    internal fun marked(text: CharSequence, token: String) = ClipData.newPlainText("Nuvia recovery key", text).apply {
+        description.extras = PersistableBundle().apply {
+            putBoolean(SENSITIVE, true)
+            putString(TOKEN, token)
+        }
+    }
+
+    internal fun unchanged(clip: ClipData?, token: String, expected: ByteArray): Boolean {
+        if (clip == null || clip.description.extras?.getString(TOKEN) != token || clip.itemCount != 1) return false
+        val text = clip.getItemAt(0).text ?: return false
         val other = digest(text)
         return try { MessageDigest.isEqual(expected, other) } finally { other.fill(0) }
     }
 
-    private fun digest(text: CharSequence): ByteArray = MessageDigest.getInstance("SHA-256").run {
+    internal fun digest(text: CharSequence): ByteArray = MessageDigest.getInstance("SHA-256").run {
         for (char in text) {
             update((char.code ushr 8).toByte())
             update(char.code.toByte())

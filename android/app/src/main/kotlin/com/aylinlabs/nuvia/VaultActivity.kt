@@ -132,6 +132,11 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         progress()
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) backup.hideKey()
+    }
+
     override fun onPause() {
         setSecure(true)
         appAuthorized = false
@@ -367,6 +372,10 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
                 return@screen
             }
             addView(style.groupHeading("Access"))
+            addView(style.setting("Open Private Vault", null, VaultGlyph.PHOTOS) {
+                target = Target.SHELL
+                showVault()
+            })
             addView(style.setting("Entrance method", profile.options.entrance.label, VaultGlyph.VAULT, ::chooseEntrance))
             addView(style.setting("Change PIN or pattern", "Current method: ${method.label}", VaultGlyph.KEY) {
                 showUnlock(fresh = ::chooseMethod)
@@ -388,7 +397,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             } else note("Screenshot protection is on for this Android version.")
             addView(style.groupHeading("Important information"))
             addView(style.infoPanel("Keep your vault credential safe",
-                "Enable biometric recovery before losing your PIN or pattern. Biometric enrollment changes may invalidate recovery. Uninstalling Nuvia, clearing app data, or losing your device may permanently erase access to private media."))
+                "Without previously enabled biometric recovery, a forgotten PIN or pattern cannot be reset. Biometric enrollment changes may invalidate recovery. Uninstalling Nuvia, clearing app data, or losing your device may permanently erase access to private media."))
             addView(style.groupHeading("Keep your memories protected"))
             note("Create encrypted backups regularly to protect private media against accidental data loss or device failure.")
             addView(style.setting("Go to Encrypted Backup", null, VaultGlyph.VAULT) {

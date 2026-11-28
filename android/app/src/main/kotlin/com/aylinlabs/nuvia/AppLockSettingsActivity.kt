@@ -106,7 +106,7 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
             }
             addView(style.groupHeading("Important information"))
             addView(style.infoPanel("Keep your App Lock credential safe",
-                "Enable biometric recovery before losing your PIN or pattern. Changes to device biometrics can invalidate recovery. Private Vault uses its own credential and biometric authorization."))
+                "Without previously enabled biometric recovery, a forgotten PIN or pattern cannot be reset. Changes to device biometrics can invalidate recovery. Private Vault uses its own credential and biometric authorization."))
         }
     }
 

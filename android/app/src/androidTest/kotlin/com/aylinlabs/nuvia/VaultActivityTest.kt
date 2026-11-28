@@ -59,6 +59,23 @@ class VaultActivityTest {
     }
 
     @Test
+    fun recoveryClipboardMarksTheSecretAndIgnoresChangedClips() {
+        val token = UUID.randomUUID().toString()
+        val text = "Synthetic recovery clipboard sample"
+        val fingerprint = SensitiveRecoveryClipboard.digest(text)
+        try {
+            val clip = SensitiveRecoveryClipboard.marked(text, token)
+            assertTrue(clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true)
+            assertTrue(SensitiveRecoveryClipboard.unchanged(clip, token, fingerprint))
+            assertFalse(SensitiveRecoveryClipboard.unchanged(clip, "different token", fingerprint))
+            assertFalse(SensitiveRecoveryClipboard.unchanged(
+                SensitiveRecoveryClipboard.marked("Altered clipboard", token), token, fingerprint))
+            assertFalse(SensitiveRecoveryClipboard.unchanged(
+                android.content.ClipData.newPlainText("Another app", text), token, fingerprint))
+        } finally { fingerprint.fill(0) }
+    }
+
+    @Test
     fun credentialRecoveryPreservesTheExistingEncryptedVault() {
         val id = UUID.randomUUID()
         val authDir = File(context.noBackupFilesDir, "recovery-auth-$id")
