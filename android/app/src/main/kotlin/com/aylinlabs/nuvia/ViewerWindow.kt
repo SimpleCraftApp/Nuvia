@@ -42,18 +42,24 @@ internal class ViewerWindow(private val window: Window) {
                 val safe = insets.getInsetsIgnoringVisibility(
                     WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
                 )
-                controls.setPadding(padding + safe.left, 0, padding + safe.right, safe.bottom)
+                controls.setPadding(padding + safe.left, padding + safe.top, padding + safe.right, padding + safe.bottom)
             } else {
                 val cutout = insets.displayCutout
                 controls.setPadding(
                     padding + maxOf(insets.stableInsetLeft, cutout?.safeInsetLeft ?: 0),
-                    0,
+                    padding + maxOf(insets.stableInsetTop, cutout?.safeInsetTop ?: 0),
                     padding + maxOf(insets.stableInsetRight, cutout?.safeInsetRight ?: 0),
-                    maxOf(insets.stableInsetBottom, cutout?.safeInsetBottom ?: 0)
+                    padding + maxOf(insets.stableInsetBottom, cutout?.safeInsetBottom ?: 0)
                 )
             }
             insets
         }
+    }
+
+    fun restore() {
+        showControls(true)
+        if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(true)
+        else window.decorView.systemUiVisibility = 0
     }
 
     fun showControls(show: Boolean) {

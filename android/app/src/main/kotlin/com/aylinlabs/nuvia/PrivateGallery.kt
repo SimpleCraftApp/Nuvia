@@ -14,7 +14,11 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -26,6 +30,7 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
+@UnstableApi
 internal class PrivateGallery(private val host: VaultActivity, private val service: VaultService,
     private val style: VaultStyle, private val settings: () -> Unit) {
     private val access = service.session.storageAccess()
@@ -49,6 +54,9 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private var playerView: PlayerView? = null
     private var animated: Animatable? = null
     private var viewing: PrivateItem? = null
+    private var immersiveRoot: FrameLayout? = null
+    private var immersiveWindow: ViewerWindow? = null
+    private var cancelViewerCallbacks: (() -> Unit)? = null
     private var detailSignal: CancellationSignal? = null
     private var detailRequest: Runnable? = null
     private var signal: CancellationSignal? = null
@@ -57,6 +65,12 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private lateinit var status: TextView
     private fun valid() = !closed && service.session.authorized(access.epoch)
     private fun reset() {
+        cancelViewerCallbacks?.invoke()
+        cancelViewerCallbacks = null
+        immersiveRoot?.removeAllViews()
+        immersiveRoot = null
+        immersiveWindow?.let { it.restore(); style.applySystemBars(host.window) }
+        immersiveWindow = null
         detailRequest?.let(main::removeCallbacks); detailRequest=null
         detailSignal?.cancel(); detailSignal=null
         version++
@@ -351,63 +365,207 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         main.post { cache.remove(id) }
     })
 
-    private fun view(item:PrivateItem) {
-        reset(); viewing=item; layout(item.name)
-        val index=rows.indexOfFirst {it.id==item.id}
-        fun indexFor(d:PageDirection)=index + if(d==PageDirection.NEXT) 1 else -1
-        fun move(d:PageDirection) {
-            val at=indexFor(d)
-            if(at in rows.indices) view(rows[at])
-            else {
-                val newOffset=offset+if(d==PageDirection.NEXT) 48 else -48
-                if(newOffset<0) return
-                work({store.catalog(access){it.page(parent?.id,false,sort,newOffset,parent==null)}},{ page ->
-                    if(page.isNotEmpty()){offset=newOffset;rows=page;view(if(d==PageDirection.NEXT) page.first() else page.last())}
+    private fun view(item: PrivateItem) {
+        if (!valid()) return
+        reset()
+        viewing = item
+        val index = rows.indexOfFirst { it.id == item.id }
+        val isVideo = item.mime.startsWith("video/")
+        val reduced = NuviaVisualTheme.reducedMotion(host)
+        val chrome = ViewerChrome(host)
+        val viewerWindow = ViewerWindow(host.window).also { immersiveWindow = it }
+        var visible = isVideo
+        fun active() = valid() && viewing?.id == item.id
+        fun indexFor(direction: PageDirection) = index + if (direction == PageDirection.NEXT) 1 else -1
+        fun move(direction: PageDirection) {
+            if (!active()) return
+            val at = indexFor(direction)
+            if (at in rows.indices) {
+                view(rows[at])
+            } else {
+                val newOffset = offset + if (direction == PageDirection.NEXT) 48 else -48
+                if (newOffset < 0) return
+                work({ store.catalog(access) { it.page(parent?.id, false, sort, newOffset, parent == null) } }, { page ->
+                    if (page.isNotEmpty()) {
+                        offset = newOffset
+                        rows = page
+                        view(if (direction == PageDirection.NEXT) page.first() else page.last())
+                    }
                 })
             }
         }
-        val pager=ViewerPager(host,NuviaVisualTheme.reducedMotion(host),{ d ->
-            indexFor(d) in rows.indices || if(d==PageDirection.NEXT) rows.size==48 else offset>0
-        },::move,{playerView?.let {if(it.isControllerFullyVisible) it.hideController() else it.showController()}})
-        pager.setBackgroundColor(Color.BLACK)
-        root.addView(pager,LinearLayout.LayoutParams(-1,0,1f))
-        if(item.mime.startsWith("video/")) {
-            val factory=DataSource.Factory {PrivateDataSource({store.reader(access,item.id)},item.id)}
-            val source=ProgressiveMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri("nuvia-private:/${item.id}"))
-            val video=ExoPlayer.Builder(host).build()
-            player=video
-            val surface=PlayerView(host).apply {player=video;setShowSubtitleButton(true)}
-            playerView=surface
-            pager.page.addView(surface,FrameLayout.LayoutParams(-1,-1))
-            video.addListener(object: androidx.media3.common.Player.Listener {
+
+        lateinit var controls: VideoViewerControls
+        lateinit var update: () -> Unit
+        fun visibility(show: Boolean) {
+            if (!active()) return
+            visible = show
+            viewerWindow.showControls(show)
+            update()
+        }
+        val pager = ViewerPager(host, reduced, { direction ->
+            active() && (indexFor(direction) in rows.indices ||
+                if (direction == PageDirection.NEXT) rows.size == 48 else offset > 0)
+        }, ::move, { visibility(!visible) }).apply {
+            contentDescription = if (isVideo) "Private video viewer" else "Private photo viewer"
+        }
+        val canvas = FrameLayout(host).apply { setBackgroundColor(Color.BLACK) }
+        immersiveRoot = canvas
+        canvas.addView(pager, FrameLayout.LayoutParams(-1, -1))
+        status = chrome.label(if (isVideo) "" else "Opening image…", 14f).apply {
+            gravity = Gravity.CENTER
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        canvas.addView(status, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        fun seekTo(position: Long) {
+            if (!active()) return
+            player?.let { if (it.isCurrentMediaItemSeekable) it.seekTo(position.coerceIn(0L, it.duration.coerceAtLeast(0))) }
+        }
+        controls = VideoViewerControls(host, reducedMotion = reduced,
+            onClose = { if (active()) load() },
+            onFullscreen = { visibility(false) },
+            onPlay = {
+                if (active()) player?.let {
+                    if (it.playWhenReady && it.playbackState != Player.STATE_ENDED) it.pause()
+                    else { if (it.playbackState == Player.STATE_ENDED) it.seekTo(0L); it.play() }
+                }
+            },
+            onMute = { if (active()) player?.let { it.volume = if (it.volume == 0f) 1f else 0f; update() } },
+            onSpeed = {
+                if (active()) options("Playback speed", videoSpeeds.map { speed ->
+                    videoSpeedLabel(speed) to { player?.setPlaybackSpeed(speed); update() }
+                })
+            },
+            onOptions = {
+                if (active()) options("Video options", listOf(
+                    "Aspect ratio" to { privateAspect() },
+                    "Audio tracks" to { privateTracks(C.TRACK_TYPE_AUDIO) },
+                    "Subtitles" to { privateTracks(C.TRACK_TYPE_TEXT) }
+                ))
+            },
+            onSeek = { seekTo(it); update() },
+            onScrubbing = { update() }
+        )
+        var subtitleInset: Boolean? = null
+        val tick = Runnable { update() }
+        val hide = Runnable {
+            if (dialog?.isShowing != true && !controls.scrubbing && player?.isPlaying == true) visibility(false)
+        }
+        cancelViewerCallbacks = { main.removeCallbacks(tick); main.removeCallbacks(hide) }
+        update = {
+            main.removeCallbacks(tick)
+            if (active()) {
+                val state = player?.let {
+                    VideoUiState(it.currentPosition, it.duration, it.isPlaying, it.playWhenReady,
+                        it.playbackState == Player.STATE_ENDED, it.playbackState == Player.STATE_BUFFERING,
+                        it.isCurrentMediaItemSeekable, it.currentTracks.isTypeSupported(C.TRACK_TYPE_AUDIO),
+                        it.volume == 0f, it.playbackParameters.speed)
+                }
+                controls.render(state, visible, true, false)
+                if (subtitleInset != visible && playerView != null) {
+                    subtitleInset = visible
+                    playerView?.subtitleView?.setBottomPaddingFraction(if (visible) .25f else .08f)
+                }
+                if (visible && state?.playing == true) {
+                    main.postDelayed(tick, 200L)
+                    if (!controls.scrubbing && dialog?.isShowing != true && !main.hasCallbacks(hide) &&
+                        !host.getSystemService(android.view.accessibility.AccessibilityManager::class.java).isTouchExplorationEnabled) {
+                        main.postDelayed(hide, 3_200L)
+                    }
+                } else main.removeCallbacks(hide)
+            }
+        }
+        controls.caption(item.name, null)
+        canvas.addView(controls, FrameLayout.LayoutParams(-1, -1))
+        viewerWindow.configure(canvas, controls)
+        host.setContentView(canvas)
+        canvas.requestApplyInsets()
+        visibility(visible)
+
+        if (isVideo) {
+            val factory = DataSource.Factory { PrivateDataSource({ store.reader(access, item.id) }, item.id) }
+            val source = ProgressiveMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri("nuvia-private:/${item.id}"))
+            val video = ExoPlayer.Builder(host).build()
+            player = video
+            val surface = PlayerView(host).apply { player = video; useController = false }
+            playerView = surface
+            pager.page.addView(surface, FrameLayout.LayoutParams(-1, -1))
+            pager.onVideoDoubleTap = { fraction ->
+                val jump = videoJump(fraction)
+                if (!active() || jump == 0L) false else { seekTo(video.currentPosition + jump); true }
+            }
+            video.addListener(object : Player.Listener {
+                override fun onEvents(player: Player, events: Player.Events) {
+                    if (active()) update()
+                }
+
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                    if(valid() && viewing==item) status.text="Video unavailable or unsupported on this device."
+                    if (active()) status.text = "Video unavailable or unsupported on this device."
                 }
             })
-            video.setMediaSource(source);video.prepare();video.playWhenReady=true
-            buttons("Back" to {load()}, "Mute" to {video.volume=if(video.volume==0f) 1f else 0f},
-                "Fit / crop" to {surface.resizeMode=if(surface.resizeMode==AspectRatioFrameLayout.RESIZE_MODE_FIT)
-                    AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT})
+            video.setMediaSource(source)
+            video.prepare()
+            video.playWhenReady = true
+            update()
         } else {
-            status.text="Opening image…"
-            work({PrivateDecoder.image(host){store.reader(access,item.id)}},{frame ->
-                val picture=ZoomPicture(host,frame,PhotoZoom()){ zoom ->
-                    detailRequest?.let(main::removeCallbacks); detailSignal?.cancel()
-                    val viewport=zoom.viewport
-                    if (zoom.zoomed && viewport!=null && frame.canRefine && frame.raster.pixels<frame.source.pixels) {
-                        val cancel=CancellationSignal()
-                        detailSignal=cancel
-                        detailRequest=Runnable {
-                            if(valid() && !cancel.isCanceled) work({
-                                PrivateDecoder.detail(host,{store.reader(access,item.id)},frame,viewport,cancel)
-                            },{ tiles -> if (tiles!=null && !cancel.isCanceled) zoom.showDetail(tiles) },{})
-                        }.also { main.postDelayed(it,140L) }
+            work({ PrivateDecoder.image(host) { store.reader(access, item.id) } }, { frame ->
+                val picture = ZoomPicture(host, frame, PhotoZoom()) { zoom ->
+                    detailRequest?.let(main::removeCallbacks)
+                    detailSignal?.cancel()
+                    val viewport = zoom.viewport
+                    if (zoom.zoomed && viewport != null && frame.canRefine && frame.raster.pixels < frame.source.pixels) {
+                        val cancel = CancellationSignal()
+                        detailSignal = cancel
+                        detailRequest = Runnable {
+                            if (active() && !cancel.isCanceled) work({
+                                PrivateDecoder.detail(host, { store.reader(access, item.id) }, frame, viewport, cancel)
+                            }, { tiles -> if (tiles != null && !cancel.isCanceled) zoom.showDetail(tiles) }, {})
+                        }.also { main.postDelayed(it, 140L) }
                     } else zoom.clearDetail(false)
                 }
-                pager.picture=picture; pager.page.addView(picture,FrameLayout.LayoutParams(-1,-1))
-                animated=frame.drawable as? Animatable;animated?.start();status.text=""
-            },{status.text="Image unavailable or too large for this device."})
-            buttons("Back" to {load()})
+                pager.picture = picture
+                pager.page.addView(picture, FrameLayout.LayoutParams(-1, -1))
+                animated = frame.drawable as? Animatable
+                animated?.start()
+                status.text = ""
+            }, { status.text = "Image unavailable or too large for this device." })
         }
+    }
+
+    private fun privateAspect() {
+        options("Aspect ratio", VideoFit.values().map { mode -> mode.label to {
+            playerView?.resizeMode = if (mode == VideoFit.FIT) AspectRatioFrameLayout.RESIZE_MODE_FIT
+                else AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+        } })
+    }
+
+    private fun privateTracks(type: Int) {
+        val video = player ?: return
+        val audio = type == C.TRACK_TYPE_AUDIO
+        val tracks = buildList {
+            for (group in video.currentTracks.groups) {
+                if (group.type != type) continue
+                for (index in 0 until group.length) {
+                    if (group.isTrackSupported(index)) add(TrackSelectionOverride(group.mediaTrackGroup, index))
+                }
+            }
+        }
+        val title = if (audio) "Audio tracks" else "Subtitles"
+        if (tracks.isEmpty()) {
+            show(AlertDialog.Builder(host).setTitle(title).setMessage("No supported tracks available.")
+                .setPositiveButton("OK", null))
+            return
+        }
+        fun select(track: TrackSelectionOverride?) {
+            if (!valid() || player !== video) return
+            video.trackSelectionParameters = video.trackSelectionParameters.buildUpon()
+                .clearOverridesOfType(type).setTrackTypeDisabled(type, track == null && !audio)
+                .apply { if (track != null) setOverrideForType(track) }.build()
+        }
+        options(title, listOf((if (audio) "Automatic" else "Off") to { select(null) }) +
+            tracks.mapIndexed { position, track ->
+                val format = track.mediaTrackGroup.getFormat(track.trackIndices.first())
+                (format.label ?: format.language ?: "Track ${position + 1}") to { select(track) }
+            })
     }
 }

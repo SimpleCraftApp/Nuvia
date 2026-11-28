@@ -2,29 +2,37 @@ package com.aylinlabs.nuvia
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Color
-import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
-import kotlin.math.roundToInt
 
 /** An inset-aware sibling of the pager. Scrub touches stay on this surface. */
 internal class VideoViewerControls(
     context: Context,
-    private val favorite: ImageButton,
-    private val details: ImageButton,
+    private val favorite: ImageButton? = null,
+    private val details: ImageButton? = null,
+    private val more: ImageButton? = null,
+    private val reducedMotion: Boolean,
+    onClose: () -> Unit,
+    onFullscreen: () -> Unit,
     onPlay: () -> Unit,
     onMute: () -> Unit,
     onSpeed: () -> Unit,
     onOptions: () -> Unit,
     onSeek: (Long) -> Unit,
     onScrubbing: () -> Unit
-) : LinearLayout(context) {
+) : FrameLayout(context) {
+    private val chrome = ViewerChrome(context)
+    private val title = chrome.caption()
+    private val header = chrome.top(chrome.button(R.drawable.viewer_close, "Close viewer", onClose),
+        listOfNotNull(favorite, details, more).takeIf { it.isNotEmpty() }?.let { chrome.actionStrip(*it.toTypedArray()) }).apply {
+        addView(title, LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { topMargin = dp(56) })
+    }
     private var duration = -1L
     private var showingVideo: Boolean? = null
     var scrubbing = false
@@ -34,16 +42,20 @@ internal class VideoViewerControls(
     private val seek = SeekBar(context).apply {
         max = VIDEO_SEEK_STEPS
         contentDescription = "Seek video"
-        progressTintList = ColorStateList.valueOf(Color.WHITE)
-        thumbTintList = ColorStateList.valueOf(Color.WHITE)
+        progressTintList = ColorStateList.valueOf(chrome.accent)
+        thumbTintList = ColorStateList.valueOf(chrome.accent)
+        progressBackgroundTintList = ColorStateList.valueOf(0xff66756a.toInt())
+        setPaddingRelative(dp(10), 0, dp(10), 0)
         setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onStartTrackingTouch(bar: SeekBar) {
                 scrubbing = true
+                parent.requestDisallowInterceptTouchEvent(true)
                 onScrubbing()
             }
 
             override fun onStopTrackingTouch(bar: SeekBar) {
                 scrubbing = false
+                parent.requestDisallowInterceptTouchEvent(false)
                 if (isEnabled && duration > 0) onSeek(videoPosition(bar.progress, duration))
                 onScrubbing()
             }
@@ -57,58 +69,77 @@ internal class VideoViewerControls(
             }
         })
     }
-    private val play = icon(R.drawable.viewer_video_play, "Play", onPlay)
-    private val mute = icon(R.drawable.viewer_video_volume, "Mute", onMute)
+    private val play = chrome.button(R.drawable.viewer_video_play, "Play", onPlay)
+    private val mute = chrome.button(R.drawable.viewer_video_volume, "Mute", onMute)
     private val speed = Button(context, null, android.R.attr.borderlessButtonStyle).apply {
         isAllCaps = false
-        minWidth = 0
-        minimumWidth = 0
+        minWidth = dp(48)
+        minimumWidth = dp(48)
         textSize = 14f
         typeface = NuviaVisualTheme.typeface(context)
-        setTextColor(Color.WHITE)
+        setTextColor(chrome.ink)
+        background = chrome.touch()
+        maxLines = 1
         setPadding(dp(8), 0, dp(8), 0)
         setOnClickListener { onSpeed() }
     }
-    private val options = icon(R.drawable.viewer_video_options, "Video options", onOptions)
-    private val timeline = LinearLayout(context).apply {
-        orientation = HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        addView(position, LayoutParams(-2, -2))
-        addView(seek, LayoutParams(0, dp(48), 1f))
-        addView(total, LayoutParams(-2, -2))
+    private val options = chrome.button(R.drawable.viewer_video_options, "Video options", onOptions)
+    private val fullscreen = chrome.button(R.drawable.viewer_fullscreen, "Hide controls", onFullscreen)
+    private val rail = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        background = chrome.panel()
+        setPadding(dp(12), dp(2), dp(12), dp(4))
+        addView(LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(position, LinearLayout.LayoutParams(-2, -2))
+            addView(seek, LinearLayout.LayoutParams(0, dp(48), 1f))
+            addView(total, LinearLayout.LayoutParams(-2, -2))
+        }, LinearLayout.LayoutParams(-1, -2))
+        addView(LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(play, LinearLayout.LayoutParams(dp(48), dp(48)))
+            addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+            addView(mute, LinearLayout.LayoutParams(dp(48), dp(48)))
+            addView(speed, LinearLayout.LayoutParams(-2, dp(48)))
+            addView(options, LinearLayout.LayoutParams(dp(48), dp(48)))
+            addView(fullscreen, LinearLayout.LayoutParams(dp(48), dp(48)))
+        }, LinearLayout.LayoutParams(-1, -2))
+        visibility = GONE
     }
 
     init {
-        orientation = VERTICAL
+        play.background = chrome.touch(fill = 0xff31463a.toInt())
+        play.imageTintList = ColorStateList.valueOf(chrome.accent)
+        addView(header, LayoutParams(-1, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        addView(rail, LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         visibility = GONE
-        addView(timeline, LayoutParams(-1, dp(48)))
-        addView(LinearLayout(context).apply {
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            addView(play, LayoutParams(dp(48), dp(48)))
-            addView(mute, LayoutParams(dp(48), dp(48)))
-            addView(speed, LayoutParams(dp(52), dp(48)))
-            addView(options, LayoutParams(dp(48), dp(48)))
-            addView(favorite, LayoutParams(dp(48), dp(48)))
-            addView(details, LayoutParams(dp(48), dp(48)))
-        }, LayoutParams(-1, dp(48)))
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
+        val railWidth = width.coerceIn(0, dp(480))
+        if (rail.layoutParams.width != railWidth) rail.layoutParams.width = railWidth
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    fun caption(name: String?, position: String?) {
+        val value = listOfNotNull(name, position).joinToString("  ·  ")
+        if (title.text.toString() != value) title.text = value
+        title.visibility = if (value.isNotEmpty()) VISIBLE else GONE
     }
 
     fun render(video: VideoUiState?, visible: Boolean, active: Boolean, hasFavorite: Boolean) {
-        visibility = if (visible) VISIBLE else GONE
+        revealViewerChrome(visible, reducedMotion)
         val videoPresent = video != null
         if (showingVideo != videoPresent) {
             showingVideo = videoPresent
-            isClickable = videoPresent
-            setBackgroundColor(if (videoPresent) 0xD9000000.toInt() else Color.TRANSPARENT)
-            val videoVisibility = if (videoPresent) VISIBLE else GONE
-            for (control in listOf<View>(timeline, play, mute, speed, options)) control.visibility = videoVisibility
+            rail.visibility = if (videoPresent) VISIBLE else GONE
         }
-        favorite.visibility = if (hasFavorite) VISIBLE else GONE
-        details.isEnabled = active
-        if (video == null) {
-            scrubbing = false
-            return
-        }
+        favorite?.visibility = if (hasFavorite) VISIBLE else GONE
+        details?.isEnabled = active
+        more?.isEnabled = active && hasFavorite
+        if (!visible || video == null) scrubbing = false
+        if (video == null) return
         duration = video.duration
         play.isEnabled = active
         mute.isEnabled = active && video.hasAudio
@@ -120,11 +151,13 @@ internal class VideoViewerControls(
         if (play.contentDescription != playLabel) {
             play.setImageResource(if (pause) R.drawable.viewer_video_pause else R.drawable.viewer_video_play)
             play.contentDescription = playLabel
+            play.tooltipText = playLabel
         }
         val muteLabel = if (video.muted) "Unmute" else "Mute"
         if (mute.contentDescription != muteLabel) {
             mute.setImageResource(if (video.muted) R.drawable.viewer_video_muted else R.drawable.viewer_video_volume)
             mute.contentDescription = muteLabel
+            mute.tooltipText = muteLabel
         }
         val speedLabel = videoSpeedLabel(video.speed)
         if (speed.text.toString() != speedLabel) {
@@ -136,28 +169,18 @@ internal class VideoViewerControls(
         if (!scrubbing) {
             val current = videoTime(video.position)
             if (position.text.toString() != current) position.text = current
-            seek.progress = videoProgress(video.position, duration)
+            val progress = videoProgress(video.position, duration)
+            if (seek.progress != progress) seek.progress = progress
         }
     }
 
-    private fun timeLabel() = TextView(context).apply {
-        setTextColor(Color.WHITE)
-        typeface = Typeface.MONOSPACE
-        textSize = 12f
+    private fun timeLabel() = chrome.label("", 12f, true).apply {
+        setTextColor(chrome.secondary)
+        fontFeatureSettings = "tnum"
+        maxLines = 1
     }
 
-    private fun icon(resource: Int, label: String, onClick: () -> Unit) = ImageButton(context).apply {
-        val background = android.util.TypedValue()
-        if (context.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, background, true)) {
-            setBackgroundResource(background.resourceId)
-        }
-        setImageResource(resource)
-        imageTintList = ColorStateList.valueOf(Color.WHITE)
-        contentDescription = label
-        setOnClickListener { onClick() }
-    }
-
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
+    private fun dp(value: Int) = chrome.dp(value)
 }
 
 internal fun videoSpeedLabel(speed: Float) = speed.toString().removeSuffix(".0") + "×"
