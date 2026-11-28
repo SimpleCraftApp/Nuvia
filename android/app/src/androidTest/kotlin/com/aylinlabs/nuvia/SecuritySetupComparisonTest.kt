@@ -52,7 +52,9 @@ class SecuritySetupComparisonTest {
             instrumentation.waitForIdleSync()
             scenario.onActivity { activity ->
                 val target = views(activity.window.decorView).filterIsInstance<TextView>()
-                    .firstOrNull { it.isShown && it.text.toString().equals(label, ignoreCase = true) }
+                    .firstOrNull {
+                        it.isShown && it.text.toString().substringBefore('\n').equals(label, ignoreCase = true)
+                    }
                 if (target != null) {
                     action(activity, target)
                     found = true
