@@ -518,14 +518,16 @@ Future<void> resetGalleryPreferences(
   try {
     await preferences.resetGalleryPreferences();
   } on PlatformException {
-    if (context.mounted)
+    if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Preferences could not be reset.')),
       );
+    }
   } on MissingPluginException {
-    if (context.mounted)
+    if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Preference storage is unavailable.')),
       );
+    }
   }
 }

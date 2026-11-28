@@ -101,17 +101,19 @@ class _StorageDashboardState extends State<StorageDashboard>
     final request = ++_request;
     try {
       final data = await _channel.invokeMapMethod<Object?, Object?>('stats');
-      if (mounted && request == _request)
+      if (mounted && request == _request) {
         setState(() {
           _data = data;
           _failed = data == null;
         });
+      }
     } on Exception {
-      if (mounted && request == _request)
+      if (mounted && request == _request) {
         setState(() {
           _failed = true;
           _data = null;
         });
+      }
     }
   }
 
@@ -143,7 +145,13 @@ class _StorageDashboardState extends State<StorageDashboard>
         (other, otherColor),
       ] else
         (used, accent),
-      (available, colors.surfaceContainerHigh),
+      (
+        available,
+        Color.alphaBlend(
+          colors.onSurface.withValues(alpha: .13),
+          colors.surfaceContainerHigh,
+        ),
+      ),
     ];
     Widget label(Color color, String value) => Row(
       mainAxisSize: MainAxisSize.min,
@@ -194,6 +202,7 @@ class _StorageDashboardState extends State<StorageDashboard>
                 Text(
                   storageBytes(used),
                   style: theme.textTheme.headlineMedium?.copyWith(
+                    fontSize: 32,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -258,6 +267,7 @@ class _StorageDashboardState extends State<StorageDashboard>
                 await StorageTools._open(context, _View.tools);
                 if (mounted && widget.active) await _load();
               },
+              style: FilledButton.styleFrom(shape: const StadiumBorder()),
               child: const Text('Free up space'),
             ),
           ),
@@ -341,15 +351,16 @@ class _StoragePageState extends State<_StoragePage>
       final bin = await _channel.invokeMethod<bool>('binSupported') ?? false;
       _Row? cache;
       List<Object?>? result;
-      if (widget.view == _View.tools)
+      if (widget.view == _View.tools) {
         cache = await _channel.invokeMapMethod<Object?, Object?>('cache');
+      }
       if (widget.view == _View.large || (widget.view == _View.bin && bin)) {
         result = await _channel.invokeListMethod<Object?>('list', {
           'bin': widget.view == _View.bin,
           'offset': _offset,
         });
       }
-      if (mounted && request == _request)
+      if (mounted && request == _request) {
         setState(() {
           _bin = bin;
           _cache = cache;
@@ -362,13 +373,15 @@ class _StoragePageState extends State<_StoragePage>
           }
           _more = result?.length == 80;
         });
+      }
     } on Exception {
-      if (mounted && request == _request)
+      if (mounted && request == _request) {
         setState(
           () =>
               _error =
                   'Storage is unavailable. Check media access and try again.',
         );
+      }
     } finally {
       if (mounted && request == _request) setState(() => _loading = false);
     }
@@ -400,12 +413,13 @@ class _StoragePageState extends State<_StoragePage>
     });
     try {
       if (await _channel.invokeMethod<bool>('originalAccess') != true) {
-        if (mounted)
+        if (mounted) {
           setState(
             () =>
                 _error =
                     'Original-file access is required for an exact comparison.',
           );
+        }
         return;
       }
       if (!mounted) return;
@@ -413,14 +427,15 @@ class _StoragePageState extends State<_StoragePage>
       _timer = Timer.periodic(const Duration(milliseconds: 700), (_) async {
         try {
           final progress = await _channel.invokeMethod<int>('progress');
-          if (mounted && _scanning && progress != null)
+          if (mounted && _scanning && progress != null) {
             setState(() => _progress = progress);
+          }
         } on Exception {
           /* Cancellation and backgrounding can overlap a progress update. */
         }
       });
       final result = await _channel.invokeMapMethod<Object?, Object?>('scan');
-      if (mounted && result != null)
+      if (mounted && result != null) {
         setState(() {
           final groups = result['groups'] as List;
           _groups.addAll(groups.map((g) => (g as List).cast<_Row>().toList()));
@@ -428,8 +443,9 @@ class _StoragePageState extends State<_StoragePage>
           _limited = result['limited'] == true;
           _scanned = true;
         });
+      }
     } on PlatformException catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(
           () =>
               _error =
@@ -437,14 +453,16 @@ class _StoragePageState extends State<_StoragePage>
                       ? 'Scan cancelled.'
                       : 'Could not compare these files. Check media access and try again.',
         );
+      }
     } finally {
       _timer?.cancel();
-      if (mounted)
+      if (mounted) {
         setState(() {
           _scanning = false;
           _busy = false;
           _loading = false;
         });
+      }
     }
   }
 
@@ -455,16 +473,18 @@ class _StoragePageState extends State<_StoragePage>
           'Clears expired temporary files and decoded thumbnail cache. Media, backups, preferences and vault data are kept.',
           'Clear cache',
         ) ||
-        !mounted)
+        !mounted) {
       return;
+    }
     setState(() => _busy = true);
     try {
       final freed = await _channel.invokeMethod<int>('clearCache') ?? 0;
-      if (mounted)
+      if (mounted) {
         _message(
           context,
           'Cache cleared. ${storageBytes(freed)} freed on disk.',
         );
+      }
     } on Exception {
       if (mounted) _message(context, 'Could not clear the cache.');
     } finally {
@@ -507,27 +527,30 @@ class _StoragePageState extends State<_StoragePage>
           body,
           deleting ? 'Delete permanently' : 'Continue',
         ) ||
-        !mounted)
+        !mounted) {
       return;
+    }
     setState(() => _busy = true);
     try {
       final done = await _channel.invokeMethod<bool>('act', {
         'action': action,
         'items': items,
       });
-      if (mounted)
+      if (mounted) {
         _message(
           context,
           done == true
               ? 'Android approved the change. Review the refreshed collection.'
               : 'Cancelled.',
         );
+      }
     } on Exception {
-      if (mounted)
+      if (mounted) {
         _message(
           context,
           'Media changed or access expired. Review the current files.',
         );
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -562,12 +585,13 @@ class _StoragePageState extends State<_StoragePage>
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
     );
-    if (keep || !_bin)
+    if (keep || !_bin) {
       return ListTile(
         leading: Icon(keep ? Icons.verified_outlined : Icons.photo_outlined),
         title: title,
         subtitle: Text(subtitle),
       );
+    }
     return CheckboxListTile(
       title: title,
       subtitle: Text(subtitle),
@@ -599,7 +623,7 @@ class _StoragePageState extends State<_StoragePage>
     final disk = cache?['disk'] as int? ?? 0;
     final memory = cache?['memory'] as int? ?? 0;
     final tiles = <Widget>[];
-    if (_error != null)
+    if (_error != null) {
       tiles.add(
         ListTile(
           title: Text(_error!),
@@ -610,8 +634,10 @@ class _StoragePageState extends State<_StoragePage>
           ),
         ),
       );
-    if (_loading || (_busy && !_scanning))
+    }
+    if (_loading || (_busy && !_scanning)) {
       tiles.add(const LinearProgressIndicator());
+    }
     switch (widget.view) {
       case _View.tools:
         tiles.addAll([
@@ -658,7 +684,7 @@ class _StoragePageState extends State<_StoragePage>
             ),
           ),
         );
-        if (!_busy && !_scanned)
+        if (!_busy && !_scanned) {
           tiles.add(
             TextButton.icon(
               onPressed: _scan,
@@ -666,10 +692,12 @@ class _StoragePageState extends State<_StoragePage>
               label: const Text('Find duplicates'),
             ),
           );
-        if (_scanning)
+        }
+        if (_scanning) {
           tiles.add(
             TextButton(onPressed: _cancel, child: const Text('Cancel scan')),
           );
+        }
         if (_scanned) {
           final duplicates = _items.toList();
           final reclaimable = duplicates.fold<int>(
@@ -737,15 +765,17 @@ class _StoragePageState extends State<_StoragePage>
               ),
             ),
           );
-          if (_rows.isEmpty && !_loading && _error == null)
+          if (_rows.isEmpty && !_loading && _error == null) {
             tiles.add(const ListTile(title: Text('No accessible files here')));
-          if (widget.view == _View.bin && _rows.isNotEmpty)
+          }
+          if (widget.view == _View.bin && _rows.isNotEmpty) {
             tiles.add(
               TextButton(
                 onPressed: _busy ? null : () => _act('empty'),
                 child: const Text('Empty Recycle Bin'),
               ),
             );
+          }
         }
     }
     return Scaffold(
@@ -759,8 +789,9 @@ class _StoragePageState extends State<_StoragePage>
                 itemCount: tiles.length + _rows.length + (_more ? 1 : 0),
                 itemBuilder: (context, i) {
                   if (i < tiles.length) return tiles[i];
-                  if (i < tiles.length + _rows.length)
+                  if (i < tiles.length + _rows.length) {
                     return _file(_rows[i - tiles.length]);
+                  }
                   return TextButton(
                     onPressed:
                         _loading || _busy ? null : () => _load(next: true),

@@ -1,9 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'app/app.dart';
 import 'app/preferences.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    const notices = {
+      'assets/fonts/OFL.txt': ['Manrope'],
+      'assets/licenses/Apache-2.0.txt': [
+        'AndroidX Biometric',
+        'AndroidX SQLite',
+        'AndroidX Media3',
+        'AndroidX ExifInterface',
+        'Guava',
+        'Tink',
+      ],
+      'assets/licenses/SQLCipher-Android.txt': ['SQLCipher for Android'],
+      'assets/licenses/SQLCipher.txt': ['SQLCipher'],
+    };
+    for (final entry in notices.entries) {
+      yield LicenseEntryWithLineBreaks(
+        entry.value,
+        await rootBundle.loadString(entry.key),
+      );
+    }
+  });
   final preferences = PreferencesController();
   await preferences.load();
   runApp(NuviaApp(preferences: preferences));

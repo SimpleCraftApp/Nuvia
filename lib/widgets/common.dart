@@ -299,7 +299,9 @@ class SettingsSection extends StatelessWidget {
             color: theme.colorScheme.surfaceContainerLow,
             shape: RoundedRectangleBorder(
               borderRadius: radius,
-              side: BorderSide(color: theme.dividerColor),
+              side: BorderSide(
+                color: theme.colorScheme.outlineVariant.withValues(alpha: .45),
+              ),
             ),
             clipBehavior: Clip.hardEdge,
             child: Column(

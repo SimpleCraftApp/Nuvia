@@ -115,7 +115,9 @@ void main() {
       final thumbnails = await tester.runAsync(() async {
         final font = FontLoader(NuviaTokens.fontFamily)
           ..addFont(rootBundle.load('assets/fonts/Manrope.ttf'));
-        await font.load();
+        final icons = FontLoader('MaterialIcons')
+          ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+        await Future.wait([font.load(), icons.load()]);
         return Future.wait(List.generate(9, _syntheticImage));
       });
       const storage = MethodChannel('com.aylinlabs.nuvia/storage');

@@ -54,13 +54,13 @@ internal class StorageMedia(private val activity: Activity) {
     }
 
     fun stats(signal: CancellationSignal): Map<String, Any> {
-        val fs = StatFs(Environment.getDataDirectory().absolutePath)
+        val fs = StatFs(Environment.getExternalStorageDirectory().absolutePath)
         val primary = MediaStore.VOLUME_EXTERNAL_PRIMARY
         val mode = access.status()["mode"]
         val revision = if (Build.VERSION.SDK_INT >= 30) MediaStore.getGeneration(activity, primary) else 0
         val key = "${types()}:$mode:$revision"
         val now = SystemClock.elapsedRealtime()
-        val totals = cached?.takeIf { it.key == key && now - it.time < 120_000 && mode != "limited" } ?: run {
+        val totals = cached?.takeIf { it.key == key && now - it.time < 120_000 } ?: run {
             var photos = 0L
             var videos = 0L
             rows(primary, false, null, null, arrayOf(MediaStore.Files.FileColumns.MEDIA_TYPE, C.SIZE), signal) { c ->
@@ -130,7 +130,7 @@ internal class StorageMedia(private val activity: Activity) {
             putString(ContentResolver.QUERY_ARG_SQL_SELECTION, terms.joinToString(" AND "))
             putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, allowed.map { it.toString() }.toTypedArray())
             if (sort != null) putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, sort)
-            if (page != null) {
+            if (page != null && Build.VERSION.SDK_INT >= 30) {
                 putInt(ContentResolver.QUERY_ARG_LIMIT, page.first)
                 putInt(ContentResolver.QUERY_ARG_OFFSET, page.second)
             }
@@ -139,7 +139,13 @@ internal class StorageMedia(private val activity: Activity) {
         }
         val cursor = resolver.query(MediaStore.Files.getContentUri(volume), projection, args, signal)
             ?: error("Android storage is unavailable")
-        cursor.use(visit)
+        cursor.use {
+            // Android 10 providers may ignore structured LIMIT/OFFSET arguments.
+            if (page != null && Build.VERSION.SDK_INT < 30 && page.second > 0) {
+                it.moveToPosition(page.second - 1)
+            }
+            visit(it)
+        }
     }
 }
 
