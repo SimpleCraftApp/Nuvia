@@ -42,9 +42,11 @@ class PublicViewerSettingsTest {
     }
 
     @Test fun realJpegRetainsPixelsAndOrientationWithoutGps() {
-        val dir = InstrumentationRegistry.getInstrumentation().context.cacheDir
-        val original = File.createTempFile("synthetic-", ".jpg", dir)
-        val clean = File.createTempFile("synthetic-clean-", ".jpg", dir)
+        val cache = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+        check(cache.isDirectory || cache.mkdirs())
+        val dir = java.nio.file.Files.createTempDirectory(cache.toPath(), "jpeg-share-test-").toFile()
+        val original = File(dir, "synthetic.jpg")
+        val clean = File(dir, "sanitized.jpg")
         try {
             val image = Bitmap.createBitmap(16, 8, Bitmap.Config.ARGB_8888)
             image.eraseColor(android.graphics.Color.MAGENTA)
@@ -65,6 +67,7 @@ class PublicViewerSettingsTest {
         } finally {
             original.delete()
             clean.delete()
+            dir.delete()
         }
     }
 }
