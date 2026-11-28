@@ -264,9 +264,16 @@ internal class VaultEngine(
     private val clock: () -> VaultClock,
     private val session: VaultSession,
     private val derive: VaultDerivation = VaultDerivation(),
-    private val biometrics: BiometricKeys? = null,
-    private val recoveryBiometrics: BiometricKeys? = null
+    private val biometrics: BiometricKeys? = null
 ) {
+    // The signed upgrade fixture uses this engine on both APK versions.
+    constructor(records: VaultRecords, clock: () -> VaultClock, session: VaultSession,
+                derive: VaultDerivation = VaultDerivation(), biometrics: BiometricKeys? = null,
+                recoveryBiometrics: BiometricKeys) : this(records, clock, session, derive, biometrics) {
+        this.recoveryBiometrics = recoveryBiometrics
+    }
+
+    private var recoveryBiometrics: BiometricKeys? = null
     private var verifiedToken: Long? = null
     private var freshAt = 0L
     private var pending: java.lang.ref.WeakReference<BiometricChallenge>? = null
