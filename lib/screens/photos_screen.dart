@@ -146,6 +146,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
                 density: preferences.density,
                 sort: preferences.gallerySort,
                 grouping: preferences.galleryGrouping,
+                labels: preferences.labels,
                 columns: preferences.galleryColumns,
                 onColumnsChanged: preferences.setGalleryColumns,
                 filter: filter,

@@ -36,6 +36,20 @@ void main() {
         .setMockMethodCallHandler(channel, null),
   );
 
+  Future<void> tapSetting(WidgetTester tester, String label) async {
+    final row = find.text(label);
+    final list =
+        find
+            .descendant(
+              of: find.byKey(const PageStorageKey('settings-scroll')),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+    await tester.scrollUntilVisible(row, 260, scrollable: list);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('navigation, theme and preferences persist', (tester) async {
     final semantics = tester.ensureSemantics();
     final prefs = PreferencesController(channel: channel);
@@ -53,7 +67,7 @@ void main() {
     expect(find.text('No albums yet'), findsOneWidget);
     await tester.tap(find.text('Settings').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Theme'));
+    await tapSetting(tester, 'Theme');
     await tester.pumpAndSettle();
     await tester.tap(find.text('AMOLED black'));
     await tester.pumpAndSettle();
@@ -64,9 +78,10 @@ void main() {
       Colors.black,
     );
     expect(stored['appearance'], 'amoled');
-    await tester.tap(find.text('Reduce motion'));
+    await tapSetting(tester, 'Animations');
+    await tester.tap(find.text('Reduced motion'));
     await tester.pumpAndSettle();
-    expect(stored['reduceMotion'], true);
+    expect(stored['motion'], 'reduced');
     await tester.tap(find.text('Photos').last);
     await tester.pumpAndSettle();
     expect(find.text('No photos or videos yet'), findsOneWidget);
@@ -101,7 +116,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Album grid'));
+    await tapSetting(tester, 'Album grid');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Compact'));
     await tester.pumpAndSettle();
@@ -527,13 +542,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     Future<void> openPrivacy() async {
-      await tester.drag(
-        find.byKey(const PageStorageKey('settings-scroll')),
-        const Offset(0, -180),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Private Vault'));
-      await tester.pumpAndSettle();
+      await tapSetting(tester, 'Private Vault');
     }
 
     final empty = find.text('No photos or videos yet');

@@ -42,6 +42,10 @@ internal class MediaManagement(
         val updated = mutableListOf<String>()
     }
 
+    private val shareCopies = PublicShareCopies(activity.applicationContext)
+    private val viewerOptions = PublicViewerOptions(activity)
+    init { workers.execute(shareCopies::prune) }
+
     private var active: Operation? = null
     var visible = false
 
@@ -120,13 +124,51 @@ internal class MediaManagement(
     }
 
     private fun share(op: Operation) {
-        val uris = op.available.map { Uri.parse(it.uri) }
-        try {
+        if (!viewerOptions.sanitizeShare) {
+            launchShare(op, op.available.map { Uri.parse(it.uri) })
+            return
+        }
+
+        // Prepare the entire batch before granting any URI. Never fall back to originals.
+        workers.execute {
+            val prepared = runCatching {
+                val files = shareCopies.prepare(op.available, op.signal)
+                try {
+                    val rows = repository.batchStatus(op.kinds, op.available, op.signal)
+                    check(op.available.all { rows[it] == false && canRead(it, op.signal) })
+                    files
+                } catch (error: Throwable) {
+                    files.forEach(shareCopies::discard)
+                    throw error
+                }
+            }
+            main.post {
+                val files = prepared.getOrNull()
+                if (active !== op || !canProceed(op)) {
+                    files?.forEach(shareCopies::discard)
+                    if (active === op) finish(op, "cancelled")
+                } else if (files == null) {
+                    finish(op, "sanitizeFailed")
+                } else {
+                    val launched = runCatching { launchShare(op, files.map(shareCopies::uri)) }.getOrDefault(false)
+                    if (!launched) {
+                        files.forEach(shareCopies::discard)
+                        if (active === op) finish(op, "sanitizeFailed")
+                    } else shareCopies.scheduleCleanup()
+                }
+            }
+        }
+    }
+
+    private fun launchShare(op: Operation, uris: List<Uri>): Boolean {
+        return try {
             activity.startActivity(Intent.createChooser(mediaShareIntent(uris, op.available.map { it.video }), null))
             finish(op, "shared")
+            true
         } catch (_: Exception) {
             op.failed += uris.size
             finish(op)
+            false
         }
     }
 

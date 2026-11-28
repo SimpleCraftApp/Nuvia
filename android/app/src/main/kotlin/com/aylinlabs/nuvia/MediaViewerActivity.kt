@@ -40,6 +40,8 @@ import kotlin.math.roundToInt
 
 @UnstableApi
 class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
+    override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(GalleryPreferences.localized(base))
+
     private val main = Handler(Looper.getMainLooper())
     private val mediaJobs = LatestJob()
     private val neighborJobs = LatestJob()
@@ -85,6 +87,8 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private var favoriteMarked = false
     private var savingFavorite = false
     private var video: LocalVideoPlayer? = null
+    private val viewerOptions by lazy { PublicViewerOptions(this) }
+    private var freshVideo = true
     private var videoState = VideoPlaybackState()
     private var videoDialog: AlertDialog? = null
     private var seekHint: View? = null
@@ -133,7 +137,9 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         launch = open
         val current = ViewerMedia.restore(savedInstanceState?.getBundle("media"), open.sort) ?: open.initial
         navigation = ViewerNavigation(current)
-        videoState = VideoPlaybackState.restore(savedInstanceState?.getBundle("video"))
+        val savedVideo = savedInstanceState?.getBundle("video")
+        freshVideo = savedVideo == null
+        videoState = if (savedVideo == null) viewerOptions.defaults() else VideoPlaybackState.restore(savedVideo)
         if (savedInstanceState != null) {
             savedZoom = PhotoZoom(savedInstanceState.getDouble("photoZoom", 1.0),
                 PhotoPoint(savedInstanceState.getDouble("photoCenterX", .5), savedInstanceState.getDouble("photoCenterY", .5)))
@@ -278,7 +284,9 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private fun move(direction: PageDirection) {
         val keepCurrent = !launch.filter.favorites || favoriteMarked
         if (!resumed || detailsSheet != null || !navigation.move(direction, rememberCurrent = keepCurrent)) return
-        videoState = VideoPlaybackState()
+        rememberVideo()
+        freshVideo = true
+        videoState = viewerOptions.defaults()
         savedZoom = PhotoZoom()
         if (navigation.current.key.video) {
             controlsVisible = true
@@ -316,7 +324,9 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         }
         cached?.let { showCover(it.bitmap) }
         updateLoading(true)
-        if (kind.video && !showVideo(uri, pageToken)) {
+
+        val readPosition = kind.video && freshVideo && viewerOptions.rememberPositions
+        if (kind.video && !readPosition && !showVideo(uri, pageToken)) {
             loadNeighbors()
             return
         }
@@ -357,7 +367,13 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             if (signal.isCanceled) return@run
             val favorite = readFavorite(uri, signal)
             main.post {
-                if (work.accepts(pageToken) && !signal.isCanceled && !savingFavorite) showFavoriteState(favorite)
+                if (work.accepts(pageToken) && !signal.isCanceled && !savingFavorite) {
+                    if (readPosition) {
+                        videoState = videoState.copy(position = viewerOptions.position(favorite?.first))
+                        if (!showVideo(uri, pageToken)) return@post
+                    }
+                    showFavoriteState(favorite)
+                }
             }
         }
         loadNeighbors()
@@ -549,7 +565,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         var session: LocalVideoPlayer? = null
         fun current() = session != null && video === session && work.accepts(pageToken)
         try {
-            val player = LocalVideoPlayer(this, videoState,
+            val player = LocalVideoPlayer(this, videoState, viewerOptions.repeat,
                 onChanged = {
                     if (current()) {
                         updateLoading(session?.ui()?.buffering == true)
@@ -570,6 +586,8 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             pager.page.addView(player.view, 0, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
             player.setForeground(resumed)
             player.open(uri)
+            if (freshVideo && resumed && appGate.allowed && viewerOptions.autoplay) player.togglePlay()
+            freshVideo = false
             updatePlaybackControls()
             return true
         } catch (_: RuntimeException) {
@@ -631,7 +649,10 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun rememberVideo() {
-        video?.let { videoState = it.snapshot() }
+        video?.let {
+            videoState = it.snapshot()
+            viewerOptions.save(favoriteIdentity, videoState.position)
+        }
     }
 
     private fun seekOnDoubleTap(fraction: Float): Boolean {

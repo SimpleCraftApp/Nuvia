@@ -6,6 +6,7 @@ import '../app/preferences.dart';
 import '../app/theme.dart';
 import '../media/gallery_client.dart';
 import '../media/gallery_session.dart';
+import '../media/gallery_options.dart';
 import '../media/gallery_widgets.dart';
 import '../widgets/common.dart';
 
@@ -15,10 +16,12 @@ class AlbumsScreen extends StatefulWidget {
     required this.session,
     required this.density,
     required this.active,
+    this.preferences,
     this.onOpenVault,
     this.reducedMotion = false,
   });
   final GallerySession session;
+  final PreferencesController? preferences;
   final GalleryDensity density;
   final bool active;
   final VoidCallback? onOpenVault;
@@ -129,6 +132,16 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
                     session: widget.session,
                     density: widget.density,
                     album: album,
+                    sort:
+                        widget.preferences?.gallerySort ??
+                        GallerySort.addedNewest,
+                    grouping:
+                        widget.preferences?.galleryGrouping ??
+                        GalleryGrouping.none,
+                    columns: widget.preferences?.galleryColumns,
+                    labels:
+                        widget.preferences?.labels ??
+                        MediaTimeline.defaultLabels,
                     filter: filter,
                     selectAlbum: select,
                     reducedMotion: widget.reducedMotion,

@@ -12,6 +12,8 @@ import android.widget.ScrollView
 
 /** Settings challenges require the current credential even when the application is already unlocked. */
 class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
+    override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(GalleryPreferences.localized(base))
+
     private val lock by lazy { AppLock.get(this) }
     private val gate by lazy { AppLockGate(this, ::settings, ::clear) }
     private val style by lazy { VaultStyle(this) }

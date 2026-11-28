@@ -21,7 +21,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 
 class VaultActivity : androidx.fragment.app.FragmentActivity() {
-    private enum class Target { SHELL, SETTINGS }
+    override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(GalleryPreferences.localized(base))
+
+    private enum class Target { SHELL, SETTINGS, BACKUPS }
 
     private var appAuthorized = false
     private val appGate by lazy { AppLockGate(this, ::resumeVault, ::revokeVault) }
@@ -71,7 +73,11 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             val added = intent.getLongArrayExtra("vaultAdded")
             expected = picked.mapIndexed { index, uri -> uri to (gen?.getOrNull(index)?.takeIf { it >= 0 } to added?.getOrNull(index)?.takeIf { it >= 0 }) }.toMap()
         }
-        target = if (intent.getBooleanExtra(EXTRAS_SETTINGS, false)) Target.SETTINGS else Target.SHELL
+        target = when {
+            intent.getBooleanExtra(EXTRAS_BACKUPS, false) -> Target.BACKUPS
+            intent.getBooleanExtra(EXTRAS_SETTINGS, false) -> Target.SETTINGS
+            else -> Target.SHELL
+        }
         setSecure(true)
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         if (NuviaVisualTheme.reducedMotion(this)) window.setWindowAnimations(0)
@@ -206,6 +212,9 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             return
         } else if (!session.isUnlocked()) {
             showUnlock()
+        } else if (target == Target.BACKUPS) {
+            target = Target.SETTINGS
+            backup.status()
         } else if (target == Target.SETTINGS) {
             showSettings()
         } else {
@@ -553,6 +562,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     internal companion object {
+        const val EXTRAS_BACKUPS = "showVaultBackups"
         const val EXTRAS_SETTINGS = "showPrivacySettings"
     }
 }

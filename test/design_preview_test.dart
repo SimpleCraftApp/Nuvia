@@ -115,9 +115,28 @@ void main() {
       final thumbnails = await tester.runAsync(() async {
         final font = FontLoader(NuviaTokens.fontFamily)
           ..addFont(rootBundle.load('assets/fonts/Manrope.ttf'));
-        await font.load();
+        final icons = FontLoader('MaterialIcons')
+          ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+        await Future.wait([font.load(), icons.load()]);
         return Future.wait(List.generate(9, _syntheticImage));
       });
+      const storage = MethodChannel('com.aylinlabs.nuvia/storage');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        storage,
+        (call) async =>
+            call.method == 'stats'
+                ? {
+                  'total': 128000000000,
+                  'available': 64000000000,
+                  'photos': 31000000000,
+                  'videos': 19000000000,
+                  'bin': true,
+                }
+                : null,
+      );
+      addTearDown(() => messenger.setMockMethodCallHandler(storage, null));
       final gallery = _PreviewGallery(thumbnails!);
       final privacy = FakePrivacy();
       final prefs =
@@ -180,6 +199,8 @@ void main() {
         Appearance.amoled,
       ]) {
         prefs.setAppearance(theme);
+        await openTab('Settings');
+        await capture('${theme.name}-settings');
         await openTab('Photos');
         await capture('${theme.name}-photos', photos: true);
         if (theme != Appearance.amoled) {

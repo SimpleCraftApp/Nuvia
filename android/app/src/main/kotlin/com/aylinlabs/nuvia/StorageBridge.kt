@@ -1,0 +1,205 @@
+package com.aylinlabs.nuvia
+
+import android.Manifest
+import android.app.Activity
+import android.content.IntentSender
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.CancellationSignal
+import android.os.Handler
+import android.os.Looper
+import android.os.OperationCanceledException
+import android.provider.MediaStore
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.util.concurrent.Executors
+
+internal class StorageBridge(
+    private val activity: Activity, messenger: BinaryMessenger, private val authorized: () -> Boolean,
+    private val thumbnails: () -> Int, private val clearThumbnails: () -> Unit
+) {
+    private val channel = MethodChannel(messenger, "com.aylinlabs.nuvia/storage")
+    private val main = Handler(Looper.getMainLooper())
+    private val worker = Executors.newSingleThreadExecutor()
+    private val media = StorageMedia(activity)
+    private val cache = RemovableCache(activity.cacheDir)
+    private val scratch = File(activity.cacheDir, "duplicate-review")
+    private val detector = DuplicateScan(media::scanBySize, activity.contentResolver, scratch)
+    private val signals = mutableSetOf<CancellationSignal>()
+    private var scan: CancellationSignal? = null
+    @Volatile private var checked = 0
+    private var groups = emptyList<List<StorageItem>>()
+    private var permission: MethodChannel.Result? = null
+    private var pending: MethodChannel.Result? = null
+    private var closed = false
+    private var visible = true
+
+    init { channel.setMethodCallHandler(::handle) }
+
+    fun start() { visible = true }
+    fun stop() {
+        visible = false
+        signals.forEach { it.cancel() }
+        groups = emptyList()
+        media.invalidate()
+    }
+    fun close() {
+        closed = true
+        stop()
+        channel.setMethodCallHandler(null)
+        pending?.error("closed", "Storage tools closed", null)
+        pending = null
+        permission?.success(false)
+        permission = null
+        worker.shutdownNow()
+    }
+
+    private fun allowed() = !closed && visible && authorized()
+    private fun handle(call: MethodCall, reply: MethodChannel.Result) {
+        if (!allowed()) { reply.error("locked", "Unlock Nuvia to view storage.", null); return }
+        try {
+            when (call.method) {
+                "stats" -> work(reply) { media.stats(it) }
+                "cache" -> {
+                    val ram = thumbnails()
+                    work(reply) { mapOf("disk" to removableBytes(), "memory" to ram) }
+                }
+                "clearCache" -> {
+                    clearThumbnails()
+                    work(reply) {
+                        val before = removableBytes()
+                        cache.orphanIndexes().forEach { it.delete() }
+                        PublicShareCopies(activity).prune()
+                        before - removableBytes()
+                    }
+                }
+                "binSupported" -> reply.success(Build.VERSION.SDK_INT >= 30)
+                "list" -> {
+                    val bin = call.argument<Boolean>("bin") == true
+                    val offset = (call.argument<Int>("offset") ?: 0).coerceAtLeast(0)
+                    work(reply) { signal -> media.list(bin, 80, offset, signal).map { it.wire() } }
+                }
+                "originalAccess" -> requestOriginal(reply)
+                "scan" -> {
+                    if (scan != null) { reply.error("busy", "A scan is already running.", null); return }
+                    checked = 0
+                    groups = emptyList()
+                    val signal = CancellationSignal()
+                    scan = signal
+                    work(reply, signal, { result ->
+                        groups = result.groups
+                        mapOf("groups" to groups.map { group -> group.map { it.wire() } },
+                            "skipped" to result.skipped, "limited" to result.limited)
+                    }, { scan = null }) { detector.run(it) { n -> checked = n } }
+                }
+                "progress" -> reply.success(checked)
+                "cancel" -> { scan?.cancel(); groups = emptyList(); reply.success(null) }
+                "act" -> action(call, reply)
+                else -> reply.notImplemented()
+            }
+        } catch (_: Exception) { reply.error("invalid", "This storage action is unavailable.", null) }
+    }
+
+    private fun removableBytes() = cache.size(System.currentTimeMillis() - PublicShareCopies.LIFETIME)
+
+    private fun requestOriginal(reply: MethodChannel.Result) {
+        if (activity.checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            reply.success(true)
+        } else if (permission != null) reply.error("busy", "A permission dialog is open.", null)
+        else {
+            permission = reply
+            try { activity.requestPermissions(arrayOf(Manifest.permission.ACCESS_MEDIA_LOCATION), ORIGINAL) }
+            catch (e: Exception) { permission = null; throw e }
+        }
+    }
+
+    fun permissionResult(code: Int) {
+        if (code != ORIGINAL) return
+        permission?.success(activity.checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED)
+        permission = null
+    }
+
+    private fun <T> work(reply: MethodChannel.Result, task: (CancellationSignal) -> T) =
+        work(reply, CancellationSignal(), { it }, {}, task)
+
+    private fun <T> work(reply: MethodChannel.Result, signal: CancellationSignal, success: (T) -> Any?,
+                         finished: () -> Unit, task: (CancellationSignal) -> T) {
+        signals += signal
+        worker.execute {
+            val outcome = runCatching { signal.throwIfCanceled(); task(signal) }
+            main.post {
+                signals.remove(signal)
+                finished()
+                if (closed) return@post
+                if (signal.isCanceled || !allowed()) reply.error("cancelled", "Storage request cancelled.", null)
+                else outcome.fold({ reply.success(success(it)) }, {
+                    reply.error(if (it is OperationCanceledException) "cancelled" else "unavailable",
+                        "Android could not complete the storage request. Check media access and try again.", null)
+                })
+            }
+        }
+    }
+
+    private fun action(call: MethodCall, reply: MethodChannel.Result) {
+        require(Build.VERSION.SDK_INT >= 30)
+        if (pending != null) { reply.error("busy", "A system confirmation is open.", null); return }
+        val action = call.argument<String>("action")
+        require(action in setOf("trash", "duplicates", "restore", "delete", "empty"))
+        val rows = call.argument<List<Map<*, *>>>("items").orEmpty()
+        require(rows.size <= 2000)
+        val selected = rows.map(StorageItem::fromWire).distinctBy { it.identity.uri }
+        require(action == "empty" || selected.isNotEmpty())
+        val verifiedGroups = groups
+        val signal = CancellationSignal()
+        signals += signal
+        pending = reply
+        worker.execute {
+            val outcome = runCatching {
+                val trashed = action in setOf("restore", "delete", "empty")
+                val items = if (action == "empty") media.list(true, 2000, 0, signal) else selected
+                require(items.isNotEmpty())
+                items.forEach { item ->
+                    signal.throwIfCanceled()
+                    require(media.current(item, trashed, signal) == item)
+                    if (action == "duplicates") {
+                        val keeper = verifiedGroups.firstOrNull { item in it.drop(1) }?.first() ?: error("Scan expired")
+                        require(keeper !in selected && media.current(keeper, false, signal) == keeper && detector.same(keeper, item, signal))
+                    }
+                }
+                val uris = items.map(StorageItem::uri)
+                when (action) {
+                    "delete", "empty" -> MediaStore.createDeleteRequest(activity.contentResolver, uris)
+                    else -> MediaStore.createTrashRequest(activity.contentResolver, uris, action != "restore")
+                }.intentSender
+            }
+            main.post {
+                signals.remove(signal)
+                if (closed || pending !== reply) return@post
+                if (signal.isCanceled || !allowed() || outcome.isFailure) {
+                    pending = null
+                    reply.error("changed", "Media changed or is inaccessible. Refresh and review again.", null)
+                } else showConsent(outcome.getOrThrow(), reply)
+            }
+        }
+    }
+
+    private fun showConsent(sender: IntentSender, reply: MethodChannel.Result) {
+        try { activity.startIntentSenderForResult(sender, CONSENT, null, 0, 0, 0) }
+        catch (_: Exception) { pending = null; reply.error("unavailable", "Android could not open its confirmation.", null) }
+    }
+
+    fun activityResult(code: Int, result: Int) {
+        if (code != CONSENT) return
+        media.invalidate()
+        pending?.success(result == Activity.RESULT_OK)
+        pending = null
+    }
+
+    companion object {
+        private const val ORIGINAL = 812
+        private const val CONSENT = 813
+    }
+}
+

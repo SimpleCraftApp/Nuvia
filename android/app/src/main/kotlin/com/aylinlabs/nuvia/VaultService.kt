@@ -103,7 +103,7 @@ internal class PrivacyBridge(private val activity: Activity, messenger: BinaryMe
                         })
                     }
                 }
-                "openVault", "privacySettings", "openHiddenVault" -> {
+                "openVault", "privacySettings", "vaultBackups", "openHiddenVault" -> {
                     if (opening != null || activity.isFinishing || !activity.hasWindowFocus()) {
                         result.success(null)
                     } else {
@@ -120,7 +120,7 @@ internal class PrivacyBridge(private val activity: Activity, messenger: BinaryMe
                                 }
                             }
                         } else {
-                            launch(settings = call.method == "privacySettings")
+                            launch(settings = call.method == "privacySettings", backups = call.method == "vaultBackups")
                         }
                     }
                 }
@@ -129,10 +129,11 @@ internal class PrivacyBridge(private val activity: Activity, messenger: BinaryMe
         }
     }
 
-    private fun launch(settings: Boolean) {
+    private fun launch(settings: Boolean, backups: Boolean = false) {
         try {
             activity.startActivityForResult(Intent(activity, VaultActivity::class.java)
-                .putExtra(VaultActivity.EXTRAS_SETTINGS, settings), REQUEST)
+                .putExtra(VaultActivity.EXTRAS_SETTINGS, settings)
+                .putExtra(VaultActivity.EXTRAS_BACKUPS, backups), REQUEST)
         } catch (_: RuntimeException) {
             activityResult(REQUEST)
         }

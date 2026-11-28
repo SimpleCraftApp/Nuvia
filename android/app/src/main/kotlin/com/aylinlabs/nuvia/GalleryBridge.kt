@@ -22,6 +22,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
     private val repository = MediaRepository(resolver, FavoriteStore.get(activity))
     private val access = MediaAccess(activity)
     private val thumbnails = ThumbnailLoader(resolver, main)
+    private val viewerOptions = PublicViewerOptions(activity)
     private val workers = Executors.newFixedThreadPool(2)
     private val management = MediaManagement(activity, repository, access, workers, main, ::invalidate)
     private val queries = mutableMapOf<Int, CancellationSignal>()
@@ -94,6 +95,8 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
 
     fun trim() = thumbnails.trim()
 
+    fun thumbnailBytes() = thumbnails.cachedBytes()
+
     private fun invalidate() {
         thumbnails.clear()
         queries.values.forEach { it.cancel() }
@@ -131,6 +134,11 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
 
     private fun handleAuthorized(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "viewerOptions" -> result.success(viewerOptions.values())
+            "setViewerOption" -> {
+                if (viewerOptions.set(call.argument("key"), call.argument<Any>("value"))) result.success(viewerOptions.values())
+                else invalid(result)
+            }
             "access" -> result.success(access.status())
             "clearThumbnails" -> { thumbnails.clear(); result.success(null) }
             "requestAccess" -> {

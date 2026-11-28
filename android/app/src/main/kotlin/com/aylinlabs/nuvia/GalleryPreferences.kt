@@ -1,0 +1,89 @@
+package com.aylinlabs.nuvia
+
+import android.app.LocaleManager
+import android.content.Context
+import android.content.res.Configuration
+import android.os.Build
+import android.os.LocaleList
+import java.util.Locale
+
+/** Only ordinary gallery and appearance preferences belong in this allowlist. */
+internal object GalleryPreferences {
+    private const val STORE = "nuvia_preferences"
+    private val strings = mapOf(
+        "appearance" to listOf("system", "light", "dark", "amoled"),
+        "density" to listOf("comfortable", "compact"),
+        "gallerySort" to listOf("addedNewest", "addedOldest", "takenNewest", "takenOldest", "nameAscending", "nameDescending", "sizeLargest", "sizeSmallest"),
+        "galleryGrouping" to listOf("none", "day", "month", "year"),
+        "motion" to listOf("system", "full", "reduced", "minimal"),
+        "language" to listOf("system", "en"),
+        "startup" to listOf("photos", "albums", "last"),
+    )
+    private val booleans = mapOf(
+        "reduceMotion" to false, "dynamicColor" to false, "showFilenames" to false,
+        "showDurations" to true, "showAnimatedBadges" to true, "showHeadings" to true,
+    )
+    private val integers = mapOf("galleryColumns" to 3, "lastTab" to 0, "accentRgb" to -1)
+
+    fun load(context: Context): Map<String, Any?> {
+        val prefs = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
+        val result = mutableMapOf<String, Any?>()
+        for ((key, options) in strings) result[key] = prefs.getString(key, options.first())
+        for ((key, default) in booleans) result[key] = prefs.getBoolean(key, default)
+        for ((key, default) in integers) result[key] = prefs.getInt(key, default)
+        if (!prefs.contains("motion") && result["reduceMotion"] == true) result["motion"] = "reduced"
+        if (Build.VERSION.SDK_INT >= 33) {
+            val locales = context.getSystemService(LocaleManager::class.java)?.applicationLocales
+            result["language"] = if (locales == null || locales.isEmpty) "system" else locales[0].language
+        }
+        result["systemAccent"] = if (Build.VERSION.SDK_INT >= 31)
+            context.getColor(android.R.color.system_accent1_500).toLong() and 0xffffffffL else null
+        return result
+    }
+
+    fun save(context: Context, key: String?, value: Any?): Boolean {
+        if (key == null) return false
+        val edit = context.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit()
+        when {
+            value is Boolean && key in booleans -> edit.putBoolean(key, value)
+            value is String && strings[key]?.contains(value) == true -> edit.putString(key, value)
+            key == "accentRgb" && value is Int && value in -1..0xffffff -> edit.putInt(key, value)
+            key == "galleryColumns" && value is Int && value in 2..5 -> edit.putInt(key, value)
+            key == "lastTab" && value is Int && value in 0..1 -> edit.putInt(key, value)
+            else -> return false
+        }
+        if (key == "motion") edit.putBoolean("reduceMotion", value == "reduced" || value == "minimal")
+        edit.apply()
+        if (key == "language") setLanguage(context, value as String)
+        return true
+    }
+
+    fun reset(context: Context) {
+        removeGalleryKeys(context.getSharedPreferences(STORE, Context.MODE_PRIVATE))
+        setLanguage(context, "system")
+    }
+
+    internal fun removeGalleryKeys(prefs: android.content.SharedPreferences) {
+        val editor = prefs.edit()
+        (strings.keys + booleans.keys + integers.keys).forEach { editor.remove(it) }
+        editor.apply()
+    }
+
+    private fun setLanguage(context: Context, language: String) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            val manager = context.getSystemService(LocaleManager::class.java) ?: return
+            val locales = if (language == "en") LocaleList(Locale.ENGLISH) else LocaleList.getEmptyLocaleList()
+            if (manager.applicationLocales != locales) manager.applicationLocales = locales
+        } else {
+            Locale.setDefault(if (language == "en") Locale.ENGLISH else android.content.res.Resources.getSystem().configuration.locales[0])
+        }
+    }
+
+    fun localized(base: Context): Context {
+        if (Build.VERSION.SDK_INT >= 33 ||
+            base.getSharedPreferences(STORE, Context.MODE_PRIVATE).getString("language", "system") != "en"
+        ) return base
+        Locale.setDefault(Locale.ENGLISH)
+        return base.createConfigurationContext(Configuration(base.resources.configuration).apply { setLocale(Locale.ENGLISH) })
+    }
+}

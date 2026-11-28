@@ -1,0 +1,42 @@
+package com.aylinlabs.nuvia
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.net.Uri
+import java.io.ByteArrayOutputStream
+
+internal object AboutNuvia {
+    private const val SUPPORT = "simplecraftsupport@gmail.com"
+
+    fun info(activity: Activity): Map<String, Any> {
+        @Suppress("DEPRECATION")
+        val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
+        val icon = activity.packageManager.getApplicationIcon(activity.applicationInfo)
+        val image = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+        val png = try {
+            icon.setBounds(0, 0, image.width, image.height)
+            icon.draw(Canvas(image))
+            ByteArrayOutputStream().use { bytes ->
+                image.compress(Bitmap.CompressFormat.PNG, 100, bytes)
+                bytes.toByteArray()
+            }
+        } finally {
+            image.recycle()
+        }
+        return mapOf("version" to info.versionName.orEmpty(), "build" to info.longVersionCode,
+            "icon" to png, "support" to SUPPORT)
+    }
+
+    fun composeFeedback(activity: Activity): Boolean {
+        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$SUPPORT"))
+        return try {
+            activity.startActivity(intent)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
+    }
+}

@@ -79,13 +79,14 @@ abstract final class NuviaTheme {
     final border = Color(dark ? 0xff36453b : 0xffc9d8cf);
     final outline = Color(dark ? 0xff83988a : 0xff687e70);
     final mint = Color(dark ? 0xff83e5b7 : 0xff1b6649);
-    // Bound the wallpaper influence so even a black or white seed stays legible.
-    final wallpaper = accent == null ? null : Color(accent);
-    final tint =
-        wallpaper == null || dark
-            ? wallpaper
-            : Color.lerp(wallpaper, Colors.black, .55);
-    final primary = tint == null ? mint : Color.lerp(mint, tint, .28)!;
+    var primary = accent == null ? mint : Color(accent);
+    // Keep the chosen hue while ensuring accent text and controls stay readable.
+    final pole = dark ? Colors.white : Colors.black;
+    while (dark
+        ? primary.computeLuminance() < .43
+        : primary.computeLuminance() > .13) {
+      primary = Color.lerp(primary, pole, .12)!;
+    }
     final onPrimary = dark ? const Color(0xff0b1912) : Colors.white;
     final selected = Color.lerp(elevated, primary, dark ? .17 : .13)!;
     final secondary = Color(dark ? 0xffb1d3bf : 0xff466c58);

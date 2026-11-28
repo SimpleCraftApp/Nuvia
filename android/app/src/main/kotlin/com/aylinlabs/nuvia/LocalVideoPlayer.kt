@@ -46,6 +46,7 @@ internal data class VideoTrack(val key: String, val label: String, val group: Tr
 internal class LocalVideoPlayer(
     context: Context,
     initial: VideoPlaybackState,
+    repeat: Boolean,
     private val onChanged: () -> Unit,
     private val onFirstFrame: () -> Unit,
     private val onFailure: (String) -> Unit
@@ -123,6 +124,7 @@ internal class LocalVideoPlayer(
     init {
         try {
             player.setHandleAudioBecomingNoisy(true)
+            player.repeatMode = if (repeat) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
             player.playWhenReady = false
             applyAudio()
             player.setPlaybackSpeed(settings.speed)
