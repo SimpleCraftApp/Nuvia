@@ -132,7 +132,13 @@ jobs:
             done;
             python3 -c 'from pathlib import Path; files = list(Path("build/security-previews").glob("*.png")); assert len(files) == 11 and all(p.read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a")) for p in files)' || exit 1;
             fi;
-            if [ -n "$NUVIA_UPDATE_FIXTURE_DIR" ]; then bash .github/scripts/development-apk.sh smoke-install; fi
+            if [ -n "$NUVIA_UPDATE_FIXTURE_DIR" ]; then
+            NUVIA_CAPTURE_SECURITY_SETUP=1 bash .github/scripts/development-apk.sh smoke-install || exit 1;
+            for shot in before-app-lock-pin after-app-lock-pin before-vault-pattern after-vault-pattern; do
+            adb pull "/data/local/tmp/nuvia-security-$shot.png" "build/security-previews/$shot.png" || exit 1;
+            done;
+            python3 -c 'from pathlib import Path; files = list(Path("build/security-previews").glob("*.png")); assert len(files) == 15 and all(p.read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a")) for p in files)' || exit 1;
+            fi
       - name: Upload immersive viewer previews
         if: matrix.api == 35 && github.event_name == 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
