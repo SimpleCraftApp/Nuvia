@@ -44,7 +44,7 @@ class SecurityDesignPreviewTest {
                     orientation = LinearLayout.VERTICAL
                     setBackgroundColor(style.surface)
                     setPadding(style.dp(16), style.dp(34), style.dp(16), style.dp(16))
-                    addView(style.text(title, 27f, strong = true).apply { letterSpacing = -.025f })
+                    addView(style.text(title, 27f, strong = true).apply { letterSpacing = -.01f })
                     if (subtitle != null) addView(style.text(subtitle, 14f, style.secondary).apply {
                         setPadding(0, style.dp(6), 0, style.dp(10))
                     })
@@ -78,7 +78,7 @@ class SecurityDesignPreviewTest {
                 addView(VaultPinPad(context, style, 6) {}, LinearLayout.LayoutParams(-1, -2))
                 rows(style, row("Use biometrics", null, VaultGlyph.SHIELD), row("Forgot PIN?", null, VaultGlyph.KEY))
             }
-            capture("app-lock-pattern", "light", "Create pattern", "Connect at least four dots.") { style, context ->
+            capture("app-lock-pattern", "light", "Create pattern", "Choose a pattern you use only in Nuvia.") { style, context ->
                 addView(VaultPatternPad(context, style, false) {}, LinearLayout.LayoutParams(-1, -2))
                 addView(style.button("Cancel") {})
             }

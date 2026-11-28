@@ -132,7 +132,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 gravity = Gravity.CENTER_VERTICAL
                 addView(style.text(title,22f,strong=true).apply {
                     isAccessibilityHeading = true
-                    letterSpacing = -.024f
+                    letterSpacing = -.01f
                 }, LinearLayout.LayoutParams(0, -2, 1f))
                 addView(action(VaultGlyph.LOCK, "Lock vault", allowBusy = true) {
                     service.session.lock()

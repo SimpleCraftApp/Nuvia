@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
@@ -75,9 +74,8 @@ internal class VaultStyle(private val context: Context) {
         setOnClickListener { click() }
     }
     fun applySystemBars(window: android.view.Window) = theme.applySystemBars(window)
-    private val font = NuviaVisualTheme.typeface(context)
-    private val medium = Typeface.create(font, 500, false)
-    private val bold = Typeface.create(font, 700, false)
+    private val medium = NuviaVisualTheme.typeface(context, 500)
+    private val bold = NuviaVisualTheme.typeface(context, 700)
 
     fun dp(value: Int) = (value * context.resources.displayMetrics.density).roundToInt()
 

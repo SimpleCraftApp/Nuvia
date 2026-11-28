@@ -569,7 +569,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             setPadding(gutter, style.dp(20), gutter, style.dp(20))
             addView(style.text(title, 27f, strong = true).apply {
                 isAccessibilityHeading = true
-                letterSpacing = -.025f
+                letterSpacing = -.01f
             })
             if (subtitle != null) note(subtitle)
             build()

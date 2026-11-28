@@ -253,7 +253,7 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
             setPadding(gutter, style.dp(20), gutter, style.dp(20))
             addView(style.text(title,27f,strong=true).apply {
                 isAccessibilityHeading = true
-                letterSpacing = -.025f
+                letterSpacing = -.01f
                 setPadding(0, 0, 0, style.dp(8))
             })
             description?.let { addView(style.text(it,color=style.secondary)) }

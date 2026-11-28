@@ -263,7 +263,7 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
             setPadding(style.dp(26),style.dp(28),style.dp(26),style.dp(28))
             addView(style.text(title,28f,strong=true).apply {
                 isAccessibilityHeading = true
-                letterSpacing = -.025f
+                letterSpacing = -.01f
                 setPadding(0, 0, 0, style.dp(8))
             })
             build()
