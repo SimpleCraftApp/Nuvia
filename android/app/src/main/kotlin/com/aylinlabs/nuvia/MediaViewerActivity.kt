@@ -271,6 +271,10 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         favoriteJobs.cancel()
         if (::pager.isInitialized) {
             releaseCurrent()
+            currentName = null
+            currentPosition = null
+            videoControls.caption(null, null)
+            videoControls.revealViewerChrome(false, reducedMotion)
             navigation.clearNeighbors()
             updatePreviews()
             previews.evictAll()
@@ -635,6 +639,8 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun unavailable(message: String = VIDEO_UNAVAILABLE, retry: Boolean = false) {
+        currentName = null
+        currentPosition = null
         clearFavoriteState()
         releaseCurrent(closeDetails = false)
         detailsSnapshot = null
@@ -998,6 +1004,10 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             }
         }
         dialog.show()
+        val theme = NuviaVisualTheme(this)
+        dialog.window?.setBackgroundDrawable(chrome.panel(color = theme.raised))
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(theme.accent)
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(theme.accent)
         updatePlaybackControls(resetHide = true)
     }
 

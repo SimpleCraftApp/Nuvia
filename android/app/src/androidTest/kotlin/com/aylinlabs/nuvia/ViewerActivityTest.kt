@@ -450,6 +450,186 @@ class ViewerActivityTest {
     }
 
     @Test
+    fun immersiveControlsRetainTheVideoSurfaceAcrossRotation() {
+        grantAccess()
+        val prefs = context.getSharedPreferences("nuvia_preferences", android.content.Context.MODE_PRIVATE)
+        val oldAppearance = prefs.getString("appearance", null)
+        val oldMotion = prefs.getString("motion", null)
+        val oldFilenames = prefs.all["showFilenames"] as? Boolean
+        val options = PublicViewerOptions(context)
+        val defaults = options.values()
+        val folder = "DCIM/NuviaViewerPreview-${System.nanoTime()}/"
+        val photo = insertBytes(folder, "a-alpine-lake.jpg", "image/jpeg", viewerPhoto())
+        val clip = insertBytes(folder, "b-motion-study.mkv", "video/x-matroska",
+            instrumentation.context.assets.open("nuvia-player-fixture.mkv").use { it.readBytes() })
+        try {
+            prefs.edit().putString("appearance", "amoled").putString("motion", "reduced")
+                .putBoolean("showFilenames", true).commit()
+            options.set("autoplay", false)
+            options.set("muted", true)
+            options.set("speed", 1.25)
+            val album = resolver.query(photo, arrayOf(MediaStore.MediaColumns.BUCKET_ID), null, null, null)!!.use {
+                assertTrue(it.moveToFirst())
+                AlbumKey(MediaStore.VOLUME_EXTERNAL_PRIMARY, it.getString(0))
+            }
+            val sort = GallerySort.nameAscending
+            val launch = ViewerLaunch(sort, album, requireNotNull(ViewerMedia.parse(photo.toString(), "a-alpine-lake.jpg", sort)))
+            ActivityScenario.launch<MediaViewerActivity>(launch.intent(context)).use { scenario ->
+                await(scenario, "immersive photo and adjacent video") { photoReady(it) && canGoForward(it) }
+                scenario.onActivity {
+                    assertFalse(videoControl(it, "Close viewer")!!.isShown)
+                }
+                captureViewer("immersive-photo")
+                scenario.onActivity { pager(it)!!.performClick() }
+                await(scenario, "filename and photo controls") {
+                    videoControl(it, "Media details")?.isShown == true &&
+                        descendants(it.window.decorView).filterIsInstance<TextView>().any { v ->
+                            v.isShown && v.text.toString().contains("a-alpine-lake.jpg")
+                        }
+                }
+                scenario.onActivity {
+                    val overlay = descendants(it.window.decorView).filterIsInstance<VideoViewerControls>().single()
+                    assertEquals(1f, overlay.alpha, 0f)
+                    assertTrue(videoControl(it, "Close viewer")!!.height >=
+                        (48 * it.resources.displayMetrics.density).toInt())
+                }
+                captureViewer("photo-controls-amoled")
+                scenario.onActivity { videoControl(it, "Media details")!!.performClick() }
+                awaitDialog("a-alpine-lake.jpg")
+                captureViewer("media-details")
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                await(scenario) { canGoForward(it) && it.hasWindowFocus() }
+                scenario.onActivity {
+                    assertTrue(pager(it)!!.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null))
+                }
+                await(scenario, "video first frame and stored defaults") {
+                    playerView(it)?.player?.let { player ->
+                        player.playbackState == Player.STATE_READY && player.volume == 0f &&
+                            player.playbackParameters.speed == 1.25f && !player.playWhenReady
+                    } == true
+                }
+                captureViewer("video-controls")
+                scenario.onActivity { videoControl(it, "Playback speed, 1.25×")!!.performClick() }
+                awaitDialog("1.25×")
+                captureViewer("playback-speed")
+                chooseDialogItem("1.25×")
+                clickVideoOptions(scenario)
+                chooseDialogItem("Audio tracks")
+                awaitDialog("French · 2")
+                captureViewer("audio-tracks")
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                await(scenario) { it.hasWindowFocus() }
+                clickVideoOptions(scenario)
+                chooseDialogItem("Subtitles")
+                awaitDialog("English · 1")
+                captureViewer("subtitle-tracks")
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                await(scenario) { it.hasWindowFocus() }
+
+                lateinit var surface: PlayerView
+                lateinit var player: Player
+                var seekStarted = 0L
+                scenario.onActivity {
+                    surface = requireNotNull(playerView(it))
+                    player = requireNotNull(surface.player)
+                    seekStarted = SystemClock.uptimeMillis()
+                    doubleTap(requireNotNull(pager(it)), .8f)
+                }
+                awaitReadiness(scenario, "forward seek") { playerView(it)?.player?.currentPosition?.let { n -> n >= 9_000 } == true }
+                val seekMs = SystemClock.uptimeMillis() - seekStarted
+                scenario.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+                await(scenario, "landscape layout with the same player") {
+                    (pager(it)?.width ?: 0) > (pager(it)?.height ?: Int.MAX_VALUE) && it.hasWindowFocus()
+                }
+                scenario.onActivity {
+                    assertTrue(playerView(it) === surface && surface.player === player)
+                    assertTrue(player.currentPosition >= 9_000)
+                    assertTrue(videoControl(it, "Seek video")!!.isShown)
+                }
+                captureViewer("landscape-video")
+                android.util.Log.i("NuviaViewerPerf", "seekPositionObservedMs=$seekMs retainedSurfaceOnRotation=true")
+                scenario.onActivity { videoControl(it, "Hide controls")!!.performClick() }
+                await(scenario) { videoControl(it, "Seek video")?.isShown == false }
+                scenario.onActivity { pager(it)!!.performClick() }
+                await(scenario) { videoControl(it, "Seek video")?.isShown == true }
+            }
+        } finally {
+            prefs.edit().putString("appearance", oldAppearance).putString("motion", oldMotion).apply {
+                if (oldFilenames == null) remove("showFilenames") else putBoolean("showFilenames", oldFilenames)
+            }.commit()
+            for (key in listOf("autoplay", "muted", "speed")) options.set(key, defaults[key])
+            listOf(photo, clip).forEach { resolver.delete(it, null, null) }
+        }
+    }
+
+    private fun photoReady(activity: MediaViewerActivity) =
+        activity.hasWindowFocus() && pager(activity)?.picture?.drawable != null
+
+    private fun awaitDialog(text: String) {
+        val deadline = SystemClock.uptimeMillis() + 7_000
+        do {
+            if (instrumentation.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(text)?.isNotEmpty() == true) return
+            SystemClock.sleep(60)
+        } while (SystemClock.uptimeMillis() < deadline)
+        throw AssertionError("Dialog content did not appear: $text")
+    }
+
+    private fun captureViewer(name: String) {
+        if (InstrumentationRegistry.getArguments().getString("captureViewer") != "true") return
+        instrumentation.waitForIdleSync()
+        SystemClock.sleep(280)
+        val root = File(context.filesDir, "viewer-previews").apply { check(isDirectory || mkdirs()) }
+        val image = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        try {
+            File(root, "$name.png").outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        } finally {
+            image.recycle()
+        }
+    }
+
+    private fun viewerPhoto(): ByteArray {
+        val image = Bitmap.createBitmap(900, 1440, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(image)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        fun ridge(color: Int, vararg coordinates: Float) {
+            paint.color = color
+            val shape = android.graphics.Path().apply {
+                moveTo(coordinates[0], coordinates[1])
+                var i = 2
+                while (i < coordinates.size) { lineTo(coordinates[i], coordinates[i + 1]); i += 2 }
+                close()
+            }
+            canvas.drawPath(shape, paint)
+        }
+        paint.shader = android.graphics.LinearGradient(0f, 0f, 0f, 900f,
+            0xff243b5b.toInt(), 0xffeac5a2.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, 900f, 1440f, paint)
+        paint.shader = null
+        paint.color = 0xfff5d2a7.toInt()
+        canvas.drawCircle(674f, 470f, 70f, paint)
+        ridge(0xff4c6469.toInt(), 0f, 820f, 174f, 695f, 338f, 526f, 520f, 696f, 683f, 584f,
+            900f, 741f, 900f, 995f, 0f, 995f)
+        ridge(0xffdbd8c2.toInt(), 232f, 633f, 338f, 526f, 459f, 639f, 363f, 609f, 329f, 628f)
+        ridge(0xff243e41.toInt(), 0f, 770f, 107f, 786f, 260f, 876f, 417f, 852f, 565f, 922f,
+            789f, 817f, 900f, 812f, 900f, 1020f, 0f, 1020f)
+        paint.shader = android.graphics.LinearGradient(0f, 930f, 0f, 1440f,
+            0xff6a9994.toInt(), 0xff183e49.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 966f, 900f, 1440f, paint)
+        paint.shader = null
+        val random = java.util.Random(41L)
+        repeat(420) {
+            val x = random.nextFloat() * 900f
+            val y = 980f + random.nextFloat() * 460f
+            paint.color = if (it % 3 == 0) 0x44ddddb0 else 0x55244754
+            paint.strokeWidth = 1f + random.nextFloat() * 1.8f
+            canvas.drawLine(x, y, x + random.nextFloat() * 125f, y, paint)
+        }
+        return try {
+            ByteArrayOutputStream().use { out -> check(image.compress(Bitmap.CompressFormat.JPEG, 94, out)); out.toByteArray() }
+        } finally { image.recycle() }
+    }
+
+    @Test
     fun recordViewerReadinessAcrossRepeatedOpensAndMixedPages() {
         grantAccess()
         val folder = "DCIM/NuviaViewerPerf-${System.nanoTime()}/"
@@ -609,7 +789,8 @@ class ViewerActivityTest {
         do {
             val matches = instrumentation.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(filename).orEmpty()
             for (node in matches) {
-                val row = if (node.contentDescription?.toString()?.contains("Tap to copy") == true) node else node.parent
+                val row = generateSequence(node) { it.parent }.take(4)
+                    .firstOrNull { it.contentDescription?.toString()?.contains("Tap to copy") == true }
                 if (row?.contentDescription?.toString()?.contains("Tap to copy") == true &&
                     row.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                     instrumentation.waitForIdleSync()
