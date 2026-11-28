@@ -922,7 +922,8 @@ class _MediaTimelineState extends State<MediaTimeline> {
 
   @override
   Widget build(BuildContext context) {
-    final toolbar = _inSelection ? _selectionToolbar(context) : const SizedBox();
+    final toolbar =
+        _inSelection ? _selectionToolbar(context) : const SizedBox();
     final reduced = NuviaMotion.reduced(context, widget.reducedMotion);
     return PopScope<Object?>(
       canPop:
