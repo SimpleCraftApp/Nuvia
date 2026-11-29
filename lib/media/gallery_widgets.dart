@@ -14,6 +14,7 @@ import 'gallery_options.dart';
 import 'gallery_session.dart';
 import 'gallery_timeline_navigation.dart';
 import 'gallery_selection.dart';
+import 'viewer_origin.dart';
 import 'vault_pull.dart';
 
 class GalleryGate extends StatelessWidget {
@@ -164,10 +165,11 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
   @override
   void didUpdateWidget(MediaThumbnail oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.item.uri != widget.item.uri ||
-        oldWidget.item.modified != widget.item.modified ||
-        oldWidget.edge != widget.edge) {
-      _release();
+    final sameMedia =
+        oldWidget.item.uri == widget.item.uri &&
+        oldWidget.item.modified == widget.item.modified;
+    if (!sameMedia || oldWidget.edge != widget.edge) {
+      _release(keepImage: sameMedia);
       _load();
     }
   }
@@ -184,16 +186,19 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
     if (!mounted || _request != request) return;
     _request = null;
     if (bytes != null && bytes.isNotEmpty) {
+      final previous = _image;
       setState(() => _image = MemoryImage(bytes!));
+      if (previous != null) unawaited(previous.evict());
     }
   }
 
-  void _release() {
+  void _release({bool keepImage = false}) {
     final pending = _request;
     _request = null;
     if (pending != null) {
       unawaited(ignoreGalleryError(widget._client.cancelThumbnail(pending)));
     }
+    if (keepImage) return;
     final image = _image;
     _image = null;
     if (image != null) unawaited(image.evict());
@@ -218,11 +223,13 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
     final image = _image;
     if (image == null) return fallback;
     return Image(
+      key: ValueKey((widget.item.uri, widget.item.modified)),
       image: image,
       fit: BoxFit.cover,
       width: double.infinity,
       height: double.infinity,
       excludeFromSemantics: true,
+      gaplessPlayback: true,
       errorBuilder: (_, _, _) => fallback,
     );
   }
@@ -271,7 +278,14 @@ class MediaTimeline extends StatefulWidget {
   State<MediaTimeline> createState() => _MediaTimelineState();
 }
 
-class _MediaTimelineState extends State<MediaTimeline> {
+class _MediaTimelineState extends State<MediaTimeline>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _gridMotion;
+  Map<String, (Offset, double)> _gridOrigins = const {};
+  bool _pendingReflow = false;
+  bool _pagingScheduled = false;
+  double get _remainingReflow =>
+      _pendingReflow ? 1 : 1 - NuviaMotion.settle.transform(_gridMotion.value);
   late final MediaFeed _feed = MediaFeed(
     widget.session,
     widget.album,
@@ -295,6 +309,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
   int? _actionRequest;
   int _scanned = 0;
   bool _selectingRange = false;
+  String? _selectionFeedback;
   bool get _busy => _collectRequest != null || _actionRequest != null;
   bool get _inSelection => !_selection.isEmpty || _busy;
   bool get _canSelect =>
@@ -303,6 +318,11 @@ class _MediaTimelineState extends State<MediaTimeline> {
   @override
   void initState() {
     super.initState();
+    _gridMotion = AnimationController(
+      vsync: this,
+      duration: NuviaMotion.reflow,
+      value: 1,
+    );
     _scroll.addListener(_onScroll);
     widget.session.addListener(_selectionAccessChanged);
     if (widget.selectAlbum) {
@@ -315,6 +335,11 @@ class _MediaTimelineState extends State<MediaTimeline> {
   @override
   void didUpdateWidget(MediaTimeline oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!widget.active && oldWidget.active) {
+      _gridOrigins = const {};
+      _pendingReflow = false;
+      _gridMotion.value = 1;
+    }
     if (oldWidget.active != widget.active ||
         (oldWidget.onVaultPull == null) != (widget.onVaultPull == null) ||
         oldWidget.sort != widget.sort ||
@@ -336,6 +361,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
     widget.session.removeListener(_selectionAccessChanged);
     _cancelCollect();
     _hold?.cancel();
+    _gridMotion.dispose();
     _scroll.dispose();
     _visibleMonth.dispose();
     _feed.dispose();
@@ -385,10 +411,15 @@ class _MediaTimelineState extends State<MediaTimeline> {
     }
   }
 
-  void _toggle(MediaItem item, int edge, {bool enter = false}) {
+  void _toggle(
+    BuildContext tile,
+    MediaItem item,
+    int edge, {
+    bool enter = false,
+  }) {
     if (_suppressTap || !_canSelect) return;
     if (!_inSelection && !enter) {
-      _open(item, edge);
+      _open(tile, item, edge);
       return;
     }
     FocusManager.instance.primaryFocus?.unfocus();
@@ -397,6 +428,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
       return;
     }
     setState(() {
+      _selectionFeedback = _selectingRange ? null : item.uri;
       if (!_selectingRange) _selection.toggle(item.identity);
       _selectingRange = false;
     });
@@ -528,7 +560,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
     final batch = _selection.batch(action.limit);
     final trash = action == MediaAction.trash;
     if (action != MediaAction.share) {
-      final confirmed = await showDialog<bool>(
+      final confirmed = await NuviaMotion.dialog<bool>(
         context: context,
         builder:
             (context) => AlertDialog(
@@ -799,7 +831,10 @@ class _MediaTimelineState extends State<MediaTimeline> {
   }
 
   void _schedulePaging() {
+    if (_pagingScheduled) return;
+    _pagingScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pagingScheduled = false;
       if (!mounted ||
           !_scroll.hasClients ||
           _feed.loading ||
@@ -912,6 +947,21 @@ class _MediaTimelineState extends State<MediaTimeline> {
           _resetToStart || row == null
               ? 0.0
               : row.offset + row.extent * _rowFraction;
+      final animateGrid =
+          old != null &&
+          !dataChanged &&
+          old.columns != columns &&
+          old.width == width &&
+          old.grouping == grouping &&
+          _scroll.hasClients &&
+          widget.active &&
+          !NuviaMotion.reduced(context, widget.reducedMotion);
+      if (animateGrid) {
+        _captureReflow(old, layout, target, Directionality.of(context));
+      } else {
+        _gridOrigins = const {};
+        _pendingReflow = false;
+      }
       _resetToStart = false;
       _restoring = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -925,6 +975,10 @@ class _MediaTimelineState extends State<MediaTimeline> {
           );
           if ((_scroll.offset - offset).abs() > .5) _scroll.jumpTo(offset);
           _onScroll();
+          if (_pendingReflow) {
+            _pendingReflow = false;
+            _gridMotion.forward(from: 0);
+          }
         }
       });
     } else {
@@ -949,7 +1003,15 @@ class _MediaTimelineState extends State<MediaTimeline> {
     );
   }
 
-  void _open(MediaItem item, int edge) async {
+  void _open(BuildContext tile, MediaItem item, int edge) async {
+    final origin = viewerOrigin(
+      tile,
+      cornerRadius: NuviaTokens.thumbnailRadius,
+      reducedMotion:
+          NuviaMotion.reduced(context, widget.reducedMotion) ||
+          _pendingReflow ||
+          _gridMotion.isAnimating,
+    );
     _onScroll();
     FocusManager.instance.primaryFocus?.unfocus();
     try {
@@ -959,6 +1021,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
         album: widget.album,
         filter: widget.filter,
         thumbnailEdge: edge,
+        origin: origin,
       );
     } on Exception {
       if (!mounted) return;
@@ -1175,7 +1238,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
                         SizedBox(
                           width: layout.tile,
                           height: layout.tile,
-                          child: _tile(context, item, edge),
+                          child: _movingTile(context, item, edge),
                         ),
                       ],
                     ],
@@ -1215,6 +1278,78 @@ class _MediaTimelineState extends State<MediaTimeline> {
     },
   );
 
+  void _captureReflow(
+    GalleryLayout old,
+    GalleryLayout next,
+    double target,
+    TextDirection direction,
+  ) {
+    final position = _scroll.position;
+    final scroll = position.pixels;
+    final viewport = position.viewportDimension;
+    final first = old.near(scroll);
+    final upcoming = <String, (Offset, double)>{};
+    final remaining = _remainingReflow;
+    if (first != null) {
+      final start = old.rows.indexOf(first);
+      int visible = 0;
+      for (var i = start; i < old.rows.length; i++) {
+        final row = old.rows[i];
+        if (row.offset >= scroll + viewport || visible >= 40) break;
+        for (final (column, item) in row.items.indexed) {
+          if (visible++ >= 40) break;
+          final newRow = next.byUri[item.uri];
+          if (newRow == null ||
+              newRow.offset < target - newRow.extent ||
+              newRow.offset >= target + viewport) {
+            continue;
+          }
+          final newColumn = newRow.items.indexOf(item);
+          double x(GalleryLayout grid, int index) =>
+              direction == TextDirection.rtl
+                  ? grid.width - grid.tile - index * (grid.tile + galleryGutter)
+                  : index * (grid.tile + galleryGutter);
+          final previous = _gridOrigins[item.uri];
+          final oldPosition =
+              Offset(x(old, column), row.offset - scroll) +
+              (previous?.$1 ?? Offset.zero) * remaining;
+          final newPosition = Offset(
+            x(next, newColumn),
+            newRow.offset - target,
+          );
+          final oldSize =
+              old.tile * (1 + ((previous?.$2 ?? 1) - 1) * remaining);
+          upcoming[item.uri] = (oldPosition - newPosition, oldSize / next.tile);
+        }
+      }
+    }
+    _gridOrigins = upcoming;
+    _pendingReflow = upcoming.isNotEmpty;
+  }
+
+  Widget _movingTile(BuildContext context, MediaItem item, int edge) {
+    final tile = Builder(builder: (context) => _tile(context, item, edge));
+    final from = _gridOrigins[item.uri];
+    if (from == null || NuviaMotion.reduced(context, widget.reducedMotion)) {
+      return tile;
+    }
+    return AnimatedBuilder(
+      animation: _gridMotion,
+      child: tile,
+      builder: (_, child) {
+        final remaining = _remainingReflow;
+        return Transform.translate(
+          offset: from.$1 * remaining,
+          child: Transform.scale(
+            scale: 1 + (from.$2 - 1) * remaining,
+            alignment: Alignment.topLeft,
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+
   Widget _tile(BuildContext context, MediaItem item, int edge) {
     final colors = Theme.of(context).colorScheme;
     final selected = _inSelection && _selection.contains(item.identity);
@@ -1229,13 +1364,13 @@ class _MediaTimelineState extends State<MediaTimeline> {
       label: favorite ? '$name, favorite' : name,
       button: true,
       selected: _inSelection ? selected : null,
-      onTap: () => _toggle(item, edge),
-      onLongPress: () => _toggle(item, edge, enter: true),
+      onTap: () => _toggle(context, item, edge),
+      onLongPress: () => _toggle(context, item, edge, enter: true),
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => _toggle(item, edge),
-        onLongPress: () => _toggle(item, edge, enter: true),
+        onTap: () => _toggle(context, item, edge),
+        onLongPress: () => _toggle(context, item, edge, enter: true),
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -1249,11 +1384,25 @@ class _MediaTimelineState extends State<MediaTimeline> {
               ),
             ),
             if (selected)
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: radius,
-                  border: Border.all(color: colors.primary, width: 2),
+              TweenAnimationBuilder<double>(
+                tween: Tween(
+                  begin: _selectionFeedback == item.uri ? 0.65 : 1,
+                  end: 1,
                 ),
+                duration: NuviaMotion.duration(
+                  NuviaMotion.reduced(context, widget.reducedMotion),
+                  NuviaMotion.touch,
+                ),
+                builder:
+                    (_, alpha, child) => DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: radius,
+                        border: Border.all(
+                          color: colors.primary.withValues(alpha: alpha),
+                          width: 2,
+                        ),
+                      ),
+                    ),
               ),
             if (_inSelection || favorite)
               PositionedDirectional(

@@ -287,6 +287,37 @@ void main() {
     await gallery.events.close();
   });
 
+  testWidgets('rapid dock changes preserve the timeline scroll position', (
+    tester,
+  ) async {
+    final gallery =
+        FakeGallery()..items = [for (var id = 100; id > 0; id--) media(id)];
+    addTearDown(gallery.events.close);
+    await tester.pumpWidget(
+      NuviaApp(
+        preferences: PreferencesController(channel: channel),
+        gallery: gallery,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final timeline = find.byKey(const PageStorageKey('media-timeline'));
+    await tester.drag(timeline, const Offset(0, -440));
+    await tester.pumpAndSettle();
+    final scroll = tester.state<ScrollableState>(
+      find.descendant(of: timeline, matching: find.byType(Scrollable)).first,
+    );
+    final before = scroll.position.pixels;
+    expect(before, greaterThan(0));
+    await tester.tap(find.text('Albums').last);
+    await tester.pump(const Duration(milliseconds: 30));
+    await tester.tap(find.text('Settings').last);
+    await tester.pump(const Duration(milliseconds: 30));
+    await tester.tap(find.text('Photos').last);
+    await tester.pumpAndSettle();
+    expect(scroll.mounted, isTrue);
+    expect(scroll.position.pixels, closeTo(before, .5));
+  });
+
   testWidgets('pinch resizes without opening media and saves display choices', (
     tester,
   ) async {
@@ -331,6 +362,28 @@ void main() {
     expect(reloaded.gallerySort, GallerySort.nameAscending);
     expect(stored['galleryColumns'], 4);
   });
+
+  testWidgets(
+    'viewer receives tile geometry and omits it with reduced motion',
+    (tester) async {
+      final item = media(1);
+      final gallery = FakeGallery()..items = [item];
+      addTearDown(gallery.events.close);
+      final prefs = PreferencesController(channel: channel);
+      await tester.pumpWidget(NuviaApp(preferences: prefs, gallery: gallery));
+      await tester.pumpAndSettle();
+      final tile = find.byKey(ValueKey(item.uri));
+      final rect = tester.getRect(tile);
+      final dpr = tester.view.devicePixelRatio;
+      await tester.tap(tile);
+      expect(gallery.openedOrigin!['left'], closeTo(rect.left * dpr, .5));
+      expect(gallery.openedOrigin!['bottom'], closeTo(rect.bottom * dpr, .5));
+      prefs.setReduceMotion(true);
+      await tester.pumpAndSettle();
+      await tester.tap(tile);
+      expect(gallery.openedOrigin, isNull);
+    },
+  );
 
   testWidgets('keeps the timeline near the visible item when it is deleted', (
     tester,
@@ -764,6 +817,7 @@ class FakeGallery extends GalleryClient {
   List<DeviceAlbum> deviceAlbums = [];
   String? opened;
   int? openedThumbnailEdge;
+  Map<String, double>? openedOrigin;
   GallerySort? openedSort;
   AlbumKey? openedAlbum;
   GalleryFilter? openedFilter;
@@ -808,10 +862,12 @@ class FakeGallery extends GalleryClient {
     AlbumKey? album,
     GalleryFilter filter = allGalleryItems,
     int? thumbnailEdge,
+    Map<String, double>? origin,
   }) async {
     openedFilter = filter;
     opened = item.uri;
     openedThumbnailEdge = thumbnailEdge;
+    openedOrigin = origin;
     openedSort = sort;
     openedAlbum = album;
   }

@@ -23,6 +23,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.media3.common.C
 import androidx.media3.common.Player
@@ -109,6 +110,63 @@ class ViewerActivityTest {
         } finally {
             listOf(first, middle, last, foreign, excluded).forEach { resolver.delete(it, null, null) }
         }
+    }
+
+    @Test
+    fun cancelledDismissalAndRevokedMorphReleaseTheirSurfaces() {
+        grantAccess()
+        val folder = "DCIM/NuviaMotionTest-${System.nanoTime()}/"
+        val uri = insert(folder, "swipe.jpg", false, Color.GREEN)
+        val item = ViewerMedia.parse(uri.toString(), "swipe.jpg", GallerySort.nameAscending)!!
+        val intent = ViewerLaunch(GallerySort.nameAscending, null, item).intent(context)
+        try {
+            ActivityScenario.launch<MediaViewerActivity>(intent).use { scenario ->
+                await(scenario) { pager(it)?.picture?.drawable != null }
+                scenario.onActivity { activity ->
+                    val pager = requireNotNull(pager(activity))
+                    val now = SystemClock.uptimeMillis()
+                    val x = pager.width / 2f
+                    val y = pager.height / 3f
+                    fun send(action: Int, offset: Float, elapsed: Long) {
+                        MotionEvent.obtain(now, now + elapsed, action, x, y + offset, 0).also { event ->
+                            try { pager.onTouchEvent(event) } finally { event.recycle() }
+                        }
+                    }
+                    send(MotionEvent.ACTION_DOWN, 0f, 0)
+                    send(MotionEvent.ACTION_MOVE, pager.height * .15f, 64)
+                    send(MotionEvent.ACTION_CANCEL, pager.height * .15f, 80)
+                    assertEquals(0f, pager.dismissOffset, .01f)
+                    assertEquals(1f, pager.dismissScale, .01f)
+                    assertFalse(activity.isFinishing)
+                }
+                val bitmap = Bitmap.createBitmap(48, 32, Bitmap.Config.ARGB_8888)
+                var revoked = false
+                var completed = false
+                lateinit var morph: ViewerMorph
+                lateinit var root: FrameLayout
+                var childCount = 0
+                scenario.onActivity { activity ->
+                    val pager = requireNotNull(pager(activity))
+                    root = pager.parent as FrameLayout
+                    childCount = root.childCount
+                    val start = requireNotNull(ViewerOrigin.fromTile(pager, 0f))
+                    morph = ViewerMorph(root)
+                    assertTrue(morph.start(start, bitmap, closing = false, active = { !revoked }) {
+                        completed = true
+                    })
+                    assertEquals(childCount + 1, root.childCount)
+                    revoked = true
+                }
+                await(scenario) { !morph.playing }
+                scenario.onActivity {
+                    assertFalse(completed)
+                    assertEquals(childCount, root.childCount)
+                }
+                scenario.moveToState(Lifecycle.State.CREATED)
+                scenario.moveToState(Lifecycle.State.RESUMED)
+                await(scenario) { pager(it)?.picture?.drawable != null }
+            }
+        } finally { resolver.delete(uri, null, null) }
     }
 
     @Test

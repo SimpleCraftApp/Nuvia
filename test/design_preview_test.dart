@@ -90,16 +90,92 @@ void main() {
         ),
       ),
     );
-    for (final indicator in tester.widgetList<AnimatedAlign>(
-      find.descendant(
-        of: find.byType(NuviaNavigationDock),
-        matching: find.byType(AnimatedAlign),
-      ),
-    )) {
-      expect(indicator.duration, Duration.zero);
-    }
+    final indicator = tester.widget<TweenAnimationBuilder<Rect?>>(
+      find.byType(TweenAnimationBuilder<Rect?>),
+    );
+    expect(indicator.duration, Duration.zero);
     expect(tester.getSize(find.text('Photos')).height, greaterThan(18));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dock morphs continuously through interrupted tab changes', (
+    tester,
+  ) async {
+    var selected = 0;
+    if (_capture) {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.runAsync(() async {
+        final font = FontLoader(NuviaTokens.fontFamily)
+          ..addFont(rootBundle.load('assets/fonts/Manrope.ttf'));
+        final icons = FontLoader('MaterialIcons')
+          ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+        await Future.wait([font.load(), icons.load()]);
+      });
+    }
+    final boundary = GlobalKey();
+    Future<void> frame(String name) async {
+      if (!_capture) return;
+      await tester.runAsync(() async {
+        final render =
+            boundary.currentContext!.findRenderObject()!
+                as RenderRepaintBoundary;
+        final image = await render.toImage();
+        try {
+          final png = await image.toByteData(format: ui.ImageByteFormat.png);
+          final dir = Directory('build/motion-previews')
+            ..createSync(recursive: true);
+          File.fromUri(
+            dir.uri.resolve('$name.png'),
+          ).writeAsBytesSync(png!.buffer.asUint8List());
+        } finally {
+          image.dispose();
+        }
+      });
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: NuviaTheme.build(Brightness.dark),
+        home: Scaffold(
+          bottomNavigationBar: RepaintBoundary(
+            key: boundary,
+            child: StatefulBuilder(
+              builder:
+                  (context, setState) => NuviaNavigationDock(
+                    selected: selected,
+                    reducedMotion: false,
+                    onDestinationSelected:
+                        (value) => setState(() => selected = value),
+                  ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final indicator = find.byKey(const ValueKey('dock-indicator'));
+    final start = tester.getRect(indicator);
+    await frame('1-photos');
+    await tester.tap(find.text('Settings'));
+    await tester.pump();
+    expect(tester.getRect(indicator), start);
+    await tester.pump(const Duration(milliseconds: 48));
+    final interrupted = tester.getRect(indicator);
+    await frame('2-48ms-toward-settings');
+    expect(interrupted.left, greaterThan(start.left));
+    await tester.tap(find.text('Albums'));
+    await tester.pump();
+    expect(tester.getRect(indicator), interrupted);
+    await tester.pumpAndSettle();
+    final settled = tester.getRect(indicator);
+    await frame('3-settled-on-albums');
+    expect(
+      settled.center.dx,
+      closeTo(tester.getCenter(find.text('Albums')).dx, .5),
+    );
+    expect(settled.width, lessThan(start.width));
   });
 
   if (_capture) {

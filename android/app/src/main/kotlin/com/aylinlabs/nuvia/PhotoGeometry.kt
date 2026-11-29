@@ -67,6 +67,16 @@ internal class PhotoTransform(private val source: PhotoSize, initial: PhotoZoom 
         }
     }
 
+    fun settle(from: PhotoZoom, to: PhotoZoom, fraction: Double) {
+        fun interpolate(a: Double, b: Double) = a + (b - a) * fraction
+        // Reciprocal scale keeps a focal point stationary between two unconstrained zoom states.
+        state = PhotoZoom(
+            1.0 / interpolate(1.0 / from.scale, 1.0 / to.scale),
+            PhotoPoint(interpolate(from.center.x, to.center.x), interpolate(from.center.y, to.center.y))
+        )
+        constrain()
+    }
+
     fun imageAt(point: PhotoPoint) = PhotoPoint((point.x - left) / imageWidth, (point.y - top) / imageHeight)
 
     fun visible(): PhotoRect {

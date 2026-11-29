@@ -96,6 +96,8 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
     fun trim() = thumbnails.trim()
 
     fun thumbnailBytes() = thumbnails.cachedBytes()
+    fun cachedThumbnail(uri: android.net.Uri, modified: Long, edge: Int) =
+        thumbnails.cached(ThumbnailLoader.Key(uri, modified, edge))
 
     private fun invalidate() {
         thumbnails.clear()
@@ -180,6 +182,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
                     val item = ViewerMedia.parse(uri.toString(), call.argument<Any>("orderValue"), sort)
                         ?: return invalid(result)
                     val intent = ViewerLaunch(sort, requestedAlbum(call), item, requestedFilter(call)).intent(activity)
+                    ViewerOrigin.attach(activity, intent, call.argument<Map<*, *>>("viewerOrigin"))
                     val edge = call.argument<Int>("thumbnailEdge")
                     val modified = call.argument<Number>("modified")?.toLong()
                     if (edge != null && modified != null) {

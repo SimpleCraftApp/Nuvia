@@ -53,23 +53,53 @@ class NuviaNavigationDock extends StatelessWidget {
                     children: [
                       Positioned.fill(
                         child: IgnorePointer(
-                          child: AnimatedAlign(
-                            alignment: AlignmentDirectional(-1.0 + selected, 0),
-                            duration: NuviaMotion.duration(
-                              reducedMotion,
-                              NuviaMotion.control,
-                            ),
-                            curve: NuviaMotion.settle,
-                            child: FractionallySizedBox(
-                              widthFactor: 1 / _destinations.length,
-                              heightFactor: 1,
-                              child: DecoratedBox(
-                                decoration: ShapeDecoration(
-                                  shape: const StadiumBorder(),
-                                  color: colors.primaryContainer,
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final width =
+                                  constraints.maxWidth / _destinations.length;
+                              final rtl =
+                                  Directionality.of(context) ==
+                                  TextDirection.rtl;
+                              final position =
+                                  rtl
+                                      ? _destinations.length - 1 - selected
+                                      : selected;
+                              final inset = switch (selected) {
+                                0 => 3.0,
+                                1 => 8.0,
+                                _ => 5.0,
+                              };
+                              final target = Rect.fromLTWH(
+                                width * position + inset,
+                                0,
+                                width - 2 * inset,
+                                constraints.maxHeight,
+                              );
+                              return TweenAnimationBuilder<Rect?>(
+                                tween: RectTween(end: target),
+                                duration: NuviaMotion.duration(
+                                  reducedMotion,
+                                  NuviaMotion.navigation,
                                 ),
-                              ),
-                            ),
+                                curve: NuviaMotion.settle,
+                                builder:
+                                    (context, bounds, child) => Stack(
+                                      children: [
+                                        Positioned.fromRect(
+                                          rect: bounds!,
+                                          child: child!,
+                                        ),
+                                      ],
+                                    ),
+                                child: DecoratedBox(
+                                  key: const ValueKey('dock-indicator'),
+                                  decoration: ShapeDecoration(
+                                    shape: const StadiumBorder(),
+                                    color: colors.primaryContainer,
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         ),
                       ),
@@ -83,6 +113,7 @@ class NuviaNavigationDock extends StatelessWidget {
                                   label: item.$1,
                                   icon: selected == index ? item.$3 : item.$2,
                                   selected: selected == index,
+                                  reducedMotion: reducedMotion,
                                   onTap: () => onDestinationSelected(index),
                                 ),
                               ),
@@ -106,12 +137,14 @@ class _Destination extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.selected,
+    required this.reducedMotion,
     required this.onTap,
   });
 
   final String label;
   final IconData icon;
   final bool selected;
+  final bool reducedMotion;
   final VoidCallback onTap;
 
   @override
@@ -136,19 +169,33 @@ class _Destination extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    icon,
-                    size: NuviaTokens.icon,
-                    color: selected ? colors.primary : colors.onSurfaceVariant,
+                  AnimatedScale(
+                    duration: NuviaMotion.duration(
+                      reducedMotion,
+                      NuviaMotion.touch,
+                    ),
+                    scale: selected && !reducedMotion ? 1.06 : 1,
+                    child: Icon(
+                      icon,
+                      size: NuviaTokens.icon,
+                      color:
+                          selected ? colors.primary : colors.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color:
-                          selected ? colors.onSurface : colors.onSurfaceVariant,
+                  AnimatedDefaultTextStyle(
+                    duration: NuviaMotion.duration(
+                      reducedMotion,
+                      NuviaMotion.control,
                     ),
+                    style: (theme.textTheme.labelSmall ?? const TextStyle())
+                        .copyWith(
+                          color:
+                              selected
+                                  ? colors.onSurface
+                                  : colors.onSurfaceVariant,
+                        ),
+                    child: Text(label, textAlign: TextAlign.center),
                   ),
                 ],
               ),

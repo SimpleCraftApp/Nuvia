@@ -25,7 +25,12 @@ abstract final class NuviaTokens {
 }
 
 abstract final class NuviaMotion {
+  static const touch = Duration(milliseconds: 100);
   static const control = Duration(milliseconds: 160);
+  static const reflow = Duration(milliseconds: 180);
+  static const navigation = Duration(milliseconds: 240);
+  static const sheetOpen = Duration(milliseconds: 240);
+  static const sheetClose = Duration(milliseconds: 180);
   static const theme = Duration(milliseconds: 180);
   static const settle = Curves.easeOutCubic;
 
@@ -35,10 +40,13 @@ abstract final class NuviaMotion {
   static AnimationStyle sheet(bool reduced) =>
       reduced
           ? AnimationStyle.noAnimation
-          : AnimationStyle(duration: control, reverseDuration: control);
+          : AnimationStyle(duration: sheetOpen, reverseDuration: sheetClose);
 
   static ChipAnimationStyle chips(bool reduced) {
-    final animation = sheet(reduced);
+    final animation =
+        reduced
+            ? AnimationStyle.noAnimation
+            : AnimationStyle(duration: control, reverseDuration: control);
     return ChipAnimationStyle(
       selectAnimation: animation,
       avatarDrawerAnimation: animation,
@@ -47,8 +55,71 @@ abstract final class NuviaMotion {
     );
   }
 
+  static Future<T?> dialog<T>({
+    required BuildContext context,
+    required WidgetBuilder builder,
+  }) {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    return navigator.push<T>(
+      _NuviaDialogRoute<T>(
+        context: context,
+        builder: builder,
+        themes: InheritedTheme.capture(from: context, to: navigator.context),
+        barrierColor:
+            DialogTheme.of(context).barrierColor ??
+            Theme.of(context).dialogTheme.barrierColor ??
+            Colors.black54,
+        reduced: reduced(context, false),
+      ),
+    );
+  }
+
   static Duration duration(bool reduced, Duration normal) =>
       reduced ? Duration.zero : normal;
+}
+
+class _NuviaDialogRoute<T> extends DialogRoute<T> {
+  _NuviaDialogRoute({
+    required super.context,
+    required super.builder,
+    required super.themes,
+    required super.barrierColor,
+    required this.reduced,
+  }) : super(traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop);
+
+  final bool reduced;
+
+  @override
+  Duration get transitionDuration =>
+      NuviaMotion.duration(reduced, NuviaMotion.control);
+
+  @override
+  Duration get reverseTransitionDuration =>
+      NuviaMotion.duration(reduced, NuviaMotion.touch);
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) =>
+      reduced
+          ? child
+          : SlideTransition(
+            position: animation.drive(
+              Tween(
+                begin: const Offset(0, 0.018),
+                end: Offset.zero,
+              ).chain(CurveTween(curve: NuviaMotion.settle)),
+            ),
+            child: super.buildTransitions(
+              context,
+              animation,
+              secondaryAnimation,
+              child,
+            ),
+          );
 }
 
 abstract final class NuviaTheme {

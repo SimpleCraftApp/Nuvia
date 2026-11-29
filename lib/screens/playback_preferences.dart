@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app/theme.dart';
+
 import '../widgets/common.dart';
 
 class PlaybackPreferences extends StatelessWidget {
@@ -74,6 +76,9 @@ class _ViewerOptionsState extends State<_ViewerOptions> {
       context: context,
       useSafeArea: true,
       showDragHandle: true,
+      sheetAnimationStyle: NuviaMotion.sheet(
+        NuviaMotion.reduced(context, false),
+      ),
       builder:
           (sheet) => ListView(
             shrinkWrap: true,

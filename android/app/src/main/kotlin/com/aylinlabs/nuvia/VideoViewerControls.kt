@@ -152,17 +152,20 @@ internal class VideoViewerControls(
             play.setImageResource(if (pause) R.drawable.viewer_video_pause else R.drawable.viewer_video_play)
             play.contentDescription = playLabel
             play.tooltipText = playLabel
+            feedback(play, visible)
         }
         val muteLabel = if (video.muted) "Unmute" else "Mute"
         if (mute.contentDescription != muteLabel) {
             mute.setImageResource(if (video.muted) R.drawable.viewer_video_muted else R.drawable.viewer_video_volume)
             mute.contentDescription = muteLabel
             mute.tooltipText = muteLabel
+            feedback(mute, visible)
         }
         val speedLabel = videoSpeedLabel(video.speed)
         if (speed.text.toString() != speedLabel) {
             speed.text = speedLabel
             speed.contentDescription = "Playback speed, $speedLabel"
+            feedback(speed, visible)
         }
         val durationLabel = videoTime(duration)
         if (total.text.toString() != durationLabel) total.text = durationLabel
@@ -172,6 +175,24 @@ internal class VideoViewerControls(
             val progress = videoProgress(video.position, duration)
             if (seek.progress != progress) seek.progress = progress
         }
+    }
+
+    private fun feedback(view: View, visible: Boolean) {
+        if (!visible || reducedMotion || !isAttachedToWindow) return
+        view.animate().cancel()
+        view.scaleX = .94f
+        view.scaleY = .94f
+        view.animate().scaleX(1f).scaleY(1f).setDuration(ViewerMotion.TOUCH).start()
+    }
+
+    override fun onDetachedFromWindow() {
+        for (view in listOf(play, mute, speed)) {
+            view.animate().cancel()
+            view.scaleX = 1f
+            view.scaleY = 1f
+        }
+        animate().cancel()
+        super.onDetachedFromWindow()
     }
 
     private fun timeLabel() = chrome.label("", 12f, true).apply {

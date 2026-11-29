@@ -35,7 +35,8 @@ class MainActivity : FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
         gallery = GalleryBridge(this, flutterEngine.dartExecutor.binaryMessenger) { gate.allowed }
         storage = StorageBridge(this, flutterEngine.dartExecutor.binaryMessenger, { gate.allowed },
-            { gallery?.thumbnailBytes() ?: 0 }, { gallery?.trim() })
+            { gallery?.thumbnailBytes() ?: 0 }, { gallery?.trim() },
+            { uri, modified, edge -> gallery?.cachedThumbnail(uri, modified, edge) })
         privacy = PrivacyBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.aylinlabs.nuvia/platform")
             .setMethodCallHandler { call, result ->

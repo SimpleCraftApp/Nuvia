@@ -93,6 +93,6 @@ internal fun View.revealViewerChrome(show: Boolean, reducedMotion: Boolean) {
     alpha = 1f
     if (show && !reducedMotion) {
         alpha = .45f
-        animate().alpha(1f).setDuration(120L).start()
+        animate().alpha(1f).setDuration(ViewerMotion.CONTROLS).start()
     }
 }

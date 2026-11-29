@@ -82,6 +82,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final reduced = NuviaMotion.reduced(context, preferences.reduceMotion);
     final end = _dates?.end;
     final filter = (
       search: _search,
@@ -101,23 +102,31 @@ class _PhotosScreenState extends State<PhotosScreen> {
     return SafeArea(
       child: Column(
         children: [
-          AnimatedSwitcher(
-            duration: NuviaMotion.duration(
-              NuviaMotion.reduced(context, preferences.reduceMotion),
-              NuviaMotion.control,
+          ClipRect(
+            child: AnimatedSwitcher(
+              duration: NuviaMotion.duration(reduced, NuviaMotion.reflow),
+              reverseDuration: NuviaMotion.duration(reduced, NuviaMotion.touch),
+              transitionBuilder:
+                  (child, animation) => SlideTransition(
+                    position: Tween(
+                      begin: const Offset(0, 0.14),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: FadeTransition(opacity: animation, child: child),
+                  ),
+              switchInCurve: NuviaMotion.settle,
+              switchOutCurve: Curves.easeOut,
+              layoutBuilder:
+                  (current, outgoing) => Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      for (final previous in outgoing)
+                        ExcludeSemantics(child: IgnorePointer(child: previous)),
+                      if (current != null) current,
+                    ],
+                  ),
+              child: _searching ? _searchBar(context) : _header(context),
             ),
-            switchInCurve: NuviaMotion.settle,
-            switchOutCurve: Curves.easeOut,
-            layoutBuilder:
-                (current, outgoing) => Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    for (final previous in outgoing)
-                      ExcludeSemantics(child: IgnorePointer(child: previous)),
-                    if (current != null) current,
-                  ],
-                ),
-            child: _searching ? _searchBar(context) : _header(context),
           ),
           GalleryFilterBar(
             session: widget.session,

@@ -35,8 +35,7 @@ class NuviaApp extends StatelessWidget {
         builder: (context, child) {
           final media = MediaQuery.of(context);
           final disable = switch (preferences.motion) {
-            AppMotion.full => false,
-            AppMotion.minimal => true,
+            AppMotion.minimal || AppMotion.reduced => true,
             _ => media.disableAnimations,
           };
           return MediaQuery(
@@ -93,7 +92,14 @@ class NuviaShell extends StatefulWidget {
   State<NuviaShell> createState() => _NuviaShellState();
 }
 
-class _NuviaShellState extends State<NuviaShell> {
+class _NuviaShellState extends State<NuviaShell>
+    with SingleTickerProviderStateMixin {
+  late final _arrival = AnimationController(
+    vsync: this,
+    duration: NuviaMotion.navigation,
+    value: 1,
+  );
+  double _direction = 1;
   late int selected = widget.preferences.startupIndex;
   late final _library = GallerySession(widget.gallery);
   late final _privacy = VaultEntryController(widget.privacy);
@@ -107,6 +113,7 @@ class _NuviaShellState extends State<NuviaShell> {
 
   @override
   void dispose() {
+    _arrival.dispose();
     _library.dispose();
     _privacy.dispose();
     super.dispose();
@@ -122,51 +129,72 @@ class _NuviaShellState extends State<NuviaShell> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: NuviaTheme.systemBars(scheme),
       child: Scaffold(
-        body: ListenableBuilder(
-          listenable: _privacy,
-          builder:
-              (context, _) => IndexedStack(
-                index: selected,
-                children: [
-                  PhotosScreen(
-                    session: _library,
-                    preferences: widget.preferences,
-                    active: selected == 0,
-                    onVaultPull:
-                        _privacy.enablesPull
-                            ? () => unawaited(_privacy.open(hidden: true))
-                            : null,
-                  ),
-                  AlbumsScreen(
-                    session: _library,
-                    preferences: widget.preferences,
-                    density: widget.preferences.density,
-                    active: selected == 1,
-                    reducedMotion: widget.preferences.reduceMotion,
-                    onOpenVault:
-                        _privacy.showsFolder
-                            ? () => unawaited(_privacy.open())
-                            : null,
-                  ),
-                  SettingsScreen(
-                    active: selected == 2,
-                    onBackup: () => unawaited(widget.privacy.backups()),
-                    preferences: widget.preferences,
-                    onAppLockSettings:
-                        () => unawaited(widget.privacy.appLockSettings()),
-                    onPrivacySettings:
-                        () => unawaited(_privacy.open(settings: true)),
-                  ),
-                ],
-              ),
+        body: AnimatedBuilder(
+          animation: _arrival,
+          builder: (context, child) {
+            final travel =
+                reduced
+                    ? 0.0
+                    : 1 - NuviaMotion.settle.transform(_arrival.value);
+            return FractionalTranslation(
+              translation: Offset(travel * _direction * 0.025, 0),
+              transformHitTests: false,
+              child: child,
+            );
+          },
+          child: ListenableBuilder(
+            listenable: _privacy,
+            builder:
+                (context, _) => IndexedStack(
+                  index: selected,
+                  children: [
+                    PhotosScreen(
+                      session: _library,
+                      preferences: widget.preferences,
+                      active: selected == 0,
+                      onVaultPull:
+                          _privacy.enablesPull
+                              ? () => unawaited(_privacy.open(hidden: true))
+                              : null,
+                    ),
+                    AlbumsScreen(
+                      session: _library,
+                      preferences: widget.preferences,
+                      density: widget.preferences.density,
+                      active: selected == 1,
+                      reducedMotion: widget.preferences.reduceMotion,
+                      onOpenVault:
+                          _privacy.showsFolder
+                              ? () => unawaited(_privacy.open())
+                              : null,
+                    ),
+                    SettingsScreen(
+                      active: selected == 2,
+                      onBackup: () => unawaited(widget.privacy.backups()),
+                      preferences: widget.preferences,
+                      onAppLockSettings:
+                          () => unawaited(widget.privacy.appLockSettings()),
+                      onPrivacySettings:
+                          () => unawaited(_privacy.open(settings: true)),
+                    ),
+                  ],
+                ),
+          ),
         ),
         bottomNavigationBar: NuviaNavigationDock(
           selected: selected,
           reducedMotion: reduced,
           onDestinationSelected: (index) {
             if (index != selected) {
+              final rtl = Directionality.of(context) == TextDirection.rtl;
+              _direction = (index > selected) != rtl ? 1 : -1;
               widget.preferences.rememberTab(index);
               setState(() => selected = index);
+              if (reduced) {
+                _arrival.value = 1;
+              } else {
+                _arrival.forward(from: _arrival.isAnimating ? 0.55 : 0);
+              }
             }
           },
         ),

@@ -148,7 +148,7 @@ class GeneralPreferencesSection extends StatelessWidget {
     if (choice == wallpaper) {
       p.setDynamicColor(true);
     } else if (choice == custom) {
-      final rgb = await showDialog<int>(
+      final rgb = await NuviaMotion.dialog<int>(
         context: context,
         builder:
             (_) => _CustomAccent(
@@ -494,7 +494,7 @@ Future<void> resetGalleryPreferences(
   BuildContext context,
   PreferencesController preferences,
 ) async {
-  final confirm = await showDialog<bool>(
+  final confirm = await NuviaMotion.dialog<bool>(
     context: context,
     builder:
         (dialog) => AlertDialog(

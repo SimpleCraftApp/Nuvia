@@ -171,10 +171,20 @@ internal class VaultPinPad(
         update()
     }
 
-    private fun update() {
+    private fun update(animate: Boolean = size > 0) {
         indicators.invalidate()
+        val previous = submit.isEnabled
         submit.isEnabled = size == digits
-        submit.alpha = if (submit.isEnabled) 1f else .58f
+        val opacity = if (submit.isEnabled) 1f else .58f
+        submit.animate().cancel()
+        if (animate && previous != submit.isEnabled && !NuviaVisualTheme.reducedMotion(context)) {
+            submit.animate().alpha(opacity).setDuration(ViewerMotion.TOUCH).start()
+        } else submit.alpha = opacity
+    }
+
+    override fun onDetachedFromWindow() {
+        submit.animate().cancel()
+        super.onDetachedFromWindow()
     }
 
     override fun clear() {

@@ -349,8 +349,10 @@ class GalleryClient {
     AlbumKey? album,
     GalleryFilter filter = allGalleryItems,
     int? thumbnailEdge,
+    Map<String, double>? origin,
   }) => _methods.invokeMethod<void>('open', {
     'uri': item.uri,
+    if (origin != null) 'viewerOrigin': origin,
     if (thumbnailEdge != null) ...{
       'modified': item.modified,
       'thumbnailEdge': thumbnailEdge,

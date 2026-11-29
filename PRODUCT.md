@@ -13,3 +13,7 @@ Nuvia is SimpleCraft's Android gallery for people who want to browse, organize a
 The interface assumes frequent short visits and media libraries of different sizes. Compact chrome, stable browsing state and readable controls matter most. Keep permission, empty and error states useful for a person who has just installed the app or allowed only selected photos.
 
 Nuvia uses Flutter for the public gallery and settings, and Kotlin for Android media access, playback and private features. See [DESIGN.md](DESIGN.md) for the shared visual system.
+
+## Platform
+
+android

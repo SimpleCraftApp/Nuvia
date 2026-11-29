@@ -91,11 +91,12 @@ internal class NuviaVisualTheme(context: Context) {
                 .build() ?: Typeface.create(Typeface.DEFAULT, weight, false)
 
         fun reducedMotion(context: Context): Boolean {
+            if (!ValueAnimator.areAnimatorsEnabled()) return true
             val prefs = context.getSharedPreferences("nuvia_preferences", Context.MODE_PRIVATE)
             return when (prefs.getString("motion", null)) {
                 "minimal", "reduced" -> true
                 "full" -> false
-                else -> prefs.getBoolean("reduceMotion", false) || !ValueAnimator.areAnimatorsEnabled()
+                else -> prefs.getBoolean("reduceMotion", false)
             }
         }
 

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app/theme.dart';
+import '../media/viewer_origin.dart';
 import '../media/gallery_client.dart';
 import '../media/gallery_widgets.dart';
 
@@ -28,7 +29,7 @@ Future<bool> _confirm(
   String body,
   String action,
 ) async =>
-    await showDialog<bool>(
+    await NuviaMotion.dialog<bool>(
       context: context,
       builder:
           (dialog) => AlertDialog(
@@ -667,15 +668,21 @@ class _StoragePageState extends State<_StoragePage>
     }
   }
 
-  Future<void> _openBinItem(_Row row) async {
+  Future<void> _openBinItem(BuildContext tile, _Row row) async {
     if (_busy || _openingBinItem) return;
     final index = _rows.indexOf(row);
     if (index < 0) return;
     final start = index > 39 ? index - 39 : 0;
+    final origin = viewerOrigin(
+      tile,
+      cornerRadius: 12,
+      reducedMotion: NuviaMotion.reduced(tile, false),
+    );
     _openingBinItem = true;
     try {
       await _channel.invokeMethod<void>('openBinItem', {
         'item': row,
+        if (origin != null) 'viewerOrigin': origin,
         'window': _rows.skip(start).take(80).toList(),
       });
     } on Exception {
@@ -789,18 +796,21 @@ class _StoragePageState extends State<_StoragePage>
               ),
             Material(
               color: Colors.transparent,
-              child: InkWell(
-                onTap:
-                    _busy
-                        ? null
-                        : () {
-                          if (_choosing) {
-                            _toggleBin(row);
-                          } else {
-                            unawaited(_openBinItem(row));
-                          }
-                        },
-                onLongPress: _busy ? null : () => _toggleBin(row),
+              child: Builder(
+                builder:
+                    (tile) => InkWell(
+                      onTap:
+                          _busy
+                              ? null
+                              : () {
+                                if (_choosing) {
+                                  _toggleBin(row);
+                                } else {
+                                  unawaited(_openBinItem(tile, row));
+                                }
+                              },
+                      onLongPress: _busy ? null : () => _toggleBin(row),
+                    ),
               ),
             ),
           ],

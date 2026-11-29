@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../app/theme.dart';
 import 'package:flutter/services.dart';
 import '../widgets/common.dart';
 
@@ -28,7 +29,7 @@ class _AboutSectionState extends State<AboutSection> {
     }
     final address = (await info)['support'] as String?;
     if (!mounted) return;
-    await showDialog<void>(
+    await NuviaMotion.dialog<void>(
       context: context,
       builder:
           (context) => AlertDialog(
@@ -79,7 +80,7 @@ class _AboutSectionState extends State<AboutSection> {
         icon: Icons.privacy_tip_outlined,
         title: 'Privacy information',
         onTap: () {
-          showDialog<void>(
+          NuviaMotion.dialog<void>(
             context: context,
             builder:
                 (context) => AlertDialog(
