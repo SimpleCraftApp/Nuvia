@@ -155,18 +155,19 @@ class VaultActivityTest {
                 assertTrue(activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
                 assertEquals(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS, activity.window.decorView.importantForAutofill)
                 assertEquals(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS, activity.window.decorView.importantForContentCapture)
-                button(activity, "6-digit PIN").performClick()
-                for (digit in "085716") button(activity, digit.toString()).performClick()
+                assertFalse(views(activity.window.decorView).filterIsInstance<TextView>().any { it.text == "6-digit PIN" })
+                pressMethod(activity, "4-digit PIN")
+                for (digit in "0857") button(activity, digit.toString()).performClick()
                 assertTrue(button(activity, "Continue").performClick())
                 assertNotNull(views(activity.window.decorView).filterIsInstance<TextView>()
-                    .firstOrNull { it.text == "Confirm 6-digit PIN" })
+                    .firstOrNull { it.text == "Confirm 4-digit PIN" })
                 assertFalse(button(activity, "Continue").isEnabled)
-                for (digit in "085717") button(activity, digit.toString()).performClick()
+                for (digit in "0858") button(activity, digit.toString()).performClick()
                 assertTrue(button(activity, "Continue").performClick())
                 assertTrue(views(activity.window.decorView).filterIsInstance<TextView>()
                     .any { it.text.toString().startsWith("The entries didn’t match") })
                 button(activity, "Choose another method").performClick()
-                button(activity, "4-digit PIN").performClick()
+                pressMethod(activity, "4-digit PIN")
                 for (digit in "0936") button(activity, digit.toString()).performClick()
                 assertTrue(button(activity, "Continue").isEnabled)
             }
@@ -209,6 +210,12 @@ class VaultActivityTest {
             SystemClock.sleep(40)
         } while (SystemClock.uptimeMillis() < deadline)
         throw AssertionError("Timed out waiting for $text")
+    }
+
+    private fun pressMethod(activity: VaultActivity, label: String) {
+        val text = views(activity.window.decorView).filterIsInstance<TextView>().first { it.isShown && it.text == label }
+        val control = generateSequence<View>(text) { it.parent as? View }.first { it.isClickable }
+        assertTrue(control.performClick())
     }
 
     private fun button(activity: VaultActivity, text: String) =

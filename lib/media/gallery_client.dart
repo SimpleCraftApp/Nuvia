@@ -54,6 +54,21 @@ typedef SelectionPageItem =
     ({MediaIdentity identity, int id, bool video, Object? orderValue});
 typedef SelectionDates = ({bool capture, int? from, int? until});
 
+String selectedMediaLabel(Iterable<bool> video) {
+  var photos = 0;
+  var videos = 0;
+  for (final isVideo in video) {
+    if (isVideo) {
+      videos++;
+    } else {
+      photos++;
+    }
+  }
+  if (videos == 0) return '$photos ${photos == 1 ? "photo" : "photos"}';
+  if (photos == 0) return '$videos ${videos == 1 ? "video" : "videos"}';
+  return '${photos + videos} items';
+}
+
 enum MediaAction {
   share(100),
   trash(2000),

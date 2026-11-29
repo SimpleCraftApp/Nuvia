@@ -17,12 +17,12 @@ import android.provider.MediaStore.MediaColumns as C
 
 internal data class StorageItem(
     val identity: FavoriteIdentity, val name: String, val bytes: Long,
-    val modified: Long, val expires: Long?, val folder: String
+    val modified: Long, val expires: Long?, val folder: String, val duration: Long? = null
 ) {
     val uri: Uri get() = Uri.parse(identity.uri)
     fun wire() = mapOf("uri" to identity.uri, "name" to name, "size" to bytes,
         "expires" to expires, "video" to identity.video, "volume" to identity.volume,
-        "folder" to folder, "added" to identity.added, "generation" to identity.generation, "modified" to modified)
+        "folder" to folder, "duration" to duration, "added" to identity.added, "generation" to identity.generation, "modified" to modified)
 
     companion object {
         fun fromWire(row: Map<*, *>): StorageItem {
@@ -34,7 +34,7 @@ internal data class StorageItem(
                 parts[1] in setOf("images", "video") && parts[2] == "media" && parts[3].toLongOrNull() != null)
             fun long(key: String) = (row[key] as? Number)?.toLong()
             return StorageItem(FavoriteIdentity(raw, long("added"), long("generation")), row["name"] as String,
-                requireNotNull(long("size")), requireNotNull(long("modified")), long("expires"), row["folder"] as String)
+                requireNotNull(long("size")), requireNotNull(long("modified")), long("expires"), row["folder"] as String, long("duration"))
         }
     }
 }
@@ -44,7 +44,7 @@ internal class StorageMedia(private val context: Context, private val allowedKin
     constructor(activity: Activity) : this(activity, MediaAccess(activity)::kinds)
 
     private val resolver get() = context.contentResolver
-    private val columns = (FavoriteIdentity.columns() + arrayOf(MediaStore.Files.FileColumns.MEDIA_TYPE, C.SIZE, C.DISPLAY_NAME, C.DATE_MODIFIED, C.RELATIVE_PATH) +
+    private val columns = (FavoriteIdentity.columns() + arrayOf(MediaStore.Files.FileColumns.MEDIA_TYPE, C.SIZE, C.DISPLAY_NAME, C.DATE_MODIFIED, C.RELATIVE_PATH, C.DURATION) +
         if (Build.VERSION.SDK_INT >= 30) arrayOf(C.DATE_EXPIRES, C.IS_TRASHED) else emptyArray()).distinct().toTypedArray()
     private data class Totals(val key: String, val time: Long, val images: Long, val videos: Long)
     @Volatile private var cached: Totals? = null
@@ -78,7 +78,7 @@ internal class StorageMedia(private val context: Context, private val allowedKin
     }
 
     fun list(trashed: Boolean, limit: Int, offset: Int, signal: CancellationSignal): List<StorageItem> = buildList {
-        val sort = if (trashed) "${C.VOLUME_NAME} ASC, ${C._ID} ASC" else "${C.SIZE} DESC, ${C.VOLUME_NAME} ASC, ${C._ID} ASC"
+        val sort = if (trashed) "${C.DATE_EXPIRES} DESC, ${C.VOLUME_NAME} ASC, ${C._ID} ASC" else "${C.SIZE} DESC, ${C.VOLUME_NAME} ASC, ${C._ID} ASC"
         rows(MediaStore.VOLUME_EXTERNAL, trashed, sort, limit to offset, columns, signal,
             if (trashed) null else "${C.SIZE} >= 10485760") { c ->
             while (size < limit && c.moveToNext()) {
@@ -97,20 +97,32 @@ internal class StorageMedia(private val context: Context, private val allowedKin
         }
     }
 
-    fun current(item: StorageItem, trashed: Boolean, signal: CancellationSignal): StorageItem? {
-        if (!allowedKinds().any { it.video == item.identity.video }) return null
+    fun current(item: StorageItem, trashed: Boolean, signal: CancellationSignal): StorageItem? =
+        current(item.identity, trashed, signal)
+
+    fun currentBin(identity: FavoriteIdentity, signal: CancellationSignal): StorageItem? =
+        current(identity, true, signal)?.takeIf { it.identity == identity }
+
+    private fun current(identity: FavoriteIdentity, trashed: Boolean, signal: CancellationSignal): StorageItem? {
+        if (!allowedKinds().any { it.video == identity.video } || (trashed && Build.VERSION.SDK_INT < 30)) return null
+        val uri = Uri.parse(identity.uri)
         val args = Bundle().apply {
-            if (Build.VERSION.SDK_INT >= 30) putInt(MediaStore.QUERY_ARG_MATCH_TRASHED,
-                if (trashed) MediaStore.MATCH_ONLY else MediaStore.MATCH_EXCLUDE)
+            if (Build.VERSION.SDK_INT >= 30) {
+                putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_EXCLUDE)
+                putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, if (trashed) MediaStore.MATCH_ONLY else MediaStore.MATCH_EXCLUDE)
+            }
         }
-        return resolver.query(item.uri, columns.filter { it != MediaStore.Files.FileColumns.MEDIA_TYPE }.toTypedArray(), args, signal)?.use { c ->
+        return resolver.query(uri, columns.filter { it != MediaStore.Files.FileColumns.MEDIA_TYPE && (identity.video || it != C.DURATION) }.toTypedArray(), args, signal)?.use { c ->
             if (!c.moveToFirst()) return@use null
             if (Build.VERSION.SDK_INT >= 30 && (c.getInt(c.getColumnIndexOrThrow(C.IS_TRASHED)) != 0) != trashed) return@use null
-            StorageItem(FavoriteIdentity.read(item.identity.uri, c), c.getString(c.getColumnIndexOrThrow(C.DISPLAY_NAME)) ?: "",
+            StorageItem(FavoriteIdentity.read(identity.uri, c), c.getString(c.getColumnIndexOrThrow(C.DISPLAY_NAME)) ?: "",
                 c.getLong(c.getColumnIndexOrThrow(C.SIZE)), c.getLong(c.getColumnIndexOrThrow(C.DATE_MODIFIED)),
-                c.getColumnIndex(C.DATE_EXPIRES).takeIf { it >= 0 && !c.isNull(it) }?.let(c::getLong), c.getString(c.getColumnIndexOrThrow(C.RELATIVE_PATH)) ?: "")
+                c.getColumnIndex(C.DATE_EXPIRES).takeIf { it >= 0 && !c.isNull(it) }?.let(c::getLong), c.getString(c.getColumnIndexOrThrow(C.RELATIVE_PATH)) ?: "", c.duration())
         }
     }
+
+    private fun Cursor.duration(): Long? =
+        getColumnIndex(C.DURATION).takeIf { it >= 0 && !isNull(it) }?.let(::getLong)?.takeIf { it > 0 }
 
     private fun item(c: Cursor): StorageItem {
         val video = c.getInt(c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MEDIA_TYPE)) == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
@@ -119,7 +131,7 @@ internal class StorageMedia(private val context: Context, private val allowedKin
         val uri = ContentUris.withAppendedId(kind.collection(volume), c.getLong(c.getColumnIndexOrThrow(C._ID)))
         return StorageItem(FavoriteIdentity.read(uri.toString(), c), c.getString(c.getColumnIndexOrThrow(C.DISPLAY_NAME)) ?: "",
             c.getLong(c.getColumnIndexOrThrow(C.SIZE)), c.getLong(c.getColumnIndexOrThrow(C.DATE_MODIFIED)),
-            c.getColumnIndex(C.DATE_EXPIRES).takeIf { it >= 0 && !c.isNull(it) }?.let(c::getLong), c.getString(c.getColumnIndexOrThrow(C.RELATIVE_PATH)) ?: "")
+            c.getColumnIndex(C.DATE_EXPIRES).takeIf { it >= 0 && !c.isNull(it) }?.let(c::getLong), c.getString(c.getColumnIndexOrThrow(C.RELATIVE_PATH)) ?: "", c.duration().takeIf { video })
     }
 
     private fun rows(volume: String, trashed: Boolean, sort: String?, page: Pair<Int,Int>?,
@@ -136,8 +148,10 @@ internal class StorageMedia(private val context: Context, private val allowedKin
                 putInt(ContentResolver.QUERY_ARG_LIMIT, page.first)
                 putInt(ContentResolver.QUERY_ARG_OFFSET, page.second)
             }
-            if (Build.VERSION.SDK_INT >= 30) putInt(MediaStore.QUERY_ARG_MATCH_TRASHED,
-                if (trashed) MediaStore.MATCH_ONLY else MediaStore.MATCH_EXCLUDE)
+            if (Build.VERSION.SDK_INT >= 30) {
+                putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_EXCLUDE)
+                putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, if (trashed) MediaStore.MATCH_ONLY else MediaStore.MATCH_EXCLUDE)
+            }
         }
         val cursor = resolver.query(MediaStore.Files.getContentUri(volume), projection, args, signal)
             ?: error("Android storage is unavailable")

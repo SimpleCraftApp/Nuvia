@@ -42,7 +42,8 @@ internal data class ViewerLaunch(
     val sort: GallerySort,
     val album: AlbumKey?,
     val initial: ViewerMedia,
-    val filter: MediaFilter = MediaFilter()
+    val filter: MediaFilter = MediaFilter(),
+    val bin: List<FavoriteIdentity> = emptyList()
 ) {
     fun intent(context: Context) = Intent(context, MediaViewerActivity::class.java).apply {
         data = Uri.parse(initial.uri)
@@ -51,15 +52,32 @@ internal data class ViewerLaunch(
         putExtra("viewerBucket", album?.bucket)
         putExtra("viewerItem", initial.bundle())
         putExtra("viewerFilter", filter.bundle())
+        if (bin.isNotEmpty()) putParcelableArrayListExtra("viewerBin", ArrayList(bin.map { row ->
+            Bundle().apply {
+                putString("uri", row.uri)
+                row.added?.let { putLong("added", it) }
+                row.generation?.let { putLong("generation", it) }
+            }
+        }))
     }
 
     companion object {
+        @Suppress("DEPRECATION")
         fun read(intent: Intent): ViewerLaunch? {
             val sort = GallerySort.values().firstOrNull { it.name == intent.getStringExtra("viewerSort") }
                 ?: GallerySort.addedNewest
             val initial = ViewerMedia.restore(intent.getBundleExtra("viewerItem"), sort) ?: return null
             val album = intent.getStringExtra("viewerVolume")?.let { AlbumKey(it, intent.getStringExtra("viewerBucket")) }
-            return ViewerLaunch(sort, album, initial, MediaFilter.read(intent.getBundleExtra("viewerFilter")))
+            val bin = intent.getParcelableArrayListExtra<Bundle>("viewerBin")?.let { rows ->
+                if (rows.size !in 1..80) return null
+                rows.map { row ->
+                    val uri = row.getString("uri") ?: return null
+                    if (GalleryBridge.mediaKind(Uri.parse(uri)) == null) return null
+                    FavoriteIdentity(uri, row.getLong("added").takeIf { row.containsKey("added") },
+                        row.getLong("generation").takeIf { row.containsKey("generation") })
+                }.also { if (it.none { row -> row.uri == initial.uri }) return null }
+            }.orEmpty()
+            return ViewerLaunch(sort, album, initial, MediaFilter.read(intent.getBundleExtra("viewerFilter")), bin)
         }
     }
 }

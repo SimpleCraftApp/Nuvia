@@ -140,9 +140,10 @@ class AppLockActivityTest {
     }
 
     private fun press(activity: Activity, label: String) {
-        val button = views(activity.window.decorView).filterIsInstance<Button>().first { it.isShown && it.text == label }
-        assertTrue(button.isEnabled)
-        assertTrue(button.performClick())
+        val text = views(activity.window.decorView).filterIsInstance<TextView>().first { it.isShown && it.text == label }
+        val control = generateSequence<View>(text) { it.parent as? View }.first { it.isClickable }
+        assertTrue(control.isEnabled)
+        assertTrue(control.performClick())
     }
 
     private fun <A: Activity> awaitText(scenario: ActivityScenario<A>, label: String) {

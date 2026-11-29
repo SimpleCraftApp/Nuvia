@@ -71,7 +71,7 @@ internal class CredentialRecoveryFlow(
 
     private fun choose(grant: RecoveryGrant, hideTrail: Boolean) {
         page("Choose a new credential", "Recovery replaces this lock’s PIN or pattern.") {
-            for (method in VaultMethod.values()) {
+            for (method in VaultMethod.enrollmentMethods) {
                 addView(style.setting(method.label, null, VaultGlyph.KEY) { enter(grant, method, hideTrail) })
             }
             addView(style.button("Cancel recovery") { leave() })

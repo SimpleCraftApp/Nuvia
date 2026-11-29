@@ -34,8 +34,9 @@ class SecuritySetupComparisonTest {
         assertFalse(File(authDirectory, "vault.bin").exists())
         ActivityScenario.launch(AppLockSettingsActivity::class.java).use { scenario ->
             press(scenario, "Enable App Lock")
-            press(scenario, "6-digit PIN")
-            capture(scenario, "Create 6-digit PIN", "$revision-app-lock-pin")
+            val method = if (revision == "before") "6-digit PIN" else "4-digit PIN"
+            press(scenario, method)
+            capture(scenario, "Create $method", "$revision-app-lock-pin")
         }
         ActivityScenario.launch(VaultActivity::class.java).use { scenario ->
             press(scenario, "Pattern")

@@ -23,6 +23,11 @@ internal enum class VaultMethod(val label: String, val digits: Int) {
     PIN4("4-digit PIN", 4),
     PATTERN("Pattern", 0);
 
+    companion object {
+        // Keep PIN6 in its original ordinal for existing encrypted credential records.
+        val enrollmentMethods = listOf(PIN4, PATTERN)
+    }
+
     fun accepts(secret: CharArray): Boolean {
         if (this != PATTERN) return secret.size == digits && secret.all { it in '0'..'9' }
         if (secret.size !in 4..9) return false

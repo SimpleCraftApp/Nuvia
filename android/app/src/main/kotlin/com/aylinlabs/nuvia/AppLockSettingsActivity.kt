@@ -106,7 +106,7 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
             }
             addView(style.groupHeading("Important information"))
             addView(style.infoPanel("Keep your App Lock credential safe",
-                "Without previously enabled biometric recovery, a forgotten PIN or pattern cannot be reset. Changes to device biometrics can invalidate recovery. Private Vault uses its own credential and biometric authorization."))
+                "Remember your PIN or pattern. Enable biometric recovery while you still know it to reset a forgotten credential. Without prior enrollment, a forgotten credential cannot be reset. Changes to device biometrics may invalidate recovery. App Lock and Private Vault use independent credentials."))
         }
     }
 
@@ -194,7 +194,11 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun chooseMethod() = page("Choose App Lock credential", "Choose a PIN or pattern for Nuvia.") {
-        VaultMethod.values().forEach { method -> row(method.label) { enter(method) } }
+        for (method in VaultMethod.enrollmentMethods) {
+            addView(style.setting(method.label,
+                if (method == VaultMethod.PIN4) "Enter four numbers" else "Connect at least four dots",
+                VaultGlyph.KEY) { if (active && gate.allowed) enter(method) })
+        }
         row("Cancel", ::settingsPage)
     }
 

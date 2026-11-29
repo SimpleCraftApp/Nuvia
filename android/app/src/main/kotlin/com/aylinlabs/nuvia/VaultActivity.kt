@@ -316,9 +316,11 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         confirmation = null
         screen(if (profile.method == null) "Set up Private Vault" else "Change credential",
             "Choose a PIN or pattern for Private Vault.") {
-            row("6-digit PIN", "Recommended over a 4-digit PIN") { credentialInput(VaultMethod.PIN6) }
-            row("4-digit PIN", null) { credentialInput(VaultMethod.PIN4) }
-            row("Pattern", "Connect at least four dots") { credentialInput(VaultMethod.PATTERN) }
+            for (method in VaultMethod.enrollmentMethods) {
+                addView(style.setting(method.label,
+                    if (method == VaultMethod.PIN4) "Enter four numbers" else "Connect at least four dots",
+                    VaultGlyph.KEY) { if (active && !busy) credentialInput(method) })
+            }
             row("Cancel", null) { if (target == Target.SETTINGS) showSettings() else finish() }
         }
     }

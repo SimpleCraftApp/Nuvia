@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app/theme.dart';
+import '../media/gallery_client.dart';
+import '../media/gallery_widgets.dart';
 
 const _channel = MethodChannel('com.aylinlabs.nuvia/storage');
 typedef _Row = Map<Object?, Object?>;
@@ -290,6 +292,8 @@ class _StoragePageState extends State<_StoragePage>
   final _groups = <List<_Row>>[];
   final _selected = <String>{};
   bool _busy = false;
+  bool _choosing = false;
+  bool _openingBinItem = false;
   bool _loading = false;
   bool _more = false;
   bool _bin = false;
@@ -325,6 +329,7 @@ class _StoragePageState extends State<_StoragePage>
       _request++;
       setState(() {
         _selected.clear();
+        _choosing = false;
         _rows.clear();
         _groups.clear();
         _scanned = false;
@@ -344,6 +349,7 @@ class _StoragePageState extends State<_StoragePage>
       if (!next) {
         _rows.clear();
         _selected.clear();
+        _choosing = false;
         _offset = 0;
       }
     });
@@ -501,33 +507,39 @@ class _StoragePageState extends State<_StoragePage>
           : _rows;
 
   Future<void> _act(String action) async {
+    final request = _request;
     final empty = action == 'empty';
     final deleting = action == 'delete' || empty;
     final items = _items.where((r) => _selected.contains(r['uri'])).toList();
-    final count = items.length;
+    final label = selectedMediaLabel(items.map((row) => row['video'] == true));
     final title =
         empty
             ? 'Empty Recycle Bin?'
             : deleting
-            ? 'Permanently delete $count?'
+            ? 'Delete permanently?'
             : action == 'restore'
-            ? 'Restore $count items?'
-            : 'Move $count to Recycle Bin?';
+            ? 'Restore $label?'
+            : 'Move to Recycle Bin?';
     final body =
         empty
             ? 'Android will ask to permanently delete accessible trashed media, up to 2,000 items per confirmation. This cannot be undone.'
             : deleting
-            ? 'These files cannot be recovered after Android confirms deletion.'
+            ? 'Permanently delete $label? This cannot be undone.'
             : action == 'restore'
-            ? 'Android will return the selected files to your gallery.'
-            : 'Android controls retention. Space is reclaimed when the files are permanently removed.';
+            ? 'Android will return the selected media to your gallery.'
+            : 'Move $label to the Recycle Bin. You can restore them before they expire.';
     if (!await _confirm(
           context,
           title,
           body,
-          deleting ? 'Delete permanently' : 'Continue',
+          deleting
+              ? 'Delete permanently'
+              : action == 'restore'
+              ? 'Restore'
+              : 'Move to Recycle Bin',
         ) ||
-        !mounted) {
+        !mounted ||
+        request != _request) {
       return;
     }
     setState(() => _busy = true);
@@ -611,8 +623,392 @@ class _StoragePageState extends State<_StoragePage>
     );
   }
 
+  void _toggleBin(_Row row) {
+    if (_busy) return;
+    final uri = row['uri'] as String;
+    setState(() {
+      _choosing = true;
+      if (!_selected.remove(uri) && _selected.length < 2000) _selected.add(uri);
+    });
+  }
+
+  void _closeBinSelection() => setState(() {
+    _choosing = false;
+    _selected.clear();
+  });
+
+  Future<void> _selectBin() async {
+    final request = ++_request;
+    setState(() => _busy = true);
+    try {
+      final result = await _channel.invokeListMethod<Object?>('binSelection');
+      if (!mounted || request != _request) return;
+      final items = result?.whereType<_Row>().toList() ?? const <_Row>[];
+      if (items.length > 2000) {
+        _message(context, 'Select up to 2,000 items at a time.');
+        return;
+      }
+      setState(() {
+        _rows
+          ..clear()
+          ..addAll(items);
+        _selected
+          ..clear()
+          ..addAll(items.map((row) => row['uri'] as String));
+        _more = false;
+        _choosing = items.isNotEmpty;
+      });
+    } on Exception {
+      if (mounted && request == _request) {
+        _message(context, 'Could not select the Recycle Bin. Try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _openBinItem(_Row row) async {
+    if (_busy || _openingBinItem) return;
+    final index = _rows.indexOf(row);
+    if (index < 0) return;
+    final start = index > 39 ? index - 39 : 0;
+    _openingBinItem = true;
+    try {
+      await _channel.invokeMethod<void>('openBinItem', {
+        'item': row,
+        'window': _rows.skip(start).take(80).toList(),
+      });
+    } on Exception {
+      if (mounted) {
+        _message(
+          context,
+          'This item is unavailable. It may have expired or changed.',
+        );
+      }
+    } finally {
+      _openingBinItem = false;
+    }
+  }
+
+  String _retention(int? seconds) {
+    if (seconds == null || seconds <= 0) return 'Expiry unavailable';
+    final expiry = DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
+    final days =
+        (expiry.difference(DateTime.now()).inSeconds / Duration.secondsPerDay)
+            .ceil();
+    return days <= 0
+        ? 'Expiring today'
+        : '$days day${days == 1 ? '' : 's'} left';
+  }
+
+  Widget _binTile(_Row row) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final uri = row['uri'] as String;
+    final item = MediaItem.fromMap({
+      ...row,
+      'id': int.tryParse(Uri.parse(uri).pathSegments.last) ?? 0,
+      'video': row['video'] == true,
+    });
+    final selected = _selected.contains(uri);
+    final expiry = _retention(row['expires'] as int?);
+    final duration = Duration(milliseconds: item.duration ?? 0);
+    final durationLabel =
+        '${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}';
+    return Semantics(
+      label: '${item.name}, $expiry',
+      selected: _choosing ? selected : null,
+      button: true,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            MediaThumbnail.recycleBin(item: item, edge: 192),
+            if (item.video)
+              PositionedDirectional(
+                top: 6,
+                start: 6,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.black87,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 3,
+                    ),
+                    child:
+                        duration == Duration.zero
+                            ? const Icon(
+                              Icons.videocam_outlined,
+                              size: 14,
+                              color: Colors.white,
+                            )
+                            : Text(
+                              durationLabel,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: Colors.white,
+                              ),
+                            ),
+                  ),
+                ),
+              ),
+            if (selected)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: scheme.primary, width: 2),
+                ),
+              ),
+            if (_choosing)
+              PositionedDirectional(
+                top: 6,
+                end: 6,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: selected ? scheme.primary : Colors.black54,
+                    border: Border.all(
+                      color: selected ? scheme.primary : Colors.white70,
+                    ),
+                  ),
+                  child: SizedBox.square(
+                    dimension: 23,
+                    child:
+                        selected
+                            ? Icon(
+                              Icons.check,
+                              color: scheme.onPrimary,
+                              size: 16,
+                            )
+                            : null,
+                  ),
+                ),
+              ),
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap:
+                    _busy
+                        ? null
+                        : () {
+                          if (_choosing) {
+                            _toggleBin(row);
+                          } else {
+                            unawaited(_openBinItem(row));
+                          }
+                        },
+                onLongPress: _busy ? null : () => _toggleBin(row),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _recycleBin(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final groups = <int?, List<_Row>>{};
+    for (final row in _rows) {
+      final expiry = row['expires'] as int?;
+      final date =
+          expiry == null || expiry <= 0
+              ? null
+              : DateUtils.dateOnly(
+                DateTime.fromMillisecondsSinceEpoch(expiry * 1000),
+              ).millisecondsSinceEpoch;
+      (groups[date] ??= []).add(row);
+    }
+    return PopScope<void>(
+      canPop: !_choosing,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _choosing && !_busy) _closeBinSelection();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            _choosing ? '${_selected.length} selected' : 'Recycle Bin',
+          ),
+          leading:
+              _choosing
+                  ? IconButton(
+                    tooltip: 'Cancel selection',
+                    onPressed: _busy ? null : _closeBinSelection,
+                    icon: const Icon(Icons.close),
+                  )
+                  : null,
+          actions: [
+            if (_choosing)
+              TextButton(
+                onPressed: _busy || _loading ? null : _selectBin,
+                child: const Text('Select all'),
+              )
+            else if (_rows.isNotEmpty)
+              PopupMenuButton<String>(
+                tooltip: 'Manage Recycle Bin',
+                enabled: !_busy && !_loading,
+                onSelected: (choice) {
+                  if (choice == 'select') {
+                    setState(() => _choosing = true);
+                  } else {
+                    unawaited(_act('empty'));
+                  }
+                },
+                itemBuilder:
+                    (_) => const [
+                      PopupMenuItem(
+                        value: 'select',
+                        child: Text('Select items'),
+                      ),
+                      PopupMenuItem(
+                        value: 'empty',
+                        child: Text('Empty Recycle Bin'),
+                      ),
+                    ],
+              ),
+          ],
+        ),
+        body: SafeArea(
+          top: false,
+          child:
+              _rows.isEmpty && !_loading
+                  ? Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(28),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.delete_outline,
+                            size: 40,
+                            color: scheme.primary,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            _error != null
+                                ? 'Recycle Bin unavailable'
+                                : !_bin
+                                ? 'Recycle Bin requires Android 11'
+                                : 'Nothing to restore',
+                            style: theme.textTheme.titleLarge,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            _error ??
+                                (_bin
+                                    ? 'Photos and videos moved here can be restored before they expire.'
+                                    : 'This device cannot show Android’s Recycle Bin in Nuvia.'),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          if (_error != null)
+                            TextButton(
+                              onPressed: _load,
+                              child: const Text('Retry'),
+                            ),
+                        ],
+                      ),
+                    ),
+                  )
+                  : CustomScrollView(
+                    slivers: [
+                      if (_rows.isNotEmpty)
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                          sliver: SliverToBoxAdapter(
+                            child: Text(
+                              'Shows media Android makes available to Nuvia. Android manages expiry.',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                      for (final entry in groups.entries) ...[
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 7),
+                          sliver: SliverToBoxAdapter(
+                            child: Text(
+                              entry.key == null
+                                  ? 'Expiry unavailable'
+                                  : 'Expires ${MaterialLocalizations.of(context).formatShortDate(DateTime.fromMillisecondsSinceEpoch(entry.key!))}',
+                              style: theme.textTheme.titleSmall,
+                            ),
+                          ),
+                        ),
+                        SliverPadding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          sliver: SliverGrid.builder(
+                            gridDelegate:
+                                const SliverGridDelegateWithMaxCrossAxisExtent(
+                                  maxCrossAxisExtent: 126,
+                                  crossAxisSpacing: 4,
+                                  mainAxisSpacing: 4,
+                                ),
+                            itemCount: entry.value.length,
+                            itemBuilder:
+                                (_, index) => _binTile(entry.value[index]),
+                          ),
+                        ),
+                      ],
+                      if (_loading || _more)
+                        SliverToBoxAdapter(
+                          child: Center(
+                            child:
+                                _loading
+                                    ? const Padding(
+                                      padding: EdgeInsets.all(20),
+                                      child: CircularProgressIndicator(),
+                                    )
+                                    : TextButton(
+                                      onPressed:
+                                          _busy
+                                              ? null
+                                              : () => _load(next: true),
+                                      child: const Text('Load more'),
+                                    ),
+                          ),
+                        ),
+                    ],
+                  ),
+        ),
+        bottomNavigationBar:
+            _selected.isEmpty
+                ? null
+                : SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                    child: OverflowBar(
+                      alignment: MainAxisAlignment.end,
+                      spacing: 8,
+                      children: [
+                        OutlinedButton(
+                          onPressed: _busy ? null : () => _act('delete'),
+                          child: const Text('Delete permanently'),
+                        ),
+                        FilledButton(
+                          onPressed: _busy ? null : () => _act('restore'),
+                          child: const Text('Restore'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.view == _View.bin) return _recycleBin(context);
     final title = switch (widget.view) {
       _View.tools => 'Free up space',
       _View.large => 'Large files',
@@ -716,7 +1112,7 @@ class _StoragePageState extends State<_StoragePage>
                   if (_skipped > 0) '$_skipped candidates could not be read.',
                   if (_limited)
                     'Showing 256 copies. Review these, then scan again.',
-                  if (!_bin) 'System trash requires Android 11 or later.',
+                  if (!_bin) 'Recycle Bin requires Android 11 or later.',
                   if (duplicates.isNotEmpty)
                     'Reclaimable after permanent removal.',
                 ].join(' '),
@@ -741,41 +1137,20 @@ class _StoragePageState extends State<_StoragePage>
           }
         }
       case _View.bin:
+        break;
       case _View.large:
-        if (widget.view == _View.bin && !_loading && !_bin) {
-          tiles.add(
-            const ListTile(
-              title: Text('Recycle Bin requires Android 11 or later.'),
+        tiles.add(
+          ListTile(
+            title: const Text('Largest files first'),
+            subtitle: Text(
+              _bin
+                  ? 'Select items to move to the Recycle Bin.'
+                  : 'Recycle Bin requires Android 11 or later.',
             ),
-          );
-        } else {
-          tiles.add(
-            ListTile(
-              title: Text(
-                widget.view == _View.bin
-                    ? 'System-managed trash'
-                    : 'Largest files first',
-              ),
-              subtitle: Text(
-                widget.view == _View.bin
-                    ? 'Android shows only trashed media available to Nuvia. Retention follows the system.'
-                    : _bin
-                    ? 'Select items to move to the system Recycle Bin.'
-                    : 'System trash requires Android 11 or later.',
-              ),
-            ),
-          );
-          if (_rows.isEmpty && !_loading && _error == null) {
-            tiles.add(const ListTile(title: Text('No accessible files here')));
-          }
-          if (widget.view == _View.bin && _rows.isNotEmpty) {
-            tiles.add(
-              TextButton(
-                onPressed: _busy ? null : () => _act('empty'),
-                child: const Text('Empty Recycle Bin'),
-              ),
-            );
-          }
+          ),
+        );
+        if (_rows.isEmpty && !_loading && _error == null) {
+          tiles.add(const ListTile(title: Text('No accessible files here')));
         }
     }
     return Scaffold(
@@ -808,27 +1183,17 @@ class _StoragePageState extends State<_StoragePage>
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text('${_selected.length} selected'),
-                    if (widget.view == _View.bin) ...[
-                      OutlinedButton(
-                        onPressed: _busy ? null : () => _act('delete'),
-                        child: const Text('Delete permanently'),
-                      ),
-                      FilledButton(
-                        onPressed: _busy ? null : () => _act('restore'),
-                        child: const Text('Restore'),
-                      ),
-                    ] else
-                      FilledButton(
-                        onPressed:
-                            _busy
-                                ? null
-                                : () => _act(
-                                  widget.view == _View.duplicates
-                                      ? 'duplicates'
-                                      : 'trash',
-                                ),
-                        child: const Text('Move to bin'),
-                      ),
+                    FilledButton(
+                      onPressed:
+                          _busy
+                              ? null
+                              : () => _act(
+                                widget.view == _View.duplicates
+                                    ? 'duplicates'
+                                    : 'trash',
+                              ),
+                      child: const Text('Move to Recycle Bin'),
+                    ),
                   ],
                 ),
               ),

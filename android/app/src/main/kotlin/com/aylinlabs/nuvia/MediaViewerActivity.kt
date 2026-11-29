@@ -74,6 +74,15 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private val favorites by lazy { FavoriteStore.get(this) }
     private val repository by lazy { MediaRepository(contentResolver, favorites) }
     private val access by lazy { MediaAccess(this) }
+    private val binMedia by lazy { StorageMedia(this) }
+    private var binItem: StorageItem? = null
+    private var binConsent = false
+    private val inBin get() = launch.bin.isNotEmpty()
+
+    private fun readBinItem(uri: String, signal: CancellationSignal): StorageItem? {
+        val identity = launch.bin.firstOrNull { it.uri == uri } ?: return null
+        return runCatching { binMedia.currentBin(identity, signal) }.getOrNull()
+    }
     private val systemBars by lazy { ViewerWindow(window) }
     private val previews by lazy {
         object : LruCache<String, ViewerPreview>((if (constrainedDevice) 4 else 10) * 1024 * 1024) {
@@ -356,8 +365,8 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         cached?.let { showCover(it.bitmap) }
         updateLoading(true)
 
-        val readPosition = kind.video && freshVideo && viewerOptions.rememberPositions
-        if (kind.video && !readPosition && !showVideo(uri, pageToken)) {
+        val readPosition = !inBin && kind.video && freshVideo && viewerOptions.rememberPositions
+        if (kind.video && !inBin && !readPosition && !showVideo(uri, pageToken)) {
             loadNeighbors()
             return
         }
@@ -368,6 +377,11 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         val baseEdge = if (constrained) 1600 else 2048
         val basePixels = if (constrained) 1_100_000 else 2_200_000
         mediaJobs.run { signal ->
+            val trashed = if (inBin) readBinItem(current.uri, signal) else null
+            if (inBin && trashed == null) {
+                main.post { if (work.accepts(pageToken) && !signal.isCanceled) unavailable("This item is no longer in the Recycle Bin.") }
+                return@run
+            }
             if (cached == null && initialCover != null) {
                 photos.launchPreview(initialCover, signal)?.let { bitmap ->
                     main.post {
@@ -396,10 +410,12 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 if (photo == null) return@run
             }
             if (signal.isCanceled) return@run
-            val favorite = readFavorite(uri, signal)
-            val filename = if (showFilenames) readFilename(uri, signal) else null
+            val favorite = if (inBin) null else readFavorite(uri, signal)
+            val filename = if (showFilenames || inBin) trashed?.name ?: readFilename(uri, signal) else null
             main.post {
                 if (work.accepts(pageToken) && !signal.isCanceled && !savingFavorite) {
+                    if (inBin && kind.video && !showVideo(uri, pageToken)) return@post
+                    binItem = trashed
                     if (readPosition) {
                         videoState = videoState.copy(position = viewerOptions.position(favorite?.first))
                         if (!showVideo(uri, pageToken)) return@post
@@ -457,6 +473,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun clearFavoriteState() {
         favoriteIdentity = null
+        binItem = null
         favoriteMarked = false
         savingFavorite = false
     }
@@ -738,7 +755,8 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             updatePreviews()
         }
         neighborJobs.run { signal ->
-            if (revalidate && (currentKind !in allowed || !canRead(Uri.parse(pivot.uri), signal))) {
+            if (revalidate && (currentKind !in allowed ||
+                    if (inBin) readBinItem(pivot.uri, signal) == null else !canRead(Uri.parse(pivot.uri), signal))) {
                 main.post {
                     if (work.accepts(pageToken) && !signal.isCanceled) unavailable()
                 }
@@ -753,7 +771,14 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                             val uri = row["uri"] as? String ?: return@mapNotNull null
                             ViewerMedia.parse(uri, row["orderValue"], launch.sort)
                         }
-                read(true) to read(false)
+                if (inBin) {
+                    val at = launch.bin.indexOfFirst { it.uri == pivot.uri }
+                    fun candidates(rows: List<FavoriteIdentity>) = rows.take(ViewerNavigation.RADIUS).mapNotNull { row ->
+                        if (readBinItem(row.uri, signal) == null) null
+                        else ViewerMedia.parse(row.uri, row.added ?: 0L, launch.sort)
+                    }
+                    if (at < 0) null else candidates(launch.bin.take(at).asReversed()) to candidates(launch.bin.drop(at + 1))
+                } else read(true) to read(false)
             } catch (_: Exception) {
                 null
             }
@@ -830,7 +855,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             updatePlaybackControls(resetHide = true)
         }
         val information = chrome.button(R.drawable.viewer_media_details, "Media details", ::openMediaDetails)
-        val more = chrome.button(R.drawable.viewer_more, "Media actions", ::showMediaActions)
+        val more = chrome.button(R.drawable.viewer_more, if (inBin) "Manage Recycle Bin item" else "Manage media", ::showMediaActions)
         return VideoViewerControls(this, favoriteButton, information, more, reducedMotion,
             onClose = { if (resumed && appGate.allowed) finish() },
             onFullscreen = { setControlsVisible(false) },
@@ -844,15 +869,63 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun showMediaActions() {
+        if (inBin) {
+            showBinActions()
+            return
+        }
         val item = favoriteIdentity ?: return
         if (!resumed || !appGate.allowed || item.uri != navigation.current.uri) return
         val trash = android.os.Build.VERSION.SDK_INT >= 30
         val destructive = if (trash) "Move to Recycle Bin" else "Delete permanently"
-        val dialog = viewerDialog().setTitle("Media actions").setItems(arrayOf("Share", destructive)) { _, index ->
+        val dialog = viewerDialog().setTitle("Manage media").setItems(arrayOf("Share", destructive)) { _, index ->
             if (index == 0) runMediaAction(item, MediaAction.share)
             else confirmMediaRemoval(item, destructive, trash)
         }.create()
         showViewerDialog(dialog)
+    }
+
+    private fun showBinActions() {
+        val item = binItem ?: return
+        if (!resumed || !appGate.allowed || binConsent || item.identity.uri != navigation.current.uri) return
+        val dialog = viewerDialog().setTitle("Recycle Bin").setItems(arrayOf("Restore", "Delete permanently")) { _, choice ->
+            val restore = choice == 0
+            val label = if (item.identity.video) "video" else "photo"
+            val action = if (restore) "Restore" else "Delete permanently"
+            val message = if (restore) "Return this $label to your gallery."
+                else "Permanently delete this $label? This cannot be undone."
+            showViewerDialog(viewerDialog().setTitle("$action?").setMessage(message)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton(action) { _, _ -> runBinAction(item, restore) }.create())
+        }.create()
+        showViewerDialog(dialog)
+    }
+
+    private fun runBinAction(item: StorageItem, restore: Boolean) {
+        if (android.os.Build.VERSION.SDK_INT < 30 || !resumed || !appGate.allowed || binConsent ||
+            item.identity.uri != navigation.current.uri) return
+        video?.pauseForDetails()
+        val page = token
+        favoriteJobs.run { signal ->
+            val sender = runCatching {
+                require(binMedia.currentBin(item.identity, signal) == item)
+                signal.throwIfCanceled()
+                val pending = if (restore) MediaStore.createTrashRequest(contentResolver, listOf(item.uri), false)
+                    else MediaStore.createDeleteRequest(contentResolver, listOf(item.uri))
+                pending.intentSender
+            }.getOrNull()
+            main.post {
+                if (signal.isCanceled || !work.accepts(page) || !resumed || !appGate.allowed) {
+                    binConsent = false
+                    return@post
+                }
+                if (sender != null && !binConsent) {
+                    binConsent = true
+                    if (runCatching { startIntentSenderForResult(sender, 814, null, 0, 0, 0) }.isSuccess) return@post
+                }
+                binConsent = false
+                feedback("This item changed or Android could not open its confirmation.")
+            }
+        }
     }
 
     private fun confirmMediaRemoval(item: FavoriteIdentity, title: String, trash: Boolean) {
@@ -897,6 +970,11 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     @Deprecated("Receives the existing Android media consent result")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 814) {
+            binConsent = false
+            if (resultCode == Activity.RESULT_OK) finish()
+            return
+        }
         if (management.isInitialized()) management.value.activityResult(requestCode, resultCode)
     }
 
@@ -916,7 +994,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         val state = player?.ui()
         val hasFavorite = favoriteIdentity != null
         videoControls.caption(currentName, currentPosition)
-        videoControls.render(state, controlsVisible, resumed, hasFavorite)
+        videoControls.render(state, controlsVisible, resumed, hasFavorite, hasFavorite || binItem != null)
         player?.placeSubtitles(controlsVisible)
         favoriteButton.isEnabled = resumed && hasFavorite && !savingFavorite
         if (favoriteButton.isSelected != favoriteMarked) {
@@ -1020,7 +1098,8 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         videoDialog?.dismiss()
         var opened: MediaDetailsSheet? = null
         val sheet = MediaDetailsSheet(this, reducedMotion, ::requestPhotoLocation,
-            canCopy = { sensitive -> detailsSheet != null && detailsSheet === opened &&
+            allowCopy = !inBin,
+            canCopy = { sensitive -> !inBin && detailsSheet != null && detailsSheet === opened &&
                 navigation.current == item && canReadDetails(item) && (!sensitive || hasPhotoLocation()) },
             onDismiss = {
                 if (detailsSheet === opened) {
@@ -1053,12 +1132,13 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             return
         }
         val pageToken = token
-        val location = !item.key.video && hasPhotoLocation()
+        val location = !inBin && !item.key.video && hasPhotoLocation()
         val previous = detailsSnapshot
         sheet.loading()
         metadataJobs.run { signal ->
             val snapshot = runCatching {
-                metadata.read(Uri.parse(item.uri), item.key.video, location, previous, signal)
+                if (inBin && readBinItem(item.uri, signal) == null) null
+                else metadata.read(Uri.parse(item.uri), item.key.video, location, previous, signal, trashed = inBin)
             }.getOrNull()
             main.post {
                 if (signal.isCanceled || detailsSheet !== sheet || !work.accepts(pageToken) || navigation.current != item) {
@@ -1072,7 +1152,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                     loadMediaDetails(sheet)
                 } else {
                     detailsSnapshot = snapshot
-                    if (snapshot == null) sheet.unavailable() else sheet.render(snapshot.details)
+                    if (snapshot == null) sheet.unavailable() else sheet.render(if (inBin) snapshot.details.copy(location = null) else snapshot.details)
                 }
             }
         }
@@ -1087,7 +1167,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun requestPhotoLocation() {
         val sheet = detailsSheet ?: return
-        if (requestingPhotoLocation || navigation.current.key.video || !resumed) return
+        if (inBin || requestingPhotoLocation || navigation.current.key.video || !resumed) return
         if (hasPhotoLocation()) {
             loadMediaDetails(sheet)
             return
