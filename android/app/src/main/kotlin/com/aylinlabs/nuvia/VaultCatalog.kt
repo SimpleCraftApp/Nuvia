@@ -58,9 +58,15 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
         if (it.moveToFirst()) row(it) else null
     }
     fun page(parent: UUID?, albums: Boolean, sort: PrivateSort, offset: Int, global: Boolean = false,
-             search: String = "", favorites: Boolean = false): List<PrivateItem> {
+             search: String = "", favorites: Boolean = false, includeChildAlbums: Boolean = false): List<PrivateItem> {
         require(offset >= 0)
-        val kind = if (albums) "mime='album'" else "mime!='album'"
+        val mixed = includeChildAlbums && parent != null && !global && !albums && !favorites
+        val kind = when {
+            mixed -> "1=1"
+            albums -> "mime='album'"
+            else -> "mime!='album'"
+        }
+        val folderOrder = if (mixed) "(mime='album') DESC," else ""
         val scope = if (global) "" else if (parent == null) "AND parent IS NULL" else "AND parent=?"
         val query = search.trim().take(96)
         val escaped = query.replace("!", "!!").replace("%", "!%").replace("_", "!_")
@@ -71,7 +77,7 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
             if (query.isNotEmpty()) add("%$escaped%")
         }.toTypedArray()
         val result = mutableListOf<PrivateItem>()
-        db.rawQuery("SELECT * FROM item WHERE state='ready' AND $kind $scope $nameFilter $favoriteFilter ORDER BY ${sort.order},id ${if (sort == PrivateSort.NEWEST || sort == PrivateSort.SIZE) "DESC" else "ASC"} LIMIT 48 OFFSET $offset", args).use {
+        db.rawQuery("SELECT * FROM item WHERE state='ready' AND $kind $scope $nameFilter $favoriteFilter ORDER BY $folderOrder ${sort.order},id ${if (sort == PrivateSort.NEWEST || sort == PrivateSort.SIZE) "DESC" else "ASC"} LIMIT 48 OFFSET $offset", args).use {
             while (it.moveToNext()) result.add(row(it))
         }
         return result

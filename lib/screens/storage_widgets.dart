@@ -7,6 +7,7 @@ import '../app/theme.dart';
 import '../media/viewer_origin.dart';
 import '../media/gallery_client.dart';
 import '../media/gallery_widgets.dart';
+import '../widgets/selection_bar.dart';
 
 const _channel = MethodChannel('com.aylinlabs.nuvia/storage');
 typedef _Row = Map<Object?, Object?>;
@@ -980,26 +981,38 @@ class _StoragePageState extends State<_StoragePage>
                   top: false,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                    child: OverflowBar(
-                      alignment: MainAxisAlignment.end,
-                      spacing: 8,
-                      children: [
-                        IconButton(
-                          style: IconButton.styleFrom(
-                            backgroundColor:
-                                Theme.of(context).colorScheme.errorContainer,
-                            foregroundColor:
-                                Theme.of(context).colorScheme.onErrorContainer,
-                          ),
-                          tooltip: 'Delete permanently',
-                          onPressed: _busy ? null : () => _act('delete'),
-                          icon: const Icon(Icons.delete_forever_outlined),
+                    child: Material(
+                      color: scheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(
+                        NuviaTokens.controlRadius,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 7,
                         ),
-                        FilledButton(
-                          onPressed: _busy ? null : () => _act('restore'),
-                          child: const Text('Restore'),
+                        child: OverflowBar(
+                          alignment: MainAxisAlignment.end,
+                          spacing: 10,
+                          overflowSpacing: 8,
+                          children: [
+                            SelectionActionButton(
+                              label: 'Delete permanently',
+                              icon: Icons.delete_forever_outlined,
+                              destructive: true,
+                              onPressed: _busy ? null : () => _act('delete'),
+                            ),
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, NuviaTokens.touch),
+                              ),
+                              onPressed: _busy ? null : () => _act('restore'),
+                              icon: const Icon(Icons.restore, size: 22),
+                              label: const Text('Restore'),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),

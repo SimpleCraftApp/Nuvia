@@ -127,6 +127,11 @@ internal class ViewerMorph(private val root: FrameLayout) {
         return true
     }
 
+    /** An authorized full-quality image can take over the current animation without a new surface. */
+    fun replaceBitmap(bitmap: Bitmap) {
+        layer?.replaceBitmap(bitmap)
+    }
+
     fun cancel() {
         val animation = animator
         animator = null
@@ -139,7 +144,7 @@ internal class ViewerMorph(private val root: FrameLayout) {
 
     private class MorphLayer(
         root: View,
-        private val bitmap: Bitmap,
+        private var bitmap: Bitmap,
         private val tile: RectF,
         private val fullscreen: RectF,
         private val radius: Float
@@ -152,6 +157,12 @@ internal class ViewerMorph(private val root: FrameLayout) {
             set(value) { field = value; invalidate() }
 
         init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+
+        fun replaceBitmap(next: Bitmap) {
+            if (next.isRecycled) return
+            bitmap = next
+            invalidate()
+        }
 
         override fun onDraw(canvas: Canvas) {
             if (bitmap.isRecycled) return

@@ -1,0 +1,170 @@
+import 'package:flutter/material.dart';
+
+import '../app/theme.dart';
+
+class SelectionActionButton extends StatelessWidget {
+  const SelectionActionButton({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+    this.emphasized = false,
+    this.destructive = false,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final bool emphasized;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return SizedBox.square(
+      dimension: NuviaTokens.touch,
+      child: IconButton(
+        tooltip: label,
+        iconSize: 22,
+        style: IconButton.styleFrom(
+          minimumSize: const Size.square(NuviaTokens.touch),
+          backgroundColor:
+              destructive
+                  ? colors.errorContainer
+                  : emphasized
+                  ? colors.surfaceContainerLow
+                  : null,
+          foregroundColor: destructive ? colors.onErrorContainer : null,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(NuviaTokens.controlRadius),
+          ),
+        ),
+        onPressed: onPressed,
+        icon: Icon(icon),
+      ),
+    );
+  }
+}
+
+class GallerySelectionBar extends StatelessWidget {
+  const GallerySelectionBar({
+    super.key,
+    required this.label,
+    required this.busy,
+    required this.onClose,
+    required this.onShare,
+    required this.onDelete,
+    required this.onOrganize,
+  });
+
+  final String label;
+  final bool busy;
+  final VoidCallback onClose;
+  final VoidCallback onShare;
+  final VoidCallback onDelete;
+  final VoidCallback onOrganize;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
+      child: Material(
+        color: theme.colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(NuviaTokens.controlRadius),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 7),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final labelWidth =
+                  MediaQuery.textScalerOf(context).scale(16) * 5.25;
+              final inline =
+                  constraints.maxWidth >=
+                  NuviaTokens.touch * 4 + 8 * 4 + labelWidth;
+              return Row(
+                children: [
+                  SelectionActionButton(
+                    label: busy ? 'Cancel operation' : 'Clear selection',
+                    icon: Icons.close,
+                    onPressed: onClose,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Semantics(
+                      liveRegion: !busy,
+                      child: Text(
+                        label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
+                  ),
+                  if (busy)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      child: SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  else if (inline) ...[
+                    const SizedBox(width: 8),
+                    SelectionActionButton(
+                      label: 'Share selected',
+                      icon: Icons.share_outlined,
+                      emphasized: true,
+                      onPressed: onShare,
+                    ),
+                    const SizedBox(width: 8),
+                    SelectionActionButton(
+                      label: 'Remove selected media',
+                      icon: Icons.delete_outline,
+                      destructive: true,
+                      onPressed: onDelete,
+                    ),
+                    const SizedBox(width: 8),
+                    SelectionActionButton(
+                      label: 'Organize selection',
+                      icon: Icons.more_horiz,
+                      onPressed: onOrganize,
+                    ),
+                  ] else
+                    SizedBox.square(
+                      dimension: NuviaTokens.touch,
+                      child: PopupMenuButton<int>(
+                        tooltip: 'Selection actions',
+                        icon: const Icon(Icons.more_horiz, size: 22),
+                        onSelected:
+                            (index) => [onShare, onDelete, onOrganize][index](),
+                        itemBuilder:
+                            (context) => [
+                              const PopupMenuItem(
+                                value: 0,
+                                child: Text('Share selected'),
+                              ),
+                              PopupMenuItem(
+                                value: 1,
+                                child: Text(
+                                  'Remove selected media',
+                                  style: TextStyle(
+                                    color: theme.colorScheme.error,
+                                  ),
+                                ),
+                              ),
+                              const PopupMenuItem(
+                                value: 2,
+                                child: Text('Organize selection'),
+                              ),
+                            ],
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}

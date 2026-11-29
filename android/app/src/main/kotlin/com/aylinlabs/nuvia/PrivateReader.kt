@@ -23,7 +23,6 @@ import java.nio.channels.SeekableByteChannel
 import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.ceil
 
 internal class PrivateReader(channel: SeekableByteChannel, val length: Long, val digest: ByteArray,
     private val session: VaultSession, private val access: VaultSession.StorageAccess) : MediaDataSource() {
@@ -115,18 +114,16 @@ internal object PrivateDecoder {
     }
     private fun source(context: Context, open: () -> PrivateReader) = ImageDecoder.createSource(Callable { descriptor(context, open) })
 
-    private fun limit(decoder: ImageDecoder, info: ImageDecoder.ImageInfo, edge: Int) {
-        val longest = maxOf(info.size.width, info.size.height)
-        require(longest in 1..200000)
-        decoder.setTargetSampleSize(ceil(longest.toDouble()/edge).toInt().coerceAtLeast(1))
-        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-    }
     fun image(context: Context, open: () -> PrivateReader): PhotoFrame {
-        var size = PhotoSize(1,1)
+        var size = PhotoSize(1, 1)
         var mime = ""
         val drawable = ImageDecoder.decodeDrawable(source(context, open)) { decoder, info, _ ->
-            size = PhotoSize(info.size.width, info.size.height); mime = info.mimeType
-            limit(decoder, info, if (info.isAnimated) 1280 else 3072)
+            size = PhotoSize(info.size.width, info.size.height)
+            require(maxOf(size.width, size.height) <= 200_000)
+            mime = info.mimeType
+            val target = PrivatePhotoSampling.fullscreen(size, info.isAnimated)
+            decoder.setTargetSize(target.width, target.height)
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         }
         return PhotoFrame(drawable, size, mime)
     }
@@ -150,14 +147,29 @@ internal object PrivateDecoder {
         }
     }
 
-    fun thumbnail(context: Context, video: Boolean, open: () -> PrivateReader): Bitmap? {
-        if (!video) return ImageDecoder.decodeBitmap(source(context, open)) { d, info, _ -> limit(d, info, 192) }
-        return open().use { r ->
+    fun thumbnail(context: Context, video: Boolean, viewport: PhotoSize, open: () -> PrivateReader): Bitmap? {
+        val bitmap = if (!video) {
+            ImageDecoder.decodeBitmap(source(context, open)) { decoder, info, _ ->
+                val size = PhotoSize(info.size.width, info.size.height)
+                require(maxOf(size.width, size.height) <= 200_000)
+                val target = PrivatePhotoSampling.thumbnail(size, viewport)
+                decoder.setTargetSize(target.width, target.height)
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            }
+        } else open().use { reader ->
             val retriever = MediaMetadataRetriever()
             try {
-                retriever.setDataSource(r)
-                retriever.getScaledFrameAtTime(-1, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 192, 192)
+                retriever.setDataSource(reader)
+                fun number(key: Int) = retriever.extractMetadata(key)?.toIntOrNull() ?: 0
+                val width = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+                val height = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+                val rotated = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) in listOf(90, 270)
+                val target = if (width > 0 && height > 0)
+                    PrivatePhotoSampling.thumbnail(if (rotated) PhotoSize(height, width) else PhotoSize(width, height), viewport)
+                    else viewport
+                retriever.getScaledFrameAtTime(-1, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, target.width, target.height)
             } finally { retriever.release() }
         }
+        return bitmap?.apply { density = Bitmap.DENSITY_NONE }
     }
 }

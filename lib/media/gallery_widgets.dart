@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show MethodChannel;
 
 import '../app/preferences.dart';
 import '../app/theme.dart';
+import '../widgets/selection_bar.dart';
 import '../widgets/common.dart';
 import 'gallery_client.dart';
 import 'gallery_layout.dart';
@@ -763,74 +764,19 @@ class _MediaTimelineState extends State<MediaTimeline>
             : _selectingRange
             ? 'Tap the last item in the range'
             : '${_selection.count} selected';
-    final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
-      child: Material(
-        color: colors.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(NuviaTokens.controlRadius),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 3),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: _busy ? 'Cancel operation' : 'Clear selection',
-                onPressed:
-                    progress
-                        ? () {
-                          _cancelCollect();
-                          setState(() {});
-                        }
-                        : _clearSelection,
-                icon: const Icon(Icons.close),
-              ),
-              Expanded(
-                child: Semantics(
-                  liveRegion: !_busy,
-                  child: Text(
-                    label,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-              ),
-              if (_busy)
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16),
-                  child: SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                )
-              else ...[
-                IconButton(
-                  tooltip: 'Share selected',
-                  style: IconButton.styleFrom(
-                    backgroundColor: colors.surfaceContainerLow,
-                  ),
-                  onPressed: () => _runAction(MediaAction.share),
-                  icon: const Icon(Icons.share_outlined),
-                ),
-                IconButton(
-                  tooltip: 'Remove selected media',
-                  style: IconButton.styleFrom(
-                    backgroundColor: colors.errorContainer,
-                    foregroundColor: colors.onErrorContainer,
-                  ),
-                  onPressed: _manage,
-                  icon: const Icon(Icons.delete_outline),
-                ),
-                IconButton(
-                  tooltip: 'Organize selection',
-                  onPressed: _organize,
-                  icon: const Icon(Icons.more_horiz),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
+    return GallerySelectionBar(
+      label: label,
+      busy: _busy,
+      onClose:
+          progress
+              ? () {
+                _cancelCollect();
+                setState(() {});
+              }
+              : _clearSelection,
+      onShare: () => _runAction(MediaAction.share),
+      onDelete: _manage,
+      onOrganize: _organize,
     );
   }
 

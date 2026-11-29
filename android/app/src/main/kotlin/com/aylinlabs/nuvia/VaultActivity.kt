@@ -241,13 +241,15 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 
-    private fun credential(title: String, instructions: String? = null): CredentialSurface {
+    private fun credential(title: String, instructions: String? = null, compact: Boolean = false,
+                           onBack: () -> Unit = ::finish): CredentialSurface {
         input?.clear()
         input = null
         countdown?.let(main::removeCallbacks)
         countdown = null
         setSecure(true)
-        return CredentialSurface(this, style, SecurityDomain.PRIVATE_VAULT, title, instructions).also {
+        return CredentialSurface(this, style, SecurityDomain.PRIVATE_VAULT, title, instructions,
+            onBack = onBack, compact = compact).also {
             setContentView(it)
             appGate.contentChanged()
             it.requestApplyInsets()
@@ -341,15 +343,10 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         if (profile.method != null && !session.isUnlocked()) return showUnlock()
         confirmation?.fill('\u0000')
         confirmation = null
-        screen(if (profile.method == null) "Set up Private Vault" else "Change credential",
-            "Choose a PIN or pattern for Private Vault.") {
-            for (method in VaultMethod.enrollmentMethods) {
-                addView(style.setting(method.label,
-                    if (method == VaultMethod.PIN4) "Enter four numbers" else "Connect at least four dots",
-                    VaultGlyph.KEY) { if (active && !busy) credentialInput(method) })
-            }
-            row("Cancel", null) { if (target == Target.SETTINGS) showSettings() else finish() }
-        }
+        credential(if (profile.method == null) "Set up Private Vault" else "Change credential",
+            "Choose how to unlock Private Vault.", compact = true,
+            onBack = { if (target == Target.SETTINGS) showSettings() else finish() })
+            .addCredentialChoices(style) { method -> if (active && !busy) credentialInput(method) }
     }
 
     private fun credentialInput(method: VaultMethod, message: String? = null) {

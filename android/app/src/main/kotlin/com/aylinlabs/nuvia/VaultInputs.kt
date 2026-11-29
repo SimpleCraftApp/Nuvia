@@ -225,14 +225,16 @@ internal class VaultPatternPad(
 
     init {
         orientation = VERTICAL
-        addView(board, LayoutParams(-1, style.dp(234)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        addView(board, LayoutParams(-1, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
         addView(count, LayoutParams(-1, -2).apply { bottomMargin = style.dp(12) })
-        val actions = LinearLayout(context)
-        actions.addView(style.button("Clear pattern", click = ::clear), LayoutParams(0, -2, 1f).apply {
-            marginEnd = style.dp(8)
-        })
+        val stacked = resources.configuration.fontScale > 1.3f ||
+            resources.configuration.screenWidthDp < 320
+        val actions = LinearLayout(context).apply { orientation = if (stacked) VERTICAL else HORIZONTAL }
+        actions.addView(style.button("Clear pattern", click = ::clear),
+            if (stacked) LayoutParams(-1, -2) else LayoutParams(0, -2, 1f).apply { marginEnd = style.dp(8) })
         submit = style.button("Continue", emphasized = true) { if (dots.size >= 4) onSubmit(dots.secret()) }
-        actions.addView(submit, LayoutParams(0, -2, 1f))
+        actions.addView(submit, if (stacked) LayoutParams(-1, -2).apply { topMargin = style.dp(8) }
+            else LayoutParams(0, -2, 1f))
         addView(actions, LayoutParams(-1, -2))
         update()
     }
@@ -279,6 +281,12 @@ internal class VaultPatternPad(
                 rows.addView(line, LinearLayout.LayoutParams(-1, 0, 1f))
             }
             addView(rows, FrameLayout.LayoutParams(-1, -1))
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val edge = minOf(MeasureSpec.getSize(widthMeasureSpec), style.dp(252))
+            val square = MeasureSpec.makeMeasureSpec(edge, MeasureSpec.EXACTLY)
+            super.onMeasure(square, square)
         }
 
         private fun append(dot: Int) {
@@ -357,7 +365,7 @@ internal class VaultPatternPad(
             super.dispatchDraw(canvas)
             repeat(9) { index ->
                 val selected = !hideTrail && dots.contains(index)
-                dotsPaint.color = if (selected) style.accent else style.secondary
+                dotsPaint.color = if (selected) style.accent else style.ink
                 dotsPaint.style = Paint.Style.FILL
                 if (selected) {
                     dotsPaint.alpha = 68

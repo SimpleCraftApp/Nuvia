@@ -35,7 +35,10 @@ class PrivateGalleryTest {
             val a=db.create("private canary folder",null)
             val b=db.create("Child",a)
             assertThrows(IllegalArgumentException::class.java){db.move(listOf(a),b)}
-            db.rename(b,"Nested"); a to b
+            db.rename(b,"Nested")
+            assertEquals(listOf(b), db.page(a, false, PrivateSort.NAME, 0, includeChildAlbums = true).map { it.id })
+            assertTrue(db.page(a, false, PrivateSort.NAME, 0).isEmpty())
+            a to b
         }
         val id=UUID.randomUUID()
         val source=File(home.parent,"synthetic-$alias")
@@ -77,7 +80,7 @@ class PrivateGalleryTest {
             val detail=PrivateDecoder.detail(host,{store.reader(access,image)},frame,
                 PhotoViewport(PhotoRect(0.0,0.0,32.0,16.0),2.0),CancellationSignal())
             assertTrue(requireNotNull(detail).layer.tiles.size in 1..8)
-            val thumb=PrivateDecoder.thumbnail(host,false){store.reader(access,image)}
+            val thumb=PrivateDecoder.thumbnail(host, false, PhotoSize(128, 128)){store.reader(access,image)}
             assertEquals(32,thumb?.height)
             val video=UUID.randomUUID()
             instrumentation.context.assets.open("nuvia-player-fixture.mkv").use {input->source.outputStream().use{input.copyTo(it)}}
@@ -95,6 +98,35 @@ class PrivateGalleryTest {
                 assertThrows(VaultFailure::class.java){data.read(block,0,100)}
             } finally {data.close()}
         } finally {source.delete()}
+    }
+
+    @Test fun privatePreviewUsesPhysicalPixelsAndFullscreenReadsTheOriginal() {
+        val file = File(host.cacheDir, alias)
+        val id = UUID.randomUUID()
+        try {
+            val synthetic = Bitmap.createBitmap(2400, 1600, Bitmap.Config.ARGB_8888).apply {
+                eraseColor(android.graphics.Color.CYAN)
+                setPixel(1200, 800, android.graphics.Color.MAGENTA)
+            }
+            try { file.outputStream().use { synthetic.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+            finally { synthetic.recycle() }
+            store.write(access, id, file, byteArrayOf(1))
+            val viewport = PrivatePhotoSampling.viewport(482, 344)
+            val tile = requireNotNull(PrivateDecoder.thumbnail(host, false, viewport) { store.reader(access, id) })
+            assertTrue(tile.width >= 482 && tile.height >= 344)
+            assertEquals(Bitmap.DENSITY_NONE, tile.density)
+            val frame = PrivateDecoder.image(host) { store.reader(access, id) }
+            assertEquals(PhotoSize(2400, 1600), frame.raster)
+            assertEquals(android.graphics.Color.MAGENTA, frame.bitmap?.getPixel(1200, 800))
+            assertTrue(frame.canRefine)
+            val storedAccess = access
+            session.lock()
+            assertThrows(VaultFailure::class.java) {
+                store.reader(storedAccess, id)
+            }
+            tile.recycle()
+            frame.bitmap?.recycle()
+        } finally { file.delete() }
     }
 
     @Test fun copyAndExportLeaveOriginalIntactAndRejectStaleSourceIdentity() {
@@ -147,7 +179,7 @@ class PrivateGalleryTest {
             file.writeBytes(ByteArray(97) { 17 })
             store.write(access, bad, file, byteArrayOf(2))
             assertThrows(Exception::class.java) { PrivateDecoder.image(host) { store.reader(access,bad) } }
-            val frame = runCatching { PrivateDecoder.thumbnail(host,true) { store.reader(access,bad) } }.getOrNull()
+            val frame = runCatching { PrivateDecoder.thumbnail(host, true, PhotoSize(192, 192)) { store.reader(access,bad) } }.getOrNull()
             assertNull(frame)
             store.verify(access,first)
             assertArrayEquals(byteArrayOf(1), store.metadata(access,first))

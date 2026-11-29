@@ -1,16 +1,16 @@
 package com.aylinlabs.nuvia
 
 import android.app.Activity
-import android.os.Build
 import android.os.Handler
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowInsets
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 /** Full-height secure UI supplied by each credential owner. The surface only renders state. */
 internal class CredentialSurface(
@@ -19,7 +19,8 @@ internal class CredentialSurface(
     domain: SecurityDomain,
     title: String,
     instructions: String? = null,
-    onBack: () -> Unit = activity::finish
+    onBack: () -> Unit = activity::finish,
+    compact: Boolean = false
 ) : ScrollView(activity) {
     val actions = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
@@ -28,6 +29,7 @@ internal class CredentialSurface(
     private val feedback = style.text("", 13f, style.secondary, strong = true).apply {
         gravity = Gravity.CENTER
         minimumHeight = style.dp(28)
+        visibility = View.GONE
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
     private var disabled: Map<View, Boolean> = emptyMap()
@@ -38,13 +40,7 @@ internal class CredentialSurface(
         isFillViewport = true
         clipToPadding = false
         setBackgroundColor(style.surface)
-        setOnApplyWindowInsetsListener { view, insets ->
-            if (Build.VERSION.SDK_INT >= 30) {
-                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            }
-            insets
-        }
+        applySecurityInsets()
         val isVault = domain == SecurityDomain.PRIVATE_VAULT
         val column = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -52,13 +48,7 @@ internal class CredentialSurface(
             setPadding(gutter, style.dp(4), gutter, style.dp(12))
             addView(LinearLayout(activity).apply {
                 gravity = Gravity.CENTER_VERTICAL
-                addView(FrameLayout(activity).apply {
-                    contentDescription = "Back"
-                    isFocusable = true
-                    background = style.ripple(style.surface)
-                    addView(VaultGlyph.BACK.view(activity, style.ink), FrameLayout.LayoutParams(-1, -1))
-                    setOnClickListener { onBack() }
-                }, LinearLayout.LayoutParams(style.dp(48), style.dp(48)))
+                addView(style.backButton(activity, onBack))
                 addView(View(activity), LinearLayout.LayoutParams(0, 1, 1f))
                 addView(style.text(if (isVault) "Private Vault" else "App Lock", 12f, style.secondary, true))
             }, LinearLayout.LayoutParams(-1, -2))
@@ -76,7 +66,8 @@ internal class CredentialSurface(
             if (instructions != null) addView(style.text(instructions, 14f, style.secondary).apply {
                 setPadding(0, style.dp(6), 0, 0)
             })
-            addView(View(activity), LinearLayout.LayoutParams(1, style.dp(16), 1f))
+            addView(View(activity), LinearLayout.LayoutParams(1, style.dp(if (compact) 18 else 16),
+                if (compact) 0f else 1f))
             addView(feedback, LinearLayout.LayoutParams(-1, -2))
             addView(actions, LinearLayout.LayoutParams(-1, -2))
         }
@@ -85,6 +76,7 @@ internal class CredentialSurface(
 
     fun message(text: String?, error: Boolean = false) {
         feedback.text = text.orEmpty()
+        feedback.visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
         feedback.setTextColor(if (error) style.error else style.secondary)
     }
 
@@ -128,9 +120,14 @@ internal class CredentialSurface(
     }
 
     fun addCredential(view: View) {
-        val width = minOf(style.dp(328), (resources.displayMetrics.widthPixels -
-            style.dp(2 * NuviaVisualTheme.GUTTER)).coerceAtLeast(1))
-        actions.addView(view, LinearLayout.LayoutParams(width, -2))
+        val slot = object : FrameLayout(context) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val width = minOf(MeasureSpec.getSize(widthMeasureSpec), style.dp(328))
+                super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), heightMeasureSpec)
+            }
+        }
+        slot.addView(view, FrameLayout.LayoutParams(-1, -2))
+        actions.addView(slot, LinearLayout.LayoutParams(-1, -2))
     }
 
     fun addFooter(fingerprint: (() -> Unit)?, recovery: (() -> Unit)?, pattern: Boolean) {
@@ -148,6 +145,39 @@ internal class CredentialSurface(
             if (fingerprint != null) add("Use fingerprint", fingerprint)
             if (recovery != null) add(if (pattern) "Forgot pattern?" else "Forgot PIN?", recovery)
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = style.dp(6) })
+    }
+}
+
+internal fun View.applySecurityInsets() {
+    ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
+        val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+        view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+        insets
+    }
+}
+
+internal fun VaultStyle.backButton(activity: Activity, onBack: () -> Unit) =
+    FrameLayout(activity).apply {
+        contentDescription = "Back"
+        tooltipText = "Back"
+        isFocusable = true
+        background = ripple(surface)
+        addView(VaultGlyph.BACK.view(activity, ink).apply {
+            if (layoutDirection == View.LAYOUT_DIRECTION_RTL) scaleX = -1f
+        }, FrameLayout.LayoutParams(-1, -1))
+        layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+        setOnClickListener { onBack() }
+    }
+
+internal fun CredentialSurface.addCredentialChoices(style: VaultStyle, choose: (VaultMethod) -> Unit) {
+    for ((index, method) in VaultMethod.enrollmentMethods.withIndex()) {
+        val pin = method == VaultMethod.PIN4
+        actions.addView(style.setting(method.label, if (pin) "Enter four numbers" else "Connect at least four dots",
+            if (pin) VaultGlyph.PIN else VaultGlyph.PATTERN) { choose(method) }.apply {
+            minimumHeight = style.dp(60)
+            setPaddingRelative(style.dp(12), style.dp(9), style.dp(10), style.dp(9))
+            background = style.ripple(style.raised, 10)
+        }, LinearLayout.LayoutParams(-1, -2).apply { if (index > 0) topMargin = style.dp(10) })
     }
 }
 
