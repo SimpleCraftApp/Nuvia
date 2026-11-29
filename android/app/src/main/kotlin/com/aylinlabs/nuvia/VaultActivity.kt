@@ -52,6 +52,9 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     private var picked = emptyList<String>()
     private var pickedAlbum: java.util.UUID? = null
     private var pickerOutstanding = false
+    private var moveRequested = false
+    private var moveTickets = emptyList<VaultMoveTicket>()
+    private var moveGranted: Boolean? = null
     private var expected = emptyMap<String, Pair<Long?,Long?>>()
     private fun clearGallery() {
         gallery?.close()
@@ -61,6 +64,8 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != Intent.ACTION_SCREEN_OFF) return
+            moveTickets = emptyList()
+            moveGranted = null
             session.pause()
             session.lock()
             clearGallery()
@@ -76,6 +81,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         session.lock()
         if (savedInstanceState == null) {
+            moveRequested = intent.getBooleanExtra("vaultMoveRequested", false)
             picked = intent.getStringArrayListExtra("vaultSources").orEmpty().take(100)
             val gen = intent.getLongArrayExtra("vaultGenerations")
             val added = intent.getLongArrayExtra("vaultAdded")
@@ -515,13 +521,42 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         val album = pickedAlbum
         picked = emptyList()
         expected = emptyMap()
+        val moving = moveRequested
+        moveRequested = false
         ui.start {
-            if (sources.isNotEmpty()) ui.confirmImport(sources, album, fingerprints)
+            val granted = moveGranted
+            if (granted != null) {
+                val tickets = moveTickets
+                moveTickets = emptyList()
+                moveGranted = null
+                if (granted && tickets.isNotEmpty()) ui.finishMove(tickets)
+                else ui.moveNotice("Move not completed. Originals were kept.")
+            } else if (sources.isNotEmpty()) {
+                if (moving) ui.confirmMove(sources, album, fingerprints)
+                else ui.confirmImport(sources, album, fingerprints)
+            }
         }
     }
 
-    internal fun pickMedia(album: java.util.UUID?) {
+    internal fun requestMoveConsent(tickets: List<VaultMoveTicket>) {
+        if (Build.VERSION.SDK_INT < 30 || !active || !session.isUnlocked() ||
+            !appGate.allowed || tickets.isEmpty()) {
+            gallery?.moveNotice("Move not completed. Originals were kept.")
+            return
+        }
+        try {
+            val permission = android.provider.MediaStore.createWriteRequest(contentResolver, tickets.map { it.uri })
+            moveTickets = tickets
+            startIntentSenderForResult(permission.intentSender, 7402, null, 0, 0, 0)
+        } catch (_: Exception) {
+            moveTickets = emptyList()
+            gallery?.moveNotice("Android couldn’t grant access. Originals were kept.")
+        }
+    }
+
+    internal fun pickMedia(album: java.util.UUID?, move: Boolean = false) {
         pickedAlbum = album
+        moveRequested = move
         pickerOutstanding = true
         try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
@@ -537,6 +572,10 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode,resultCode,data)
         if (requestCode == VaultBackupScreen.REQUEST) backup.result(resultCode, data)
+        if (requestCode == 7402 && moveTickets.isNotEmpty()) {
+            moveGranted = resultCode == RESULT_OK
+            if (active && session.isUnlocked()) showVault()
+        }
         if (requestCode == 7401 && pickerOutstanding) {
             pickerOutstanding = false
             if (resultCode == RESULT_OK) {
@@ -568,6 +607,11 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     private fun progress(message: String = "Opening Private Vault…") = screen("Private Vault", message) {}
 
     private fun screen(title: String, subtitle: String?, secure: Boolean = true, build: LinearLayout.() -> Unit) {
+        if (title == "Set up Private Vault" || title == "Change credential" ||
+            title.startsWith("Create ") || title.startsWith("Confirm ")) {
+            credential(title, subtitle).actions.build()
+            return
+        }
         input?.clear()
         input = null
         countdown?.let(main::removeCallbacks)

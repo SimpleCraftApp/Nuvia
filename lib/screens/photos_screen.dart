@@ -100,6 +100,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
       favorites: _favorites,
     );
     return SafeArea(
+      bottom: false,
       child: Column(
         children: [
           ClipRect(

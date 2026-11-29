@@ -679,6 +679,18 @@ class _MediaTimelineState extends State<MediaTimeline>
                             : () => Navigator.pop(sheet, 'vault'),
                   ),
                   ListTile(
+                    leading: const Icon(Icons.drive_file_move_outline),
+                    title: const Text('Move to Private Vault'),
+                    subtitle: const Text(
+                      'Verify encrypted copies, then remove originals from the gallery with Android consent.',
+                    ),
+                    enabled: _selection.count <= 100,
+                    onTap:
+                        _selection.count <= 100
+                            ? () => Navigator.pop(sheet, 'vaultMove')
+                            : null,
+                  ),
+                  ListTile(
                     leading: const Icon(Icons.select_all),
                     title: const Text('Select all matching items'),
                     onTap: () => Navigator.pop(sheet, 'all'),
@@ -698,11 +710,31 @@ class _MediaTimelineState extends State<MediaTimeline>
     if (!mounted || !_canSelect || _selection.isEmpty) return;
     switch (choice) {
       case 'vault':
+      case 'vaultMove':
         if (_selection.count > 100) return;
+        final batch = _selection.batch(100);
         const channel = MethodChannel('com.aylinlabs.nuvia/privacy');
         try {
-          await channel.invokeMethod<void>('vault', [
-            for (final item in _selection.batch(100))
+          if (choice == 'vaultMove') {
+            const storage = MethodChannel('com.aylinlabs.nuvia/storage');
+            final authorized = await storage.invokeMethod<bool>(
+              'originalAccess',
+            );
+            if (!mounted) return;
+            if (authorized != true) {
+              _feedback(
+                'Android access to the original was denied. Originals were kept.',
+              );
+              return;
+            }
+            if (!_canSelect ||
+                batch.length != _selection.count ||
+                !batch.every(_selection.contains)) {
+              return;
+            }
+          }
+          await channel.invokeMethod<void>(choice!, [
+            for (final item in batch)
               {
                 'uri': item.uri,
                 'generation': item.generation,
@@ -737,56 +769,66 @@ class _MediaTimelineState extends State<MediaTimeline>
       child: Material(
         color: colors.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(NuviaTokens.controlRadius),
-        child: Row(
-          children: [
-            IconButton(
-              tooltip: _busy ? 'Cancel operation' : 'Clear selection',
-              onPressed:
-                  progress
-                      ? () {
-                        _cancelCollect();
-                        setState(() {});
-                      }
-                      : _clearSelection,
-              icon: const Icon(Icons.close),
-            ),
-            Expanded(
-              child: Semantics(
-                liveRegion: !_busy,
-                child: Text(
-                  label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleSmall,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 3),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: _busy ? 'Cancel operation' : 'Clear selection',
+                onPressed:
+                    progress
+                        ? () {
+                          _cancelCollect();
+                          setState(() {});
+                        }
+                        : _clearSelection,
+                icon: const Icon(Icons.close),
+              ),
+              Expanded(
+                child: Semantics(
+                  liveRegion: !_busy,
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
               ),
-            ),
-            if (_busy)
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+              if (_busy)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              else ...[
+                IconButton(
+                  tooltip: 'Share selected',
+                  style: IconButton.styleFrom(
+                    backgroundColor: colors.surfaceContainerLow,
+                  ),
+                  onPressed: () => _runAction(MediaAction.share),
+                  icon: const Icon(Icons.share_outlined),
                 ),
-              )
-            else ...[
-              IconButton(
-                tooltip: 'Share selected',
-                onPressed: () => _runAction(MediaAction.share),
-                icon: const Icon(Icons.share_outlined),
-              ),
-              IconButton(
-                tooltip: 'Remove selected media',
-                onPressed: _manage,
-                icon: const Icon(Icons.delete_outline),
-              ),
-              IconButton(
-                tooltip: 'Organize selection',
-                onPressed: _organize,
-                icon: const Icon(Icons.more_horiz),
-              ),
+                IconButton(
+                  tooltip: 'Remove selected media',
+                  style: IconButton.styleFrom(
+                    backgroundColor: colors.errorContainer,
+                    foregroundColor: colors.onErrorContainer,
+                  ),
+                  onPressed: _manage,
+                  icon: const Icon(Icons.delete_outline),
+                ),
+                IconButton(
+                  tooltip: 'Organize selection',
+                  onPressed: _organize,
+                  icon: const Icon(Icons.more_horiz),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -1270,6 +1312,9 @@ class _MediaTimelineState extends State<MediaTimeline>
                     child: const Text('Retry loading media'),
                   ),
                 ),
+              SliverToBoxAdapter(
+                child: SizedBox(height: MediaQuery.paddingOf(context).bottom),
+              ),
             ],
           );
           final timeline = GalleryTimelineNavigation(

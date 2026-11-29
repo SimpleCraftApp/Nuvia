@@ -1,8 +1,11 @@
+import 'package:flutter/material.dart' show MaterialApp, Slider;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nuvia/app/app.dart';
+import 'package:nuvia/app/navigation_preferences.dart';
 import 'package:nuvia/app/preferences.dart';
+import 'package:nuvia/screens/navigation_settings.dart';
 import 'package:nuvia/media/gallery_options.dart';
 import 'package:nuvia/widgets/navigation_dock.dart';
 
@@ -69,6 +72,38 @@ void main() {
       expect(restored.labels.contains(GalleryLabel.filenames), isFalse);
       expect(restored.accent, isNull);
       expect(restored.systemAccent, 0xff517ea7);
+    },
+  );
+
+  testWidgets(
+    'navigation preview supports cancel and persists applied values',
+    (tester) async {
+      final preferences = PreferencesController(channel: channel);
+      await preferences.load();
+      await tester.pumpWidget(
+        MaterialApp(home: NavigationSettings(preferences)),
+      );
+      await tester.tap(find.text('Glass blur'));
+      await tester.pumpAndSettle();
+      final slider = tester.widget<Slider>(find.byType(Slider));
+      expect(slider.min, 0);
+      expect(slider.max, 100);
+      slider.onChanged!(75);
+      await tester.pump();
+      expect(find.text('75'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(preferences.navigation.blur, NavigationPreferences.defaults.blur);
+
+      await tester.tap(find.text('Glass blur'));
+      await tester.pumpAndSettle();
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(75);
+      await tester.pump();
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+      final restored = PreferencesController(channel: channel);
+      await restored.load();
+      expect(restored.navigation.blur, 75);
     },
   );
 

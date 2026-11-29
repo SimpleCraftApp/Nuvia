@@ -1,3 +1,4 @@
+import 'navigation_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -178,6 +179,17 @@ class GeneralPreferencesSection extends StatelessWidget {
     return SettingsSection(
       title: 'General',
       children: [
+        SettingsRow(
+          icon: Icons.space_dashboard_outlined,
+          title: 'Navigation Bar',
+          subtitle: 'Glass, size and position',
+          onTap:
+              () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => NavigationSettings(preferences),
+                ),
+              ),
+        ),
         SettingsRow(
           icon: Icons.language_outlined,
           title: 'Language',

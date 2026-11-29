@@ -31,6 +31,12 @@ internal object GalleryPreferences {
         for ((key, options) in strings) result[key] = prefs.getString(key, options.first())
         for ((key, default) in booleans) result[key] = prefs.getBoolean(key, default)
         for ((key, default) in integers) result[key] = prefs.getInt(key, default)
+        result["navigationBar"] = prefs.getString("navigationBar", null)?.let { encoded ->
+            runCatching {
+                val json = org.json.JSONObject(encoded)
+                json.keys().asSequence().associateWith { json.get(it) }
+            }.getOrNull()
+        }
         if (!prefs.contains("motion") && result["reduceMotion"] == true) result["motion"] = "reduced"
         if (Build.VERSION.SDK_INT >= 33) {
             val locales = context.getSystemService(LocaleManager::class.java)?.applicationLocales
@@ -45,6 +51,17 @@ internal object GalleryPreferences {
         if (key == null) return false
         val edit = context.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit()
         when {
+            key == "navigationBar" && value is Map<*, *> -> {
+                val ranges = mapOf("blur" to 0..100, "opacity" to 0..100,
+                    "height" to 70..150, "width" to 50..100, "position" to 0..32)
+                val choices = mapOf("style" to setOf("tinted", "frosted"),
+                    "strength" to setOf("soft", "balanced", "strong"),
+                    "color" to setOf("auto", "light", "dark"))
+                if (value.size != 9 || value["roundEnds"] !is Boolean ||
+                    ranges.any { (name, range) -> (value[name] as? Int)?.let { it in range } != true } ||
+                    choices.any { (name, options) -> options.none { it == value[name] } }) return false
+                edit.putString(key, org.json.JSONObject(value).toString())
+            }
             value is Boolean && key in booleans -> edit.putBoolean(key, value)
             value is String && strings[key]?.contains(value) == true -> edit.putString(key, value)
             key == "accentRgb" && value is Int && value in -1..0xffffff -> edit.putInt(key, value)
@@ -65,7 +82,7 @@ internal object GalleryPreferences {
 
     internal fun removeGalleryKeys(prefs: android.content.SharedPreferences) {
         val editor = prefs.edit()
-        (strings.keys + booleans.keys + integers.keys).forEach { editor.remove(it) }
+        (strings.keys + booleans.keys + integers.keys + "navigationBar").forEach { editor.remove(it) }
         editor.apply()
     }
 

@@ -165,6 +165,7 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
 
   @override
   Widget build(BuildContext context) => SafeArea(
+    bottom: false,
     child: Column(
       children: [
         const ScreenHeader(title: 'Albums'),
@@ -281,11 +282,11 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(
+              padding: EdgeInsets.fromLTRB(
                 NuviaTokens.gutter,
                 0,
                 NuviaTokens.gutter,
-                12,
+                12 + MediaQuery.paddingOf(context).bottom,
               ),
               sliver: SliverGrid.builder(
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(

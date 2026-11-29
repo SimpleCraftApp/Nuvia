@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../media/gallery_options.dart';
+import 'navigation_preferences.dart';
 
 enum Appearance { system, light, dark, amoled }
 
@@ -48,6 +49,7 @@ class PreferencesController extends ChangeNotifier {
   GallerySort gallerySort = GallerySort.addedNewest;
   GalleryGrouping galleryGrouping = GalleryGrouping.none;
   int galleryColumns = 3;
+  NavigationPreferences navigation = NavigationPreferences.defaults;
 
   Future<void> load() async {
     try {
@@ -84,6 +86,11 @@ class PreferencesController extends ChangeNotifier {
             .where((group) => group.name == values['galleryGrouping'])
             .firstOrNull ??
         GalleryGrouping.none;
+    final dock = values['navigationBar'];
+    navigation =
+        dock is Map
+            ? NavigationPreferences.fromMap(dock)
+            : NavigationPreferences.defaults;
     final columns = values['galleryColumns'];
     galleryColumns = columns is int ? columns.clamp(2, 5) : 3;
     reduceMotion = values['reduceMotion'] == true;
@@ -122,6 +129,12 @@ class PreferencesController extends ChangeNotifier {
     } on MissingPluginException {
       // A platform implementation is optional for previews.
     }
+  }
+
+  void setNavigation(NavigationPreferences value) {
+    navigation = value;
+    notifyListeners();
+    _save('navigationBar', value.toMap());
   }
 
   void setAppearance(Appearance value) {

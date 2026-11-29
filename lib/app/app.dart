@@ -129,6 +129,7 @@ class _NuviaShellState extends State<NuviaShell>
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: NuviaTheme.systemBars(scheme),
       child: Scaffold(
+        extendBody: true,
         body: AnimatedBuilder(
           animation: _arrival,
           builder: (context, child) {
@@ -182,6 +183,7 @@ class _NuviaShellState extends State<NuviaShell>
           ),
         ),
         bottomNavigationBar: NuviaNavigationDock(
+          preferences: widget.preferences.navigation,
           selected: selected,
           reducedMotion: reduced,
           onDestinationSelected: (index) {

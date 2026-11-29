@@ -270,19 +270,86 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         sheet.show()
         sheet.window?.setLayout(minOf(host.resources.displayMetrics.widthPixels, style.dp(600)), -2)
     }
+    private fun form(title: String, description: String, label: String, danger: Boolean = false,
+                     build: LinearLayout.() -> Unit = {}, accept: () -> Boolean) {
+        if (!valid()) return
+        dialog?.dismiss()
+        val sheet = Dialog(host, if (style.dark) android.R.style.Theme_Material_Dialog_NoActionBar
+            else android.R.style.Theme_Material_Light_Dialog_NoActionBar)
+        dialog = sheet
+        val layout = LinearLayout(host).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(style.dp(20), style.dp(19), style.dp(20), style.dp(12))
+            background = style.flat(style.raised, 20)
+            addView(style.text(title, 23f, strong = true).apply { isAccessibilityHeading = true })
+            addView(style.text(description, 14f, style.secondary).apply {
+                setPadding(0, style.dp(8), 0, style.dp(11))
+            })
+            build()
+            addView(LinearLayout(host).apply {
+                orientation = if (resources.configuration.fontScale > 1.25f || danger)
+                    LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+                gravity = Gravity.END
+                addView(style.button("Cancel") { sheet.dismiss() })
+                addView(style.button(label, emphasized = !danger) {
+                    if (valid() && accept()) sheet.dismiss()
+                }.apply {
+                    if (danger) setTextColor(style.error)
+                })
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = style.dp(12) })
+        }
+        sheet.setContentView(ScrollView(host).apply {
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+            importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+            addView(layout)
+        })
+        sheet.window?.apply {
+            addFlags(WindowManager.LayoutParams.FLAG_SECURE or WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+            setDimAmount(.48f)
+            if (NuviaVisualTheme.reducedMotion(host)) setWindowAnimations(0)
+        }
+        sheet.show()
+        sheet.window?.setLayout(minOf(style.dp(460),
+            (host.resources.displayMetrics.widthPixels - style.dp(32)).coerceAtLeast(1)), -2)
+    }
+
     private fun confirm(title: String, message: String, label: String, action: () -> Unit) =
-        show(AlertDialog.Builder(host).setTitle(title).setMessage(message).setPositiveButton(label) { _,_ -> if(valid()) action() }
-            .setNegativeButton("Cancel",null))
+        form(title, message, label, danger = label == "Delete" || label == "Remove album") {
+            action()
+            true
+        }
+
     private fun nameDialog(title: String, initial: String, save: (String) -> Unit) {
         val field = EditText(host).apply {
-            setSingleLine(); setText(initial); selectAll(); isSaveEnabled=false
+            setSingleLine()
+            hint = "Album name"
+            setText(initial)
+            setSelection(text.length)
+            isSaveEnabled = false
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-            imeOptions = imeOptions or android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+            imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or
+                android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
             filters = arrayOf(android.text.InputFilter.LengthFilter(255))
+            background = style.panel(style.recessed, 10)
+            setTextColor(style.ink)
+            setHintTextColor(style.secondary)
+            setPadding(style.dp(12), style.dp(10), style.dp(12), style.dp(10))
+            minimumHeight = style.dp(52)
         }
-        show(AlertDialog.Builder(host).setTitle(title).setView(field).setPositiveButton("Save") { _,_ ->
-            val name = field.text.toString().trim(); if (valid() && name.isNotBlank()) save(name)
-        }.setNegativeButton("Cancel",null))
+        form(title, "Names can contain up to 255 characters.", "Save",
+            build = { addView(field, LinearLayout.LayoutParams(-1, -2)) }) {
+            val name = field.text.toString().trim()
+            if (name.isBlank() || name.any(Char::isISOControl)) {
+                field.error = "Enter an album name."
+                false
+            } else {
+                save(name)
+                true
+            }
+        }
     }
     private fun change(update: (VaultCatalog) -> Unit) {
         busy = true; work({ store.catalog(access,update) }, { busy=false; selected.clear(); load() })
@@ -348,7 +415,16 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     marginStart = style.dp(4)
                 })
             })
-        } else buttons("${selected.size} selected" to {}, "Organize" to ::actions, "Clear" to { selected.clear(); drawGrid() })
+        } else root.addView(LinearLayout(host).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = style.flat(style.selection, 10)
+            setPadding(style.dp(7), style.dp(4), style.dp(7), style.dp(4))
+            addView(style.text("${selected.size} selected", 15f, strong = true).apply {
+                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(action(VaultGlyph.MORE, "Organize selection", onClick = ::actions))
+            addView(action(VaultGlyph.CLOSE, "Clear selection") { selected.clear(); drawGrid() })
+        }, LinearLayout.LayoutParams(-1, -2))
         val grid = GridView(host).apply {
             val width = resources.configuration.screenWidthDp
             numColumns = if (albums) if (width >= 540) 3 else 2 else if (width >= 490) 4 else 3
@@ -449,11 +525,11 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 .also { navigationDock = it }
             (dock.parent as? ViewGroup)?.removeView(dock)
             dock.select(albums)
-            val width = minOf(style.dp(NuviaVisualTheme.VAULT_DOCK_WIDTH),
-                (host.resources.displayMetrics.widthPixels - style.dp(2 * NuviaVisualTheme.GUTTER)).coerceAtLeast(1))
-            root.addView(dock, LinearLayout.LayoutParams(width, style.dp(NuviaVisualTheme.DOCK_HEIGHT)).apply {
+            val available = (host.resources.displayMetrics.widthPixels - style.dp(2 * NuviaVisualTheme.GUTTER)).coerceAtLeast(1)
+            root.addView(dock, LinearLayout.LayoutParams(dock.barWidth(available), dock.barHeight).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
                 topMargin = style.dp(4)
+                bottomMargin = dock.bottomSpace
             })
         }
     }
@@ -510,6 +586,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     }
     private fun addMenu() = options("Add to Private Vault",listOf(
         "Copy photos or videos" to {host.pickMedia(parent?.id)},
+        "Move photos or videos" to {host.pickMedia(parent?.id, move = true)},
         "Create album" to {nameDialog("Create album",""){ n -> change { it.create(n,parent?.id) } }}
     ))
     private fun findMedia() {
@@ -600,7 +677,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     }
 
     private fun <T> batch(title:String, inputs:List<T>, action:(T,CancellationSignal,(String)->Unit)->Unit,
-                          success: String = "Complete", finish:()->Unit = {}) {
+                          success: String = "Complete", finish:(Boolean)->Unit = {}) {
         reset(); layout(title); busy=true
         val cancel=CancellationSignal(); signal=cancel
         root.addView(style.button("Cancel"){cancel.cancel()})
@@ -633,9 +710,41 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             reports.joinToString("\n")
         },{ report ->
             busy=false; signal=null; selected.clear()
-            load { confirm(title,report,"Continue",finish) }
+            load { confirm(title, report, "Continue") { finish(cancel.isCanceled) } }
         })
     }
+    fun moveNotice(message: String) = confirm("Move to Private Vault", message, "Done") {}
+
+    fun confirmMove(sources: List<String>, album: UUID?, expected: Map<String, Pair<Long?, Long?>>) {
+        if (Build.VERSION.SDK_INT < 30) {
+            moveNotice("Secure moves require Android 11 or later. Your originals were kept.")
+            return
+        }
+        confirm("Move to Private Vault?",
+            "Nuvia verifies each encrypted copy, then asks Android to remove the original from your gallery. Removed originals go to Android’s Recycle Bin until they expire.",
+            "Verify copies") {
+            val prepared = mutableListOf<VaultMoveTicket>()
+            val mover = VaultMove(host, service)
+            batch("Preparing Vault move", sources, { uri, cancel, progress ->
+                val stamp = expected[uri]
+                prepared += mover.prepare(access, Uri.parse(uri), album, cancel, stamp?.first, stamp?.second) { written, total ->
+                    progress(if (written == total) "Verifying…" else "${written * 100 / total.coerceAtLeast(1)}%")
+                }
+            }, success = "Verified. Original awaiting Android consent.", finish = { cancelled ->
+                if (!cancelled && prepared.size == sources.size && valid()) host.requestMoveConsent(prepared.toList())
+                else moveNotice("Move not completed. Originals were kept. Any published copies remain in Private Vault.")
+            })
+        }
+    }
+
+    fun finishMove(tickets: List<VaultMoveTicket>) {
+        val mover = VaultMove(host, service)
+        batch("Finishing Vault move", tickets, { ticket, cancel, progress ->
+            progress("Checking the original and encrypted copy…")
+            mover.removeFromGallery(access, ticket, cancel)
+        }, success = "Moved. Original is in Android’s Recycle Bin.")
+    }
+
     fun confirmImport(sources:List<String>, album:UUID?, expected:Map<String,Pair<Long?,Long?>>) {
         confirm("Copy ${sources.size} items to Private Vault?","Nuvia will verify the encrypted copies. The originals stay in your public gallery.","Copy") {
             batch("Copy to Private Vault",sources,{ u,c,report ->

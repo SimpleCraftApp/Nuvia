@@ -20,9 +20,25 @@ internal class PrivateNavigationDock(
     onSelect: (Boolean) -> Unit
 ) : ViewGroup(context) {
     private val theme = NuviaVisualTheme(context)
+    private val preferences = GalleryPreferences.load(context)["navigationBar"] as? Map<*, *>
+    private val dark = when (preferences?.get("color")) {
+        "light" -> false
+        "dark" -> true
+        else -> theme.dark
+    }
+    private val inactiveInk = if (dark) 0xfff0f2f7.toInt() else 0xff1b2028.toInt()
+    private val activeInk = 0xff1b2028.toInt()
+    private val strength = (preferences?.get("opacity") as? Int ?: 30).coerceIn(0, 100)
+    private val shell = if (dark) 0x202228 else 0xf1f3f7
+    private val heightPercent = (preferences?.get("height") as? Int ?: 90).coerceIn(70, 150)
+    private val widthPercent = (preferences?.get("width") as? Int ?: 70).coerceIn(50, 100)
+    val bottomSpace = style.dp((preferences?.get("position") as? Int ?: 8).coerceIn(0, 32))
+    val barHeight = style.dp(maxOf(62, (NuviaVisualTheme.DOCK_HEIGHT * heightPercent / 100f).roundToInt()))
+    fun barWidth(available: Int): Int = minOf(available, maxOf(style.dp(160),
+        (minOf(available, style.dp(324)) * widthPercent / 100f).roundToInt()))
     private val inset = style.dp(NuviaVisualTheme.DOCK_INSET)
     private val radius = style.dp(24).toFloat()
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = theme.dockActive }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (dark) 0xffdbe0e7.toInt() else 0xffffffff.toInt() }
     private var albums = initialAlbum
     private var fraction = if (albums) 1f else 0f
     private var animation: ValueAnimator? = null
@@ -32,7 +48,11 @@ internal class PrivateNavigationDock(
     )
 
     init {
-        background = style.flat(theme.dock, 31)
+        // Draw directly over the protected activity surface. No snapshot or blurred cache.
+        background = style.flat(
+            ((178 + .77f * strength).roundToInt() shl 24) or shell,
+            if (preferences?.get("roundEnds") == false) 13 else maxOf(31, (NuviaVisualTheme.DOCK_HEIGHT * heightPercent / 200f).roundToInt())
+        )
         elevation = style.dp(4).toFloat()
         setWillNotDraw(false)
         tabs.forEach { addView(it.root) }
@@ -122,13 +142,13 @@ internal class PrivateNavigationDock(
     )
 
     private fun destination(name: String, glyph: VaultGlyph, onClick: () -> Unit): Destination {
-        val muted = glyph.view(context, theme.dockInk, 23)
-        val ink = glyph.view(context, theme.dockActiveInk, 23)
+        val muted = glyph.view(context, inactiveInk, 23)
+        val ink = glyph.view(context, activeInk, 23)
         val icon = FrameLayout(context).apply {
             addView(muted, FrameLayout.LayoutParams(-1, -1))
             addView(ink, FrameLayout.LayoutParams(-1, -1))
         }
-        val label = style.text(name, 12f, theme.dockActiveInk, true).apply {
+        val label = style.text(name, 12f, activeInk, true).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO

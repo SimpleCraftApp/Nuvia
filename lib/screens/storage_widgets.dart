@@ -41,6 +41,15 @@ Future<bool> _confirm(
                 child: const Text('Cancel'),
               ),
               FilledButton(
+                style:
+                    action == 'Delete permanently'
+                        ? FilledButton.styleFrom(
+                          backgroundColor:
+                              Theme.of(dialog).colorScheme.errorContainer,
+                          foregroundColor:
+                              Theme.of(dialog).colorScheme.onErrorContainer,
+                        )
+                        : null,
                 onPressed: () => Navigator.pop(dialog, true),
                 child: Text(action),
               ),
@@ -488,7 +497,9 @@ class _StoragePageState extends State<_StoragePage>
         empty
             ? 'Empty Recycle Bin?'
             : deleting
-            ? 'Delete permanently?'
+            ? (items.length == 1
+                ? 'Delete permanently?'
+                : 'Delete ${items.length} items permanently?')
             : action == 'restore'
             ? 'Restore $label?'
             : 'Move to Recycle Bin?';
@@ -496,7 +507,9 @@ class _StoragePageState extends State<_StoragePage>
         empty
             ? 'Android will ask to permanently delete accessible trashed media, up to 2,000 items per confirmation. This cannot be undone.'
             : deleting
-            ? 'Permanently delete $label? This cannot be undone.'
+            ? (items.length == 1
+                ? 'This item will be permanently deleted and cannot be recovered.'
+                : 'These items will be permanently deleted and cannot be recovered.')
             : action == 'restore'
             ? 'Android will return the selected media to your gallery.'
             : 'Move $label to the Recycle Bin. You can restore them before they expire.';
@@ -971,9 +984,16 @@ class _StoragePageState extends State<_StoragePage>
                       alignment: MainAxisAlignment.end,
                       spacing: 8,
                       children: [
-                        OutlinedButton(
+                        IconButton(
+                          style: IconButton.styleFrom(
+                            backgroundColor:
+                                Theme.of(context).colorScheme.errorContainer,
+                            foregroundColor:
+                                Theme.of(context).colorScheme.onErrorContainer,
+                          ),
+                          tooltip: 'Delete permanently',
                           onPressed: _busy ? null : () => _act('delete'),
-                          child: const Text('Delete permanently'),
+                          icon: const Icon(Icons.delete_forever_outlined),
                         ),
                         FilledButton(
                           onPressed: _busy ? null : () => _act('restore'),
@@ -1163,7 +1183,10 @@ class _StoragePageState extends State<_StoragePage>
                   spacing: 8,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text('${_selected.length} selected'),
+                    Text(
+                      '${_selected.length} selected',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                     FilledButton(
                       onPressed:
                           _busy

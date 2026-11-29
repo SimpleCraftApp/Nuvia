@@ -34,7 +34,7 @@ internal class PrivateTransfers(private val context: Context, private val storag
         }
     }
     fun copy(a: VaultSession.StorageAccess, uri: Uri, album: UUID?, cancel: CancellationSignal,
-             expectedGen: Long? = null, expectedAdded: Long? = null, progress: (Long, Long) -> Unit = { _, _ -> }) {
+             expectedGen: Long? = null, expectedAdded: Long? = null, exactOriginal: Boolean = false, progress: (Long, Long) -> Unit = { _, _ -> }): UUID {
         check(a, cancel)
         require(uri.scheme == "content" && uri.authority != null)
         val candidate = if (Build.VERSION.SDK_INT >= 30 && android.provider.DocumentsContract.isDocumentUri(context,uri))
@@ -56,8 +56,11 @@ internal class PrivateTransfers(private val context: Context, private val storag
         require(mime.startsWith("image/") || mime.startsWith("video/"))
         val id = UUID.randomUUID()
         val now = System.currentTimeMillis()
-        val handle = (if (candidate.authority == MediaStore.AUTHORITY) runCatching {
-            resolver.openFileDescriptor(MediaStore.setRequireOriginal(candidate),"r",cancel)
+        val handle = if (exactOriginal)
+            resolver.openFileDescriptor(MediaStore.setRequireOriginal(candidate), "r", cancel)
+                ?: throw VaultFailure(VaultFault.ACCESS_DENIED)
+        else (if (candidate.authority == MediaStore.AUTHORITY) runCatching {
+            resolver.openFileDescriptor(MediaStore.setRequireOriginal(candidate), "r", cancel)
         }.getOrNull() else null) ?: resolver.openFileDescriptor(uri, "r", cancel) ?: throw IOException()
         ParcelFileDescriptor.AutoCloseInputStream(handle).use { input ->
             val stat = Os.fstat(input.fd)
@@ -107,6 +110,7 @@ internal class PrivateTransfers(private val context: Context, private val storag
                 if (stamp != null && stamp != fingerprint(candidate)) throw VaultFailure(VaultFault.SOURCE_CHANGED)
             }
         }
+        return id
     }
 
     fun export(a: VaultSession.StorageAccess, v: PrivateItem, downloads: Boolean, cancel: CancellationSignal,

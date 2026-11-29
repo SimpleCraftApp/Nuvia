@@ -1,8 +1,12 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
 
 import 'package:flutter/material.dart';
 
 import '../app/theme.dart';
+import '../app/navigation_preferences.dart';
 
 class NuviaNavigationDock extends StatelessWidget {
   const NuviaNavigationDock({
@@ -10,11 +14,13 @@ class NuviaNavigationDock extends StatelessWidget {
     required this.selected,
     required this.onDestinationSelected,
     required this.reducedMotion,
+    this.preferences = NavigationPreferences.defaults,
   });
 
   final int selected;
   final ValueChanged<int> onDestinationSelected;
   final bool reducedMotion;
+  final NavigationPreferences preferences;
 
   static const _labels = ['Photos', 'Albums', 'Settings'];
   static const _activeWidths = [115.0, 111.0, 122.0];
@@ -22,18 +28,44 @@ class NuviaNavigationDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final amoled = theme.colorScheme.surface == Colors.black;
-    final shell = Color(
-      amoled
-          ? 0xff181a1f
-          : dark
-          ? 0xff202228
-          : 0xff272a30,
-    );
-    final inactive = Color(dark ? 0xffc8cbd3 : 0xffd3d6de);
-    final fill = Color(dark ? 0xffdbe0e7 : 0xffe1e5ec);
+    final dark = switch (preferences.color) {
+      GlassColor.auto => theme.brightness == Brightness.dark,
+      GlassColor.light => false,
+      GlassColor.dark => true,
+    };
+    final shell = Color(dark ? 0xff202228 : 0xfff1f3f7);
+    final inactive = Color(dark ? 0xfff0f2f7 : 0xff1b2028);
+    final fill = Color(dark ? 0xffdbe0e7 : 0xffffffff);
     const onActive = Color(0xff1b2028);
+    final strength = switch (preferences.strength) {
+      GlassStrength.soft => .8,
+      GlassStrength.balanced => 1.0,
+      GlassStrength.strong => 1.2,
+    };
+    final blur =
+        preferences.style == GlassStyle.frosted &&
+                defaultTargetPlatform == TargetPlatform.android &&
+                !reducedMotion
+            ? preferences.blur * .12 * strength
+            : 0.0;
+    final tint = shell.withValues(alpha: .70 + preferences.opacity / 100 * .30);
+    final shape =
+        preferences.roundEnds
+            ? const StadiumBorder()
+            : const RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(13)),
+            );
+    final viewport = MediaQuery.sizeOf(context).width;
+    final widthLimit = math.max(
+      216.0,
+      math.min(viewport, NuviaTokens.dockMaxWidth / .7) *
+          preferences.width /
+          100,
+    );
+    final height = math.max(
+      62.0,
+      NuviaTokens.dockHeight * preferences.height / 100,
+    );
     final duration = NuviaMotion.duration(
       reducedMotion,
       NuviaMotion.navigation,
@@ -42,23 +74,25 @@ class NuviaNavigationDock extends StatelessWidget {
     return RepaintBoundary(
       child: SafeArea(
         top: false,
-        minimum: const EdgeInsets.fromLTRB(13, 4, 13, 8),
+        minimum: EdgeInsets.fromLTRB(
+          13,
+          4,
+          13,
+          MediaQuery.viewPaddingOf(context).bottom + preferences.position,
+        ),
         child: Align(
           alignment: Alignment.bottomCenter,
           heightFactor: 1,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: NuviaTokens.dockMaxWidth,
-            ),
+            constraints: BoxConstraints(maxWidth: widthLimit),
             child: SizedBox(
               width: double.infinity,
-              height: NuviaTokens.dockHeight,
-              child: Material(
+              height: height,
+              child: _GlassSurface(
                 key: const ValueKey('dock-shell'),
-                color: shell,
-                shape: const StadiumBorder(),
-                elevation: 4,
-                shadowColor: Colors.black45,
+                shape: shape,
+                tint: tint,
+                blur: blur,
                 child: Padding(
                   padding: const EdgeInsets.all(NuviaTokens.dockInset),
                   child: LayoutBuilder(
@@ -142,6 +176,47 @@ class NuviaNavigationDock extends StatelessWidget {
       ),
     );
   }
+}
+
+class _GlassSurface extends StatelessWidget {
+  const _GlassSurface({
+    super.key,
+    required this.shape,
+    required this.tint,
+    required this.blur,
+    required this.child,
+  });
+
+  final OutlinedBorder shape;
+  final Color tint;
+  final double blur;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    type: MaterialType.transparency,
+    shape: shape,
+    clipBehavior: Clip.antiAlias,
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        if (blur > 0)
+          BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+            child: const SizedBox.expand(),
+          ),
+        DecoratedBox(
+          decoration: ShapeDecoration(
+            color: tint,
+            shape: shape.copyWith(
+              side: const BorderSide(color: Color(0x33a7adba)),
+            ),
+          ),
+        ),
+        child,
+      ],
+    ),
+  );
 }
 
 class _Destination extends StatelessWidget {

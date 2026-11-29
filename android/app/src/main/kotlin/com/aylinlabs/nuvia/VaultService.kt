@@ -79,8 +79,7 @@ internal class PrivacyBridge(private val activity: Activity, messenger: BinaryMe
                     }
                     result.success(null)
                 }
-                "vaultMove" -> result.error("unsupported", "Vault imports keep originals.", null)
-                "vault" -> {
+                "vault", "vaultMove" -> {
                     val rows = (call.arguments as? List<*>)?.filterIsInstance<Map<*, *>>().orEmpty()
                     if (opening != null || rows.size !in 1..100 || !activity.hasWindowFocus()) result.success(null)
                     else {
@@ -90,6 +89,7 @@ internal class PrivacyBridge(private val activity: Activity, messenger: BinaryMe
                             opening = result
                             try { activity.startActivityForResult(Intent(activity,VaultActivity::class.java)
                                 .putStringArrayListExtra("vaultSources", ArrayList(uris))
+                                .putExtra("vaultMoveRequested", call.method == "vaultMove")
                                 .putExtra("vaultGenerations", rows.map { (it["generation"] as? Number)?.toLong() ?: -1L }.toLongArray())
                                 .putExtra("vaultAdded", rows.map { (it["added"] as? Number)?.toLong() ?: -1L }.toLongArray()),REQUEST) }
                             catch (_: RuntimeException) { activityResult(REQUEST) }

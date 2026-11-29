@@ -165,7 +165,7 @@ void main() {
     final start = tester.getRect(indicator);
     expect(
       tester.getSize(find.byKey(const ValueKey('dock-shell'))),
-      const Size(320, 62),
+      const Size(273, 62),
     );
     expect(start.size, const Size(115, 48));
     await frame('1-photos');

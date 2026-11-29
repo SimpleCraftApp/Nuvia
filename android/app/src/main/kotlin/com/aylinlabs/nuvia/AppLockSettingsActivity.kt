@@ -70,10 +70,7 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
             val method = profile.method
             if (!profile.enabled) {
                 addView(style.infoPanel("App Lock is off", "Require a credential to open Nuvia."))
-                row("Enable App Lock") {
-                    if (method == null) chooseMethod()
-                    else verify { save { appLockEnabled(true, it) } }
-                }
+                row("Enable App Lock") { enable(method) }
             } else {
                 addView(style.groupHeading("Access"))
                 addView(style.setting("Change PIN or pattern", "Current method: ${method?.label.orEmpty()}", VaultGlyph.KEY) {
@@ -202,6 +199,14 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
         surface.addCredential(pad)
     }
 
+    private fun enable(method: VaultMethod?) =
+        page("Enable App Lock", "Require your own PIN or pattern to open Nuvia.") {
+            addView(style.button("Continue", emphasized = true) {
+                if (method == null) chooseMethod()
+                else verify { save { appLockEnabled(true, it) } }
+            }, LinearLayout.LayoutParams(-1, -2))
+        }
+
     private fun chooseMethod() = page("Choose App Lock credential", "Choose a PIN or pattern for Nuvia.") {
         for (method in VaultMethod.enrollmentMethods) {
             addView(style.setting(method.label,
@@ -260,6 +265,15 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
         input?.clear()
         input = null
         timer.removeCallbacksAndMessages(null)
+        if (title == "Enable App Lock" || title == "Choose App Lock credential" ||
+            title.startsWith("Create ") || title.startsWith("Confirm ")) {
+            val screen = CredentialSurface(this, style, SecurityDomain.APP_LOCK, title, description, ::settingsPage)
+            screen.actions.content()
+            setContentView(screen)
+            gate.contentChanged()
+            screen.requestApplyInsets()
+            return
+        }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val gutter = style.dp(NuviaVisualTheme.GUTTER)
