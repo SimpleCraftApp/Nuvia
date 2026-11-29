@@ -16,7 +16,7 @@ internal class BiometricDialog(private val activity: Activity) {
         current = null
     }
 
-    fun show(challenge: BiometricChallenge?, title: String, result: (Cipher?, String?) -> Unit) {
+    fun show(challenge: BiometricChallenge?, title: String, negative: String = "Use Nuvia credential", result: (Cipher?, String?) -> Unit) {
         cancel()
         val host = activity as FragmentActivity
         val strong = BiometricManager.Authenticators.BIOMETRIC_STRONG
@@ -38,7 +38,7 @@ internal class BiometricDialog(private val activity: Activity) {
         current = prompt
         try {
             val info = BiometricPrompt.PromptInfo.Builder().setTitle(title).setAllowedAuthenticators(strong)
-                .setNegativeButtonText("Use Nuvia credential").build()
+                .setNegativeButtonText(negative).build()
             prompt.authenticate(info, BiometricPrompt.CryptoObject(challenge.cipher))
         } catch (_: RuntimeException) { finish(null, "Biometrics unavailable. Use your Nuvia credential.") }
     }

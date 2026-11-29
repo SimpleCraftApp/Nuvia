@@ -131,12 +131,19 @@ class GalleryStatus extends StatelessWidget {
 class MediaThumbnail extends StatefulWidget {
   const MediaThumbnail({
     super.key,
-    required this.session,
+    required GallerySession session,
     required this.item,
     required this.edge,
-  });
+  }) : _session = session;
 
-  final GallerySession session;
+  const MediaThumbnail.recycleBin({
+    super.key,
+    required this.item,
+    required this.edge,
+  }) : _session = null;
+
+  final GallerySession? _session;
+  GalleryClient get _client => _session?.client ?? const GalleryClient();
   final MediaItem item;
   final int edge;
 
@@ -166,15 +173,11 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
   }
 
   Future<void> _load() async {
-    final request = widget.session.requestId();
+    final request = GallerySession.nextRequestId();
     _request = request;
     Uint8List? bytes;
     try {
-      bytes = await widget.session.client.thumbnail(
-        request,
-        widget.item,
-        widget.edge,
-      );
+      bytes = await widget._client.thumbnail(request, widget.item, widget.edge);
     } on Exception {
       // A missing, inaccessible or unsupported item keeps its fallback icon.
     }
@@ -189,9 +192,7 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
     final pending = _request;
     _request = null;
     if (pending != null) {
-      unawaited(
-        ignoreGalleryError(widget.session.client.cancelThumbnail(pending)),
-      );
+      unawaited(ignoreGalleryError(widget._client.cancelThumbnail(pending)));
     }
     final image = _image;
     _image = null;
@@ -463,9 +464,11 @@ class _MediaTimelineState extends State<MediaTimeline> {
       return;
     }
     if (!mounted || !_canSelect || _selection.isEmpty) return;
+    final items = _selection.batch(_selection.count.clamp(1, 2000));
     final action = await showModalBottomSheet<MediaAction>(
       context: context,
       useSafeArea: true,
+      showDragHandle: true,
       sheetAnimationStyle: NuviaMotion.sheet(
         NuviaMotion.reduced(context, widget.reducedMotion),
       ),
@@ -474,16 +477,26 @@ class _MediaTimelineState extends State<MediaTimeline> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      'Remove ${_selection.count > items.length ? "${_selection.count} selected items" : selectedMediaLabel(items.map((item) => item.uri.contains("/video/")))}',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                ),
                 ListTile(
                   leading: const Icon(Icons.delete_outline),
-                  title: const Text('Move to system trash'),
+                  title: const Text('Move to Recycle Bin'),
                   enabled: trash,
                   subtitle:
                       trash
-                          ? null
-                          : const Text(
-                            'System trash requires Android 11 or newer.',
-                          ),
+                          ? const Text(
+                            'Restore these items before they expire.',
+                          )
+                          : const Text('Requires Android 11 or later.'),
                   onTap:
                       trash
                           ? () => Navigator.pop(context, MediaAction.trash)
@@ -520,14 +533,12 @@ class _MediaTimelineState extends State<MediaTimeline> {
         builder:
             (context) => AlertDialog(
               title: Text(
-                trash
-                    ? 'Move selected media to trash?'
-                    : 'Permanently delete selected media?',
+                trash ? 'Move to Recycle Bin?' : 'Delete permanently?',
               ),
               content: Text(
                 trash
-                    ? '${batch.length} selected items will be moved to Android’s system trash. Recovery depends on your device’s gallery app.'
-                    : '${batch.length} selected items will be removed from this device. This cannot be undone. Android may ask you to confirm.',
+                    ? 'Move ${selectedMediaLabel(batch.map((item) => item.uri.contains("/video/")))} to the Recycle Bin. You can restore them before they expire.'
+                    : 'Permanently delete ${selectedMediaLabel(batch.map((item) => item.uri.contains("/video/")))}? This cannot be undone.',
               ),
               actions: [
                 TextButton(
@@ -536,7 +547,9 @@ class _MediaTimelineState extends State<MediaTimeline> {
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(context, true),
-                  child: Text(trash ? 'Move to trash' : 'Delete permanently'),
+                  child: Text(
+                    trash ? 'Move to Recycle Bin' : 'Delete permanently',
+                  ),
                 ),
               ],
             ),
@@ -566,7 +579,8 @@ class _MediaTimelineState extends State<MediaTimeline> {
       final summary = <String>[
         if (result.status == 'shared')
           'Share sheet opened for ${result.shared} items',
-        if (changed > 0) trash ? '$changed moved to trash' : '$changed deleted',
+        if (changed > 0)
+          trash ? '$changed moved to Recycle Bin' : '$changed deleted',
         if (result.status == 'cancelled') 'Action cancelled',
         if (result.status == 'sanitizeFailed')
           'Nothing shared. Only supported JPEG photos can be shared without location. Check access and available space',
@@ -592,6 +606,87 @@ class _MediaTimelineState extends State<MediaTimeline> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _organize() async {
+    final canRange = _feed.items.any(
+      (item) =>
+          item.uri == _selection.anchor && _selection.contains(item.identity),
+    );
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      sheetAnimationStyle: NuviaMotion.sheet(
+        NuviaMotion.reduced(context, widget.reducedMotion),
+      ),
+      builder:
+          (sheet) => SafeArea(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 6, 24, 12),
+                    child: Text(
+                      'Organize selection',
+                      style: Theme.of(sheet).textTheme.titleLarge,
+                    ),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.lock_outline),
+                    title: const Text('Copy to Private Vault'),
+                    subtitle: const Text(
+                      'Create verified encrypted copies. Originals stay in your gallery.',
+                    ),
+                    enabled: _selection.count <= 100,
+                    onTap:
+                        _selection.count > 100
+                            ? null
+                            : () => Navigator.pop(sheet, 'vault'),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.select_all),
+                    title: const Text('Select all matching items'),
+                    onTap: () => Navigator.pop(sheet, 'all'),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.linear_scale),
+                    title: const Text('Select range in this window'),
+                    enabled: canRange,
+                    onTap:
+                        canRange ? () => Navigator.pop(sheet, 'range') : null,
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
+    if (!mounted || !_canSelect || _selection.isEmpty) return;
+    switch (choice) {
+      case 'vault':
+        if (_selection.count > 100) return;
+        const channel = MethodChannel('com.aylinlabs.nuvia/privacy');
+        try {
+          await channel.invokeMethod<void>('vault', [
+            for (final item in _selection.batch(100))
+              {
+                'uri': item.uri,
+                'generation': item.generation,
+                'added': item.added,
+              },
+          ]);
+        } on Exception {
+          if (mounted) _feedback('Private Vault could not open. Try again.');
+        }
+      case 'all':
+        await _collect();
+      case 'range':
+        setState(() => _selectingRange = true);
+      default:
+        break;
+    }
   }
 
   Widget _selectionToolbar(BuildContext context) {
@@ -649,55 +744,14 @@ class _MediaTimelineState extends State<MediaTimeline> {
                 icon: const Icon(Icons.share_outlined),
               ),
               IconButton(
-                tooltip: 'Trash or delete selected',
+                tooltip: 'Remove selected media',
                 onPressed: _manage,
                 icon: const Icon(Icons.delete_outline),
               ),
-              PopupMenuButton<String>(
-                tooltip: 'Selection options',
-                onSelected: (value) {
-                  if (value == 'vault') {
-                    final items = _selection.batch(100);
-                    const channel = MethodChannel(
-                      'com.aylinlabs.nuvia/privacy',
-                    );
-                    unawaited(
-                      channel.invokeMethod<void>(value, [
-                        for (final item in items)
-                          {
-                            'uri': item.uri,
-                            'generation': item.generation,
-                            'added': item.added,
-                          },
-                      ]),
-                    );
-                  } else if (value == 'all') {
-                    unawaited(_collect());
-                  } else {
-                    setState(() => _selectingRange = true);
-                  }
-                },
-                itemBuilder:
-                    (context) => [
-                      PopupMenuItem(
-                        value: 'vault',
-                        enabled: _selection.count <= 100,
-                        child: const Text('Copy to Private Vault (up to 100)'),
-                      ),
-                      const PopupMenuItem(
-                        value: 'all',
-                        child: Text('Select all matching items'),
-                      ),
-                      PopupMenuItem(
-                        value: 'range',
-                        enabled: _feed.items.any(
-                          (item) =>
-                              item.uri == _selection.anchor &&
-                              _selection.contains(item.identity),
-                        ),
-                        child: const Text('Select range in this window'),
-                      ),
-                    ],
+              IconButton(
+                tooltip: 'Organize selection',
+                onPressed: _organize,
+                icon: const Icon(Icons.more_horiz),
               ),
             ],
           ],

@@ -135,7 +135,10 @@ internal class AndroidVaultRecords(
                 out.writeInt(record.retries.boot)
                 out.writeLong(record.retries.until)
                 if (domain == SecurityDomain.APP_LOCK) out.writeBoolean(record.enabled)
+                val recovery = record.recovery
+                if (recovery != null) out.writeByte(if (record.biometric == null) 2 else 3)
                 record.biometric?.let { require(it.size == BiometricKeys.ENVELOPE); out.write(it) }
+                recovery?.let { require(it.size == BiometricKeys.ENVELOPE); out.write(it) }
             }
             raw.toByteArray()
         }
@@ -151,12 +154,22 @@ internal class AndroidVaultRecords(
             check(retry.failures in 0..VaultRetries.MAX_FAILURES && retry.until >= 0)
             check(retry.until == 0L || retry.failures >= 3)
             val enabled = if (domain == SecurityDomain.APP_LOCK) input.readBoolean() else true
-            val biometric = when (input.available()) {
-                0 -> null
-                BiometricKeys.ENVELOPE -> ByteArray(BiometricKeys.ENVELOPE).also(input::readFully)
-                else -> error("Invalid biometric binding")
+            fun envelope() = ByteArray(BiometricKeys.ENVELOPE).also(input::readFully)
+            val (biometric, recovery) = when (input.available()) {
+                0 -> null to null
+                BiometricKeys.ENVELOPE -> envelope() to null
+                1 + BiometricKeys.ENVELOPE -> {
+                    check(input.readUnsignedByte() == 2)
+                    null to envelope()
+                }
+                1 + 2 * BiometricKeys.ENVELOPE -> {
+                    check(input.readUnsignedByte() == 3)
+                    envelope() to envelope()
+                }
+                else -> error("Invalid biometric bindings")
             }
-            VaultRecord(VaultCredential(method, salt, verifier), options, retry, enabled, biometric)
+            check(input.read() == -1)
+            VaultRecord(VaultCredential(method, salt, verifier), options, retry, enabled, biometric, recovery)
         }
     }
 }

@@ -128,7 +128,7 @@ internal class VideoViewerControls(
         title.visibility = if (value.isNotEmpty()) VISIBLE else GONE
     }
 
-    fun render(video: VideoUiState?, visible: Boolean, active: Boolean, hasFavorite: Boolean) {
+    fun render(video: VideoUiState?, visible: Boolean, active: Boolean, hasFavorite: Boolean, hasManagement: Boolean = hasFavorite) {
         revealViewerChrome(visible, reducedMotion)
         val videoPresent = video != null
         if (showingVideo != videoPresent) {
@@ -137,7 +137,7 @@ internal class VideoViewerControls(
         }
         favorite?.visibility = if (hasFavorite) VISIBLE else GONE
         details?.isEnabled = active
-        more?.isEnabled = active && hasFavorite
+        more?.isEnabled = active && hasManagement
         if (!visible || video == null) scrubbing = false
         if (video == null) return
         duration = video.duration

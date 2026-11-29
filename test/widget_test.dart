@@ -454,7 +454,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('1 selected'), findsOneWidget);
       expect(gallery.opened, isNull);
-      await tester.tap(find.byTooltip('Selection options'));
+      await tester.tap(find.byTooltip('Organize selection'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Select all matching items'));
       await tester.pumpAndSettle();
@@ -490,7 +490,7 @@ void main() {
       await tester.tap(find.byKey(ValueKey(gallery.items.last.uri)));
       await tester.pumpAndSettle();
       Future<void> chooseDelete() async {
-        await tester.tap(find.byTooltip('Trash or delete selected'));
+        await tester.tap(find.byTooltip('Remove selected media'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Delete permanently'));
         await tester.pumpAndSettle();

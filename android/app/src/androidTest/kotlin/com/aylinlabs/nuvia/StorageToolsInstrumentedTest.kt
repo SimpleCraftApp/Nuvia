@@ -76,12 +76,20 @@ class StorageToolsInstrumentedTest {
                 resolver.update(own.uri, ContentValues().apply { put(C.IS_TRASHED, 1) }, null, null)
                 assertNull(media.current(own, false, signal))
                 val trashed = requireNotNull(media.current(own, true, signal))
+                assertEquals(trashed, media.currentBin(own.identity, signal))
+                assertNull(media.currentBin(own.identity.copy(added = Long.MIN_VALUE), signal))
+                val thumb = runCatching { resolver.loadThumbnail(own.uri, android.util.Size(64, 64), signal) }.getOrNull()
+                if (thumb != null) {
+                    assertTrue(thumb.width <= 64 && thumb.height <= 64)
+                    thumb.recycle()
+                }
                 assertTrue(media.list(true, 2000, 0, signal).any { it.uri == own.uri })
                 val matchTrash = android.os.Bundle().apply {
                     putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY)
                 }
                 resolver.update(trashed.uri, ContentValues().apply { put(C.IS_TRASHED, 0) }, matchTrash)
                 assertNotNull(media.current(own, false, signal))
+                assertNull(media.currentBin(own.identity, signal))
             }
         } finally {
             created.forEach { uri ->

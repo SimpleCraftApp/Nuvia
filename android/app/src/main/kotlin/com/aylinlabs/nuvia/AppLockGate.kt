@@ -21,6 +21,15 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
     private val handler = Handler(Looper.getMainLooper())
     private val owner = Any()
     private val biometric = BiometricDialog(activity)
+    private val recovery = lazy {
+        CredentialRecoveryFlow(activity, style, biometric,
+            { title, message, content -> show(title) {
+                message?.let { addView(style.text(it, 14f, style.secondary)) }
+                content()
+            } },
+            { secret, operation, result -> lock.request(owner, secret, operation = operation, deliver = result) },
+            { message -> prompt(message) })
+    }
     private val watcher: () -> Unit = { update() }
     private var activityResumed = false
     private var started = false
@@ -144,6 +153,7 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
         busy = false
         input?.clear()
         input = null
+        if (recovery.isInitialized()) recovery.value.cancel()
         retry?.let(handler::removeCallbacks)
         retry = null
     }
@@ -196,7 +206,14 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
                         input = control as VaultInput
                         addView(control)
                         if (profile.biometrics) addView(style.button("Use biometrics") { unlockBiometric() })
-                        addView(style.button("Recovery options") { showRecoveryGuidance(activity) })
+                        addView(style.button(if (method == VaultMethod.PATTERN) "Forgot pattern?" else "Forgot PIN?") {
+                            if (!busy && activityResumed) {
+                                busy = true
+                                input?.clear()
+                                input = null
+                                recovery.value.start(profile, SecurityDomain.APP_LOCK)
+                            }
+                        })
                     }
                 }
             }
@@ -243,13 +260,17 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
         val column = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(style.dp(28),style.dp(32),style.dp(28),style.dp(32))
-            addView(style.text(title,26f,strong=true).apply { isAccessibilityHeading = true })
+            setPadding(style.dp(26),style.dp(28),style.dp(26),style.dp(28))
+            addView(style.text(title,28f,strong=true).apply {
+                isAccessibilityHeading = true
+                letterSpacing = -.01f
+                setPadding(0, 0, 0, style.dp(8))
+            })
             build()
         }
         val centered = FrameLayout(activity)
         centered.addView(column,FrameLayout.LayoutParams(
-            minOf(style.dp(396),activity.resources.displayMetrics.widthPixels),-1,Gravity.CENTER))
+            minOf(style.dp(396),activity.resources.displayMetrics.widthPixels),-2,Gravity.CENTER))
         scroll.addView(centered,ViewGroup.LayoutParams(-1,-1))
         decor.addView(scroll,ViewGroup.LayoutParams(-1,-1))
         overlay = scroll

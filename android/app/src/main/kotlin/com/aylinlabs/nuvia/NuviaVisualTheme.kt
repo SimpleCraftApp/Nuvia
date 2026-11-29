@@ -76,11 +76,19 @@ internal class NuviaVisualTheme(context: Context) {
         const val TOUCH = 48
         const val BODY = 15f
         const val TITLE = 24f
+        private const val MANROPE_ASSET = "flutter_assets/assets/fonts/Manrope.ttf"
         @Volatile private var manrope: Typeface? = null
 
         fun typeface(context: Context): Typeface = manrope ?: runCatching {
-            Typeface.createFromAsset(context.assets, "flutter_assets/assets/fonts/Manrope.ttf")
+            Typeface.createFromAsset(context.assets, MANROPE_ASSET)
         }.getOrDefault(Typeface.DEFAULT).also { manrope = it }
+
+        fun typeface(context: Context, weight: Int): Typeface =
+            Typeface.Builder(context.assets, MANROPE_ASSET)
+                .setFontVariationSettings("'wght' $weight")
+                .setWeight(weight)
+                .setFallback("sans-serif")
+                .build() ?: Typeface.create(Typeface.DEFAULT, weight, false)
 
         fun reducedMotion(context: Context): Boolean {
             val prefs = context.getSharedPreferences("nuvia_preferences", Context.MODE_PRIVATE)

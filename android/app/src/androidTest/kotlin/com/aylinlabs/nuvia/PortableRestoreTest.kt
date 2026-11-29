@@ -46,6 +46,35 @@ class PortableRestoreTest {
         sandbox.deleteRecursively()
     }
 
+    @Test fun recoveryKeyRestoresOnAnIndependentlyInitializedVault() {
+        val backup = File(sandbox, "keyed.nvb")
+        val media = File(sandbox, "keyed-source").apply { writeBytes(ByteArray(4200) { (it % 193).toByte() }) }
+        val album = source.catalog { it.create("Trip", null) }
+        val item = PrivateItem(UUID.randomUUID(), album, "sample.jpg", "image/jpeg", 1, 1, media.length())
+        source.importFixture(item, media, byteArrayOf(7, 2))
+        source.catalog { it.favorite(listOf(item.id)); it.cover(item.id) }
+        val key = BackupRecoveryKey.generate()
+        val wrong = BackupRecoveryKey.generate()
+        try {
+            val exported = source.portable { it.create(key, backup::outputStream, backup::inputStream, BackupUnlock.RECOVERY_KEY) {} }
+            assertEquals(2, exported.version)
+            assertThrows(Exception::class.java) { target.portable { it.restore(wrong, backup::inputStream) {} } }
+            assertTrue(target.catalog { it.empty() })
+            val restored = target.portable { it.restore(key, backup::inputStream) {} }
+            assertEquals(exported.rows, restored.rows)
+            assertArrayEquals(byteArrayOf(7, 2), target.store.metadata(target.access, item.id))
+            target.store.reader(target.access, item.id).use { reader ->
+                val bytes = ByteArray(media.length().toInt())
+                assertEquals(bytes.size, reader.readAt(0L, bytes, 0, bytes.size))
+                assertArrayEquals(media.readBytes(), bytes)
+            }
+            assertFalse(File(source.home, "root.v1").readBytes().contentEquals(File(target.home, "root.v1").readBytes()))
+        } finally {
+            key.fill('\u0000')
+            wrong.fill('\u0000')
+        }
+    }
+
     @Test fun portableMediaUsesNewDeviceKeysAndRestoresExactCatalogAndBytes() {
         val parent = source.catalog { it.create("Trip", null) }
         val child = source.catalog { it.create("Photos", parent) }

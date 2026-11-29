@@ -76,6 +76,8 @@ class AppLockActivityTest {
                 scenario.onActivity { press(it,"Disable App Lock"); pin(it,"0000") }
                 awaitText(scenario,"That credential didn’t match.")
                 scenario.onActivity { pin(it,"7319") }
+                awaitText(scenario,"Turn off App Lock")
+                scenario.onActivity { press(it,"Turn off App Lock") }
                 awaitText(scenario,"Enable App Lock")
             }
         } finally {
@@ -138,9 +140,10 @@ class AppLockActivityTest {
     }
 
     private fun press(activity: Activity, label: String) {
-        val button = views(activity.window.decorView).filterIsInstance<Button>().first { it.isShown && it.text == label }
-        assertTrue(button.isEnabled)
-        assertTrue(button.performClick())
+        val text = views(activity.window.decorView).filterIsInstance<TextView>().first { it.isShown && it.text == label }
+        val control = generateSequence<View>(text) { it.parent as? View }.first { it.isClickable }
+        assertTrue(control.isEnabled)
+        assertTrue(control.performClick())
     }
 
     private fun <A: Activity> awaitText(scenario: ActivityScenario<A>, label: String) {

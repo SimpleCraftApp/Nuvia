@@ -81,6 +81,8 @@ internal class StorageBridge(
                     val offset = (call.argument<Int>("offset") ?: 0).coerceAtLeast(0)
                     work(reply) { signal -> media.list(bin, 80, offset, signal).map { it.wire() } }
                 }
+                "binSelection" -> work(reply) { signal -> media.list(true, 2001, 0, signal).map { it.wire() } }
+                "openBinItem" -> openBinItem(call, reply)
                 "originalAccess" -> requestOriginal(reply)
                 "scan" -> {
                     if (scan != null) { reply.error("busy", "A scan is already running.", null); return }
@@ -100,6 +102,21 @@ internal class StorageBridge(
                 else -> reply.notImplemented()
             }
         } catch (_: Exception) { reply.error("invalid", "This storage action is unavailable.", null) }
+    }
+
+    private fun openBinItem(call: MethodCall, reply: MethodChannel.Result) {
+        require(Build.VERSION.SDK_INT >= 30)
+        val item = StorageItem.fromWire(requireNotNull(call.argument<Map<*, *>>("item")))
+        val window = call.argument<List<Map<*, *>>>("window").orEmpty()
+        require(window.size in 1..80)
+        val identities = window.map(StorageItem::fromWire).map { it.identity }.distinctBy { it.uri }
+        require(item.identity in identities)
+        val sort = GallerySort.addedNewest
+        val viewer = requireNotNull(ViewerMedia.parse(item.identity.uri, item.identity.added ?: 0L, sort))
+        work(reply, CancellationSignal(), {
+            ViewerWindow.open(activity, ViewerLaunch(sort, null, viewer, bin = identities).intent(activity))
+            null
+        }, {}) { signal -> require(media.currentBin(item.identity, signal) == item) }
     }
 
     private fun removableBytes() = cache.size(System.currentTimeMillis() - PublicShareCopies.LIFETIME)

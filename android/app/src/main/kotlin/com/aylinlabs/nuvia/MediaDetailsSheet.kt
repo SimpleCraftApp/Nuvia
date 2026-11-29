@@ -31,7 +31,9 @@ internal class MediaDetailsSheet(
     reduceMotion: Boolean,
     private val onLocationRequest: () -> Unit,
     private val canCopy: (Boolean) -> Boolean,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    private val allowCopy: Boolean = true,
+    secure: Boolean = false
 ) {
     private val theme = NuviaVisualTheme(activity)
     private val dark = theme.dark
@@ -39,8 +41,8 @@ internal class MediaDetailsSheet(
     private val ink = theme.ink
     private val secondary = theme.muted
     private val divider = theme.outlineVariant
-    private val font = NuviaVisualTheme.typeface(activity)
-    private val bold = Typeface.create(font, 700, false)
+    private val font = NuviaVisualTheme.typeface(activity, 500)
+    private val bold = NuviaVisualTheme.typeface(activity, 700)
     private val content = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
     private val expanded = mutableSetOf<String>()
     private val scroll = object : ScrollView(activity) {
@@ -78,6 +80,11 @@ internal class MediaDetailsSheet(
         window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            if (secure) {
+                addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+                decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+            }
             setDimAmount(.32f)
             setGravity(Gravity.BOTTOM)
             setWindowAnimations(if (reduceMotion) 0 else R.style.MediaDetailsMotion)
@@ -183,6 +190,11 @@ internal class MediaDetailsSheet(
                 ellipsize = TextUtils.TruncateAt.END
             })
         }, LinearLayout.LayoutParams(0, -2, 1f))
+        if (!allowCopy) {
+            contentDescription = "${value.label}, ${value.value}"
+            background = null
+            return@apply
+        }
         addView(ImageView(activity).apply {
             setImageResource(R.drawable.viewer_copy)
             imageTintList = ColorStateList.valueOf(secondary)

@@ -57,13 +57,21 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
     fun item(id: UUID): PrivateItem? = db.rawQuery("SELECT * FROM item WHERE id=?", arrayOf(id.toString())).use {
         if (it.moveToFirst()) row(it) else null
     }
-    fun page(parent: UUID?, albums: Boolean, sort: PrivateSort, offset: Int, global: Boolean = false): List<PrivateItem> {
+    fun page(parent: UUID?, albums: Boolean, sort: PrivateSort, offset: Int, global: Boolean = false,
+             search: String = "", favorites: Boolean = false): List<PrivateItem> {
         require(offset >= 0)
         val kind = if (albums) "mime='album'" else "mime!='album'"
         val scope = if (global) "" else if (parent == null) "AND parent IS NULL" else "AND parent=?"
-        val args = if (!global && parent != null) arrayOf(parent.toString()) else emptyArray()
+        val query = search.trim().take(96)
+        val escaped = query.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+        val nameFilter = if (query.isEmpty()) "" else "AND name LIKE ? ESCAPE '!'"
+        val favoriteFilter = if (favorites && !albums) "AND favorite=1" else ""
+        val args = buildList {
+            if (!global && parent != null) add(parent.toString())
+            if (query.isNotEmpty()) add("%$escaped%")
+        }.toTypedArray()
         val result = mutableListOf<PrivateItem>()
-        db.rawQuery("SELECT * FROM item WHERE state='ready' AND $kind $scope ORDER BY ${sort.order},id ${if (sort == PrivateSort.NEWEST || sort == PrivateSort.SIZE) "DESC" else "ASC"} LIMIT 48 OFFSET $offset", args).use {
+        db.rawQuery("SELECT * FROM item WHERE state='ready' AND $kind $scope $nameFilter $favoriteFilter ORDER BY ${sort.order},id ${if (sort == PrivateSort.NEWEST || sort == PrivateSort.SIZE) "DESC" else "ASC"} LIMIT 48 OFFSET $offset", args).use {
             while (it.moveToNext()) result.add(row(it))
         }
         return result

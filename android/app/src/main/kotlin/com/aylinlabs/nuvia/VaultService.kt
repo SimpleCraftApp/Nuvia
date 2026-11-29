@@ -33,7 +33,7 @@ internal class VaultService private constructor(context: Context, domain: Securi
             .getOrDefault(-1).takeIf { it >= 0 } ?: fallbackBoot
     }
     private val engine = VaultEngine(AndroidVaultRecords(context, domain),
-        { VaultClock(boot, SystemClock.elapsedRealtime()) }, session, biometrics = BiometricKeys(domain))
+        { VaultClock(boot, SystemClock.elapsedRealtime()) }, session, biometrics = BiometricKeys(domain), recoveryBiometrics = BiometricKeys(domain, recovery = true))
 
     fun dispatch(secret: CharArray? = null, operation: VaultEngine.() -> VaultReply, deliver: (VaultReply) -> Unit) {
         try {

@@ -23,12 +23,13 @@ class GallerySession extends ChangeNotifier with WidgetsBindingObserver {
   bool failed = false;
   bool requesting = false;
   int revision = 0;
-  int _sequence = 0;
+  static int _sequence = 0;
   int _check = 0;
   bool _disposed = false;
   bool _suspended = false;
 
-  int requestId() => ++_sequence;
+  static int nextRequestId() => ++_sequence;
+  int requestId() => nextRequestId();
   bool get allowed => access != null && access!.mode != AccessMode.none;
 
   @override

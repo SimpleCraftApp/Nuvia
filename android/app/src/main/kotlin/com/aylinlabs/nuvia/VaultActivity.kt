@@ -37,6 +37,14 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     private var confirmation: CharArray? = null
     private val backup by lazy { VaultBackupScreen(this, service, style) }
     private val biometric = BiometricDialog(this)
+    private val recovery = lazy {
+        CredentialRecoveryFlow(this, style, biometric, { title, note, content -> screen(title, note, true, content) },
+            { secret, operation, result ->
+                val token = session.token()
+                request(secret, { operation(token) }, result)
+            },
+            { message -> showUnlock(message) })
+    }
     private var viewEpoch = 0
     private var active = false
     private var busy = false
@@ -124,6 +132,11 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         progress()
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) backup.hideKey()
+    }
+
     override fun onPause() {
         setSecure(true)
         appAuthorized = false
@@ -161,6 +174,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     private fun abandonInput() {
         backup.pause()
         biometric.cancel()
+        if (recovery.isInitialized()) recovery.value.cancel()
         viewEpoch++
         busy = false
         input?.clear()
@@ -213,7 +227,6 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         } else if (!session.isUnlocked()) {
             showUnlock()
         } else if (target == Target.BACKUPS) {
-            target = Target.SETTINGS
             backup.status()
         } else if (target == Target.SETTINGS) {
             showSettings()
@@ -262,25 +275,35 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
                 }
             }
             if (fresh == null && profile.biometrics) row("Use biometrics", null) { vaultBiometric(false) }
-            row("Recovery options", null) { showRecoveryGuidance(this@VaultActivity) }
+            row(if (method == VaultMethod.PATTERN) "Forgot pattern?" else "Forgot PIN?", null) {
+                biometric.cancel()
+                session.lock()
+                recovery.value.start(profile, SecurityDomain.PRIVATE_VAULT)
+            }
         }
     }
 
-    private fun vaultBiometric(enroll: Boolean) {
+    private fun vaultBiometric(enroll: Boolean, forRecovery: Boolean = false) {
         val token = session.token()
         val epoch = viewEpoch
         progress()
-        request(operation = { beginBiometric(enroll, token) }) { reply ->
+        request(operation = { if (forRecovery) beginRecovery(enroll, token) else beginBiometric(enroll, token) }) { reply ->
             val challenge = reply.challenge
-            biometric.show(challenge, if (enroll) "Enable Private Vault biometrics" else "Unlock Private Vault") { cipher, message ->
+            biometric.show(challenge, when {
+                forRecovery -> "Enable Private Vault recovery"
+                enroll -> "Enable Private Vault biometrics"
+                else -> "Unlock Private Vault"
+            }) { cipher, message ->
                 if (!active || !session.accepts(token) || epoch != viewEpoch) return@show
                 if (cipher == null || challenge == null) {
-                    if (enroll) showSettings(message ?: "Enrollment cancelled.") else showUnlock(message)
-                } else request(operation = { finishBiometric(challenge, cipher, token) }) { result ->
+                    if (enroll) biometricSettings(message ?: "Enrollment cancelled.") else showUnlock(message)
+                } else request(operation = {
+                    if (forRecovery) finishRecovery(challenge, cipher, token) else finishBiometric(challenge, cipher, token)
+                }) { result ->
                     when (result.outcome) {
                         VaultOutcome.ACCEPTED -> if (session.grant(token)) route()
-                        VaultOutcome.SAVED -> showSettings("Biometric unlocking enabled.")
-                        else -> if (enroll) showSettings("Couldn’t enable biometrics.") else showUnlock("Use your vault credential.")
+                        VaultOutcome.SAVED -> biometricSettings(if (forRecovery) "Recovery enabled." else "Biometric unlock enabled.")
+                        else -> if (enroll) biometricSettings("Couldn’t enable biometrics.") else showUnlock("Use your vault credential.")
                     }
                 }
             }
@@ -292,10 +315,12 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         confirmation?.fill('\u0000')
         confirmation = null
         screen(if (profile.method == null) "Set up Private Vault" else "Change credential",
-            "Choose a PIN or pattern used only in Nuvia. Keep it somewhere safe. There is no reset in this build.") {
-            row("6-digit PIN", "Recommended over a 4-digit PIN") { credentialInput(VaultMethod.PIN6) }
-            row("4-digit PIN", null) { credentialInput(VaultMethod.PIN4) }
-            row("Pattern", "Connect at least four dots") { credentialInput(VaultMethod.PATTERN) }
+            "Choose a PIN or pattern for Private Vault.") {
+            for (method in VaultMethod.enrollmentMethods) {
+                addView(style.setting(method.label,
+                    if (method == VaultMethod.PIN4) "Enter four numbers" else "Connect at least four dots",
+                    VaultGlyph.KEY) { if (active && !busy) credentialInput(method) })
+            }
             row("Cancel", null) { if (target == Target.SETTINGS) showSettings() else finish() }
         }
     }
@@ -343,42 +368,64 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     private fun showSettings(message: String?) {
         val method = profile.method
         if (method != null && !session.isUnlocked()) return showUnlock()
-        screen("Privacy & Security", message) {
-            section("Private Vault")
+        screen("Private Vault", message) {
             if (method == null) {
-                row("Set up Private Vault", "Create your Nuvia PIN or pattern", ::chooseMethod)
-            } else {
-                row("Open Private Vault", "View your private gallery") {
-                    target = Target.SHELL
-                    showVault()
-                }
-                row("Vault entry method", profile.options.entrance.label, ::chooseEntrance)
-                row("Change PIN or pattern", method.label) { showUnlock(fresh = ::chooseMethod) }
-                row(if (profile.biometrics) "Disable biometric unlocking" else "Enable biometric unlocking", null) {
-                    showUnlock(fresh = {
-                        if (!profile.biometrics) vaultBiometric(true)
-                        else {
-                            val token = session.token()
-                            request(operation = { disableBiometric(token) }) { showSettings() }
-                        }
-                    })
-                }
-                row("Automatic locking", profile.options.autoLock.label, ::chooseLock)
-                row("Hide pattern trail", if (profile.options.hideTrail) "On" else "Off") {
-                    save(profile.options.copy(hideTrail = !profile.options.hideTrail))
-                }
-                if (Build.VERSION.SDK_INT >= 33) {
-                    row("Screenshot protection", if (profile.options.protectScreens) "On" else "Off") {
-                        save(profile.options.copy(protectScreens = !profile.options.protectScreens))
-                    }
-                } else {
-                    note("Screenshot protection is on. Vault screenshot preferences are available on Android 13 and later.")
-                }
-                section("Encrypted Backup & Recovery")
-                row("Backups and device transfer", "Create, verify or restore a portable encrypted backup", backup::status)
-                note("Keep your vault credential and backup passphrase safe. Losing access to the device key can permanently prevent access to the local vault.")
+                addView(style.setting("Set up Private Vault", "Create your vault PIN or pattern", VaultGlyph.LOCK, ::chooseMethod))
+                return@screen
             }
+            addView(style.groupHeading("Access"))
+            addView(style.setting("Open Private Vault", null, VaultGlyph.PHOTOS) {
+                target = Target.SHELL
+                showVault()
+            })
+            addView(style.setting("Entrance method", profile.options.entrance.label, VaultGlyph.VAULT, ::chooseEntrance))
+            addView(style.setting("Change PIN or pattern", "Current method: ${method.label}", VaultGlyph.KEY) {
+                showUnlock(fresh = ::chooseMethod)
+            })
+            addView(style.setting("Biometric unlock & recovery",
+                if (profile.recovery) "Credential recovery enabled" else "Manage biometric access", VaultGlyph.SHIELD) {
+                biometricSettings()
+            })
+            addView(style.groupHeading("Protection"))
+            addView(style.setting("Automatic locking", profile.options.autoLock.label, VaultGlyph.CLOCK, ::chooseLock))
+            if (method == VaultMethod.PATTERN) addView(style.setting("Pattern trail",
+                if (profile.options.hideTrail) "Hidden" else "Visible", VaultGlyph.KEY) {
+                save(profile.options.copy(hideTrail = !profile.options.hideTrail))
+            })
+            if (Build.VERSION.SDK_INT >= 33) {
+                addView(style.setting("Screenshot protection", if (profile.options.protectScreens) "On" else "Off", VaultGlyph.SHIELD) {
+                    save(profile.options.copy(protectScreens = !profile.options.protectScreens))
+                })
+            } else note("Screenshot protection is on for this Android version.")
+            addView(style.groupHeading("Important information"))
+            addView(style.infoPanel("Keep your vault credential safe",
+                "Without previously enabled biometric recovery, a forgotten PIN or pattern cannot be reset. Biometric enrollment changes may invalidate recovery. Uninstalling Nuvia, clearing app data, or losing your device may permanently erase access to private media."))
+            addView(style.groupHeading("Keep your memories protected"))
+            note("Create encrypted backups regularly to protect private media against accidental data loss or device failure.")
+            addView(style.setting("Go to Encrypted Backup", null, VaultGlyph.VAULT) {
+                target = Target.BACKUPS
+                backup.status()
+            })
+        }
+    }
 
+    private fun biometricSettings(message: String? = null) {
+        if (!session.isUnlocked()) return showUnlock()
+        screen("Biometric unlock & recovery", message) {
+            addView(style.setting("Biometric unlock", if (profile.biometrics) "On" else "Off", VaultGlyph.LOCK) {
+                showUnlock(fresh = {
+                    if (!profile.biometrics) vaultBiometric(true)
+                    else request(operation = { disableBiometric(session.token()) }) { biometricSettings() }
+                })
+            })
+            addView(style.setting("Credential recovery", if (profile.recovery) "On" else "Off", VaultGlyph.SHIELD) {
+                showUnlock(fresh = {
+                    if (!profile.recovery) vaultBiometric(true, forRecovery = true)
+                    else request(operation = { disableRecovery(session.token()) }) { biometricSettings() }
+                })
+            })
+            note("Unlock opens this vault. Credential recovery can replace a forgotten PIN or pattern after a separate strong biometric check.")
+            row("Back to Private Vault settings", null, ::showSettings)
         }
     }
 
@@ -387,11 +434,14 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         val token = session.token()
         request(operation = { authorizeBackup(token) }) { reply ->
             val access = reply.backupAccess
-            if (access != null) next(access) else showSettings("Verify the vault credential again to continue.")
+            if (access != null) next(access) else backupHome("Verify the vault credential again to continue.")
         }
     }
 
-    internal fun backupHome(message: String?) = showSettings(message)
+    internal fun backupHome(message: String?) {
+        target = Target.BACKUPS
+        if (session.isUnlocked()) backup.status(message) else showUnlock(message)
+    }
     internal fun backupPage(title: String, message: String?, content: LinearLayout.() -> Unit) =
         screen(title, message, true, content)
 
@@ -437,7 +487,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         if (!session.isUnlocked()) return showUnlock()
         clearGallery()
         setSecure(profile.options.protectScreens || Build.VERSION.SDK_INT < 33)
-        val ui = PrivateGallery(this, service, style, { target = Target.SETTINGS; clearGallery(); showSettings() })
+        val ui = PrivateGallery(this, service, style)
         gallery = ui
         val sources = picked
         val fingerprints = expected
@@ -519,7 +569,10 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             orientation = LinearLayout.VERTICAL
             val gutter = style.dp(NuviaVisualTheme.GUTTER)
             setPadding(gutter, style.dp(20), gutter, style.dp(20))
-            addView(style.text(title, NuviaVisualTheme.TITLE, strong = true).apply { isAccessibilityHeading = true })
+            addView(style.text(title, 27f, strong = true).apply {
+                isAccessibilityHeading = true
+                letterSpacing = -.01f
+            })
             if (subtitle != null) note(subtitle)
             build()
         }

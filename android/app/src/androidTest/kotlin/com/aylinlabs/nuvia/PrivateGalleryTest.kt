@@ -53,6 +53,8 @@ class PrivateGalleryTest {
                 it.dissolve(ids.first)
                 assertNull(it.item(id)?.parent); assertNull(it.item(ids.second)?.parent)
                 assertTrue(it.page(null,false,PrivateSort.NEWEST,0,true).single().favorite)
+                assertEquals(id, it.page(null, false, PrivateSort.NAME, 0, global = true, search = "canary", favorites = true).single().id)
+                assertTrue(it.page(null, false, PrivateSort.NAME, 0, global = true, search = "%", favorites = true).isEmpty())
                 it.mark(id,"ready","deleting")
             }
             assertFalse(String(File(home,"collection/index").readBytes(),Charsets.ISO_8859_1).contains("private canary"))

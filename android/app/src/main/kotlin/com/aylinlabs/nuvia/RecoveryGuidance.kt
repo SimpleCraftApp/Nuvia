@@ -6,9 +6,9 @@ import android.view.WindowManager
 
 internal fun showRecoveryGuidance(host: Activity) {
     val dialog = AlertDialog.Builder(host).setTitle("Recovery options").setMessage(
-        "Use the PIN or pattern for the lock shown. An already enabled strong biometric may still open that lock. Changing a credential or creating a backup requires the existing Nuvia credential.\n\n" +
+        "Use the PIN or pattern for the lock shown. Previously enabled biometric recovery can replace that lock’s credential when its Keystore key is available. Unlock and credential recovery are separate settings.\n\n" +
         "Keep the current installation if you lose access. Uninstalling or clearing app data can destroy the local vault and its keys. Android or HyperOS credentials cannot reset a Nuvia lock.\n\n" +
-        "To recover media from an earlier encrypted backup, set up an empty Private Vault on another device and restore with the backup passphrase. Only items in that file can be recovered. If you lose both local access and a usable backup, Nuvia has no recovery key."
+        "To recover media from an earlier encrypted backup, set up an empty Private Vault on another device and restore with the key or passphrase for that backup. A backup restores only its contents. Nuvia cannot retrieve a lost backup key."
     ).setPositiveButton("Close", null).create()
     dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
     dialog.show()

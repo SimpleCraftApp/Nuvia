@@ -36,16 +36,16 @@ internal class MediaDetailsReader(
         resolver.openAssetFileDescriptor(uri, "r", signal)
     }
 ) {
-    fun read(uri: Uri, video: Boolean, locationAllowed: Boolean, previous: DetailsSnapshot?, signal: CancellationSignal): DetailsSnapshot? {
+    fun read(uri: Uri, video: Boolean, locationAllowed: Boolean, previous: DetailsSnapshot?, signal: CancellationSignal, trashed: Boolean = false): DetailsSnapshot? {
         signal.throwIfCanceled()
-        val index = index(uri, video, signal) ?: return null
+        val index = index(uri, video, signal, trashed) ?: return null
         if (previous?.index == index && previous.locationAllowed == locationAllowed) return previous
         val details = if (video) video(index, signal) else photo(index, locationAllowed, signal)
         signal.throwIfCanceled()
         return DetailsSnapshot(index, locationAllowed, details)
     }
 
-    private fun index(uri: Uri, video: Boolean, signal: CancellationSignal): DetailsIndex? {
+    private fun index(uri: Uri, video: Boolean, signal: CancellationSignal, trashed: Boolean): DetailsIndex? {
         val columns = buildList {
             addAll(listOf(Columns._ID, Columns.VOLUME_NAME, Columns.DISPLAY_NAME, Columns.MIME_TYPE, Columns.SIZE,
                 Columns.WIDTH, Columns.HEIGHT, Columns.DATE_TAKEN, Columns.DATE_MODIFIED, Columns.BUCKET_DISPLAY_NAME,
@@ -53,7 +53,12 @@ internal class MediaDetailsReader(
             if (Build.VERSION.SDK_INT >= 30) add(Columns.GENERATION_MODIFIED)
             if (video) add(Columns.DURATION)
         }
-        return resolver.query(uri, columns.toTypedArray(), Bundle(), signal)?.use { cursor ->
+        val query = Bundle().apply {
+            if (trashed && Build.VERSION.SDK_INT >= 30) {
+                putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY)
+            }
+        }
+        return resolver.query(uri, columns.toTypedArray(), query, signal)?.use { cursor ->
             if (!cursor.moveToFirst()) return@use null
             DetailsIndex(uri, video, cursor.number(Columns._ID), cursor.text(Columns.VOLUME_NAME),
                 cursor.text(Columns.DISPLAY_NAME), cursor.text(Columns.MIME_TYPE), cursor.number(Columns.SIZE),

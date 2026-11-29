@@ -91,14 +91,24 @@ case "${1:-}" in
       grep -Fq 'OK (1 test)' "$dir/$phase.log"
       grep -Fxq 'INSTRUMENTATION_CODE: -1' "$dir/$phase.log"
     }
+    preview_setup() {
+      local revision=$1
+      adb shell am instrument -w -r -e class "$package.SecuritySetupComparisonTest#captureBlankCredentialSetupScreens" \
+        -e nuviaSecuritySetupPreview "$revision" "$package.test/androidx.test.runner.AndroidJUnitRunner" \
+        | tr -d '\r' | tee "$dir/setup-$revision.log"
+      grep -Fq 'OK (1 test)' "$dir/setup-$revision.log"
+      grep -Fxq 'INSTRUMENTATION_CODE: -1' "$dir/setup-$revision.log"
+    }
     if adb shell pm path "$package.test" | grep -q "^package:"; then adb uninstall "$package.test"; fi
     if adb shell pm path "$package" | grep -q "^package:"; then adb uninstall "$package"; fi
     adb install "$NUVIA_UPDATE_FIXTURE_DIR/old.apk"
     adb install -t "$dir/test.apk"
     probe seed
+    if [[ "${NUVIA_CAPTURE_SECURITY_SETUP:-}" == 1 ]]; then preview_setup before; fi
     printf 'retained-across-update\n' | adb shell run-as "$package" sh -c '"cat > nuvia_update_probe"'
     adb install -r "$NUVIA_UPDATE_FIXTURE_DIR/new.apk"
     probe verify
+    if [[ "${NUVIA_CAPTURE_SECURITY_SETUP:-}" == 1 ]]; then preview_setup after; fi
     adb shell run-as "$package" cat nuvia_update_probe | tr -d '\r' | grep -Fx 'retained-across-update'
     adb shell dumpsys package "$package" | grep -E 'versionCode=1002( |$)'
     ;;

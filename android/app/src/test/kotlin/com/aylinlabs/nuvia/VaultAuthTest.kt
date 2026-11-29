@@ -9,6 +9,15 @@ import org.junit.Test
 
 class VaultAuthTest {
     @Test
+    fun enrollmentCreatesOnlyPin4AndPatternWhileLegacyRecordsStillReadSixDigits() {
+        assertEquals(listOf(VaultMethod.PIN4, VaultMethod.PATTERN), VaultMethod.enrollmentMethods)
+        assertEquals(0, VaultMethod.PIN6.ordinal)
+        assertTrue(VaultMethod.PIN6.accepts("106503".toCharArray()))
+        assertFalse(VaultMethod.PIN6.accepts("1065".toCharArray()))
+        assertTrue(VaultMethod.PIN4.accepts("1065".toCharArray()))
+    }
+
+    @Test
     fun credentialSetupVerificationAndChangesAreAuthorizedPerSession() {
         var now = VaultClock(1, 1200)
         val records = MemoryRecords()
