@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app/interface_preferences.dart';
 import '../app/theme.dart';
 
 class SelectionActionButton extends StatelessWidget {
@@ -21,13 +22,15 @@ class SelectionActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final factor = NuviaInterfaceScale.of(context);
+    final touch = NuviaInterfaceScale.touch(factor);
     return SizedBox.square(
-      dimension: NuviaTokens.touch,
+      dimension: touch,
       child: IconButton(
         tooltip: label,
-        iconSize: 22,
+        iconSize: 22 * factor,
         style: IconButton.styleFrom(
-          minimumSize: const Size.square(NuviaTokens.touch),
+          minimumSize: Size.square(touch),
           backgroundColor:
               destructive
                   ? colors.errorContainer
@@ -67,6 +70,8 @@ class GallerySelectionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final factor = NuviaInterfaceScale.of(context);
+    final touch = NuviaInterfaceScale.touch(factor);
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
       child: Material(
@@ -77,10 +82,9 @@ class GallerySelectionBar extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final labelWidth =
-                  MediaQuery.textScalerOf(context).scale(16) * 5.25;
+                  MediaQuery.textScalerOf(context).scale(16 * factor) * 5.25;
               final inline =
-                  constraints.maxWidth >=
-                  NuviaTokens.touch * 4 + 8 * 4 + labelWidth;
+                  constraints.maxWidth >= touch * 4 + 8 * 4 + labelWidth;
               return Row(
                 children: [
                   SelectionActionButton(
@@ -131,7 +135,7 @@ class GallerySelectionBar extends StatelessWidget {
                     ),
                   ] else
                     SizedBox.square(
-                      dimension: NuviaTokens.touch,
+                      dimension: touch,
                       child: PopupMenuButton<int>(
                         tooltip: 'Selection actions',
                         icon: const Icon(Icons.more_horiz, size: 22),

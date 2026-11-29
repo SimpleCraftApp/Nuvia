@@ -1,3 +1,4 @@
+import 'interface_settings.dart';
 import 'navigation_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -179,6 +180,19 @@ class GeneralPreferencesSection extends StatelessWidget {
     return SettingsSection(
       title: 'General',
       children: [
+        SettingsRow(
+          icon: Icons.font_download_outlined,
+          title: 'Interface font',
+          value: p.interfaceFont.label,
+          onTap: () => chooseInterfaceFont(context, p),
+        ),
+        SettingsRow(
+          icon: Icons.format_size,
+          title: 'Interface scale',
+          subtitle: 'Adjust the size of interface elements.',
+          value: '${p.interfaceScale}%',
+          onTap: () => chooseInterfaceScale(context, p),
+        ),
         SettingsRow(
           icon: Icons.space_dashboard_outlined,
           title: 'Navigation Bar',

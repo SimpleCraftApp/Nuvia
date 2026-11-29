@@ -33,10 +33,11 @@ internal class PrivateNavigationDock(
     private val heightPercent = (preferences?.get("height") as? Int ?: 90).coerceIn(70, 150)
     private val widthPercent = (preferences?.get("width") as? Int ?: 70).coerceIn(50, 100)
     val bottomSpace = style.dp((preferences?.get("position") as? Int ?: 8).coerceIn(0, 32))
-    val barHeight = style.dp(maxOf(62, (NuviaVisualTheme.DOCK_HEIGHT * heightPercent / 100f).roundToInt()))
+    val barHeight = maxOf(style.touch + 2 * style.uiDp(NuviaVisualTheme.DOCK_INSET),
+        style.uiDp((NuviaVisualTheme.DOCK_HEIGHT * heightPercent / 100f).roundToInt()))
     fun barWidth(available: Int): Int = minOf(available, maxOf(style.dp(160),
-        (minOf(available, style.dp(324)) * widthPercent / 100f).roundToInt()))
-    private val inset = style.dp(NuviaVisualTheme.DOCK_INSET)
+        (minOf(available, style.uiDp(324)) * widthPercent / 100f).roundToInt()))
+    private val inset = style.uiDp(NuviaVisualTheme.DOCK_INSET)
     private val radius = style.dp(24).toFloat()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (dark) 0xffdbe0e7.toInt() else 0xffffffff.toInt() }
     private var albums = initialAlbum
@@ -83,9 +84,9 @@ internal class PrivateNavigationDock(
 
     private fun firstWidth(width: Int): Float {
         val available = (width - 2 * inset).coerceAtLeast(0)
-        val minimum = minOf(style.dp(48), available / 2)
-        val first = style.dp(115).coerceIn(minimum, available - minimum)
-        val second = style.dp(111).coerceIn(minimum, available - minimum)
+        val minimum = minOf(style.touch, available / 2)
+        val first = style.uiDp(115).coerceIn(minimum, available - minimum)
+        val second = style.uiDp(111).coerceIn(minimum, available - minimum)
         return first + (available - second - first) * fraction
     }
 
@@ -123,9 +124,9 @@ internal class PrivateNavigationDock(
 
     override fun onDraw(canvas: Canvas) {
         val available = (width - inset * 2).coerceAtLeast(0)
-        val left = (available - minOf(available, style.dp(111))) * fraction
-        val activeWidth = minOf(available, style.dp(115)) +
-            (minOf(available, style.dp(111)) - minOf(available, style.dp(115))) * fraction
+        val left = (available - minOf(available, style.uiDp(111))) * fraction
+        val activeWidth = minOf(available, style.uiDp(115)) +
+            (minOf(available, style.uiDp(111)) - minOf(available, style.uiDp(115))) * fraction
         val x = inset + if (layoutDirection == View.LAYOUT_DIRECTION_RTL) available - left - activeWidth else left
         canvas.drawRoundRect(x, inset.toFloat(), x + activeWidth, (height - inset).toFloat(), radius, radius, paint)
     }
@@ -156,7 +157,7 @@ internal class PrivateNavigationDock(
         val row = LinearLayout(context).apply {
             gravity = Gravity.CENTER
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-            addView(icon, LinearLayout.LayoutParams(style.dp(23), style.dp(23)))
+            addView(icon, LinearLayout.LayoutParams(style.uiDp(23), style.uiDp(23)))
             addView(label, LinearLayout.LayoutParams(-2, -2).apply { marginStart = style.dp(7) })
         }
         val root = FrameLayout(context).apply {

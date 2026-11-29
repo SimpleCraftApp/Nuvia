@@ -18,12 +18,13 @@ internal object GalleryPreferences {
         "motion" to listOf("system", "full", "reduced", "minimal"),
         "language" to listOf("system", "en"),
         "startup" to listOf("photos", "albums", "last"),
+        "interfaceFont" to listOf("manrope", "system", "googleSans"),
     )
     private val booleans = mapOf(
         "reduceMotion" to false, "dynamicColor" to false, "showFilenames" to false,
         "showDurations" to true, "showAnimatedBadges" to true, "showHeadings" to true,
     )
-    private val integers = mapOf("galleryColumns" to 3, "lastTab" to 0, "accentRgb" to -1)
+    private val integers = mapOf("galleryColumns" to 3, "lastTab" to 0, "accentRgb" to -1, "interfaceScale" to 100)
 
     fun load(context: Context): Map<String, Any?> {
         val prefs = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
@@ -66,6 +67,7 @@ internal object GalleryPreferences {
             value is String && strings[key]?.contains(value) == true -> edit.putString(key, value)
             key == "accentRgb" && value is Int && value in -1..0xffffff -> edit.putInt(key, value)
             key == "galleryColumns" && value is Int && value in 2..5 -> edit.putInt(key, value)
+            key == "interfaceScale" && value is Int && value in 85..120 && value % 5 == 0 -> edit.putInt(key, value)
             key == "lastTab" && value is Int && value in 0..1 -> edit.putInt(key, value)
             else -> return false
         }

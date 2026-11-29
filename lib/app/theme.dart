@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'interface_preferences.dart';
+
 abstract final class NuviaTokens {
   static const fontFamily = 'Manrope';
   static const gutter = 18.0;
@@ -20,10 +22,19 @@ abstract final class NuviaTokens {
   static const dockHeight = 62.0;
   static const flat = 0.0;
 
-  static TextStyle weight(TextStyle style, int value) => style.copyWith(
-    fontVariations: [FontVariation('wght', value.toDouble())],
-    fontWeight: FontWeight.values[(value / 100).round() - 1],
-  );
+  static TextStyle weight(TextStyle style, int value) {
+    final bounded =
+        style.fontFamily == InterfaceFont.googleSans.family
+            ? value.clamp(400, 700)
+            : value;
+    return style.copyWith(
+      fontVariations:
+          style.fontFamily == InterfaceFont.system.family
+              ? const []
+              : [FontVariation('wght', bounded.toDouble())],
+      fontWeight: FontWeight.values[(bounded / 100).round() - 1],
+    );
+  }
 }
 
 abstract final class NuviaMotion {
@@ -129,6 +140,8 @@ abstract final class NuviaTheme {
     Brightness brightness, {
     bool amoled = false,
     int? accent,
+    InterfaceFont font = InterfaceFont.manrope,
+    double scale = 1,
   }) {
     final dark = brightness == Brightness.dark;
     final canvas =
@@ -200,11 +213,18 @@ abstract final class NuviaTheme {
     final base = ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      fontFamily: NuviaTokens.fontFamily,
+      fontFamily: font.family,
+      fontFamilyFallback: const ["sans-serif"],
       materialTapTargetSize: MaterialTapTargetSize.padded,
       splashFactory: InkRipple.splashFactory,
     );
     final text = base.textTheme.apply(bodyColor: ink, displayColor: ink);
+    TextStyle? scaled(TextStyle? style) {
+      final size = style?.fontSize;
+      return size == null ? style : style!.copyWith(fontSize: size * scale);
+    }
+
+    final touch = NuviaInterfaceScale.touch(scale);
     TextStyle type(
       TextStyle? style,
       double size,
@@ -212,11 +232,20 @@ abstract final class NuviaTheme {
       double tracking = 0,
       double height = 1.32,
     }) => NuviaTokens.weight(
-      style!.copyWith(fontSize: size, height: height, letterSpacing: tracking),
+      style!.copyWith(
+        fontSize: size * scale,
+        height: height,
+        letterSpacing: tracking * scale,
+      ),
       weight,
     );
 
     final typography = text.copyWith(
+      displayLarge: scaled(text.displayLarge),
+      displayMedium: scaled(text.displayMedium),
+      displaySmall: scaled(text.displaySmall),
+      headlineLarge: scaled(text.headlineLarge),
+      headlineSmall: scaled(text.headlineSmall),
       headlineMedium: type(
         text.headlineMedium,
         32,
@@ -249,31 +278,36 @@ abstract final class NuviaTheme {
       borderSide: BorderSide(color: border),
     );
     return base.copyWith(
+      extensions: [NuviaInterfaceScale(scale)],
       scaffoldBackgroundColor: canvas,
       canvasColor: canvas,
       textTheme: typography,
-      iconTheme: IconThemeData(size: NuviaTokens.icon, color: muted),
+      iconTheme: IconThemeData(size: NuviaTokens.icon * scale, color: muted),
+      appBarTheme: AppBarTheme(toolbarHeight: (56 * scale).clamp(48.0, 68.0)),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
-          minimumSize: const Size.square(NuviaTokens.touch),
-          iconSize: NuviaTokens.icon,
+          minimumSize: Size.square(touch),
+          iconSize: NuviaTokens.icon * scale,
           foregroundColor: muted,
           shape: control,
         ),
       ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(minimumSize: Size(48, touch)),
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(64, NuviaTokens.touch),
+          minimumSize: Size(64 * scale, touch),
           shape: control,
           textStyle: typography.labelLarge,
         ),
       ),
       listTileTheme: ListTileThemeData(
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: NuviaTokens.gutter,
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: NuviaTokens.gutter * scale,
         ),
-        minLeadingWidth: NuviaTokens.icon,
-        horizontalTitleGap: 12,
+        minLeadingWidth: NuviaTokens.icon * scale,
+        horizontalTitleGap: 12 * scale,
         iconColor: muted,
         titleTextStyle: typography.titleMedium,
         subtitleTextStyle: typography.bodySmall?.copyWith(color: muted),
@@ -293,7 +327,7 @@ abstract final class NuviaTheme {
         labelStyle: typography.labelMedium?.copyWith(color: ink),
         secondaryLabelStyle: typography.labelMedium?.copyWith(color: ink),
         padding: const EdgeInsets.symmetric(horizontal: NuviaTokens.smallGap),
-        iconTheme: IconThemeData(color: muted, size: 16),
+        iconTheme: IconThemeData(color: muted, size: 16 * scale),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -304,8 +338,8 @@ abstract final class NuviaTheme {
           borderSide: BorderSide(color: primary, width: 2),
         ),
         hintStyle: typography.bodyMedium?.copyWith(color: muted),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: NuviaTokens.gutter,
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: NuviaTokens.gutter * scale,
           vertical: 12,
         ),
       ),
@@ -328,6 +362,10 @@ abstract final class NuviaTheme {
         surfaceTintColor: Colors.transparent,
         shape: panel,
         elevation: NuviaTokens.flat,
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: 28 * scale,
+          vertical: 20 * scale,
+        ),
         titleTextStyle: typography.titleLarge,
         contentTextStyle: typography.bodyMedium,
       ),

@@ -118,7 +118,25 @@ void main() {
           ..addFont(rootBundle.load('assets/fonts/Manrope.ttf'));
         final icons = FontLoader('MaterialIcons')
           ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
-        await Future.wait([font.load(), icons.load()]);
+        final googleSans = FontLoader('Google Sans')
+          ..addFont(rootBundle.load('assets/fonts/GoogleSans.ttf'));
+        const systemPreview = String.fromEnvironment(
+          'NUVIA_PREVIEW_SYSTEM_FONT',
+        );
+        Future<void>? system;
+        if (systemPreview.isNotEmpty) {
+          // The Windows widget renderer has no Android system font registry.
+          final loader = FontLoader('sans-serif')..addFont(
+            File(systemPreview).readAsBytes().then(ByteData.sublistView),
+          );
+          system = loader.load();
+        }
+        await Future.wait([
+          font.load(),
+          icons.load(),
+          googleSans.load(),
+          if (system != null) system,
+        ]);
       });
     }
     final boundary = GlobalKey();
@@ -300,6 +318,18 @@ void main() {
         prefs.setAppearance(theme);
         await openTab('Settings');
         await capture('${theme.name}-settings');
+        await tester.tap(find.text('Interface font'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Google Sans'));
+        await capture('${theme.name}-interface-font');
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Interface scale'));
+        await tester.pumpAndSettle();
+        tester.widget<Slider>(find.byType(Slider)).onChanged!(120);
+        await capture('${theme.name}-interface-scale');
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
         await openTab('Photos');
         await capture('${theme.name}-photos', photos: true);
         if (theme != Appearance.amoled) {

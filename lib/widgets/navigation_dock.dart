@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:flutter/material.dart';
 
+import '../app/interface_preferences.dart';
 import '../app/theme.dart';
 import '../app/navigation_preferences.dart';
 
@@ -28,6 +29,7 @@ class NuviaNavigationDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scale = NuviaInterfaceScale.of(context);
     final dark = switch (preferences.color) {
       GlassColor.auto => theme.brightness == Brightness.dark,
       GlassColor.light => false,
@@ -58,13 +60,13 @@ class NuviaNavigationDock extends StatelessWidget {
     final viewport = MediaQuery.sizeOf(context).width;
     final widthLimit = math.max(
       216.0,
-      math.min(viewport, NuviaTokens.dockMaxWidth / .7) *
+      math.min(viewport, NuviaTokens.dockMaxWidth * scale / .7) *
           preferences.width /
           100,
     );
     final height = math.max(
-      62.0,
-      NuviaTokens.dockHeight * preferences.height / 100,
+      NuviaInterfaceScale.touch(scale) + 14,
+      NuviaTokens.dockHeight * scale * preferences.height / 100,
     );
     final duration = NuviaMotion.duration(
       reducedMotion,
@@ -99,8 +101,11 @@ class NuviaNavigationDock extends StatelessWidget {
                     builder: (context, constraints) {
                       final width = constraints.maxWidth;
                       final active = math.min(
-                        _activeWidths[selected],
-                        math.max(0.0, width - 2 * NuviaTokens.touch),
+                        _activeWidths[selected] * scale,
+                        math.max(
+                          0.0,
+                          width - 2 * NuviaInterfaceScale.touch(scale),
+                        ),
                       );
                       final other = (width - active) / 2;
                       final rtl =
@@ -257,10 +262,14 @@ class _Destination extends StatelessWidget {
                   curve: NuviaMotion.settle,
                   duration: duration,
                   builder: (context, amount, child) {
-                    final labelWidth = math.max(0.0, constraints.maxWidth - 37);
+                    final scale = NuviaInterfaceScale.of(context);
+                    final labelWidth = math.max(
+                      0.0,
+                      constraints.maxWidth - 37 * scale,
+                    );
                     final labelHeight = MediaQuery.textScalerOf(
                       context,
-                    ).scale(12);
+                    ).scale(12 * scale);
                     final canShow = labelWidth >= 32 && labelHeight <= 34;
                     return Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -270,12 +279,12 @@ class _Destination extends StatelessWidget {
                           duration: duration,
                           builder:
                               (context, ink, _) => CustomPaint(
-                                size: const Size.square(23),
+                                size: Size.square(23 * scale),
                                 painter: _NavigationGlyph(index, ink!),
                               ),
                         ),
                         if (canShow && amount > 0) ...[
-                          SizedBox(width: 7 * amount),
+                          SizedBox(width: 7 * amount * scale),
                           Flexible(
                             child: ClipRect(
                               child: Opacity(
@@ -290,7 +299,11 @@ class _Destination extends StatelessWidget {
                                     style: NuviaTokens.weight(
                                       TextStyle(
                                         color: color,
-                                        fontSize: 12,
+                                        fontSize: 12 * scale,
+                                        fontFamily:
+                                            Theme.of(
+                                              context,
+                                            ).textTheme.labelMedium?.fontFamily,
                                         height: 1.12,
                                       ),
                                       800,

@@ -3,7 +3,6 @@ package com.aylinlabs.nuvia
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
@@ -18,6 +17,7 @@ import kotlin.math.roundToInt
 /** Media-facing controls use the dark surface roles in both light and dark app themes. */
 internal class ViewerChrome(private val context: Context) {
     private val theme = NuviaVisualTheme(context)
+    val factor = NuviaVisualTheme.interfaceScale(context)
     val ink = 0xfffafafa.toInt()
     val secondary = 0xffc8cbd3.toInt()
     val accent = if (theme.dark || Color.luminance(theme.accent) >= .45f) theme.accent
@@ -25,7 +25,9 @@ internal class ViewerChrome(private val context: Context) {
     private val surface = if (theme.surface == Color.BLACK) 0xf2191b20.toInt() else 0xf21c2029.toInt()
     private val outline = 0x38777c87
 
-    fun dp(value: Int) = (value * context.resources.displayMetrics.density).roundToInt()
+    private fun pixels(value: Int) = (value * context.resources.displayMetrics.density).roundToInt()
+    fun dp(value: Int) = (pixels(value) * factor).roundToInt()
+    val touchSize get() = maxOf(pixels(48), dp(48))
 
     fun panel(radius: Int = NuviaVisualTheme.PANEL_RADIUS, color: Int = surface) =
         GradientDrawable().apply {
@@ -40,10 +42,9 @@ internal class ViewerChrome(private val context: Context) {
 
     fun label(value: String, size: Float, emphasized: Boolean = false) = TextView(context).apply {
         text = value
-        textSize = size
+        textSize = size * factor
         setTextColor(ink)
-        val font = NuviaVisualTheme.typeface(context)
-        typeface = if (emphasized) Typeface.create(font, 700, false) else font
+        typeface = NuviaVisualTheme.typeface(context, if (emphasized) 700 else 400)
     }
 
     fun button(resource: Int, description: String, clicked: () -> Unit) = ImageButton(context).apply {
@@ -52,8 +53,8 @@ internal class ViewerChrome(private val context: Context) {
         contentDescription = description
         tooltipText = description
         background = touch()
-        minimumWidth = dp(NuviaVisualTheme.TOUCH)
-        minimumHeight = dp(NuviaVisualTheme.TOUCH)
+        minimumWidth = touchSize
+        minimumHeight = touchSize
         scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
         setPadding(dp(12), dp(12), dp(12), dp(12))
         setOnClickListener { clicked() }
@@ -62,7 +63,7 @@ internal class ViewerChrome(private val context: Context) {
     fun actionStrip(vararg children: View) = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
         background = panel()
-        for (child in children) addView(child, LinearLayout.LayoutParams(dp(48), dp(48)))
+        for (child in children) addView(child, LinearLayout.LayoutParams(touchSize, touchSize))
     }
 
     fun top(close: View, actions: View? = null) = FrameLayout(context).apply {
@@ -85,14 +86,27 @@ internal class ViewerChrome(private val context: Context) {
     }
 }
 
-/** Immediately hides hit targets. A single interruptible reveal avoids stale animations. */
+/** Reverse from the current opacity. Reduced motion and revoked authorization conceal immediately. */
 internal fun View.revealViewerChrome(show: Boolean, reducedMotion: Boolean) {
-    if (show == (visibility == View.VISIBLE)) return
-    animate().cancel()
-    visibility = if (show) View.VISIBLE else View.GONE
-    alpha = 1f
-    if (show && !reducedMotion) {
-        alpha = .45f
-        animate().alpha(1f).setDuration(ViewerMotion.CONTROLS).start()
+    if (tag == show && !reducedMotion) return
+    tag = show
+    animate().withEndAction(null).cancel()
+    importantForAccessibility = if (show) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    if (reducedMotion) {
+        visibility = if (show) View.VISIBLE else View.GONE
+        alpha = 1f
+        return
     }
+    if (show && visibility != View.VISIBLE) {
+        alpha = 0f
+        visibility = View.VISIBLE
+    } else if (!show && visibility != View.VISIBLE) return
+    animate().alpha(if (show) 1f else 0f).setDuration(ViewerMotion.CONTROLS)
+        .withEndAction {
+            if (!show && tag == false) {
+                visibility = View.GONE
+                alpha = 1f
+            }
+        }.start()
 }

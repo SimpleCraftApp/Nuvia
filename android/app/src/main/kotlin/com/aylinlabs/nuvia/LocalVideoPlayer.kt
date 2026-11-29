@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import android.view.LayoutInflater
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -20,8 +19,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
-import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
 import java.util.Locale
 
 internal const val VIDEO_UNAVAILABLE = "This item is unavailable or unsupported on this device."
@@ -36,7 +33,8 @@ internal data class VideoUiState(
     val canSeek: Boolean,
     val hasAudio: Boolean,
     val muted: Boolean,
-    val speed: Float
+    val speed: Float,
+    val rotation: VideoRotation = VideoRotation.ORIGINAL
 )
 
 internal data class VideoTrack(val key: String, val label: String, val group: Tracks.Group, val index: Int)
@@ -47,18 +45,15 @@ internal class LocalVideoPlayer(
     context: Context,
     initial: VideoPlaybackState,
     repeat: Boolean,
+    autoplay: Boolean,
     private val onChanged: () -> Unit,
     private val onFirstFrame: () -> Unit,
     private val onFailure: (String) -> Unit
 ) : AutoCloseable {
     private val main = Handler(Looper.getMainLooper())
     private val app = context.applicationContext
-    val view: PlayerView = (LayoutInflater.from(context).inflate(R.layout.viewer_video, null) as PlayerView).apply {
-        useController = false
-        keepScreenOn = false
-        subtitleView?.setUserDefaultStyle()
-        subtitleView?.setUserDefaultTextSize()
-    }
+    val view = RotatingVideoSurface(context)
+    private val launchPlayback = VideoAutoplay(autoplay)
     private val selector = DefaultTrackSelector(app).apply {
         setParameters(buildUponParameters()
             .setExceedRendererCapabilitiesIfNecessary(false)
@@ -96,6 +91,7 @@ internal class LocalVideoPlayer(
                 return
             }
             if (events.contains(Player.EVENT_TRACKS_CHANGED)) applyTracks()
+            fulfillAutoplay()
             view.keepScreenOn = foreground && player.playWhenReady &&
                 player.playbackState in Player.STATE_BUFFERING..Player.STATE_READY
             updateWatchdog()
@@ -130,6 +126,7 @@ internal class LocalVideoPlayer(
             player.setPlaybackSpeed(settings.speed)
             view.player = player
             resize(settings.fit)
+            view.rotate(settings.rotation)
             player.addListener(listener)
         } catch (error: Throwable) {
             runCatching { close() }.exceptionOrNull()?.let(error::addSuppressed)
@@ -153,7 +150,14 @@ internal class LocalVideoPlayer(
             player.pause()
             view.keepScreenOn = false
         }
+        fulfillAutoplay()
         updateWatchdog()
+    }
+
+    private fun fulfillAutoplay() {
+        if (!closed && !failed && launchPlayback.consume(player.playbackState == Player.STATE_READY, foreground)) {
+            player.play()
+        }
     }
 
     fun ui(): VideoUiState {
@@ -163,7 +167,7 @@ internal class LocalVideoPlayer(
             playing = player.isPlaying, wantsPlayback = player.playWhenReady, ended = state == Player.STATE_ENDED,
             buffering = waitingForVideo(), canSeek = duration > 0 && player.isCurrentMediaItemSeekable,
             hasAudio = player.currentTracks.isTypeSupported(C.TRACK_TYPE_AUDIO), muted = settings.muted,
-            speed = settings.speed)
+            speed = settings.speed, rotation = settings.rotation)
     }
 
     fun snapshot(): VideoPlaybackState {
@@ -173,11 +177,13 @@ internal class LocalVideoPlayer(
     }
 
     fun pauseForDetails() {
+        launchPlayback.cancel()
         if (!closed && !failed) player.pause()
     }
 
     fun togglePlay() {
         if (!foreground || closed || failed) return
+        launchPlayback.cancel()
         if (player.playWhenReady && player.playbackState != Player.STATE_ENDED) {
             player.pause()
         } else {
@@ -222,16 +228,20 @@ internal class LocalVideoPlayer(
 
     fun resize(fit: VideoFit) {
         settings = settings.copy(fit = fit)
-        view.resizeMode = when (fit) {
-            VideoFit.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-            VideoFit.CROP -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-        }
+        view.resize(fit)
+    }
+
+    fun rotate(value: VideoRotation = view.orientation.next()) {
+        if (!foreground || closed || failed) return
+        settings = settings.copy(rotation = value)
+        view.rotate(value)
+        onChanged()
     }
 
     fun placeSubtitles(controlsVisible: Boolean) {
         if (subtitlesAboveControls == controlsVisible) return
         subtitlesAboveControls = controlsVisible
-        view.subtitleView?.setBottomPaddingFraction(if (controlsVisible) .20f else .08f)
+        view.subtitles(if (controlsVisible) .20f else .08f)
     }
 
     fun tracks(type: Int): List<VideoTrack> = buildList {
@@ -295,6 +305,7 @@ internal class LocalVideoPlayer(
     private fun fail(message: String) {
         if (closed || failed) return
         failed = true
+        launchPlayback.cancel()
         main.removeCallbacks(watchdog)
         onFailure(message)
     }
@@ -302,6 +313,7 @@ internal class LocalVideoPlayer(
     override fun close() {
         if (closed) return
         closed = true
+        launchPlayback.cancel()
         main.removeCallbacks(watchdog)
         view.keepScreenOn = false
         try {

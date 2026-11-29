@@ -122,7 +122,7 @@ internal class CredentialSurface(
     fun addCredential(view: View) {
         val slot = object : FrameLayout(context) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                val width = minOf(MeasureSpec.getSize(widthMeasureSpec), style.dp(328))
+                val width = minOf(MeasureSpec.getSize(widthMeasureSpec), style.uiDp(328))
                 super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), heightMeasureSpec)
             }
         }
@@ -165,7 +165,7 @@ internal fun VaultStyle.backButton(activity: Activity, onBack: () -> Unit) =
         addView(VaultGlyph.BACK.view(activity, ink).apply {
             if (layoutDirection == View.LAYOUT_DIRECTION_RTL) scaleX = -1f
         }, FrameLayout.LayoutParams(-1, -1))
-        layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+        layoutParams = LinearLayout.LayoutParams(touch, touch)
         setOnClickListener { onBack() }
     }
 
@@ -174,7 +174,7 @@ internal fun CredentialSurface.addCredentialChoices(style: VaultStyle, choose: (
         val pin = method == VaultMethod.PIN4
         actions.addView(style.setting(method.label, if (pin) "Enter four numbers" else "Connect at least four dots",
             if (pin) VaultGlyph.PIN else VaultGlyph.PATTERN) { choose(method) }.apply {
-            minimumHeight = style.dp(60)
+            minimumHeight = maxOf(style.touch, style.uiDp(60))
             setPaddingRelative(style.dp(12), style.dp(9), style.dp(10), style.dp(9))
             background = style.ripple(style.raised, 10)
         }, LinearLayout.LayoutParams(-1, -2).apply { if (index > 0) topMargin = style.dp(10) })

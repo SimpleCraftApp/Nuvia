@@ -27,8 +27,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
-import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
 import java.lang.ref.WeakReference
 import androidx.core.view.doOnLayout
 import java.util.UUID
@@ -73,7 +71,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private var dialog: Dialog? = null
     private var privateDetails: MediaDetailsSheet? = null
     private var player: ExoPlayer? = null
-    private var playerView: PlayerView? = null
+    private var playerView: RotatingVideoSurface? = null
+    private var viewerOverflow: AnchoredViewerMenu? = null
     private var animated: Animatable? = null
     private var viewing: PrivateItem? = null
     private var immersiveRoot: FrameLayout? = null
@@ -92,6 +91,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private var pagingControls: View? = null
     private fun valid() = !closed && service.session.authorized(access.epoch)
     private fun reset() {
+        viewerOverflow?.dismiss(animated = false)
+        viewerOverflow = null
         viewerMorph?.cancel()
         viewerMorph = null
         cancelViewerCallbacks?.invoke()
@@ -211,7 +212,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     }
 
     private fun actionSize(gap: Int = 0) =
-        LinearLayout.LayoutParams(style.dp(48), style.dp(48)).apply { marginStart = style.dp(gap) }
+        LinearLayout.LayoutParams(style.touch, style.touch).apply { marginStart = style.uiDp(gap) }
 
     private fun lockVault() {
         service.session.lock()
@@ -252,7 +253,9 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 w.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
                 w.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
             }
-            show(); window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            show()
+            window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            window?.decorView?.let { NuviaVisualTheme.applyDialogTypography(it) }
         }
     }
     private data class SheetRow(val title: String, val detail: String?, val icon: VaultGlyph,
@@ -382,6 +385,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private fun nameDialog(title: String, initial: String, save: (String) -> Unit) {
         val field = EditText(host).apply {
             setSingleLine()
+            typeface = NuviaVisualTheme.typeface(host)
+            textSize = 16f * style.factor
             hint = "Album name"
             setText(initial)
             setSelection(text.length)
@@ -793,6 +798,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         })
     }
     fun back():Boolean {
+        if (viewerOverflow?.dismiss() == true) return true
         if(busy) { signal?.cancel(); return true }
         if (privateDetails != null) { privateDetails?.dismiss(); return true }
         if(viewing!=null){returnToGrid();return true}
@@ -954,6 +960,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             contentDescription = if (isVideo) "Private video viewer" else "Private photo viewer"
         }
         val canvas = FrameLayout(host).apply { setBackgroundColor(Color.BLACK) }
+        val menu = AnchoredViewerMenu(host, canvas, reduced) { if (active()) update() }
+        viewerOverflow = menu
         immersiveRoot = canvas
         val morph = ViewerMorph(canvas).also { viewerMorph = it }
         fun dismiss() {
@@ -967,7 +975,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             } else returnToGrid()
         }
         pager.canDismiss = { active() && !closing && !morph.playing && privateDetails == null &&
-            dialog?.isShowing != true && !controls.scrubbing }
+            dialog?.isShowing != true && !menu.showing && !controls.scrubbing }
         var cancelEntrance = false
         pager.onTouchStart = {
             cancelEntrance = true
@@ -1028,13 +1036,31 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 update()
             }
         }
-        val more = chrome.button(R.drawable.viewer_more, "Organize private media") {
-            if (active()) options("Organize media", buildList {
-                add("Move to album" to { chooseDestination(null, 0) { destination ->
-                    change { it.move(listOf(item.id), destination) }
-                } })
-                if (item.parent != null) add("Use as album cover" to { change { it.cover(item.id) } })
-            })
+        lateinit var more: ImageButton
+        more = chrome.button(R.drawable.viewer_more, "Private media actions") {
+            if (active()) {
+                pager.cancelInteraction()
+                menu.show(more, buildList {
+                    add(ViewerMenuAction("Move to album", VaultGlyph.ALBUMS) {
+                        if (active()) chooseDestination(null, 0) { destination -> change { it.move(listOf(item.id), destination) } }
+                    })
+                    if (item.parent != null) add(ViewerMenuAction("Use as album cover", VaultGlyph.PHOTOS) {
+                        if (active()) change { it.cover(item.id) }
+                    })
+                    add(ViewerMenuAction("Export copies", VaultGlyph.DOWNLOAD) {
+                        if (active()) sheet("Export copies to", listOf(
+                            SheetRow("Downloads", "Save in Downloads/Nuvia", VaultGlyph.DOWNLOAD) { export(listOf(item.id), true) },
+                            SheetRow("Gallery folders", "Save in Pictures or Movies/Nuvia", VaultGlyph.PHOTOS) { export(listOf(item.id), false) }
+                        ))
+                    })
+                    add(ViewerMenuAction("Delete permanently", VaultGlyph.DELETE, destructive = true) {
+                        if (active()) confirm("Delete private item?",
+                            "This removes the encrypted copy. Only an earlier verified backup can restore it.", "Delete") {
+                            delete(listOf(item.id))
+                        }
+                    })
+                })
+            }
         }
         controls = VideoViewerControls(host, favorite, details, more, reducedMotion = reduced,
             onClose = ::dismiss,
@@ -1052,19 +1078,32 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 })
             },
             onOptions = {
-                if (active()) options("Video options", listOf(
-                    "Aspect ratio" to { privateAspect() },
-                    "Audio tracks" to { privateTracks(C.TRACK_TYPE_AUDIO) },
-                    "Subtitles" to { privateTracks(C.TRACK_TYPE_TEXT) }
-                ))
+                if (active()) options("Video options", buildList {
+                    add("Aspect ratio" to ::privateAspect)
+                    add("Audio tracks" to { privateTracks(C.TRACK_TYPE_AUDIO) })
+                    add("Subtitles" to { privateTracks(C.TRACK_TYPE_TEXT) })
+                    if (playerView?.orientation != VideoRotation.ORIGINAL) {
+                        add("Original orientation" to { playerView?.rotate(VideoRotation.ORIGINAL); update() })
+                    }
+                    if (controls.compact) {
+                        add("Playback speed" to {
+                            options("Playback speed", videoSpeeds.map { speed ->
+                                videoSpeedLabel(speed) to { player?.setPlaybackSpeed(speed); update() }
+                            })
+                        })
+                        add("Fullscreen" to { visibility(false) })
+                    }
+                })
             },
+            onRotate = { if (active()) playerView?.let { it.rotate(it.orientation.next()); update() } },
             onSeek = { seekTo(it); update() },
             onScrubbing = { update() }
         )
         var subtitleInset: Boolean? = null
         val tick = Runnable { update() }
         val hide = Runnable {
-            if (dialog?.isShowing != true && privateDetails == null && !controls.scrubbing && player?.isPlaying == true) visibility(false)
+            if (dialog?.isShowing != true && privateDetails == null && !menu.showing &&
+                !controls.scrubbing && player?.isPlaying == true) visibility(false)
         }
         cancelViewerCallbacks = { main.removeCallbacks(tick); main.removeCallbacks(hide) }
         update = {
@@ -1074,7 +1113,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     VideoUiState(it.currentPosition, it.duration, it.isPlaying, it.playWhenReady,
                         it.playbackState == Player.STATE_ENDED, it.playbackState == Player.STATE_BUFFERING,
                         it.isCurrentMediaItemSeekable, it.currentTracks.isTypeSupported(C.TRACK_TYPE_AUDIO),
-                        it.volume == 0f, it.playbackParameters.speed)
+                        it.volume == 0f, it.playbackParameters.speed, playerView?.orientation ?: VideoRotation.ORIGINAL)
                 }
                 controls.render(state, visible && !morph.playing, true, true)
                 if (dragging > 0f) controls.alpha = 1f - dragging
@@ -1088,11 +1127,12 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 }
                 if (subtitleInset != visible && playerView != null) {
                     subtitleInset = visible
-                    playerView?.subtitleView?.setBottomPaddingFraction(if (visible) .25f else .08f)
+                    playerView?.subtitles(if (visible) .25f else .08f)
                 }
                 if (visible && state?.playing == true) {
                     main.postDelayed(tick, 200L)
-                    if (!controls.scrubbing && dialog?.isShowing != true && privateDetails == null && !main.hasCallbacks(hide) &&
+                    if (!controls.scrubbing && dialog?.isShowing != true && privateDetails == null &&
+                        !menu.showing && !main.hasCallbacks(hide) &&
                         !host.getSystemService(android.view.accessibility.AccessibilityManager::class.java).isTouchExplorationEnabled) {
                         main.postDelayed(hide, 3_200L)
                     }
@@ -1137,10 +1177,9 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             val source = ProgressiveMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri("nuvia-private:/${item.id}"))
             val video = ExoPlayer.Builder(host).build()
             player = video
-            val surface = PlayerView(host).apply {
+            val surface = RotatingVideoSurface(host).apply {
+                transparentShutter(preview != null)
                 player = video
-                useController = false
-                if (preview != null) setShutterBackgroundColor(Color.TRANSPARENT)
             }
             playerView = surface
             pager.page.addView(surface, 0, FrameLayout.LayoutParams(-1, -1))
@@ -1198,10 +1237,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     }
 
     private fun privateAspect() {
-        options("Aspect ratio", VideoFit.values().map { mode -> mode.label to {
-            playerView?.resizeMode = if (mode == VideoFit.FIT) AspectRatioFrameLayout.RESIZE_MODE_FIT
-                else AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-        } })
+        options("Aspect ratio", VideoFit.entries.map { mode -> mode.label to { playerView?.resize(mode) } })
     }
 
     private fun privateTracks(type: Int) {

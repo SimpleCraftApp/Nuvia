@@ -20,6 +20,7 @@ import kotlin.math.roundToInt
 
 internal class VaultStyle(private val context: Context) {
     private val theme = NuviaVisualTheme(context)
+    val factor = NuviaVisualTheme.interfaceScale(context)
     val dark get() = theme.dark
     val surface get() = theme.surface
     val ink get() = theme.ink
@@ -69,7 +70,7 @@ internal class VaultStyle(private val context: Context) {
 
     fun setting(title: String, description: String?, icon: VaultGlyph, click: () -> Unit) = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = dp(56)
+        minimumHeight = maxOf(touch, uiDp(56))
         background = flatRipple(surface, 8)
         setPaddingRelative(0, dp(7), 0, dp(7))
         addView(icon.view(context, secondary, 19), LinearLayout.LayoutParams(dp(22), dp(34)))
@@ -91,11 +92,13 @@ internal class VaultStyle(private val context: Context) {
     private val bold = NuviaVisualTheme.typeface(context, 700)
 
     fun dp(value: Int) = (value * context.resources.displayMetrics.density).roundToInt()
+    fun uiDp(value: Int) = (dp(value) * factor).roundToInt()
+    val touch get() = maxOf(dp(48), uiDp(48))
 
     fun text(value: String, size: Float = NuviaVisualTheme.BODY, color: Int = ink, strong: Boolean = false) =
         TextView(context).apply {
             text = value
-            textSize = size
+            textSize = size * factor
             typeface = if (strong) bold else medium
             setTextColor(color)
         }
@@ -104,10 +107,10 @@ internal class VaultStyle(private val context: Context) {
         text = title
         isAllCaps = false
         typeface = bold
-        textSize = NuviaVisualTheme.BODY
+        textSize = NuviaVisualTheme.BODY * factor
         setTextColor(if (emphasized) theme.onAccent else ink)
-        minimumHeight = dp(NuviaVisualTheme.TOUCH)
-        minHeight = dp(NuviaVisualTheme.TOUCH)
+        minimumHeight = touch
+        minHeight = touch
         minWidth = 0
         minimumWidth = 0
         background = RippleDrawable(ColorStateList.valueOf(if (dark) 0x33FFFFFF else 0x22000000),
@@ -116,7 +119,7 @@ internal class VaultStyle(private val context: Context) {
                 cornerRadius = dp(NuviaVisualTheme.CONTROL_RADIUS).toFloat()
             }, null)
         stateListAnimator = null
-        setPadding(dp(12), dp(8), dp(12), dp(8))
+        setPadding(uiDp(12), uiDp(8), uiDp(12), uiDp(8))
         setOnClickListener { click() }
     }
 }
@@ -137,13 +140,13 @@ internal class VaultPinPad(
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val indicators = object : View(context) {
         override fun onDraw(canvas: Canvas) {
-            val gap = style.dp(19)
+            val gap = style.uiDp(19)
             val center = (width - (digits - 1) * gap) / 2f
             for (i in 0 until digits) {
                 dotPaint.color = if (i < size) style.accent else style.controlOutline
                 dotPaint.style = if (i < size) Paint.Style.FILL else Paint.Style.STROKE
                 dotPaint.strokeWidth = style.dp(17) / 10f
-                canvas.drawCircle(center + i * gap, height / 2f, style.dp(13) / 2f, dotPaint)
+                canvas.drawCircle(center + i * gap, height / 2f, style.uiDp(13) / 2f, dotPaint)
             }
         }
     }.apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES }
@@ -169,10 +172,10 @@ internal class VaultPinPad(
                         }
                     }.apply {
                         background = style.flatRipple(if (value == "Clear" || value == "⌫") style.surface else style.raised, 8)
-                        textSize = if (value == "Clear") 12f else 26f
+                        textSize = (if (value == "Clear") 12f else 26f) * style.factor
                         typeface = NuviaVisualTheme.typeface(context, if (value == "Clear") 780 else 670)
                         if (value == "⌫") contentDescription = "Backspace"
-                    }, LayoutParams(0, style.dp(49), 1f).apply {
+                    }, LayoutParams(0, maxOf(style.touch, style.uiDp(49)), 1f).apply {
                         setMargins(style.dp(3), style.dp(3), style.dp(3), style.dp(3))
                     })
                 }
@@ -284,7 +287,7 @@ internal class VaultPatternPad(
         }
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val edge = minOf(MeasureSpec.getSize(widthMeasureSpec), style.dp(252))
+            val edge = minOf(MeasureSpec.getSize(widthMeasureSpec), style.uiDp(252))
             val square = MeasureSpec.makeMeasureSpec(edge, MeasureSpec.EXACTLY)
             super.onMeasure(square, square)
         }

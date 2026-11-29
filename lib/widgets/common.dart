@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app/interface_preferences.dart';
 import '../app/theme.dart';
 
 class ScreenHeader extends StatelessWidget {
@@ -119,19 +120,20 @@ class SettingsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final factor = NuviaInterfaceScale.of(context);
     final scaled = MediaQuery.textScalerOf(context).scale(16) > 20;
     final narrow = MediaQuery.sizeOf(context).width < 360;
     final stacked = value != null && (scaled || narrow || value!.length > 14);
     return InkWell(
       onTap: onTap,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 56),
+        constraints: BoxConstraints(minHeight: (56 * factor).clamp(48.0, 68.0)),
         child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(0, 7, 0, 7),
+          padding: EdgeInsetsDirectional.fromSTEB(0, 7 * factor, 0, 7 * factor),
           child: Row(
             children: [
-              Icon(icon, size: 19, color: colors.onSurfaceVariant),
-              const SizedBox(width: 10),
+              Icon(icon, size: 19 * factor, color: colors.onSurfaceVariant),
+              SizedBox(width: 10 * factor),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

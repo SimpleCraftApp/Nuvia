@@ -29,6 +29,8 @@ class NuviaApp extends StatelessWidget {
     listenable: preferences,
     builder: (context, _) {
       final accent = preferences.accent;
+      final font = preferences.interfaceFont;
+      final scale = preferences.interfaceScale / 100;
       return MaterialApp(
         title: 'Nuvia',
         locale: preferences.english ? const Locale('en') : null,
@@ -57,11 +59,18 @@ class NuviaApp extends StatelessWidget {
           NuviaMotion.theme,
         ),
         themeAnimationCurve: NuviaMotion.settle,
-        theme: NuviaTheme.build(Brightness.light, accent: accent),
+        theme: NuviaTheme.build(
+          Brightness.light,
+          accent: accent,
+          font: font,
+          scale: scale,
+        ),
         darkTheme: NuviaTheme.build(
           Brightness.dark,
           amoled: preferences.appearance == Appearance.amoled,
           accent: accent,
+          font: font,
+          scale: scale,
         ),
         themeMode: switch (preferences.appearance) {
           Appearance.system => ThemeMode.system,

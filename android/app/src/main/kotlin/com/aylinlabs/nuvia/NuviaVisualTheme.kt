@@ -99,19 +99,52 @@ internal class NuviaVisualTheme(context: Context) {
         const val DOCK_INSET = 7
         const val VAULT_DOCK_WIDTH = 227
         const val DOCK_TRAVEL = 245L
-        private const val MANROPE_ASSET = "flutter_assets/assets/fonts/Manrope.ttf"
-        @Volatile private var manrope: Typeface? = null
+        private const val FONT_ASSETS = "flutter_assets/assets/fonts/"
+        private val fonts = android.util.LruCache<Pair<String, Int>, Typeface>(16)
 
-        fun typeface(context: Context): Typeface = manrope ?: runCatching {
-            Typeface.createFromAsset(context.assets, MANROPE_ASSET)
-        }.getOrDefault(Typeface.DEFAULT).also { manrope = it }
+        fun interfaceScale(context: Context): Float {
+            val value = context.getSharedPreferences("nuvia_preferences", Context.MODE_PRIVATE)
+                .getInt("interfaceScale", 100)
+            return if (value in 85..120 && value % 5 == 0) value / 100f else 1f
+        }
 
-        fun typeface(context: Context, weight: Int): Typeface =
-            Typeface.Builder(context.assets, MANROPE_ASSET)
-                .setFontVariationSettings("'wght' $weight")
-                .setWeight(weight)
-                .setFallback("sans-serif")
-                .build() ?: Typeface.create(Typeface.DEFAULT, weight, false)
+        fun typeface(context: Context, weight: Int = 400): Typeface {
+            val preference = context.getSharedPreferences("nuvia_preferences", Context.MODE_PRIVATE)
+                .getString("interfaceFont", "manrope")
+            if (preference == "system") return Typeface.create(Typeface.DEFAULT, weight, false)
+            val asset = if (preference == "googleSans") "GoogleSans.ttf" else "Manrope.ttf"
+            val supported = if (asset == "GoogleSans.ttf") weight.coerceIn(400, 700) else weight
+            val key = asset to supported
+            fonts.get(key)?.let { return it }
+            val resolved = runCatching {
+                Typeface.Builder(context.assets, FONT_ASSETS + asset)
+                    .setFontVariationSettings("'wght' $supported")
+                    .setWeight(supported)
+                    .setFallback("sans-serif")
+                    .build()
+            }.getOrNull() ?: Typeface.create(Typeface.DEFAULT, weight, false)
+            fonts.put(key, resolved)
+            return resolved
+        }
+
+        /** Apply only to app-owned native dialog content after it is inflated. */
+        fun applyDialogTypography(root: View) {
+            val context = root.context
+            val factor = interfaceScale(context)
+            fun visit(view: View) {
+                if (view is android.widget.TextView) {
+                    val weight = view.typeface?.weight ?: 400
+                    view.typeface = typeface(context, weight)
+                    val metrics = view.resources.displayMetrics
+                    val originalSp = if (Build.VERSION.SDK_INT >= 34) android.util.TypedValue.deriveDimension(
+                        android.util.TypedValue.COMPLEX_UNIT_SP, view.textSize, metrics)
+                    else view.textSize / metrics.scaledDensity
+                    view.textSize = originalSp * factor
+                }
+                if (view is android.view.ViewGroup) for (i in 0 until view.childCount) visit(view.getChildAt(i))
+            }
+            visit(root)
+        }
 
         fun reducedMotion(context: Context): Boolean {
             if (!ValueAnimator.areAnimatorsEnabled()) return true

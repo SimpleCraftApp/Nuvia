@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../media/gallery_options.dart';
+import 'interface_preferences.dart';
 import 'navigation_preferences.dart';
 
 enum Appearance { system, light, dark, amoled }
@@ -50,6 +51,8 @@ class PreferencesController extends ChangeNotifier {
   GalleryGrouping galleryGrouping = GalleryGrouping.none;
   int galleryColumns = 3;
   NavigationPreferences navigation = NavigationPreferences.defaults;
+  InterfaceFont interfaceFont = InterfaceFont.manrope;
+  int interfaceScale = 100;
 
   Future<void> load() async {
     try {
@@ -86,6 +89,8 @@ class PreferencesController extends ChangeNotifier {
             .where((group) => group.name == values['galleryGrouping'])
             .firstOrNull ??
         GalleryGrouping.none;
+    interfaceFont = InterfaceFont.restore(values['interfaceFont']);
+    interfaceScale = restoreInterfaceScale(values['interfaceScale']);
     final dock = values['navigationBar'];
     navigation =
         dock is Map
@@ -129,6 +134,21 @@ class PreferencesController extends ChangeNotifier {
     } on MissingPluginException {
       // A platform implementation is optional for previews.
     }
+  }
+
+  Future<void> setInterfaceFont(InterfaceFont value) async {
+    if (interfaceFont == value) return;
+    interfaceFont = value;
+    notifyListeners();
+    await _save('interfaceFont', value.name);
+  }
+
+  Future<void> setInterfaceScale(int value) async {
+    final scale = restoreInterfaceScale(value);
+    if (interfaceScale == scale) return;
+    interfaceScale = scale;
+    notifyListeners();
+    await _save('interfaceScale', scale);
   }
 
   void setNavigation(NavigationPreferences value) {
