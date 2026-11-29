@@ -1,0 +1,152 @@
+package com.aylinlabs.nuvia
+
+import android.animation.ValueAnimator
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.animation.PathInterpolator
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import kotlin.math.roundToInt
+
+/** Both destinations and the indicator share a single interruptible layout animation. */
+internal class PrivateNavigationDock(
+    context: Context,
+    private val style: VaultStyle,
+    initialAlbum: Boolean,
+    onSelect: (Boolean) -> Unit
+) : ViewGroup(context) {
+    private val theme = NuviaVisualTheme(context)
+    private val inset = style.dp(NuviaVisualTheme.DOCK_INSET)
+    private val radius = style.dp(24).toFloat()
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = theme.dockActive }
+    private var albums = initialAlbum
+    private var fraction = if (albums) 1f else 0f
+    private var animation: ValueAnimator? = null
+    private val tabs = listOf(
+        destination("Photos", VaultGlyph.PHOTOS) { onSelect(false) },
+        destination("Albums", VaultGlyph.ALBUMS) { onSelect(true) }
+    )
+
+    init {
+        background = style.flat(theme.dock, 31)
+        elevation = style.dp(4).toFloat()
+        setWillNotDraw(false)
+        tabs.forEach { addView(it.root) }
+        updateSelection()
+    }
+
+    fun select(isAlbum: Boolean) {
+        if (albums == isAlbum) return
+        albums = isAlbum
+        updateSelection()
+        animation?.cancel()
+        val target = if (albums) 1f else 0f
+        if (NuviaVisualTheme.reducedMotion(context) || !isAttachedToWindow) {
+            applyFraction(target)
+        } else {
+            animation = ValueAnimator.ofFloat(fraction, target).apply {
+                duration = NuviaVisualTheme.DOCK_TRAVEL
+                interpolator = PathInterpolator(.2f, .76f, .23f, 1f)
+                addUpdateListener { applyFraction(it.animatedValue as Float) }
+                start()
+            }
+        }
+    }
+
+    private fun updateSelection() {
+        tabs.forEachIndexed { index, tab -> tab.root.isSelected = (index == 1) == albums }
+    }
+
+    private fun firstWidth(width: Int): Float {
+        val available = (width - 2 * inset).coerceAtLeast(0)
+        val minimum = minOf(style.dp(48), available / 2)
+        val first = style.dp(115).coerceIn(minimum, available - minimum)
+        val second = style.dp(111).coerceIn(minimum, available - minimum)
+        return first + (available - second - first) * fraction
+    }
+
+    private fun applyFraction(value: Float) {
+        fraction = value
+        placeChildren()
+        invalidate()
+    }
+
+    private fun placeChildren() {
+        if (width == 0 || height == 0) return
+        val start = firstWidth(width).roundToInt()
+        val space = (width - 2 * inset).coerceAtLeast(0)
+        val rtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
+        for ((index, tab) in tabs.withIndex()) {
+            val span = if (index == 0) start else space - start
+            val logical = if (index == 0) 0 else start
+            val left = inset + if (rtl) space - logical - span else logical
+            val amount = if (index == 0) 1f - fraction else fraction
+            if (tab.root.width != span || tab.root.height != height - inset * 2 || tab.root.isLayoutRequested) {
+                tab.root.measure(MeasureSpec.makeMeasureSpec(span, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(height - 2 * inset, MeasureSpec.EXACTLY))
+            }
+            tab.root.layout(left, inset, left + span, height - inset)
+            tab.row.layoutDirection = layoutDirection
+            val labelFits = resources.configuration.fontScale <= 1.75f && span >= style.dp(78)
+            tab.label.visibility = if (labelFits && amount > 0f) VISIBLE else GONE
+            tab.label.alpha = amount
+            tab.ink.alpha = amount
+            tab.muted.alpha = 1f - amount
+        }
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) = placeChildren()
+
+    override fun onDraw(canvas: Canvas) {
+        val available = (width - inset * 2).coerceAtLeast(0)
+        val left = (available - minOf(available, style.dp(111))) * fraction
+        val activeWidth = minOf(available, style.dp(115)) +
+            (minOf(available, style.dp(111)) - minOf(available, style.dp(115))) * fraction
+        val x = inset + if (layoutDirection == View.LAYOUT_DIRECTION_RTL) available - left - activeWidth else left
+        canvas.drawRoundRect(x, inset.toFloat(), x + activeWidth, (height - inset).toFloat(), radius, radius, paint)
+    }
+
+    override fun onDetachedFromWindow() {
+        animation?.cancel()
+        animation = null
+        fraction = if (albums) 1f else 0f
+        super.onDetachedFromWindow()
+    }
+
+    private data class Destination(
+        val root: FrameLayout, val row: LinearLayout, val label: View, val ink: View, val muted: View
+    )
+
+    private fun destination(name: String, glyph: VaultGlyph, onClick: () -> Unit): Destination {
+        val muted = glyph.view(context, theme.dockInk, 23)
+        val ink = glyph.view(context, theme.dockActiveInk, 23)
+        val icon = FrameLayout(context).apply {
+            addView(muted, FrameLayout.LayoutParams(-1, -1))
+            addView(ink, FrameLayout.LayoutParams(-1, -1))
+        }
+        val label = style.text(name, 12f, theme.dockActiveInk, true).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val row = LinearLayout(context).apply {
+            gravity = Gravity.CENTER
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            addView(icon, LinearLayout.LayoutParams(style.dp(23), style.dp(23)))
+            addView(label, LinearLayout.LayoutParams(-2, -2).apply { marginStart = style.dp(7) })
+        }
+        val root = FrameLayout(context).apply {
+            contentDescription = name
+            tooltipText = name
+            isFocusable = true
+            background = style.flatRipple(android.graphics.Color.TRANSPARENT, 24)
+            addView(row, FrameLayout.LayoutParams(-1, -1))
+            setOnClickListener { onClick() }
+        }
+        return Destination(root, row, label, ink, muted)
+    }
+}

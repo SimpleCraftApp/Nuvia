@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nuvia/app/app.dart';
@@ -86,15 +87,24 @@ void main() {
       expect(find.text('No albums yet'), findsOneWidget);
       final dock = find.byType(NuviaNavigationDock);
       await tester.tap(
-        find.descendant(of: dock, matching: find.text('Photos')),
+        find.descendant(
+          of: dock,
+          matching: find.byKey(const ValueKey('dock-Photos')),
+        ),
       );
       await tester.pumpAndSettle();
       await tester.tap(
-        find.descendant(of: dock, matching: find.text('Albums')),
+        find.descendant(
+          of: dock,
+          matching: find.byKey(const ValueKey('dock-Albums')),
+        ),
       );
       await tester.pumpAndSettle();
       await tester.tap(
-        find.descendant(of: dock, matching: find.text('Settings')),
+        find.descendant(
+          of: dock,
+          matching: find.byKey(const ValueKey('dock-Settings')),
+        ),
       );
       await tester.pumpAndSettle();
       expect(stored['lastTab'], 1);

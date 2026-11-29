@@ -125,22 +125,13 @@ class SettingsRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 58),
+        constraints: const BoxConstraints(minHeight: 56),
         child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(14, 9, 12, 9),
+          padding: const EdgeInsetsDirectional.fromSTEB(0, 7, 0, 7),
           child: Row(
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: colors.primary.withValues(alpha: .11),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: SizedBox.square(
-                  dimension: 36,
-                  child: Icon(icon, size: 21, color: colors.primary),
-                ),
-              ),
-              const SizedBox(width: 12),
+              Icon(icon, size: 19, color: colors.onSurfaceVariant),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -183,7 +174,7 @@ class SettingsRow extends StatelessWidget {
               else if (onTap != null)
                 Icon(
                   Icons.chevron_right_rounded,
-                  size: 20,
+                  size: 15,
                   color: colors.onSurfaceVariant,
                 ),
             ],
@@ -270,51 +261,27 @@ class SettingsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const radius = BorderRadius.all(Radius.circular(NuviaTokens.panelRadius));
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         NuviaTokens.gutter,
-        10,
+        12,
         NuviaTokens.gutter,
-        4,
+        8,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.only(start: 4, bottom: 8),
-            child: Semantics(
-              header: true,
-              child: Text(
-                title.toUpperCase(),
-                style: theme.textTheme.labelLarge?.copyWith(
-                  letterSpacing: 1.4,
-                  fontWeight: FontWeight.w700,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
+          Semantics(
+            header: true,
+            child: Text(title, style: theme.textTheme.titleSmall),
           ),
+          const SizedBox(height: 6),
+          const Divider(),
           Material(
-            color: theme.colorScheme.surfaceContainerLow,
-            shape: RoundedRectangleBorder(
-              borderRadius: radius,
-              side: BorderSide(
-                color: theme.colorScheme.outlineVariant.withValues(alpha: .45),
-              ),
-            ),
-            clipBehavior: Clip.hardEdge,
+            type: MaterialType.transparency,
             child: Column(
               children: [
-                for (final (index, child) in children.indexed) ...[
-                  if (index != 0)
-                    const Divider(
-                      height: 1,
-                      indent: 64,
-                      endIndent: NuviaTokens.gutter,
-                    ),
-                  child,
-                ],
+                for (final child in children) ...[child, const Divider()],
               ],
             ),
           ),

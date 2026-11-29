@@ -76,6 +76,24 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
         }
         return result
     }
+    fun albumCounts(ids: List<UUID>): Map<UUID, Int> {
+        checkAccess()
+        if (ids.isEmpty()) return emptyMap()
+        require(ids.size <= 48)
+        val marks = ids.joinToString(",") { "?" }
+        return db.rawQuery(
+            "SELECT parent, COUNT(*) FROM item WHERE state='ready' AND parent IN ($marks) GROUP BY parent",
+            ids.map(UUID::toString).toTypedArray()
+        ).use { rows ->
+            buildMap {
+                while (rows.moveToNext()) {
+                    checkAccess()
+                    put(UUID.fromString(rows.getString(0)), rows.getInt(1))
+                }
+            }
+        }
+    }
+
     fun backupRows(): List<PrivateItem> {
         if (outstanding() != null) throw BackupProblem("Open the private gallery to finish an interrupted transfer before creating a backup.")
         val rows = ArrayList<PrivateItem>()

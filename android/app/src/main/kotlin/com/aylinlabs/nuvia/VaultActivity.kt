@@ -38,7 +38,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     private val backup by lazy { VaultBackupScreen(this, service, style) }
     private val biometric = BiometricDialog(this)
     private val recovery = lazy {
-        CredentialRecoveryFlow(this, style, biometric, { title, note, content -> screen(title, note, true, content) },
+        CredentialRecoveryFlow(this, style, biometric, { title, note, content -> credential(title, note).actions.content() },
             { secret, operation, result ->
                 val token = session.token()
                 request(secret, { operation(token) }, result)
@@ -235,58 +235,79 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 
+    private fun credential(title: String, instructions: String? = null): CredentialSurface {
+        input?.clear()
+        input = null
+        countdown?.let(main::removeCallbacks)
+        countdown = null
+        setSecure(true)
+        return CredentialSurface(this, style, SecurityDomain.PRIVATE_VAULT, title, instructions).also {
+            setContentView(it)
+            appGate.contentChanged()
+            it.requestApplyInsets()
+        }
+    }
+
     private fun showUnlock(message: String? = null, fresh: (() -> Unit)? = null) {
         val method = profile.method ?: return route()
         val wait = profile.waitMillis
         if (wait > 0) {
-            val ends = SystemClock.elapsedRealtime() + wait
-            screen("Unlock Private Vault", "Too many unsuccessful attempts.") {
-                val label = style.text("", color = style.secondary)
-                addView(label)
-                val timer = object : Runnable {
-                    override fun run() {
-                        val remaining = ends - SystemClock.elapsedRealtime()
-                        if (remaining <= 0) {
-                            profile = profile.copy(waitMillis = 0)
-                            showUnlock(fresh = fresh)
-                        } else {
-                            label.text = "Try again in ${(remaining + 999) / 1000} s."
-                            main.postDelayed(this, minOf(remaining, 250L))
-                        }
-                    }
-                }
-                countdown = timer
-                timer.run()
-            }
+            val surface = credential("Try again shortly", "Too many incorrect attempts. You can try again when the timer ends.")
+            countdown = surface.retryTimer(wait, main) {
+                profile = profile.copy(waitMillis = 0)
+                showUnlock(fresh = fresh)
+            }.also { it.run() }
             return
         }
-        screen("Unlock Private Vault", message ?: "Enter your Nuvia ${if (method == VaultMethod.PATTERN) "pattern" else "PIN"}.") {
-            addInput(method, profile.options.hideTrail) { secret ->
-                val token = session.token()
-                input?.clear()
-                progress("Checking credential…")
-                request(secret, { verify(secret, token) }) { reply ->
-                    when (reply.outcome) {
-                        VaultOutcome.ACCEPTED -> if (session.grant(token)) { if (fresh == null) route() else fresh() } else reload()
-                        VaultOutcome.WRONG -> showUnlock("That credential didn’t match.", fresh)
-                        VaultOutcome.WAIT -> showUnlock(fresh = fresh)
-                        else -> reload()
+        val pattern = method == VaultMethod.PATTERN
+        val surface = credential(
+            if (fresh == null) "Unlock Private Vault" else "Verify it’s you",
+            if (pattern) "Draw your enrolled pattern." else "Enter your ${method.digits}-digit vault PIN."
+        )
+        surface.message(message, error = message != null)
+        val pad = appCredentialInput(this, style, method, profile.options.hideTrail) { secret ->
+            if (!active || busy || isFinishing) {
+                secret.fill('\u0000')
+                return@appCredentialInput
+            }
+            val token = session.token()
+            input?.clear()
+            surface.checking(true)
+            request(secret, { verify(secret, token) }) { reply ->
+                when (reply.outcome) {
+                    VaultOutcome.ACCEPTED -> if (session.grant(token)) {
+                        if (fresh == null) route() else fresh()
+                    } else reload()
+                    VaultOutcome.WRONG -> if (profile.waitMillis > 0) showUnlock(fresh = fresh) else {
+                        surface.checking(false)
+                        surface.message(if (pattern) "That pattern didn’t match." else "That PIN didn’t match.", error = true)
                     }
+                    VaultOutcome.WAIT -> showUnlock(fresh = fresh)
+                    else -> reload()
                 }
             }
-            if (fresh == null && profile.biometrics) row("Use biometrics", null) { vaultBiometric(false) }
-            row(if (method == VaultMethod.PATTERN) "Forgot pattern?" else "Forgot PIN?", null) {
+        }
+        input = pad as VaultInput
+        surface.addCredential(pad)
+        surface.addFooter(if (fresh == null && profile.biometrics) ({ vaultBiometric(false, surface = surface) }) else null, {
+            if (!busy && active) {
                 biometric.cancel()
                 session.lock()
                 recovery.value.start(profile, SecurityDomain.PRIVATE_VAULT)
             }
-        }
+        }, pattern)
     }
 
-    private fun vaultBiometric(enroll: Boolean, forRecovery: Boolean = false) {
+    private fun vaultBiometric(enroll: Boolean, forRecovery: Boolean = false, surface: CredentialSurface? = null) {
+        if (!active || busy) return
         val token = session.token()
         val epoch = viewEpoch
-        progress()
+        if (surface == null) progress()
+        else {
+            input?.clear()
+            surface.checking(true)
+            surface.message("Waiting for fingerprint…")
+        }
         request(operation = { if (forRecovery) beginRecovery(enroll, token) else beginBiometric(enroll, token) }) { reply ->
             val challenge = reply.challenge
             biometric.show(challenge, when {

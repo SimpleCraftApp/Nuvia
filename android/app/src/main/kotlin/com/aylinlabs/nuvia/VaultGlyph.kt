@@ -21,9 +21,10 @@ internal enum class VaultGlyph(private val shape: String) {
     SEARCH("M10,4 A6,6 0,1 1,9.9,4 M14,14 L20,20"),
     SORT("M5,6 H19 M5,12 H15 M5,18 H11"),
     CHEVRON("M9,5 L16,12 L9,19"),
+    BACK("M15,5 L8,12 L15,19 M8,12 H21"),
     BACKSPACE("M9,5 H21 V19 H9 L2,12 Z M12,9 L17,15 M17,9 L12,15"),
-    PHOTOS("M3,5 H21 V19 H3 Z M3,16 L8,11 L12,15 L15,12 L21,17 M15,9 H15.1"),
-    ALBUMS("M3,7 H9 L11,9 H21 V20 H3 Z M6,4 H17");
+    PHOTOS("M6,4 H18 Q21,4 21,7 V17 Q21,20 18,20 H6 Q3,20 3,17 V7 Q3,4 6,4 Z M4,16 L9,11 L13,15 L17,10 L20,15 M16.35,8 A1.35,1.35 0,1 1,13.65,8 A1.35,1.35 0,1 1,16.35,8"),
+    ALBUMS("M6,6 H18 Q21.5,6 21.5,9.5 V17.5 Q21.5,21 18,21 H6 Q2.5,21 2.5,17.5 V9.5 Q2.5,6 6,6 Z M6,2.8 H18");
 
     fun view(context: Context, color: Int, size: Int = 22): View {
         val shape = requireNotNull(PathParser.createPathFromPathData(this.shape))

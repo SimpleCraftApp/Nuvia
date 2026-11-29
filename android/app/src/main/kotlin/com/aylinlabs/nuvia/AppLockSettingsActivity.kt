@@ -4,7 +4,6 @@ import android.app.Activity
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
@@ -159,38 +158,48 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
         val profile = lock.profile ?: return
         val method = profile.method ?: return
         val delay = wait ?: lock.remainingWait
+        input?.clear()
+        input = null
+        timer.removeCallbacksAndMessages(null)
+        val pattern = method == VaultMethod.PATTERN
+        val surface = CredentialSurface(this, style, SecurityDomain.APP_LOCK,
+            if (delay > 0) "Try again shortly" else "Verify App Lock",
+            if (delay > 0) "Too many incorrect attempts. You can try again when the timer ends."
+            else "Confirm your App Lock credential to continue.",
+            ::settingsPage
+        )
+        setContentView(surface)
+        gate.contentChanged()
+        surface.requestApplyInsets()
         if (delay > 0) {
-            page("Verify App Lock", null) {
-                val info = style.text("", color=style.secondary)
-                addView(info)
-                val until = SystemClock.elapsedRealtime() + delay
-                val tick = object : Runnable {
-                    override fun run() {
-                        val left = until - SystemClock.elapsedRealtime()
-                        if (left <= 0) verify(wait=0,next=next)
-                        else { info.text = "Try again in ${(left+999)/1000} s."; timer.postDelayed(this,minOf(left,250)) }
-                    }
-                }
-                tick.run()
-                row("Cancel", ::settingsPage)
-            }
+            surface.retryTimer(delay, timer) { verify(wait = 0, next = next) }.run()
             return
         }
-        page("Verify App Lock", message ?: "Enter your current credential to continue.") {
-            credential(method,profile.options.hideTrail) { secret ->
-                page("Checking credential…",null) {}
-                lock.request(owner,secret,operation={ token -> this.verify(secret,token) }) { reply ->
-                    if (!active) return@request
-                    when (reply.outcome) {
-                        VaultOutcome.ACCEPTED -> next()
-                        VaultOutcome.WRONG -> verify("That credential didn’t match.",reply.profile.waitMillis,next)
-                        VaultOutcome.WAIT -> verify(wait=reply.profile.waitMillis,next=next)
-                        else -> settings("Couldn’t verify the credential.")
+        surface.message(message, error = message != null)
+        val pad = appCredentialInput(this, style, method, profile.options.hideTrail) { secret ->
+            if (!active || !gate.allowed || !surface.isAttachedToWindow) {
+                secret.fill('\u0000')
+                return@appCredentialInput
+            }
+            input?.clear()
+            surface.checking(true)
+            lock.request(owner, secret, operation = { token -> this.verify(secret, token) }) { reply ->
+                if (!active || !gate.allowed || !surface.isAttachedToWindow) return@request
+                when (reply.outcome) {
+                    VaultOutcome.ACCEPTED -> next()
+                    VaultOutcome.WRONG -> if (reply.profile.waitMillis > 0) {
+                        verify(wait = reply.profile.waitMillis, next = next)
+                    } else {
+                        surface.checking(false)
+                        surface.message(if (pattern) "That pattern didn’t match." else "That PIN didn’t match.", error = true)
                     }
+                    VaultOutcome.WAIT -> verify(wait = reply.profile.waitMillis, next = next)
+                    else -> settings("Couldn’t verify the credential.")
                 }
             }
-            row("Cancel", ::settingsPage)
         }
+        input = pad as VaultInput
+        surface.addCredential(pad)
     }
 
     private fun chooseMethod() = page("Choose App Lock credential", "Choose a PIN or pattern for Nuvia.") {

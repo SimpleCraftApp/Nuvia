@@ -95,6 +95,12 @@ void main() {
     );
     expect(indicator.duration, Duration.zero);
     expect(tester.getSize(find.text('Photos')).height, greaterThan(18));
+    expect(find.text('Albums'), findsNothing);
+    expect(find.text('Settings'), findsNothing);
+    final handle = tester.ensureSemantics();
+    expect(find.bySemanticsLabel('Albums'), findsOneWidget);
+    expect(find.bySemanticsLabel('Settings'), findsOneWidget);
+    handle.dispose();
     expect(tester.takeException(), isNull);
   });
 
@@ -157,15 +163,20 @@ void main() {
     );
     final indicator = find.byKey(const ValueKey('dock-indicator'));
     final start = tester.getRect(indicator);
+    expect(
+      tester.getSize(find.byKey(const ValueKey('dock-shell'))),
+      const Size(320, 62),
+    );
+    expect(start.size, const Size(115, 48));
     await frame('1-photos');
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.byKey(const ValueKey('dock-Settings')));
     await tester.pump();
     expect(tester.getRect(indicator), start);
     await tester.pump(const Duration(milliseconds: 48));
     final interrupted = tester.getRect(indicator);
     await frame('2-48ms-toward-settings');
     expect(interrupted.left, greaterThan(start.left));
-    await tester.tap(find.text('Albums'));
+    await tester.tap(find.byKey(const ValueKey('dock-Albums')));
     await tester.pump();
     expect(tester.getRect(indicator), interrupted);
     await tester.pumpAndSettle();
@@ -173,7 +184,10 @@ void main() {
     await frame('3-settled-on-albums');
     expect(
       settled.center.dx,
-      closeTo(tester.getCenter(find.text('Albums')).dx, .5),
+      closeTo(
+        tester.getCenter(find.byKey(const ValueKey('dock-Albums'))).dx,
+        .5,
+      ),
     );
     expect(settled.width, lessThan(start.width));
   });
@@ -194,6 +208,15 @@ void main() {
         final icons = FontLoader('MaterialIcons')
           ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
         await Future.wait([font.load(), icons.load()]);
+        const directory = String.fromEnvironment('NUVIA_PREVIEW_MEDIA');
+        if (directory.isNotEmpty) {
+          return Future.wait(
+            List.generate(
+              9,
+              (index) => File('$directory/media-$index.jpg').readAsBytes(),
+            ),
+          );
+        }
         return Future.wait(List.generate(9, _syntheticImage));
       });
       const storage = MethodChannel('com.aylinlabs.nuvia/storage');
@@ -263,7 +286,7 @@ void main() {
       Future<void> openTab(String tab) async {
         final control = find.descendant(
           of: find.byType(NuviaNavigationDock),
-          matching: find.text(tab),
+          matching: find.byKey(ValueKey('dock-$tab')),
         );
         await tester.tap(control);
         await tester.pumpAndSettle();
@@ -296,7 +319,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Photo');
       await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Photos'));
+      await tester.tap(find.byKey(const ValueKey(GalleryMediaType.photos)));
       await capture('dark-search-filters');
       await tester.pumpWidget(const SizedBox());
       prefs.dispose();

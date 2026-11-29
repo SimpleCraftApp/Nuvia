@@ -44,7 +44,7 @@ internal class VideoViewerControls(
         contentDescription = "Seek video"
         progressTintList = ColorStateList.valueOf(chrome.accent)
         thumbTintList = ColorStateList.valueOf(chrome.accent)
-        progressBackgroundTintList = ColorStateList.valueOf(0xff66756a.toInt())
+        progressBackgroundTintList = ColorStateList.valueOf(0xff777c87.toInt())
         setPaddingRelative(dp(10), 0, dp(10), 0)
         setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onStartTrackingTouch(bar: SeekBar) {
@@ -108,7 +108,7 @@ internal class VideoViewerControls(
     }
 
     init {
-        play.background = chrome.touch(fill = 0xff31463a.toInt())
+        play.background = chrome.touch(fill = 0xff303640.toInt())
         play.imageTintList = ColorStateList.valueOf(chrome.accent)
         addView(header, LayoutParams(-1, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         addView(rail, LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))

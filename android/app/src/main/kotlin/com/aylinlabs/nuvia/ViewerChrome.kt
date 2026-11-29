@@ -18,12 +18,12 @@ import kotlin.math.roundToInt
 /** Media-facing controls use the dark surface roles in both light and dark app themes. */
 internal class ViewerChrome(private val context: Context) {
     private val theme = NuviaVisualTheme(context)
-    val ink = 0xffeef5f0.toInt()
-    val secondary = 0xffc4d0c8.toInt()
+    val ink = 0xfffafafa.toInt()
+    val secondary = 0xffc8cbd3.toInt()
     val accent = if (theme.dark || Color.luminance(theme.accent) >= .45f) theme.accent
         else androidx.core.graphics.ColorUtils.blendARGB(theme.accent, Color.WHITE, .68f)
-    private val surface = if (theme.surface == Color.BLACK) 0xf20b100d.toInt() else 0xeb161e1a.toInt()
-    private val outline = 0x386a8474
+    private val surface = if (theme.surface == Color.BLACK) 0xf2191b20.toInt() else 0xf21c2029.toInt()
+    private val outline = 0x38777c87
 
     fun dp(value: Int) = (value * context.resources.displayMetrics.density).roundToInt()
 

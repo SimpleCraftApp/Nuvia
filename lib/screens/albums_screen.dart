@@ -194,7 +194,12 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
     ];
     if (entries.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      padding: const EdgeInsets.fromLTRB(
+        NuviaTokens.gutter,
+        4,
+        NuviaTokens.gutter,
+        13,
+      ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
@@ -249,17 +254,25 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
         final titleHeight = MediaQuery.textScalerOf(context).scale(14) * 1.32;
         final footHeight = MediaQuery.textScalerOf(context).scale(12) * 1.4;
         final width =
-            (constraints.maxWidth - 32 - (columns - 1) * 12) / columns;
+            (constraints.maxWidth -
+                2 * NuviaTokens.gutter -
+                (columns - 1) * 10) /
+            columns;
         return CustomScrollView(
           key: const PageStorageKey('albums-scroll'),
           slivers: [
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 3, 16, 10),
+                padding: const EdgeInsets.fromLTRB(
+                  NuviaTokens.gutter,
+                  3,
+                  NuviaTokens.gutter,
+                  10,
+                ),
                 child: Semantics(
                   header: true,
                   child: Text(
-                    'On this device',
+                    'Device albums',
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -268,13 +281,18 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              padding: const EdgeInsets.fromLTRB(
+                NuviaTokens.gutter,
+                0,
+                NuviaTokens.gutter,
+                12,
+              ),
               sliver: SliverGrid.builder(
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: columns,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  mainAxisExtent: width * .78 + titleHeight + footHeight + 22,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 16,
+                  mainAxisExtent: width / 1.22 + titleHeight + footHeight + 12,
                 ),
                 itemCount: _albums.length,
                 itemBuilder: (context, index) {
@@ -375,7 +393,7 @@ class AlbumTile extends StatelessWidget {
       onLongPress: onLongPress,
       excludeSemantics: true,
       child: Material(
-        color: theme.colorScheme.surfaceContainerLow,
+        type: MaterialType.transparency,
         borderRadius: radius,
         child: Stack(
           fit: StackFit.expand,
@@ -385,14 +403,12 @@ class AlbumTile extends StatelessWidget {
               children: [
                 Expanded(
                   child: ClipRRect(
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(NuviaTokens.mediaRadius),
-                    ),
+                    borderRadius: radius,
                     child: SizedBox.expand(child: thumbnail),
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+                  padding: const EdgeInsets.only(top: 6, bottom: 3),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

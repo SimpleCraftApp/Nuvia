@@ -131,9 +131,9 @@ class _StorageDashboardState extends State<StorageDashboard>
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final data = _data;
-    final accent = colors.primary;
-    final otherColor = Color.lerp(colors.secondary, colors.onSurface, .35)!;
-    final videoColor = Color.lerp(colors.primary, colors.surface, .4)!;
+    final accent = colors.onSurface;
+    final otherColor = colors.primary;
+    final videoColor = colors.outline;
     final total = data?['total'] as int? ?? 0;
     final available = data?['available'] as int? ?? 0;
     final used = (total - available).clamp(0, total).toInt();
@@ -172,56 +172,24 @@ class _StorageDashboardState extends State<StorageDashboard>
         horizontal: NuviaTokens.gutter,
         vertical: 4,
       ),
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.symmetric(vertical: 13),
       decoration: BoxDecoration(
-        color: Color.alphaBlend(
-          accent.withValues(alpha: .11),
-          colors.surfaceContainerLow,
+        border: Border.symmetric(
+          horizontal: BorderSide(color: colors.outlineVariant),
         ),
-        border: Border.all(
-          color: Color.alphaBlend(
-            accent.withValues(alpha: .32),
-            colors.outlineVariant,
-          ),
-        ),
-        borderRadius: BorderRadius.circular(NuviaTokens.panelRadius),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'DEVICE STORAGE',
-            style: theme.textTheme.labelSmall?.copyWith(
-              letterSpacing: 1.4,
-              color: colors.onSurfaceVariant,
-            ),
-          ),
+          Text('Device storage', style: theme.textTheme.titleMedium),
           const SizedBox(height: 9),
           if (data != null && total > 0) ...[
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.end,
-              spacing: 6,
-              children: [
-                Text(
-                  storageBytes(used),
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 3),
-                  child: Text('of ${storageBytes(total)} used'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
             Semantics(
               label: '${storageBytes(available)} available',
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(5),
+                borderRadius: BorderRadius.circular(3),
                 child: SizedBox(
-                  height: 7,
+                  height: 9,
                   child: Row(
                     children: [
                       for (final segment in segments)
@@ -251,7 +219,7 @@ class _StorageDashboardState extends State<StorageDashboard>
             ),
             const SizedBox(height: 6),
             Text(
-              '${storageBytes(available)} available. Media totals cover files Nuvia can access on internal storage.',
+              '${storageBytes(used)} of ${storageBytes(total)} used · ${storageBytes(available)} available',
               style: theme.textTheme.bodySmall,
             ),
           ] else if (_failed)
@@ -263,15 +231,18 @@ class _StorageDashboardState extends State<StorageDashboard>
           else
             const Text('Reading internal storage…'),
           const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: () async {
-                await StorageTools._open(context, _View.tools);
-                if (mounted && widget.active) await _load();
-              },
-              style: FilledButton.styleFrom(shape: const StadiumBorder()),
-              child: const Text('Free up space'),
+          OutlinedButton.icon(
+            onPressed: () async {
+              await StorageTools._open(context, _View.tools);
+              if (mounted && widget.active) await _load();
+            },
+            icon: const Icon(Icons.inventory_2_outlined, size: 18),
+            label: const Text('Free up space'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(NuviaTokens.mediaRadius),
+              ),
             ),
           ),
         ],

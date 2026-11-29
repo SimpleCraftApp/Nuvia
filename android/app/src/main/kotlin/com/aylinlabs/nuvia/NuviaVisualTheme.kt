@@ -23,30 +23,49 @@ internal class NuviaVisualTheme(context: Context) {
     }
     val surface = when {
         appearance == "amoled" -> Color.BLACK
-        dark -> 0xff0d1210.toInt()
-        else -> 0xfff4f7f5.toInt()
+        dark -> 0xff111216.toInt()
+        else -> 0xfff4f5f6.toInt()
     }
     val raised = when {
-        appearance == "amoled" -> 0xff101512.toInt()
-        dark -> 0xff161e1a.toInt()
+        appearance == "amoled" -> 0xff101114.toInt()
+        dark -> 0xff1a1c21.toInt()
         else -> Color.WHITE
     }
     val recessed = when {
-        appearance == "amoled" -> 0xff18201b.toInt()
-        dark -> 0xff1c2721.toInt()
-        else -> 0xffe8efea.toInt()
+        appearance == "amoled" -> 0xff1b1d23.toInt()
+        dark -> 0xff24262d.toInt()
+        else -> 0xffe7e9ed.toInt()
     }
-    val outlineVariant = if (dark) 0xff36453b.toInt() else 0xffc9d8cf.toInt()
-    val ink = if (dark) 0xffeef5f0.toInt() else 0xff14221a.toInt()
-    val muted = if (dark) 0xffaab9b0.toInt() else 0xff52645a.toInt()
-    val onAccent = if (dark) 0xff0b1912.toInt() else Color.WHITE
+    val outlineVariant = when {
+        appearance == "amoled" -> 0xff2f3239.toInt()
+        dark -> 0xff363941.toInt()
+        else -> 0xffd8dbe0.toInt()
+    }
+    val outline = if (dark) 0xff777c87.toInt() else 0xff6d727c.toInt()
+    val selection = when {
+        appearance == "amoled" -> 0xff262931.toInt()
+        dark -> 0xff2c3039.toInt()
+        else -> 0xffe2e6eb.toInt()
+    }
+    val error = if (dark) 0xffffb4ad.toInt() else 0xff942f2a.toInt()
+    val dock = when {
+        appearance == "amoled" -> 0xff181a1f.toInt()
+        dark -> 0xff202228.toInt()
+        else -> 0xff272a30.toInt()
+    }
+    val dockActive = if (dark) 0xffdbe0e7.toInt() else 0xffe1e5ec.toInt()
+    val dockInk = if (dark) 0xffc8cbd3.toInt() else 0xffd3d6de.toInt()
+    val dockActiveInk = 0xff1b2028.toInt()
+    val ink = if (dark) 0xfff5f5f7.toInt() else 0xff17191d.toInt()
+    val muted = if (dark) 0xffb1b4be.toInt() else 0xff4c535e.toInt()
+    val onAccent = if (dark) 0xff1b2028.toInt() else Color.WHITE
     val accent = run {
-        val mint = if (dark) 0xff83e5b7.toInt() else 0xff1b6649.toInt()
+        val neutral = if (dark) 0xffdbe0e7.toInt() else 0xff252b34.toInt()
         val rgb = preferences.getInt("accentRgb", -1)
         var color = when {
             Build.VERSION.SDK_INT >= 31 && preferences.getBoolean("dynamicColor", false) -> context.getColor(android.R.color.system_accent1_500)
             rgb in 0..0xffffff -> Color.BLACK or rgb
-            else -> mint
+            else -> neutral
         }
         while (if (dark) Color.luminance(color) < .43f else Color.luminance(color) > .13f) {
             color = blend(color, if (dark) Color.WHITE else Color.BLACK, .12)
@@ -70,12 +89,16 @@ internal class NuviaVisualTheme(context: Context) {
     }
 
     companion object {
-        const val GUTTER = 16
-        const val CONTROL_RADIUS = 14
+        const val GUTTER = 18
+        const val CONTROL_RADIUS = 10
         const val PANEL_RADIUS = 20
         const val TOUCH = 48
         const val BODY = 15f
-        const val TITLE = 24f
+        const val TITLE = 32f
+        const val DOCK_HEIGHT = 62
+        const val DOCK_INSET = 7
+        const val VAULT_DOCK_WIDTH = 227
+        const val DOCK_TRAVEL = 245L
         private const val MANROPE_ASSET = "flutter_assets/assets/fonts/Manrope.ttf"
         @Volatile private var manrope: Typeface? = null
 

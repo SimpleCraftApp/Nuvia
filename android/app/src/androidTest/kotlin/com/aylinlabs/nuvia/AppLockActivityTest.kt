@@ -74,7 +74,7 @@ class AppLockActivityTest {
                 scenario.onActivity { pin(it,"7319") }
                 awaitText(scenario,"Disable App Lock")
                 scenario.onActivity { press(it,"Disable App Lock"); pin(it,"0000") }
-                awaitText(scenario,"That credential didn’t match.")
+                awaitText(scenario,"That PIN didn’t match.")
                 scenario.onActivity { pin(it,"7319") }
                 awaitText(scenario,"Turn off App Lock")
                 scenario.onActivity { press(it,"Turn off App Lock") }

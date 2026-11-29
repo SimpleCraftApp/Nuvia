@@ -27,6 +27,9 @@ internal class VaultStyle(private val context: Context) {
     val accent get() = theme.accent
     val raised get() = theme.raised
     val outline get() = theme.outlineVariant
+    val controlOutline get() = theme.outline
+    val selection get() = theme.selection
+    val error get() = theme.error
     val recessed get() = theme.recessed
     val onAccent get() = theme.onAccent
 
@@ -36,6 +39,17 @@ internal class VaultStyle(private val context: Context) {
             cornerRadius = dp(radius).toFloat()
             setStroke(dp(1), outline)
         }
+
+    fun flat(fill: Int, radius: Int) = GradientDrawable().apply {
+        setColor(fill)
+        cornerRadius = dp(radius).toFloat()
+    }
+
+    fun flatRipple(fill: Int, radius: Int) = RippleDrawable(
+        ColorStateList.valueOf(if (dark) 0x33ffffff else 0x22000000),
+        flat(fill, radius),
+        flat(android.graphics.Color.WHITE, radius)
+    )
 
     fun ripple(fill: Int = raised, radius: Int = NuviaVisualTheme.CONTROL_RADIUS) =
         RippleDrawable(ColorStateList.valueOf(if (dark) 0x33ffffff else 0x22000000), panel(fill, radius), null)
@@ -56,10 +70,9 @@ internal class VaultStyle(private val context: Context) {
     fun setting(title: String, description: String?, icon: VaultGlyph, click: () -> Unit) = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = dp(56)
-        background = ripple()
-        setPaddingRelative(dp(10), dp(8), dp(10), dp(8))
-        addView(icon.view(context, accent).apply { background = panel(recessed, 10) },
-            LinearLayout.LayoutParams(dp(34), dp(34)))
+        background = flatRipple(surface, 8)
+        setPaddingRelative(0, dp(7), 0, dp(7))
+        addView(icon.view(context, secondary, 19), LinearLayout.LayoutParams(dp(22), dp(34)))
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPaddingRelative(dp(12), 0, dp(5), 0)
@@ -68,7 +81,7 @@ internal class VaultStyle(private val context: Context) {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         }, LinearLayout.LayoutParams(0, -2, 1f))
         addView(VaultGlyph.CHEVRON.view(context, secondary, 16), LinearLayout.LayoutParams(dp(20), dp(28)))
-        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) }
+        layoutParams = LinearLayout.LayoutParams(-1, -2)
         contentDescription = listOfNotNull(title, description).joinToString(". ")
         isFocusable = true
         setOnClickListener { click() }
@@ -127,17 +140,17 @@ internal class VaultPinPad(
             val gap = style.dp(19)
             val center = (width - (digits - 1) * gap) / 2f
             for (i in 0 until digits) {
-                dotPaint.color = if (i < size) style.accent else style.secondary
+                dotPaint.color = if (i < size) style.accent else style.controlOutline
                 dotPaint.style = if (i < size) Paint.Style.FILL else Paint.Style.STROKE
-                dotPaint.strokeWidth = style.dp(1).toFloat()
-                canvas.drawCircle(center + i * gap, height / 2f, style.dp(4).toFloat(), dotPaint)
+                dotPaint.strokeWidth = style.dp(17) / 10f
+                canvas.drawCircle(center + i * gap, height / 2f, style.dp(13) / 2f, dotPaint)
             }
         }
-    }.apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+    }.apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES }
 
     init {
         orientation = VERTICAL
-        addView(indicators, LayoutParams(-1, style.dp(46)))
+        addView(indicators, LayoutParams(-1, style.dp(34)))
         for (row in listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"),
             listOf("Clear", "0", "⌫"))) {
             addView(LinearLayout(context).apply {
@@ -155,10 +168,11 @@ internal class VaultPinPad(
                             }
                         }
                     }.apply {
-                        background = style.ripple(radius = 17)
-                        textSize = if (value == "Clear") 13f else 23f
+                        background = style.flatRipple(if (value == "Clear" || value == "⌫") style.surface else style.raised, 8)
+                        textSize = if (value == "Clear") 12f else 26f
+                        typeface = NuviaVisualTheme.typeface(context, if (value == "Clear") 780 else 670)
                         if (value == "⌫") contentDescription = "Backspace"
-                    }, LayoutParams(0, style.dp(52), 1f).apply {
+                    }, LayoutParams(0, style.dp(49), 1f).apply {
                         setMargins(style.dp(3), style.dp(3), style.dp(3), style.dp(3))
                     })
                 }
@@ -172,6 +186,7 @@ internal class VaultPinPad(
     }
 
     private fun update(animate: Boolean = size > 0) {
+        indicators.contentDescription = "$size of $digits PIN digits entered"
         indicators.invalidate()
         val previous = submit.isEnabled
         submit.isEnabled = size == digits
@@ -288,6 +303,7 @@ internal class VaultPatternPad(
         override fun onInterceptTouchEvent(event: MotionEvent): Boolean = !touchExploration.isTouchExplorationEnabled
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
+            if (!isEnabled) return false
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     clear()

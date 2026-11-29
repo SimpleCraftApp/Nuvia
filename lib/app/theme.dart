@@ -3,24 +3,26 @@ import 'package:flutter/services.dart';
 
 abstract final class NuviaTokens {
   static const fontFamily = 'Manrope';
-  static const gutter = 16.0;
+  static const gutter = 18.0;
   static const gap = 8.0;
   static const smallGap = 4.0;
   static const icon = 22.0;
   static const touch = 48.0;
-  static const mediaRadius = 12.0;
-  static const thumbnailRadius = 7.0;
+  static const mediaRadius = 8.0;
+  static const thumbnailRadius = 4.0;
   static const mediaScrim = Color(0xd9000000);
   static const onMedia = Colors.white;
-  static const controlRadius = 14.0;
+  static const controlRadius = 10.0;
   static const panelRadius = 20.0;
   static const hairline = 1.0;
-  static const dockMaxWidth = 392.0;
+  static const dockMaxWidth = 320.0;
+  static const dockInset = 7.0;
+  static const dockHeight = 62.0;
   static const flat = 0.0;
 
   static TextStyle weight(TextStyle style, int value) => style.copyWith(
     fontVariations: [FontVariation('wght', value.toDouble())],
-    fontWeight: FontWeight.values[value ~/ 100 - 1],
+    fontWeight: FontWeight.values[(value / 100).round() - 1],
   );
 }
 
@@ -28,11 +30,11 @@ abstract final class NuviaMotion {
   static const touch = Duration(milliseconds: 100);
   static const control = Duration(milliseconds: 160);
   static const reflow = Duration(milliseconds: 180);
-  static const navigation = Duration(milliseconds: 240);
-  static const sheetOpen = Duration(milliseconds: 240);
+  static const navigation = Duration(milliseconds: 245);
+  static const sheetOpen = Duration(milliseconds: 245);
   static const sheetClose = Duration(milliseconds: 180);
   static const theme = Duration(milliseconds: 180);
-  static const settle = Curves.easeOutCubic;
+  static const settle = Cubic(.2, .76, .23, 1);
 
   static bool reduced(BuildContext context, bool preference) =>
       preference || MediaQuery.disableAnimationsOf(context);
@@ -133,24 +135,26 @@ abstract final class NuviaTheme {
         amoled && dark
             ? Colors.black
             : dark
-            ? const Color(0xff0d1210)
-            : const Color(0xfff4f7f5);
+            ? const Color(0xff111216)
+            : const Color(0xfff4f5f6);
     final raised =
-        dark ? Color(amoled ? 0xff101512 : 0xff161e1a) : Colors.white;
+        dark ? Color(amoled ? 0xff101114 : 0xff1a1c21) : Colors.white;
     final recessed =
         dark
-            ? Color(amoled ? 0xff18201b : 0xff1c2721)
-            : const Color(0xffe8efea);
+            ? Color(amoled ? 0xff1b1d23 : 0xff24262d)
+            : const Color(0xffe7e9ed);
     final elevated =
         dark
-            ? Color(amoled ? 0xff202b24 : 0xff25332b)
-            : const Color(0xffe1ebe4);
-    final ink = Color(dark ? 0xffeef5f0 : 0xff14221a);
-    final muted = Color(dark ? 0xffaab9b0 : 0xff52645a);
-    final border = Color(dark ? 0xff36453b : 0xffc9d8cf);
-    final outline = Color(dark ? 0xff83988a : 0xff687e70);
-    final mint = Color(dark ? 0xff83e5b7 : 0xff1b6649);
-    var primary = accent == null ? mint : Color(accent);
+            ? Color(amoled ? 0xff262931 : 0xff2c3039)
+            : const Color(0xffe2e6eb);
+    final ink = Color(dark ? 0xfff5f5f7 : 0xff17191d);
+    final muted = Color(dark ? 0xffb1b4be : 0xff4c535e);
+    final border = Color(
+      dark ? (amoled ? 0xff2f3239 : 0xff363941) : 0xffd8dbe0,
+    );
+    final outline = Color(dark ? 0xff777c87 : 0xff6d727c);
+    final neutral = Color(dark ? 0xffdbe0e7 : 0xff252b34);
+    var primary = accent == null ? neutral : Color(accent);
     // Keep the chosen hue while ensuring accent text and controls stay readable.
     final pole = dark ? Colors.white : Colors.black;
     while (dark
@@ -158,9 +162,12 @@ abstract final class NuviaTheme {
         : primary.computeLuminance() > .13) {
       primary = Color.lerp(primary, pole, .12)!;
     }
-    final onPrimary = dark ? const Color(0xff0b1912) : Colors.white;
-    final selected = Color.lerp(elevated, primary, dark ? .17 : .13)!;
-    final secondary = Color(dark ? 0xffb1d3bf : 0xff466c58);
+    final onPrimary = dark ? const Color(0xff1b2028) : Colors.white;
+    final selected =
+        accent == null
+            ? elevated
+            : Color.lerp(elevated, primary, dark ? .17 : .13)!;
+    final secondary = Color(dark ? 0xffc8cbd3 : 0xff4c535e);
     final scheme = ColorScheme.fromSeed(
       seedColor: primary,
       brightness: brightness,
@@ -183,6 +190,10 @@ abstract final class NuviaTheme {
       surfaceContainerHighest: elevated,
       outline: outline,
       outlineVariant: border,
+      error: Color(dark ? 0xffffb4ad : 0xff942f2a),
+      onError: Color(dark ? 0xff3b2222 : 0xffffffff),
+      errorContainer: Color(dark ? 0xff3b2222 : 0xfff9e5e3),
+      onErrorContainer: Color(dark ? 0xffffb4ad : 0xff942f2a),
       shadow: Colors.black,
       surfaceTint: Colors.transparent,
     );
@@ -206,15 +217,21 @@ abstract final class NuviaTheme {
     );
 
     final typography = text.copyWith(
-      headlineMedium: type(text.headlineMedium, 27, 800, tracking: -.8),
-      titleLarge: type(text.titleLarge, 20, 750, tracking: -.35),
-      titleMedium: type(text.titleMedium, 15, 700),
-      titleSmall: type(text.titleSmall, 14, 700),
+      headlineMedium: type(
+        text.headlineMedium,
+        32,
+        790,
+        tracking: -1.12,
+        height: 1.12,
+      ),
+      titleLarge: type(text.titleLarge, 23, 790, tracking: -.69, height: 1.18),
+      titleMedium: type(text.titleMedium, 15, 800),
+      titleSmall: type(text.titleSmall, 14, 760),
       bodyLarge: type(text.bodyLarge, 16, 500, height: 1.4),
       bodyMedium: type(text.bodyMedium, 14, 550, height: 1.4),
       bodySmall: type(text.bodySmall, 12, 550, height: 1.4),
       labelLarge: type(text.labelLarge, 13, 750),
-      labelMedium: type(text.labelMedium, 12, 700),
+      labelMedium: type(text.labelMedium, 12, 780),
       labelSmall: type(text.labelSmall, 11, 700),
     );
     const control = RoundedRectangleBorder(

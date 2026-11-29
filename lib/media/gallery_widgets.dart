@@ -1210,6 +1210,22 @@ class _MediaTimelineState extends State<MediaTimeline>
                                 style: Theme.of(context).textTheme.labelLarge,
                               ),
                             ),
+                            if (!_inSelection &&
+                                row.section != null &&
+                                layout.grouping == GalleryGrouping.day)
+                              Text(
+                                MaterialLocalizations.of(
+                                  context,
+                                ).formatShortMonthDay(row.section!),
+                                style: Theme.of(
+                                  context,
+                                ).textTheme.labelSmall?.copyWith(
+                                  color:
+                                      Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
+                                ),
+                              ),
                             if (_inSelection)
                               IconButton(
                                 tooltip: 'Select date group',

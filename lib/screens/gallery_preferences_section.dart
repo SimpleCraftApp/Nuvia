@@ -25,7 +25,7 @@ const _startup = {
   StartupTab.last: 'Last used tab',
 };
 const _accents = {
-  -1: 'Nuvia mint',
+  -1: 'Obsidian',
   0x5794dd: 'Azure',
   0xb286da: 'Orchid',
   0xc68352: 'Copper',
@@ -152,7 +152,7 @@ class GeneralPreferencesSection extends StatelessWidget {
         context: context,
         builder:
             (_) => _CustomAccent(
-              initial: p.accentRgb < 0 ? 0x49b68a : p.accentRgb,
+              initial: p.accentRgb < 0 ? 0x9298a4 : p.accentRgb,
             ),
       );
       if (rgb != null && context.mounted) p.setAccent(rgb);
@@ -166,7 +166,8 @@ class GeneralPreferencesSection extends StatelessWidget {
     height: 28,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      color: value == null ? const Color(0xff49b68a) : Color(value),
+      color:
+          value == null ? Theme.of(context).colorScheme.primary : Color(value),
       border: Border.all(color: Theme.of(context).colorScheme.outline),
     ),
   );
@@ -296,7 +297,7 @@ class _CustomAccentState extends State<_CustomAccent> {
         controller: _input,
         decoration: const InputDecoration(
           labelText: 'Hex color',
-          hintText: '49B68A',
+          hintText: '9298A4',
           prefixText: '#',
           helperText: 'Six digits, from 0–9 and A–F',
         ),
