@@ -66,7 +66,7 @@ internal class VaultSearchField(
             if (!closing) onQuery(editable.toString())
         }
     }
-    private val frame = FluidDialogFrame(host, row, 16).apply {
+    private val frame = FluidDialogFrame(host, row, 16, NativeFluidMotion.SEARCH).apply {
         importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
     }
@@ -74,7 +74,7 @@ internal class VaultSearchField(
     fun show(initial: String) {
         val anchor = IntArray(2).also(source::getLocationInWindow)
         val bounds = IntArray(2).also(root::getLocationInWindow)
-        val gutter = style.dp(NuviaVisualTheme.GUTTER)
+        val gutter = style.dp(12)
         val insets = androidx.core.view.ViewCompat.getRootWindowInsets(root)
             ?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
         val left = gutter + (insets?.left ?: 0)

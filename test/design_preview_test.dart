@@ -350,8 +350,13 @@ void main() {
         await capture('${theme.name}-interface-scale');
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
+        await prefs.setInterfaceScale(100);
         await openTab('Photos');
         await capture('${theme.name}-photos', photos: true);
+        await tester.tap(find.byTooltip('Gallery options'));
+        await capture('${theme.name}-compact-options');
+        await tester.tap(find.byTooltip('Close gallery options'));
+        await tester.pumpAndSettle();
         if (theme != Appearance.amoled) {
           await openTab('Albums');
           await capture('${theme.name}-albums');

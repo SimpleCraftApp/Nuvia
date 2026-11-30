@@ -305,6 +305,12 @@ internal class ViewerPager(
         onDismissProgress(if (reducedMotion) 0f else progress)
     }
 
+    fun previewSystemBack(progress: Float) {
+        if (!reducedMotion) placeDismiss(progress.coerceIn(0f, 1f) * height * .12f)
+    }
+
+    fun cancelSystemBack() = settleDismiss(0f)
+
     private fun settleDismiss(speed: Float) {
         val start = page.translationY
         if (reducedMotion || start == 0f) {
@@ -312,10 +318,11 @@ internal class ViewerPager(
             return
         }
         val animation = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = ViewerMotion.SPRING
+            duration = ViewerMotion.DISMISS_SPRING
             interpolator = LinearInterpolator()
             addUpdateListener {
-                placeDismiss(ViewerMotion.spring(start, 0f, speed, it.animatedFraction).coerceAtLeast(0f))
+                placeDismiss(ViewerMotion.spring(start, 0f, speed, it.animatedFraction,
+                    ViewerMotion.DISMISS_SPRING).coerceAtLeast(0f))
             }
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {

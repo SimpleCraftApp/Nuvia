@@ -113,6 +113,11 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private var pagingControls: View? = null
     private fun valid() = !closed && service.session.authorized(access.epoch)
     private fun reset() {
+        if (::root.isInitialized) {
+            root.animate().cancel()
+            root.translationX = 0f
+            root.alpha = 1f
+        }
         galleryMenu?.dismiss(animated = false)
         cancelSearchQuery()
         searchField?.close(animated = false)
@@ -202,7 +207,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         pagingControls = null
         root = LinearLayout(host).apply {
             orientation = LinearLayout.VERTICAL; setBackgroundColor(style.surface)
-            val gutter = style.dp(NuviaVisualTheme.GUTTER)
+            val gutter = style.dp(if (browsing) 12 else NuviaVisualTheme.GUTTER)
             setPadding(gutter, style.dp(8), gutter, style.dp(8))
             if (Build.VERSION.SDK_INT >= 30) setOnApplyWindowInsetsListener { v,insets ->
                 val bars=insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
@@ -210,23 +215,24 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 insets
             }
             val nested = browsing && this@PrivateGallery.parent != null
+            val oneRow = resources.configuration.screenWidthDp >= 350 &&
+                resources.configuration.fontScale * style.factor <= 1.12f
             val header = LinearLayout(host).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(LinearLayout(host).apply {
                     gravity = Gravity.CENTER_VERTICAL
                     if (nested) addView(action(VaultGlyph.BACK, "Back", onClick = ::up), actionSize())
-                    addView(style.text(title, if (nested) 24f else 26f, strong = true).apply {
+                    addView(style.text(title, if (browsing) 19f else 24f, strong = true).apply {
                         isAccessibilityHeading = true
                         letterSpacing = -.01f
-                        if (nested) {
-                            maxLines = 1
-                            ellipsize = android.text.TextUtils.TruncateAt.END
-                        }
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
                     }, LinearLayout.LayoutParams(0, -2, 1f))
-                    if (nested) addBrowseActions()
-                    else addView(action(VaultGlyph.LOCK, "Lock Vault", allowBusy = true, onClick = ::lockVault), actionSize())
+                    if (!nested) addView(action(VaultGlyph.LOCK, "Lock Vault", allowBusy = true,
+                        onClick = ::lockVault), actionSize())
+                    if (browsing && oneRow) addBrowseActions()
                 }, LinearLayout.LayoutParams(-1, -2))
-                if (browsing && !nested) {
+                if (browsing && !oneRow) {
                     addView(LinearLayout(host).apply {
                         gravity = Gravity.END or Gravity.CENTER_VERTICAL
                         addBrowseActions()
@@ -258,7 +264,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private fun LinearLayout.addBrowseActions() {
         addView(action(VaultGlyph.SEARCH, "Search Private Vault", onClick = ::findMedia), actionSize(4))
         addView(action(VaultGlyph.ADD, "Import or create album", onClick = ::addMenu), actionSize(4))
-        addView(action(VaultGlyph.MORE, "More options", onClick = ::more), actionSize(4))
+        addView(action(VaultGlyph.MORE_VERTICAL, "More options", onClick = ::more), actionSize(4))
     }
 
     private fun actionSize(gap: Int = 0) =
@@ -297,7 +303,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             minimumHeight = style.dp(48)
             minimumWidth = style.dp(48)
             isFocusable = true
-            addView(icon.view(host, if (destructive) style.error else style.ink).apply {
+            addView(icon.view(host, if (destructive) style.error else style.ink,
+                if (icon == VaultGlyph.MORE_VERTICAL) 26 else 22).apply {
                 if (icon == VaultGlyph.BACK && resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
                     scaleX = -1f
                 }
@@ -372,7 +379,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             setPadding(inset, inset, inset, inset)
             addView(LinearLayout(host).apply {
                 gravity = Gravity.CENTER_VERTICAL
-                addView(style.text(title, 17f, strong = true).apply {
+                addView(style.text(title, 15f, strong = true).apply {
                     setPaddingRelative(inset, 0, style.dp(6), 0)
                     isAccessibilityHeading = true
                 }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -386,7 +393,10 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                         item.select()
                     }
                 }
-                row.minimumHeight = style.touch
+                row.minimumHeight = maxOf(style.touch, style.uiDp(49))
+                row.background = style.flatRipple(style.raised, 10)
+                row.setPaddingRelative(style.dp(7), style.dp(4), style.dp(6), style.dp(4))
+                if (item.detail == null) row.removeViewAt(row.childCount - 1)
                 item.cover?.let { id ->
                     val cover = ImageView(host).apply {
                         scaleType = ImageView.ScaleType.CENTER_CROP
@@ -550,7 +560,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     }
 
     private fun confirm(title: String, message: String, label: String, action: () -> Unit) =
-        form(title, message, label, danger = label == "Delete" || label == "Remove album") {
+        form(title, message, label, danger = label.startsWith("Delete") || label == "Remove album") {
             action()
             true
         }
@@ -591,13 +601,17 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     }
     fun start(after: () -> Unit) {
         layout("Private Vault"); status.text = "Opening encrypted collection…"; busy = true
-        work({ transfers.recover(access) }, { busy=false; load(after) }, {
+        work({ transfers.recover(access) }, { busy=false; load(after = after) }, {
             error(it); buttons("Retry" to { start(after) }, "Close" to { host.finish() })
         })
     }
-    private fun load(after: () -> Unit = {}) {
+    private fun load(keepGallery: Boolean = false, returning: Boolean = false, after: () -> Unit = {}) {
         rootPages.clear()
-        reset(); grid = null; layout(parent?.name ?: "Private Vault")
+        reset()
+        if (!keepGallery || gallerySurface == null) {
+            grid = null
+            layout(parent?.name ?: "Private Vault")
+        }
         val album = parent?.id
         busy = true
         work({ store.catalog(access) { catalog ->
@@ -609,6 +623,13 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             rows = page
             albumCounts = counts
             drawGrid()
+            if (keepGallery && valid() && !NuviaVisualTheme.reducedMotion(host)) gallerySurface?.let { surface ->
+                val direction = if (surface.layoutDirection == View.LAYOUT_DIRECTION_RTL) -1 else 1
+                root.translationX = style.dp(if (returning) -12 else 16).toFloat() * direction
+                root.alpha = .9f
+                root.animate().translationX(0f).alpha(1f).setDuration(if (returning) 245L else 300L)
+                    .setInterpolator(android.view.animation.PathInterpolator(.23f, .86f, .36f, 1f)).start()
+            }
             after()
         })
     }
@@ -668,7 +689,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             selectionDelete = action(VaultGlyph.DELETE, "Delete selected private media", destructive = true,
                 onClick = ::confirmSelectedDeletion)
             addView(selectionDelete, actionSize(8))
-            addView(action(VaultGlyph.MORE, "Organize selection", onClick = ::actions), actionSize(8))
+            addView(action(VaultGlyph.MORE_VERTICAL, "Organize selection", onClick = ::actions), actionSize(8))
         }.also { root.addView(it, LinearLayout.LayoutParams(-1, -2)) }
         val grid = GridView(host).apply {
             val width = resources.configuration.screenWidthDp
@@ -763,7 +784,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 offset = 0
                 search = ""
                 favoritesOnly = false
-                load()
+                load(keepGallery = true)
             } else {
                 rememberGrid()
                 returnOffset = offset
@@ -1136,7 +1157,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         if (ids.isEmpty() || rows.any { it.id in ids && it.album }) return
         val title = if (ids.size == 1) "Delete private item?" else "Delete ${ids.size} private items?"
         confirm(title, "This removes the encrypted copies. Only an earlier verified backup can restore them.",
-            "Delete") { delete(ids) }
+            "Delete permanently") { delete(ids) }
     }
 
     private fun chooseDestination(folder: PrivateItem?, page: Int, deliver: (UUID?) -> Unit) {
@@ -1170,7 +1191,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             search = prior?.query.orEmpty()
             favoritesOnly = prior?.favorites ?: false
             selected.clear()
-            load()
+            load(keepGallery = true, returning = true)
         })
     }
     fun back():Boolean {

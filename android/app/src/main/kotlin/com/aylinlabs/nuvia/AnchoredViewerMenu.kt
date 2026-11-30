@@ -37,7 +37,7 @@ internal fun viewerMenuPosition(anchorLeft: Int, anchorTop: Int, anchorRight: In
 }
 
 internal enum class NativeFluidKind(val width: Int, val fraction: Float) {
-    BUBBLE(276, .72f), VAULT(308, .76f), PANEL(416, .82f), DETAILS(530, .88f), CONFIRM(420, .84f)
+    BUBBLE(276, .72f), VAULT(248, .76f), PANEL(416, .82f), DETAILS(530, .88f), CONFIRM(420, .84f)
 }
 
 /** Draws the measured control-to-panel shape in the same window as its source. */
@@ -128,7 +128,7 @@ internal class AnchoredViewerMenu(private val host: Activity, private val root: 
             (position.left + width).toFloat(), (position.top + height).toFloat())
         val start = origin ?: RectF(target).apply { inset(width * .08f, height * .06f) }
         val layer = FluidLayer(host, start, target, fill,
-            chrome.dp(if (kind == NativeFluidKind.VAULT) 24 else 20).toFloat(),
+            chrome.dp(if (kind == NativeFluidKind.VAULT) 22 else 20).toFloat(),
             kind, animateContents).apply {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             setOnClickListener { dismiss() }
@@ -177,7 +177,7 @@ internal class AnchoredViewerMenu(private val host: Activity, private val root: 
         animator?.cancel()
         animator = ValueAnimator.ofFloat(layer.progress, end).apply {
             duration = if (close) (NativeFluidMotion.CLOSE * layer.progress.coerceIn(.35f, 1f)).toLong()
-                else NativeFluidMotion.OPEN
+                else if (layer.kind == NativeFluidKind.VAULT) NativeFluidMotion.VAULT_MENU else NativeFluidMotion.OPEN
             interpolator = if (close) NativeFluidMotion.closing() else NativeFluidMotion.opening()
             addUpdateListener { layer.progress = it.animatedValue as Float }
             if (close) addListener(object : AnimatorListenerAdapter() {
@@ -210,7 +210,7 @@ internal class AnchoredViewerMenu(private val host: Activity, private val root: 
     }
 
     private class FluidLayer(context: Activity, private val source: RectF, private val target: RectF,
-                             private val fill: Int, private val radius: Float, private val kind: NativeFluidKind,
+                             private val fill: Int, private val radius: Float, val kind: NativeFluidKind,
                              private val animateContents: ((Float) -> Unit)?)
         : FrameLayout(context) {
         private val bounds = RectF()
@@ -226,12 +226,12 @@ internal class AnchoredViewerMenu(private val host: Activity, private val root: 
 
         override fun dispatchDraw(canvas: Canvas) {
             val t = progress
-            canvas.drawColor(((if (kind == NativeFluidKind.BUBBLE || kind == NativeFluidKind.VAULT) 75 else 112) * t.coerceIn(0f, 1f)).toInt() shl 24)
+            canvas.drawColor(((if (kind == NativeFluidKind.VAULT) 66 else if (kind == NativeFluidKind.BUBBLE) 75 else 112) * t.coerceIn(0f, 1f)).toInt() shl 24)
             fun blend(a: Float, b: Float) = a + (b - a) * t
             bounds.set(blend(source.left, target.left), blend(source.top, target.top),
                 blend(source.right, target.right), blend(source.bottom, target.bottom))
             path.rewind()
-            val corner = blend(minOf(source.width(), source.height()) / 2f, radius).coerceAtLeast(0f)
+            val corner = blend(minOf(source.width(), source.height(), 26 * resources.displayMetrics.density) / 2f, radius).coerceAtLeast(0f)
             path.addRoundRect(bounds, corner, corner, Path.Direction.CW)
             paint.color = fill
             canvas.drawPath(path, paint)

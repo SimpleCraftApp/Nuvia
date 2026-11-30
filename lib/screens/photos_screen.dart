@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../app/haptics.dart';
+import '../app/interface_preferences.dart';
 
 import '../app/preferences.dart';
 import '../app/fluid_motion.dart';
@@ -39,6 +40,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
   Timer? _debounce;
   bool _searching = false;
   bool _wordmarkPlayed = false;
+  bool _optionsOpen = false;
   String _search = '';
   GalleryMediaType _type = GalleryMediaType.all;
   DateTimeRange? _dates;
@@ -216,11 +218,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
               },
             ),
       ),
-      IconButton.filledTonal(
-        tooltip: 'Gallery options',
-        icon: _optionsIcon(context),
-        onPressed: () => _showOptions(context),
-      ),
+      _optionsButton(tonal: true),
     ],
   );
 
@@ -261,11 +259,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
             ),
           ),
         ),
-        IconButton(
-          tooltip: 'Gallery options',
-          icon: _optionsIcon(context),
-          onPressed: () => _showOptions(context),
-        ),
+        _optionsButton(),
       ],
     ),
   );
@@ -279,102 +273,238 @@ class _PhotosScreenState extends State<PhotosScreen> {
     child: const Icon(Icons.tune_outlined),
   );
 
-  void _showOptions(BuildContext context) {
-    final maxColumns = availableColumns(MediaQuery.sizeOf(context).width);
+  Widget _optionsButton({bool tonal = false}) => Builder(
+    builder:
+        (anchor) => Visibility(
+          visible: !_optionsOpen,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: IconButton(
+            style:
+                tonal
+                    ? IconButton.styleFrom(
+                      backgroundColor:
+                          Theme.of(anchor).colorScheme.surfaceContainerHigh,
+                    )
+                    : null,
+            tooltip: 'Gallery options',
+            icon: _optionsIcon(anchor),
+            onPressed: () => _showOptions(anchor),
+          ),
+        ),
+  );
+
+  void _showOptions(BuildContext anchor) {
+    if (_optionsOpen) return;
+    final maxColumns = availableColumns(MediaQuery.sizeOf(anchor).width);
+    setState(() => _optionsOpen = true);
     NuviaFluidMotion.show<void>(
-      context: context,
-      reduced: NuviaMotion.reduced(context, preferences.reduceMotion),
+      context: anchor,
+      anchor: anchor,
+      kind: FluidPanelKind.galleryOptions,
+      onClosed: () {
+        if (mounted) setState(() => _optionsOpen = false);
+      },
+      reduced: NuviaMotion.reduced(anchor, preferences.reduceMotion),
       builder:
           (context) => ListenableBuilder(
             listenable: preferences,
             builder: (context, _) {
-              final style = Theme.of(context).textTheme;
+              final theme = Theme.of(context);
+              final scale = NuviaInterfaceScale.of(context);
+              final label = theme.textTheme.labelMedium?.copyWith(
+                fontSize: 11 * scale,
+                fontWeight: FontWeight.w800,
+                color: theme.colorScheme.onSurfaceVariant,
+              );
               final reduced = NuviaMotion.reduced(
                 context,
                 preferences.reduceMotion,
               );
-              return SafeArea(
-                top: false,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 14, 18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
+              final animation =
+                  ModalRoute.of(context)?.animation ??
+                  const AlwaysStoppedAnimation(1.0);
+              final sort = preferences.gallerySort;
+              final sortIndex = switch (sort) {
+                GallerySort.takenNewest || GallerySort.addedNewest => 0,
+                GallerySort.takenOldest || GallerySort.addedOldest => 1,
+                GallerySort.nameAscending || GallerySort.nameDescending => 2,
+                GallerySort.sizeLargest || GallerySort.sizeSmallest => 3,
+              };
+              Widget reveal(Widget child, double start) => FadeTransition(
+                opacity: animation.drive(
+                  CurveTween(curve: Interval(start, 1, curve: Curves.easeOut)),
+                ),
+                child: child,
+              );
+              return SingleChildScrollView(
+                key: const ValueKey('compact-gallery-options'),
+                padding: const EdgeInsets.fromLTRB(10, 0, 8, 11),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.only(start: 4),
                             child: Text(
                               'Gallery options',
-                              style: style.titleLarge,
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Close gallery options',
-                            onPressed: () => Navigator.pop(context),
-                            icon: RotationTransition(
-                              turns: (ModalRoute.of(context)?.animation ??
-                                      const AlwaysStoppedAnimation(1.0))
-                                  .drive(Tween(begin: -.125, end: 0.0)),
-                              child: const Icon(Icons.close),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<GallerySort>(
-                        value: preferences.gallerySort,
-                        isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Sort by'),
-                        items: [
-                          for (final sort in GallerySort.values)
-                            DropdownMenuItem(
-                              value: sort,
-                              child: Text(
-                                sort.label,
-                                overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontSize: 15 * scale,
                               ),
                             ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Close gallery options',
+                          constraints: const BoxConstraints.tightFor(
+                            width: 48,
+                            height: 48,
+                          ),
+                          style: IconButton.styleFrom(
+                            side: BorderSide(
+                              color: theme.colorScheme.primary.withValues(
+                                alpha: .6,
+                              ),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                          onPressed: () => Navigator.pop(context),
+                          icon: RotationTransition(
+                            turns: animation.drive(
+                              Tween(begin: -.15, end: 0.0),
+                            ),
+                            child: const Icon(Icons.close, size: 20),
+                          ),
+                        ),
+                      ],
+                    ),
+                    reveal(
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(start: 4),
+                            child: Row(
+                              children: [
+                                Expanded(child: Text('Sort by', style: label)),
+                                PopupMenuButton<GallerySort>(
+                                  tooltip: 'Sort details',
+                                  initialValue: sort,
+                                  onSelected: preferences.setGallerySort,
+                                  itemBuilder:
+                                      (context) => [
+                                        for (final option in GallerySort.values)
+                                          PopupMenuItem(
+                                            value: option,
+                                            child: Text(option.label),
+                                          ),
+                                      ],
+                                  child: SizedBox(
+                                    height: 48,
+                                    width: 135,
+                                    child: Align(
+                                      alignment: AlignmentDirectional.centerEnd,
+                                      child: Text(
+                                        sort.label,
+                                        style: label,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.end,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          _GallerySegments(
+                            labels: const ['Newest', 'Oldest', 'Name', 'Size'],
+                            selected: sortIndex,
+                            reduced: reduced,
+                            onSelect:
+                                (index) =>
+                                    preferences.setGallerySort(switch (index) {
+                                      0 =>
+                                        sort.usesCaptureDate
+                                            ? GallerySort.takenNewest
+                                            : GallerySort.addedNewest,
+                                      1 =>
+                                        sort.usesCaptureDate
+                                            ? GallerySort.takenOldest
+                                            : GallerySort.addedOldest,
+                                      2 => GallerySort.nameAscending,
+                                      _ => GallerySort.sizeLargest,
+                                    }),
+                          ),
                         ],
-                        onChanged: (sort) {
-                          if (sort != null) preferences.setGallerySort(sort);
-                        },
                       ),
-                      const SizedBox(height: 16),
-                      Text('Group by', style: style.titleSmall),
-                      if (!preferences.gallerySort.isDate)
-                        const Text('Available when sorting by date.'),
-                      _GallerySegments(
-                        labels: [
-                          for (final group in GalleryGrouping.values)
-                            group.label,
+                      .17,
+                    ),
+                    const SizedBox(height: 7),
+                    reveal(
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Group by', style: label),
+                          if (!sort.isDate)
+                            Text(
+                              'Available when sorting by date.',
+                              style: label,
+                            ),
+                          _GallerySegments(
+                            labels: [
+                              for (final group in GalleryGrouping.values)
+                                group.label,
+                            ],
+                            selected:
+                                sort.isDate
+                                    ? preferences.galleryGrouping.index
+                                    : -1,
+                            reduced: reduced,
+                            onSelect:
+                                sort.isDate
+                                    ? (index) => preferences.setGalleryGrouping(
+                                      GalleryGrouping.values[index],
+                                    )
+                                    : null,
+                          ),
                         ],
-                        selected:
-                            preferences.gallerySort.isDate
-                                ? preferences.galleryGrouping.index
-                                : -1,
-                        reduced: reduced,
-                        onSelect:
-                            preferences.gallerySort.isDate
-                                ? (index) => preferences.setGalleryGrouping(
-                                  GalleryGrouping.values[index],
-                                )
-                                : null,
                       ),
-                      const SizedBox(height: 14),
-                      Text('Grid columns', style: style.titleSmall),
-                      _GallerySegments(
-                        labels: [
-                          for (var count = 2; count <= maxColumns; count++)
-                            '$count',
+                      .25,
+                    ),
+                    const SizedBox(height: 7),
+                    reveal(
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Grid columns', style: label),
+                          _GallerySegments(
+                            labels: [
+                              for (var count = 2; count <= maxColumns; count++)
+                                '$count',
+                            ],
+                            selected:
+                                preferences.galleryColumns.clamp(
+                                  2,
+                                  maxColumns,
+                                ) -
+                                2,
+                            reduced: reduced,
+                            onSelect:
+                                (index) =>
+                                    preferences.setGalleryColumns(2 + index),
+                          ),
                         ],
-                        selected:
-                            preferences.galleryColumns.clamp(2, maxColumns) - 2,
-                        reduced: reduced,
-                        onSelect:
-                            (index) => preferences.setGalleryColumns(2 + index),
                       ),
-                    ],
-                  ),
+                      .33,
+                    ),
+                  ],
                 ),
               );
             },
@@ -401,7 +531,10 @@ class _GallerySegments extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final duration =
         reduced ? Duration.zero : const Duration(milliseconds: 170);
-    final labelStyle = Theme.of(context).textTheme.labelLarge;
+    final labelStyle = Theme.of(context).textTheme.labelMedium?.copyWith(
+      fontWeight: FontWeight.w800,
+      fontSize: 11 * NuviaInterfaceScale.of(context),
+    );
     final direction = Directionality.of(context);
     void choose(int index) {
       if (index == selected) return;
@@ -435,6 +568,8 @@ class _GallerySegments extends StatelessWidget {
                 for (var index = 0; index < labels.length; index++)
                   ChoiceChip(
                     label: Text(labels[index]),
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                    chipAnimationStyle: NuviaMotion.chips(reduced),
                     selected: index == selected,
                     onSelected: onSelect == null ? null : (_) => choose(index),
                   ),
@@ -452,15 +587,15 @@ class _GallerySegments extends StatelessWidget {
                     duration: duration,
                     curve: Curves.easeOutCubic,
                     start: width * selected.clamp(0, labels.length - 1),
-                    top: 0,
-                    bottom: 0,
+                    top: 7,
+                    bottom: 7,
                     width: width,
                     child: AnimatedOpacity(
                       duration: duration,
                       opacity: selected < 0 ? 0 : 1,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: colors.secondaryContainer,
+                          color: colors.primary,
                           borderRadius: BorderRadius.circular(9),
                         ),
                       ),
@@ -489,7 +624,7 @@ class _GallerySegments extends StatelessWidget {
                                           onSelect == null
                                               ? colors.onSurfaceVariant
                                               : index == selected
-                                              ? colors.onSecondaryContainer
+                                              ? colors.onPrimary
                                               : colors.onSurface,
                                     ),
                                   ),

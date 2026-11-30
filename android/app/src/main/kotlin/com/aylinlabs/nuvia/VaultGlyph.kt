@@ -16,6 +16,9 @@ internal enum class VaultGlyph(private val shape: String) {
     LOCK("M7,11 V8 A5,5 0,0 1,17,8 V11 M5,11 H19 V21 H5 Z M12,15 V17"),
     CLOCK("M12,3 A9,9 0,1 1,11.9,3 M12,7 V12 L15,14"),
     VAULT("M4,5 H20 V19 H4 Z M8,9 H16 V15 H8 Z M12,10 V14 M10,12 H14"),
+    CROP("M6,3 V18 H21 M3,6 H18 V21"),
+    ROTATE_LEFT("M4,10 H9 M4,10 L8,5 M4,10 A8,8 0,1 1,8,19"),
+    ROTATE_RIGHT("M20,10 H15 M20,10 L16,5 M20,10 A8,8 0,1 0,16,19"),
     ADD("M12,5 V19 M5,12 H19"),
     COPY("M9,9 H20 V20 H9 Z M5,15 V6 Q5,4 7,4 H16"),
     MOVE("M4,12 H19 M13,6 L19,12 L13,18"),
@@ -26,6 +29,7 @@ internal enum class VaultGlyph(private val shape: String) {
     CHECK("M5,12 L10,17 L19,7"),
     ARROW("M6,18 L18,6 M9,6 H18 V15"),
     MORE("M5,12 H5.1 M12,12 H12.1 M19,12 H19.1"),
+    MORE_VERTICAL("M12,5 H12.1 M12,12 H12.1 M12,19 H12.1"),
     EDIT("M5,16 L5,20 H9 L20,9 L16,5 L5,16 M14,7 L18,11"),
     SEARCH("M10,4 A6,6 0,1 1,9.9,4 M14,14 L20,20"),
     SORT("M5,6 H19 M5,12 H15 M5,18 H11"),
@@ -36,12 +40,38 @@ internal enum class VaultGlyph(private val shape: String) {
     PHOTOS("M6,4 H18 Q21,4 21,7 V17 Q21,20 18,20 H6 Q3,20 3,17 V7 Q3,4 6,4 Z M4,16 L9,11 L13,15 L17,10 L20,15 M16.35,8 A1.35,1.35 0,1 1,13.65,8 A1.35,1.35 0,1 1,16.35,8"),
     ALBUMS("M6,6 H18 Q21.5,6 21.5,9.5 V17.5 Q21.5,21 18,21 H6 Q2.5,21 2.5,17.5 V9.5 Q2.5,6 6,6 Z M6,2.8 H18");
 
+    fun drawable(size: Int): android.graphics.drawable.Drawable {
+        val path = requireNotNull(PathParser.createPathFromPathData(shape))
+        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 1.8f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        return object : android.graphics.drawable.Drawable() {
+            override fun getIntrinsicWidth() = size
+            override fun getIntrinsicHeight() = size
+            override fun draw(canvas: Canvas) {
+                val checkpoint = canvas.save()
+                canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
+                canvas.scale(bounds.width() / 24f, bounds.height() / 24f)
+                canvas.drawPath(path, line)
+                canvas.restoreToCount(checkpoint)
+            }
+            override fun setAlpha(alpha: Int) { line.alpha = alpha }
+            override fun setColorFilter(filter: android.graphics.ColorFilter?) { line.colorFilter = filter }
+            @Deprecated("Required Drawable API")
+            override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+        }
+    }
+
     fun view(context: Context, color: Int, size: Int = 22): View {
         val shape = requireNotNull(PathParser.createPathFromPathData(this.shape))
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = color
             style = Paint.Style.STROKE
-            strokeWidth = 1.7f
+            strokeWidth = if (this@VaultGlyph == MORE_VERTICAL) 3.3f else 1.7f
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }

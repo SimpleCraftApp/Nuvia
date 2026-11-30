@@ -14,13 +14,16 @@ import androidx.core.view.doOnLayout
 
 internal object NativeFluidMotion {
     const val OPEN = 310L
-    const val CLOSE = 190L
-    fun opening() = PathInterpolator(.30f, 1.12f, .40f, 1f)
+    const val CLOSE = 208L
+    const val VAULT_MENU = 260L
+    const val SEARCH = 235L
+    fun opening() = PathInterpolator(.23f, .86f, .36f, 1.06f)
     fun closing() = PathInterpolator(.32f, .72f, 0f, 1f)
 }
 
 /** Animates inside the existing Dialog window. Window security and IME policy stay with its owner. */
-internal class FluidDialogFrame(context: Context, content: View, radius: Int = 20) : FrameLayout(context) {
+internal class FluidDialogFrame(context: Context, content: View, radius: Int = 20,
+                                private val openingTime: Long = NativeFluidMotion.OPEN) : FrameLayout(context) {
     private val path = Path()
     private val rect = RectF()
     private val origin = RectF()
@@ -65,7 +68,7 @@ internal class FluidDialogFrame(context: Context, content: View, radius: Int = 2
         motion?.removeAllListeners()
         motion?.cancel()
         motion = ValueAnimator.ofFloat(reveal, end).apply {
-            duration = if (end == 1f) NativeFluidMotion.OPEN else (NativeFluidMotion.CLOSE * reveal.coerceIn(.35f, 1f)).toLong()
+            duration = if (end == 1f) openingTime else (NativeFluidMotion.CLOSE * reveal.coerceIn(.35f, 1f)).toLong()
             interpolator = if (end == 1f) NativeFluidMotion.opening() else NativeFluidMotion.closing()
             addUpdateListener {
                 reveal = it.animatedValue as Float
@@ -79,13 +82,13 @@ internal class FluidDialogFrame(context: Context, content: View, radius: Int = 2
     }
 
     override fun dispatchDraw(canvas: Canvas) {
-        if (reveal >= 1f) { super.dispatchDraw(canvas); return }
+        if (reveal == 1f) { super.dispatchDraw(canvas); return }
         if (!opened) return
         fun blend(a: Float, b: Float) = a + (b - a) * reveal
         rect.set(blend(origin.left, 0f), blend(origin.top, 0f),
             blend(origin.right, width.toFloat()), blend(origin.bottom, height.toFloat()))
         path.rewind()
-        val radius = blend(minOf(origin.width(), origin.height()) / 2f, corner)
+        val radius = blend(minOf(origin.width(), origin.height(), 26 * resources.displayMetrics.density) / 2f, corner)
         path.addRoundRect(rect, radius, radius, Path.Direction.CW)
         canvas.save()
         canvas.clipPath(path)

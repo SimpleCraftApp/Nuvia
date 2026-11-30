@@ -1,5 +1,8 @@
 package com.aylinlabs.nuvia
 
+import android.animation.ValueAnimator
+import android.app.Activity
+import android.app.ActivityOptions
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -11,6 +14,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.provider.MediaStore
@@ -18,6 +22,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.widget.HorizontalScrollView
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.WindowCompat
@@ -25,8 +30,9 @@ import java.io.DataInputStream
 import java.io.IOException
 import java.util.concurrent.Executors
 import kotlin.math.abs
-import kotlin.math.ceil
-import kotlin.math.floor
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.roundToInt
 
 /** Public still-image editor. The only writable URI is its own new pending MediaStore row. */
 class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
@@ -36,8 +42,17 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
     private val store by lazy { MediaRepository(contentResolver, FavoriteStore.get(this)) }
     private var signal: CancellationSignal? = null
     private var preview: Bitmap? = null
+    private var sourceSize: PhotoSize? = null
     private var active = false
     private var restoredCrop: Bundle? = null
+    private var rotateMode = false
+    private var presetLabel = "Freeform"
+    private val reducedMotion by lazy { NuviaVisualTheme.reducedMotion(this) }
+    private lateinit var tools: LinearLayout
+    private lateinit var modeLabel: TextView
+    private lateinit var measure: TextView
+    private lateinit var cropTool: Button
+    private lateinit var rotateTool: Button
     private lateinit var uri: Uri
     private lateinit var identity: FavoriteIdentity
     private lateinit var crop: CropCanvas
@@ -47,14 +62,27 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         restoredCrop = savedInstanceState?.getBundle("crop")
+        rotateMode = savedInstanceState?.getBoolean("rotateMode") == true
+        presetLabel = savedInstanceState?.getString("presetLabel") ?: "Freeform"
         val input = intent.data
         if (input == null || GalleryBridge.mediaKind(input) != MediaKind.IMAGE) { finish(); return }
         uri = input
         identity = FavoriteIdentity(input.toString(), intent.longOrNull("added"), intent.longOrNull("generation"))
         WindowCompat.setDecorFitsSystemWindows(window, false)
         // Install an opaque, empty content view before asking Android to style the decor.
-        setContentView(View(this).apply { setBackgroundColor(style.surface) })
+        setContentView(View(this).apply { setBackgroundColor(EDITOR_SURFACE) })
         style.applySystemBars(window)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+        window.statusBarColor = EDITOR_SURFACE
+        window.navigationBarColor = EDITOR_TOOLS
+        if (Build.VERSION.SDK_INT >= 34) {
+            overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE,
+                if (reducedMotion) 0 else R.anim.viewer_window_hold,
+                if (reducedMotion) 0 else R.anim.editor_exit)
+        }
         gate.create()
     }
 
@@ -80,7 +108,18 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
     override fun onStop() { gate.stop(); super.onStop() }
     override fun onSaveInstanceState(state: Bundle) {
         if (::crop.isInitialized) state.putBundle("crop", crop.saveState())
+        state.putBoolean("rotateMode", rotateMode)
+        state.putString("presetLabel", presetLabel)
         super.onSaveInstanceState(state)
+    }
+
+    override fun finish() {
+        super.finish()
+        if (Build.VERSION.SDK_INT < 34) {
+            @Suppress("DEPRECATION")
+            overridePendingTransition(if (reducedMotion) 0 else R.anim.viewer_window_hold,
+                if (reducedMotion) 0 else R.anim.editor_exit)
+        }
     }
 
     override fun onDestroy() {
@@ -103,50 +142,159 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
         val existing = preview
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(style.surface)
+            setBackgroundColor(EDITOR_SURFACE)
             applySecurityInsets()
         }
+        val title = style.text("Edit photo", 14f, EDITOR_INK, true).apply {
+            gravity = Gravity.CENTER
+            isAccessibilityHeading = true
+        }
+        val stacked = resources.configuration.fontScale * style.factor > 1.36f
+        if (stacked) controls.addView(title, LinearLayout.LayoutParams(-1, -2))
         controls.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(style.backButton(this@PhotoEditorActivity, ::finish))
-            addView(style.text("Edit photo", 24f, strong = true),
-                LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = style.uiDp(8) })
-            save = style.button("Save a copy", emphasized = true, click = ::saveCopy).apply { isEnabled = existing != null }
+            setPaddingRelative(style.dp(9), style.dp(3), style.dp(9), style.dp(4))
+            addView(editorButton("Cancel", ::finish))
+            if (!stacked) addView(title, LinearLayout.LayoutParams(0, -2, 1f))
+            else addView(View(this@PhotoEditorActivity), LinearLayout.LayoutParams(0, 1, 1f))
+            save = editorButton("Save a copy", ::saveCopy).apply {
+                styleEditorButton(this, true)
+                isEnabled = existing != null
+            }
             addView(save)
-        }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(style.uiDp(10), style.uiDp(8), style.uiDp(12), style.uiDp(6)) })
+        })
         val edit = if (::crop.isInitialized) crop.saveState() else restoredCrop
         restoredCrop = null
-        crop = CropCanvas(this).apply {
+        crop = CropCanvas(this, reducedMotion, ::updateMeasure).apply {
             bitmap = existing
+            showGuides = !rotateMode
             if (edit != null) restoreState(edit)
         }
         controls.addView(crop, LinearLayout.LayoutParams(-1, 0, 1f))
-        status = style.text(if (existing == null) "Opening photo…" else "Drag a corner to crop.", 13f, style.secondary).apply {
+        status = style.text(if (existing == null) "Opening photo…" else "", 12f, EDITOR_MUTED).apply {
+            visibility = if (existing == null) View.VISIBLE else View.GONE
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-            setPadding(style.uiDp(14), style.uiDp(5), style.uiDp(14), style.uiDp(5))
+            setPaddingRelative(style.dp(16), style.dp(4), style.dp(16), style.dp(5))
         }
         controls.addView(status)
-        fun row(actions: List<Pair<String, () -> Unit>>) {
-            controls.addView(HorizontalScrollView(this).apply {
-                isHorizontalScrollBarEnabled = false
-                addView(LinearLayout(this@PhotoEditorActivity).apply {
-                    setPadding(style.uiDp(10), style.uiDp(4), style.uiDp(10), style.uiDp(6))
-                    actions.forEach { (label, invoke) ->
-                        addView(style.button(label) { if (preview != null && signal == null) invoke() },
-                            LinearLayout.LayoutParams(-2, -2).apply { marginEnd = style.uiDp(8) })
-                    }
-                })
+        controls.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(EDITOR_TOOLS)
+            setPadding(style.dp(10), style.dp(5), style.dp(10), style.dp(10))
+            addView(LinearLayout(this@PhotoEditorActivity).apply {
+                setPaddingRelative(style.dp(5), 0, style.dp(5), 0)
+                modeLabel = style.text("", 11f, EDITOR_MUTED, true)
+                measure = style.text("", 11f, EDITOR_MUTED, true)
+                addView(modeLabel, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(measure)
             })
-        }
-        row(listOf("Freeform" to { crop.preset(null) }, "Original ratio" to { crop.preset(crop.imageRatio()) },
-            "1:1" to { crop.preset(1f) }, "4:3" to { crop.preset(4f / 3) }, "16:9" to { crop.preset(16f / 9) }))
-        row(listOf("Rotate left" to { crop.rotate(-1) }, "Rotate right" to { crop.rotate(1) },
-            "Reset rotation" to { crop.rotate(-crop.turns) }, "Reset crop" to { crop.preset(null) },
-            "Cancel" to ::finish))
+            addView(HorizontalScrollView(this@PhotoEditorActivity).apply {
+                isHorizontalScrollBarEnabled = false
+                isFillViewport = true
+                tools = LinearLayout(this@PhotoEditorActivity).apply { gravity = Gravity.CENTER }
+                addView(tools, android.widget.FrameLayout.LayoutParams(-2, -2))
+            })
+            addView(View(this@PhotoEditorActivity).apply { setBackgroundColor(0xff30333b.toInt()) },
+                LinearLayout.LayoutParams(-1, style.dp(1)).apply { topMargin = style.dp(4); bottomMargin = style.dp(4) })
+            addView(LinearLayout(this@PhotoEditorActivity).apply {
+                gravity = Gravity.CENTER
+                cropTool = editorButton("Crop", { changeTool(false) }, VaultGlyph.CROP)
+                rotateTool = editorButton("Rotate", { changeTool(true) }, VaultGlyph.ROTATE_RIGHT)
+                addView(cropTool, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = style.dp(8) })
+                addView(rotateTool)
+            })
+        })
+        updateTools()
         setContentView(controls)
         controls.requestApplyInsets()
         gate.contentChanged()
         if (existing == null) openPreview()
+    }
+
+    private fun styleEditorButton(button: Button, selected: Boolean) {
+        button.isSelected = selected
+        val ink = if (selected) EDITOR_ON else EDITOR_INK
+        button.setTextColor(ink)
+        button.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(ink)
+        button.background = style.flatRipple(if (selected) EDITOR_ACCENT else EDITOR_TOOLS, 10)
+    }
+
+    private fun editorButton(label: String, action: () -> Unit, glyph: VaultGlyph? = null) =
+        style.button(label, click = action).apply {
+            minWidth = style.dp(48)
+            minimumWidth = style.dp(48)
+            setPaddingRelative(style.dp(5), style.dp(2), style.dp(5), style.dp(2))
+            textSize = 12f * style.factor
+            styleEditorButton(this, false)
+            if (glyph != null) {
+                val drawable = glyph.drawable(style.dp(17))
+                setCompoundDrawablesWithIntrinsicBounds(drawable, null, null, null)
+                compoundDrawablePadding = style.dp(4)
+            }
+        }
+
+    private fun changeTool(rotate: Boolean) {
+        if (rotateMode == rotate) return
+        rotateMode = rotate
+        crop.showGuides = !rotate
+        NuviaHaptics.perform(window.decorView)
+        updateTools()
+    }
+
+    private fun updateTools() {
+        tools.removeAllViews()
+        if (rotateMode) {
+            tools.addView(editorButton("Left 90°", { turn(-1) }, VaultGlyph.ROTATE_LEFT))
+            tools.addView(editorButton("Right 90°", { turn(1) }, VaultGlyph.ROTATE_RIGHT))
+            tools.addView(editorButton("Reset", { turn(-crop.turns) }))
+        } else {
+            for (label in listOf("Freeform", "Original", "1:1", "4:3", "16:9", "Reset")) {
+                tools.addView(editorButton(label, { choosePreset(label) }).apply {
+                    styleEditorButton(this, label == presetLabel)
+                })
+            }
+        }
+        styleEditorButton(cropTool, !rotateMode)
+        styleEditorButton(rotateTool, rotateMode)
+        modeLabel.text = if (rotateMode) "Orientation" else "Aspect ratio"
+        updateMeasure()
+    }
+
+    private fun choosePreset(label: String) {
+        if (preview == null || signal != null) return
+        presetLabel = if (label == "Reset") "Freeform" else label
+        crop.preset(when (label) {
+            "Original" -> crop.imageRatio()
+            "1:1" -> 1f
+            "4:3" -> 4f / 3f
+            "16:9" -> 16f / 9f
+            else -> null
+        })
+        NuviaHaptics.perform(window.decorView)
+        updateTools()
+    }
+
+    private fun turn(step: Int) {
+        if (preview == null || signal != null || step == 0) return
+        // Restore the original orientation via the shortest rotation.
+        crop.rotate(if (step == -3) 1 else step)
+        NuviaHaptics.perform(window.decorView)
+        updateMeasure()
+    }
+
+    private fun updateMeasure() {
+        if (!::measure.isInitialized || !::crop.isInitialized) return
+        val source = sourceSize
+        measure.text = if (rotateMode) "${crop.turns * 90}°" else if (source != null && preview != null) {
+            val width = if (crop.turns % 2 == 0) source.width else source.height
+            val height = if (crop.turns % 2 == 0) source.height else source.width
+            "${(width * crop.selection.width).roundToInt()} × ${(height * crop.selection.height).roundToInt()}"
+        } else ""
+    }
+
+    private fun reportStatus(message: String) {
+        status.text = message
+        status.visibility = if (message.isEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun openPreview() {
@@ -155,19 +303,23 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
         worker.execute {
             val result = runCatching {
                 verify(operation)
-                decodePhoto(uri, 1536, 1_500_000, operation)
+                var original: PhotoSize? = null
+                val bitmap = decodePhoto(uri, 1536, 1_500_000, operation) { original = it }
+                bitmap to requireNotNull(original)
             }
             runOnUiThread {
                 if (signal !== operation || !active || !gate.allowed || isFinishing) {
-                    result.getOrNull()?.recycle()
+                    result.getOrNull()?.first?.recycle()
                     if (signal === operation) signal = null
                     return@runOnUiThread
                 }
                 signal = null
-                preview = result.getOrNull()
+                preview = result.getOrNull()?.first
+                sourceSize = result.getOrNull()?.second
                 crop.bitmap = preview
                 save.isEnabled = preview != null
-                status.text = if (preview != null) "Drag a corner to crop." else "This photo cannot be edited."
+                updateMeasure()
+                reportStatus(if (preview != null) "" else "This photo cannot be edited.")
             }
         }
     }
@@ -178,11 +330,13 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
         require(canEditPhoto(contentResolver, uri))
     }
 
-    private fun decodePhoto(source: Uri, edge: Int, pixels: Int, operation: CancellationSignal): Bitmap {
+    private fun decodePhoto(source: Uri, edge: Int, pixels: Int, operation: CancellationSignal,
+                            header: (PhotoSize) -> Unit = {}): Bitmap {
         val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, source)) { decoder, info, _ ->
             operation.throwIfCanceled()
             require(!info.isAnimated && info.mimeType in listOf("image/jpeg", "image/png"))
             val original = PhotoSize(info.size.width, info.size.height)
+            header(original)
             val size = PhotoSampling.target(original, PhotoSize(edge, edge), edge, pixels)
             decoder.setTargetSize(size.width, size.height)
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -196,26 +350,19 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun saveCopy() {
         if (!active || !gate.allowed || preview == null || signal != null) return
+        val bounds = sourceSize ?: return
         val operation = CancellationSignal()
         signal = operation
         val turns = crop.turns
         val selection = crop.selection.source(turns)
         save.isEnabled = false
-        status.text = "Saving a copy…"
+        val color = preview?.colorSpace
+        reportStatus("Saving a copy…")
         worker.execute {
             val result = runCatching {
                 verify(operation)
-                val original = decodePhoto(uri, 5120, 8_000_000, operation)
-                try {
-                    val left = floor(selection.left * original.width).toInt().coerceIn(0, original.width - 1)
-                    val top = floor(selection.top * original.height).toInt().coerceIn(0, original.height - 1)
-                    val right = ceil(selection.right * original.width).toInt().coerceIn(left + 1, original.width)
-                    val bottom = ceil(selection.bottom * original.height).toInt().coerceIn(top + 1, original.height)
-                    val result = Bitmap.createBitmap(original, left, top, right - left, bottom - top,
-                        Matrix().apply { postRotate(turns * 90f) }, true)
-                    try { publishCopy(result, operation) }
-                    finally { if (result !== original) result.recycle() }
-                } finally { original.recycle() }
+                val result = decodeEdit(selection, turns, bounds, color, operation)
+                try { publishCopy(result, operation) } finally { result.recycle() }
             }
             runOnUiThread {
                 if (signal !== operation) return@runOnUiThread
@@ -229,10 +376,52 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
                     finish()
                 } else {
                     NuviaHaptics.perform(window.decorView, "error")
-                    status.text = "Could not save a copy."
+                    reportStatus("Could not save a copy.")
                     save.isEnabled = true
                 }
             }
+        }
+    }
+
+    private fun decodeEdit(selection: EditCrop, turns: Int, bounds: PhotoSize,
+                           color: android.graphics.ColorSpace?, operation: CancellationSignal): Bitmap {
+        val region = runCatching {
+            contentResolver.openFileDescriptor(uri, "r", operation)?.let { PhotoRegion.open(it, bounds, color) }
+        }.getOrNull()
+        region?.use { decoder ->
+            operation.throwIfCanceled()
+            val raw = decoder.orientation.rawRect(PhotoRect(selection.left.toDouble(), selection.top.toDouble(),
+                selection.right.toDouble(), selection.bottom.toDouble()))
+            val tile = EditCrop(raw.left.toFloat(), raw.top.toFloat(), raw.right.toFloat(), raw.bottom.toFloat())
+                .pixels(decoder.raw)
+            val part = decoder.decode(tile, editSample(tile))
+            if (part != null) {
+                val matrix = Matrix()
+                val from = floatArrayOf(0f, 0f, part.width.toFloat(), 0f, 0f, part.height.toFloat())
+                val oriented = decoder.orientation.orientedSize(PhotoSize(part.width, part.height))
+                val to = listOf(decoder.orientation.fromRaw(0.0, 0.0), decoder.orientation.fromRaw(1.0, 0.0),
+                    decoder.orientation.fromRaw(0.0, 1.0)).flatMap {
+                    listOf((it.x * oriented.width).toFloat(), (it.y * oriented.height).toFloat())
+                }.toFloatArray()
+                matrix.setPolyToPoly(from, 0, to, 0, 3)
+                matrix.postRotate(turns * 90f)
+                return transformCopy(part, PhotoTile(0, 0, part.width, part.height), matrix)
+            }
+        }
+
+        // Providers and codecs without region decoding still get a bounded source decode.
+        val original = decodePhoto(uri, 5120, 8_000_000, operation)
+        return transformCopy(original, selection.pixels(PhotoSize(original.width, original.height)),
+            Matrix().apply { postRotate(turns * 90f) })
+    }
+
+    private fun transformCopy(source: Bitmap, tile: PhotoTile, matrix: Matrix): Bitmap {
+        var output: Bitmap? = null
+        try {
+            return Bitmap.createBitmap(source, tile.left, tile.top, tile.right - tile.left,
+                tile.bottom - tile.top, matrix, true).also { output = it }
+        } finally {
+            if (output !== source) source.recycle()
         }
     }
 
@@ -269,6 +458,21 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
     private fun Intent.longOrNull(key: String) = if (hasExtra(key)) getLongExtra(key, -1) else null
 
     companion object {
+        private const val EDITOR_SURFACE = 0xff0c0d10.toInt()
+        private const val EDITOR_TOOLS = 0xff14161b.toInt()
+        private const val EDITOR_INK = 0xffeff1f5.toInt()
+        private const val EDITOR_MUTED = 0xffbbc2ce.toInt()
+        private const val EDITOR_ACCENT = 0xffe0e4ed.toInt()
+        private const val EDITOR_ON = 0xff1b2028.toInt()
+
+        @Suppress("DEPRECATION")
+        internal fun open(activity: Activity, item: FavoriteIdentity, request: Int) {
+            val reduce = NuviaVisualTheme.reducedMotion(activity)
+            val transition = ActivityOptions.makeCustomAnimation(activity,
+                if (reduce) 0 else R.anim.editor_enter, if (reduce) 0 else R.anim.viewer_window_hold)
+            activity.startActivityForResult(launch(activity, item), request, transition.toBundle())
+        }
+
         internal fun launch(context: Context, identity: FavoriteIdentity) = Intent(context, PhotoEditorActivity::class.java).apply {
             data = Uri.parse(identity.uri)
             identity.added?.let { putExtra("added", it) }
@@ -309,11 +513,19 @@ internal fun canEditPhoto(resolver: android.content.ContentResolver, uri: Uri): 
     }
 }.getOrDefault(false)
 
-private class CropCanvas(context: Context) : View(context) {
+private class CropCanvas(context: Context, private val reduced: Boolean,
+                         private val changed: () -> Unit) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val bounds = RectF()
     private val area = RectF()
     private val corners = FloatArray(8)
+    private val imageRect = RectF()
+    private val handles = android.graphics.Path()
+    private var shownAngle = 0f
+    private var drawnSelection = EditCrop()
+    private var motion: ValueAnimator? = null
+    var showGuides = true
+        set(value) { field = value; invalidate() }
     var bitmap: Bitmap? = null
         set(value) { field = value; invalidate() }
     var turns = 0
@@ -327,7 +539,8 @@ private class CropCanvas(context: Context) : View(context) {
 
     init {
         contentDescription = "Crop preview"
-        setBackgroundColor(Color.BLACK)
+        setBackgroundColor(0xff0c0d10.toInt())
+        isFocusable = true
     }
 
     fun imageRatio(): Float {
@@ -337,8 +550,15 @@ private class CropCanvas(context: Context) : View(context) {
 
     fun preset(value: Float?) {
         ratio = value
+        val from = drawnSelection
         selection = if (value == null) EditCrop() else EditCrop.centered(value, imageRatio())
-        invalidate()
+        val target = selection
+        animateCanvas(225L) { progress ->
+            fun lerp(a: Float, b: Float) = a + (b - a) * progress
+            drawnSelection = EditCrop(lerp(from.left, target.left), lerp(from.top, target.top),
+                lerp(from.right, target.right), lerp(from.bottom, target.bottom))
+            shownAngle = turns * 90f
+        }
     }
 
     fun saveState() = Bundle().apply {
@@ -355,53 +575,111 @@ private class CropCanvas(context: Context) : View(context) {
             selection = EditCrop(values[0], values[1], values[2], values[3])
         }
         ratio = state.getFloat("ratio").takeIf { it.isFinite() && it > 0f }
+        shownAngle = turns * 90f
+        drawnSelection = selection
+        invalidate()
     }
 
     fun rotate(step: Int) {
+        val start = shownAngle
+        val target = turns * 90f + step * 90f
         turns = (turns + step).mod(4)
         selection = selection.source(-step)
+        drawnSelection = selection
         if (step % 2 != 0) ratio = ratio?.let { 1f / it }
-        invalidate()
+        val adjusted = start + (target - start + 540f).mod(360f) - 180f
+        val end = if (adjusted == start - 180f && step > 0) start + 180f else adjusted
+        animateCanvas(275L) { progress -> shownAngle = start + (end - start) * progress }
+    }
+
+    private fun animateCanvas(duration: Long, draw: (Float) -> Unit) {
+        motion?.cancel()
+        changed()
+        if (reduced) {
+            draw(1f)
+            invalidate()
+        } else motion = ValueAnimator.ofFloat(0f, 1f).apply {
+            this.duration = duration
+            interpolator = NativeFluidMotion.closing()
+            addUpdateListener { draw(it.animatedValue as Float); invalidate() }
+            start()
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        motion?.end()
+        motion = null
+        super.onDetachedFromWindow()
     }
 
     override fun onDraw(canvas: Canvas) {
         val image = bitmap ?: return
         if (width == 0 || height == 0 || image.isRecycled) return
-        val aspect = imageRatio()
-        val span = minOf(width.toFloat(), height * aspect)
-        val tall = span / aspect
+        val pad = resources.displayMetrics.density * 23f
+        val radians = Math.toRadians(shownAngle.toDouble())
+        val c = abs(cos(radians)).toFloat()
+        val sine = abs(sin(radians)).toFloat()
+        val projectedWidth = image.width * c + image.height * sine
+        val projectedHeight = image.width * sine + image.height * c
+        val fit = minOf((width - pad * 2).coerceAtLeast(1f) / projectedWidth,
+            (height - pad * 2).coerceAtLeast(1f) / projectedHeight)
+        val span = projectedWidth * fit
+        val tall = projectedHeight * fit
         bounds.set((width - span) / 2, (height - tall) / 2, (width + span) / 2, (height + tall) / 2)
         canvas.save()
         canvas.translate(bounds.centerX(), bounds.centerY())
-        canvas.rotate(turns * 90f)
-        val pictureWidth = if (turns % 2 == 0) span else tall
-        val pictureHeight = if (turns % 2 == 0) tall else span
+        canvas.rotate(shownAngle)
+        val halfWidth = image.width * fit / 2f
+        val halfHeight = image.height * fit / 2f
+        imageRect.set(-halfWidth, -halfHeight, halfWidth, halfHeight)
         paint.color = Color.WHITE
-        canvas.drawBitmap(image, null, RectF(-pictureWidth / 2, -pictureHeight / 2, pictureWidth / 2, pictureHeight / 2), paint)
+        canvas.drawBitmap(image, null, imageRect, paint)
         canvas.restore()
-        area.set(bounds.left + selection.left * span, bounds.top + selection.top * tall,
-            bounds.left + selection.right * span, bounds.top + selection.bottom * tall)
-        paint.color = 0xae000000.toInt()
+        if (!showGuides) return
+        val crop = drawnSelection
+        area.set(bounds.left + crop.left * span, bounds.top + crop.top * tall,
+            bounds.left + crop.right * span, bounds.top + crop.bottom * tall)
+        paint.color = 0x77000000
         canvas.save()
         canvas.clipOutRect(area)
         canvas.drawRect(bounds, paint)
         canvas.restore()
+        val density = resources.displayMetrics.density
+        paint.color = 0x70ffffff
+        paint.strokeWidth = density
+        for (part in 1..2) {
+            val x = area.left + area.width() * part / 3
+            val y = area.top + area.height() * part / 3
+            canvas.drawLine(x, area.top, x, area.bottom, paint)
+            canvas.drawLine(area.left, y, area.right, y, paint)
+        }
         paint.color = Color.WHITE
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = resources.displayMetrics.density * 1.5f
         canvas.drawRect(area, paint)
+        corners[0] = area.left; corners[1] = area.top
+        corners[2] = area.right; corners[3] = area.top
+        corners[4] = area.left; corners[5] = area.bottom
+        corners[6] = area.right; corners[7] = area.bottom
+        paint.strokeWidth = density * 2.5f
+        val length = minOf(13 * density, area.width() / 3, area.height() / 3)
+        handles.rewind()
+        for (i in 0..3) {
+            val x = corners[i * 2]
+            val y = corners[i * 2 + 1]
+            handles.moveTo(x + if (i % 2 == 0) length else -length, y)
+            handles.lineTo(x, y)
+            handles.lineTo(x, y + if (i < 2) length else -length)
+        }
+        canvas.drawPath(handles, paint)
         paint.style = Paint.Style.FILL
-        val r = resources.displayMetrics.density * 4f
-        val points = floatArrayOf(area.left, area.top, area.right, area.top, area.left, area.bottom, area.right, area.bottom)
-        points.copyInto(corners)
-        for (i in 0..3) canvas.drawCircle(corners[i * 2], corners[i * 2 + 1], r, paint)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (bitmap == null || bounds.width() <= 0 || bounds.height() <= 0) return false
+        if (!showGuides || bitmap == null || bounds.width() <= 0 || bounds.height() <= 0) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                val reach = resources.displayMetrics.density * 28
+                motion?.end()
+                val reach = resources.displayMetrics.density * 24
                 drag = (0..3).firstOrNull { abs(corners[it * 2] - event.x) < reach &&
                     abs(corners[it * 2 + 1] - event.y) < reach } ?: if (area.contains(event.x, event.y)) 4 else -1
                 if (drag < 0) return false
@@ -412,10 +690,37 @@ private class CropCanvas(context: Context) : View(context) {
                     selection = selection.move((event.x - lastX) / bounds.width(), (event.y - lastY) / bounds.height())
                 } else resize((event.x - bounds.left) / bounds.width(), (event.y - bounds.top) / bounds.height())
                 lastX = event.x; lastY = event.y
+                drawnSelection = selection
+                changed()
                 invalidate()
             }
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> drag = -1
         }
+        return true
+    }
+
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if (!showGuides || bitmap == null) return super.onKeyDown(keyCode, event)
+        val dx = when (keyCode) {
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> -.02f
+            android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> .02f
+            else -> 0f
+        }
+        val dy = when (keyCode) {
+            android.view.KeyEvent.KEYCODE_DPAD_UP -> -.02f
+            android.view.KeyEvent.KEYCODE_DPAD_DOWN -> .02f
+            else -> 0f
+        }
+        if (dx == 0f && dy == 0f) return super.onKeyDown(keyCode, event)
+        motion?.end()
+        if (event.isShiftPressed) {
+            drag = 3
+            resize(selection.right + dx, selection.bottom + dy)
+            drag = -1
+        } else selection = selection.move(dx, dy)
+        drawnSelection = selection
+        changed()
+        invalidate()
         return true
     }
 

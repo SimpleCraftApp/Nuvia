@@ -62,7 +62,8 @@ class PhotoEditorActivityTest {
                 scenario.onActivity { activity ->
                     val decor = activity.window.decorView
                     requireNotNull(button(decor, "4:3")).performClick()
-                    requireNotNull(button(decor, "Rotate right")).performClick()
+                    requireNotNull(button(decor, "Rotate")).performClick()
+                    requireNotNull(button(decor, "Right 90°")).performClick()
                 }
                 scenario.recreate()
                 awaitPreview(scenario)

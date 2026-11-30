@@ -347,7 +347,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Month'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Date added · Newest first'));
+    final panel = find.byKey(const ValueKey('compact-gallery-options'));
+    expect(tester.getSize(panel).width, 266);
+    await tester.tap(find.descendant(of: panel, matching: find.text('Oldest')));
+    await tester.pumpAndSettle();
+    expect(gallery.lastSort, GallerySort.addedOldest);
+    await tester.tap(find.byTooltip('Sort details'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Filename · A to Z').last);
     await tester.pumpAndSettle();

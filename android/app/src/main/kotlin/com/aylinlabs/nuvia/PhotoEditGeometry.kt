@@ -19,6 +19,16 @@ internal data class EditCrop(val left: Float = 0f, val top: Float = 0f,
         return EditCrop(left + x, top + y, right + x, bottom + y)
     }
 
+    fun pixels(size: PhotoSize): PhotoTile {
+        fun start(value: Float, limit: Int) =
+            kotlin.math.floor(value.toDouble() * limit).toInt().coerceIn(0, limit - 1)
+        fun end(value: Float, limit: Int, low: Int) =
+            kotlin.math.ceil(value.toDouble() * limit).toInt().coerceIn(low + 1, limit)
+        val x = start(left, size.width)
+        val y = start(top, size.height)
+        return PhotoTile(x, y, end(right, size.width, x), end(bottom, size.height, y))
+    }
+
     companion object {
         fun centered(target: Float, image: Float): EditCrop {
             require(target > 0 && image > 0)
@@ -28,4 +38,14 @@ internal data class EditCrop(val left: Float = 0f, val top: Float = 0f,
             return EditCrop((1 - width) / 2, (1 - height) / 2, (1 + width) / 2, (1 + height) / 2)
         }
     }
+}
+
+internal fun editSample(tile: PhotoTile): Int {
+    val width = (tile.right - tile.left).toLong()
+    val height = (tile.bottom - tile.top).toLong()
+    var sample = 1
+    while (maxOf(width, height) > 5120L * sample || width * height / sample / sample > 8_000_000L) {
+        sample *= 2
+    }
+    return sample
 }

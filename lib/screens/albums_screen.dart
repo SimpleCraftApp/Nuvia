@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../app/fluid_motion.dart';
 import '../app/preferences.dart';
 import '../app/theme.dart';
 import '../media/gallery_client.dart';
@@ -142,53 +143,33 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
     bool select = false,
   }) {
     final reduced = NuviaMotion.reduced(context, widget.reducedMotion);
-    final duration = NuviaMotion.duration(reduced, NuviaMotion.control);
     Navigator.of(context).push(
-      PageRouteBuilder<void>(
-        transitionDuration: duration,
-        reverseTransitionDuration: duration,
-        pageBuilder:
-            (context, _, _) => Scaffold(
-              appBar: AppBar(title: Text(title)),
-              body: SafeArea(
-                top: false,
-                child: GalleryGate(
-                  session: widget.session,
-                  child: MediaTimeline(
-                    session: widget.session,
-                    density: widget.density,
-                    album: album,
-                    sort:
-                        widget.preferences?.gallerySort ??
-                        GallerySort.addedNewest,
-                    grouping:
-                        widget.preferences?.galleryGrouping ??
-                        GalleryGrouping.none,
-                    columns: widget.preferences?.galleryColumns,
-                    labels:
-                        widget.preferences?.labels ??
-                        MediaTimeline.defaultLabels,
-                    filter: filter,
-                    selectAlbum: select,
-                    reducedMotion: widget.reducedMotion,
-                  ),
-                ),
+      NuviaFluidMotion.page<void>(
+        (context) => Scaffold(
+          appBar: AppBar(title: Text(title)),
+          body: SafeArea(
+            top: false,
+            child: GalleryGate(
+              session: widget.session,
+              child: MediaTimeline(
+                session: widget.session,
+                density: widget.density,
+                album: album,
+                sort:
+                    widget.preferences?.gallerySort ?? GallerySort.addedNewest,
+                grouping:
+                    widget.preferences?.galleryGrouping ?? GalleryGrouping.none,
+                columns: widget.preferences?.galleryColumns,
+                labels:
+                    widget.preferences?.labels ?? MediaTimeline.defaultLabels,
+                filter: filter,
+                selectAlbum: select,
+                reducedMotion: widget.reducedMotion,
               ),
             ),
-        transitionsBuilder:
-            (context, animation, _, child) =>
-                reduced
-                    ? child
-                    : SlideTransition(
-                      textDirection: Directionality.of(context),
-                      position: animation.drive(
-                        Tween(
-                          begin: const Offset(.12, 0),
-                          end: Offset.zero,
-                        ).chain(CurveTween(curve: NuviaMotion.settle)),
-                      ),
-                      child: child,
-                    ),
+          ),
+        ),
+        reduced: reduced,
       ),
     );
   }

@@ -195,8 +195,12 @@ class GeneralPreferencesSection extends StatelessWidget {
           subtitle: 'Glass, size and position',
           onTap:
               () => Navigator.of(context).push<void>(
-                MaterialPageRoute(
-                  builder: (_) => NavigationSettings(preferences),
+                NuviaFluidMotion.page(
+                  (_) => NavigationSettings(preferences),
+                  reduced: NuviaMotion.reduced(
+                    context,
+                    preferences.reduceMotion,
+                  ),
                 ),
               ),
         ),

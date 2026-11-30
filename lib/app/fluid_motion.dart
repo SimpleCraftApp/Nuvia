@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import 'haptics.dart';
 import 'package:flutter/rendering.dart';
 
-enum FluidPanelKind { bubble, controls, detail, confirmation }
+enum FluidPanelKind { bubble, controls, galleryOptions, detail, confirmation }
 
 /// One route owns the barrier, focus and reversed geometry for Nuvia surfaces.
 abstract final class NuviaFluidMotion {
   static const open = Duration(milliseconds: 310);
   static const close = Duration(milliseconds: 190);
-  static const spring = Cubic(.30, 1.12, .40, 1);
+  static const spring = Cubic(.23, .86, .36, 1.06);
   static const retreat = Cubic(.32, .72, 0, 1);
   static Rect? _recentOrigin;
   static DateTime? _pointerAt;
@@ -49,6 +49,7 @@ abstract final class NuviaFluidMotion {
     BuildContext? anchor,
     bool reduced = false,
     bool drawSurface = true,
+    VoidCallback? onClosed,
   }) {
     NuviaHaptics.feedback(context);
     final navigator = Navigator.of(context, rootNavigator: true);
@@ -72,18 +73,42 @@ abstract final class NuviaFluidMotion {
                 : recent);
     _recentOrigin = null;
     _pointerAt = null;
-    return navigator.push<T>(
-      _FluidRoute<T>(
-        origin: origin,
-        kind: kind,
-        label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-        themes: InheritedTheme.capture(from: context, to: navigator.context),
-        reduced: reduced || MediaQuery.disableAnimationsOf(context),
-        drawSurface: drawSurface,
-        builder: builder,
-      ),
+    final route = _FluidRoute<T>(
+      origin: origin,
+      kind: kind,
+      label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      themes: InheritedTheme.capture(from: context, to: navigator.context),
+      reduced: reduced || MediaQuery.disableAnimationsOf(context),
+      drawSurface: drawSurface,
+      builder: builder,
     );
+    final result = navigator.push<T>(route);
+    if (onClosed != null) route.completed.whenComplete(onClosed);
+    return result;
   }
+
+  static PageRoute<T> page<T>(WidgetBuilder builder, {required bool reduced}) =>
+      PageRouteBuilder<T>(
+        transitionDuration:
+            reduced ? Duration.zero : const Duration(milliseconds: 300),
+        reverseTransitionDuration:
+            reduced ? Duration.zero : const Duration(milliseconds: 245),
+        pageBuilder: (context, _, _) => builder(context),
+        transitionsBuilder:
+            (context, animation, _, child) =>
+                reduced
+                    ? child
+                    : SlideTransition(
+                      textDirection: Directionality.of(context),
+                      position: animation.drive(
+                        Tween(
+                          begin: const Offset(.16, 0),
+                          end: Offset.zero,
+                        ).chain(CurveTween(curve: Curves.easeOutCubic)),
+                      ),
+                      child: child,
+                    ),
+      );
 }
 
 Offset fluidPanelPosition(
@@ -103,7 +128,8 @@ Offset fluidPanelPosition(
   final fitsBelow = below + panel.height <= available.bottom;
   final fitsAbove = anchor.top - 8 - panel.height >= available.top;
   final y =
-      kind == FluidPanelKind.controls && fitsBelow
+      kind == FluidPanelKind.galleryOptions ||
+              kind == FluidPanelKind.controls && fitsBelow
           ? math.max(available.top, anchor.top)
           : fitsBelow
           ? below
@@ -140,13 +166,39 @@ class _FluidRoute<T> extends PopupRoute<T> {
   @override
   String get barrierLabel => label;
   @override
-  Color get barrierColor => const Color(0x78000000);
+  Color get barrierColor =>
+      kind == FluidPanelKind.galleryOptions
+          ? const Color(0x4208090D)
+          : const Color(0x78000000);
   @override
   Duration get transitionDuration =>
-      reduced ? Duration.zero : NuviaFluidMotion.open;
+      reduced
+          ? Duration.zero
+          : kind == FluidPanelKind.galleryOptions
+          ? const Duration(milliseconds: 288)
+          : NuviaFluidMotion.open;
   @override
   Duration get reverseTransitionDuration =>
-      reduced ? Duration.zero : NuviaFluidMotion.close;
+      reduced
+          ? Duration.zero
+          : kind == FluidPanelKind.galleryOptions
+          ? const Duration(milliseconds: 208)
+          : NuviaFluidMotion.close;
+
+  CurvedAnimation? _geometry;
+
+  CurvedAnimation _track(Animation<double> animation) =>
+      _geometry ??= CurvedAnimation(
+        parent: animation,
+        curve: NuviaFluidMotion.spring,
+        reverseCurve: const FlippedCurve(NuviaFluidMotion.retreat),
+      );
+
+  @override
+  void dispose() {
+    _geometry?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget buildPage(
@@ -190,7 +242,7 @@ class _FluidRoute<T> extends PopupRoute<T> {
         if (drawSurface) {
           content = Material(
             color: Theme.of(context).colorScheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(location.radius),
             child: content,
           );
         } else {
@@ -209,7 +261,8 @@ class _FluidRoute<T> extends PopupRoute<T> {
           explicitChildNodes: true,
           child: content,
         );
-        final clipper = _FluidClipper(location, animation);
+        final clipper =
+            reduced ? null : _FluidClipper(location, _track(animation));
         return themes.wrap(
           CustomSingleChildLayout(
             delegate: location,
@@ -220,7 +273,7 @@ class _FluidRoute<T> extends PopupRoute<T> {
                       painter:
                           drawSurface
                               ? _FluidSurfacePainter(
-                                clipper,
+                                clipper!,
                                 Theme.of(
                                   context,
                                 ).colorScheme.surfaceContainerLow,
@@ -261,11 +314,13 @@ class _FluidLayout extends SingleChildLayoutDelegate {
   final Rect? anchor;
   final FluidPanelKind kind;
   final bool rtl;
+  double get radius => kind == FluidPanelKind.galleryOptions ? 22 : 20;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
     final preferred = switch (kind) {
       FluidPanelKind.bubble => 280.0,
+      FluidPanelKind.galleryOptions => 266.0,
       FluidPanelKind.controls => 420.0,
       FluidPanelKind.detail => 540.0,
       FluidPanelKind.confirmation => 440.0,
@@ -308,13 +363,14 @@ class _FluidClipper extends CustomClipper<RRect> {
           width: size.width * .84,
           height: size.height * .88,
         );
-    final t = NuviaFluidMotion.spring.transform(animation.value);
+    final t = animation.value;
+    final startRadius =
+        layout.kind == FluidPanelKind.galleryOptions
+            ? 13.0
+            : (origin.shortestSide / 2).clamp(12.0, 28.0);
     return RRect.fromRectAndRadius(
       Rect.lerp(origin, target, t)!,
-      Radius.circular(
-        (origin.shortestSide / 2).clamp(12, 28) +
-            (20 - (origin.shortestSide / 2).clamp(12, 28)) * t,
-      ),
+      Radius.circular(startRadius + (layout.radius - startRadius) * t),
     );
   }
 

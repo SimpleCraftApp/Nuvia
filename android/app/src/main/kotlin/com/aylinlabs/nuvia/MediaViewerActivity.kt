@@ -13,6 +13,7 @@ import android.database.ContentObserver
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.CancellationSignal
@@ -126,6 +127,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private lateinit var morph: ViewerMorph
     private var closingWithMotion = false
     private var skipEntrance = false
+    private var editingPhoto = false
     private var gestureProgress = 0f
     private var presentationReady = false
     private var cover: ImageView? = null
@@ -159,7 +161,24 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         pendingState = savedInstanceState
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            private var tracking = false
+
+            override fun handleOnBackStarted(backEvent: androidx.activity.BackEventCompat) {
+                tracking = ::pager.isInitialized && pager.canDismiss() &&
+                    pager.picture?.zoomed != true && origin != null && returnCover != null
+            }
+
+            override fun handleOnBackProgressed(backEvent: androidx.activity.BackEventCompat) {
+                if (tracking && resumed && appGate.allowed) pager.previewSystemBack(backEvent.progress)
+            }
+
+            override fun handleOnBackCancelled() {
+                if (tracking && resumed && appGate.allowed) pager.cancelSystemBack()
+                tracking = false
+            }
+
             override fun handleOnBackPressed() {
+                tracking = false
                 if (appGate.consumeBack() || overflow?.dismiss() == true) return
                 if (::pager.isInitialized && resumed) closeViewer() else finish()
             }
@@ -237,7 +256,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private fun closeViewer() {
         if (!resumed || !appGate.allowed || closingWithMotion) return
         val source = origin
-        val bitmap = returnCover
+        val bitmap = (pager.picture?.drawable as? BitmapDrawable)?.bitmap ?: returnCover
         if (source != null && bitmap != null && navigation.current == launch.initial &&
             pager.picture?.zoomed != true && !reducedMotion) {
             if (morph.start(source, bitmap, closing = true,
@@ -315,7 +334,8 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         if (!viewerRunning) return
         resumed = false
         overflow?.dismiss(animated = false)
-        if (!closingWithMotion || !isFinishing || !appGate.allowed) cancelMorph()
+        if (editingPhoto && appGate.allowed) morph.cancel()
+        else if (!closingWithMotion || !isFinishing || !appGate.allowed) cancelMorph()
         if (management.isInitialized()) management.value.stop()
         if (!requestingPhotoLocation) dismissMediaDetails()
         detailsSnapshot = null
@@ -332,7 +352,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     override fun onStop() {
-        deactivateViewer()
+        if (!editingPhoto || !appGate.allowed || isFinishing) deactivateViewer()
         appGate.stop()
         super.onStop()
     }
@@ -986,7 +1006,10 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 val mime = runCatching { contentResolver.getType(Uri.parse(item.uri)) }.getOrNull()
                 if (mime == "image/jpeg" || mime == "image/png") {
                     add(ViewerMenuAction("Edit photo", VaultGlyph.EDIT) {
-                        if (mayOpenPublicPhoto(item)) startActivity(PhotoEditorActivity.launch(this@MediaViewerActivity, item))
+                        if (mayOpenPublicPhoto(item)) {
+                            editingPhoto = true
+                            PhotoEditorActivity.open(this@MediaViewerActivity, item, PHOTO_EDIT_REQUEST)
+                        }
                     })
                 }
             }
@@ -1107,6 +1130,10 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     @Deprecated("Receives the existing Android media consent result")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == PHOTO_EDIT_REQUEST) {
+            editingPhoto = false
+            return
+        }
         if (requestCode == 814) {
             binConsent = false
             if (resultCode == Activity.RESULT_OK) finish()
@@ -1360,7 +1387,10 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         detailsSheet?.let(::loadMediaDetails)
     }
 
-    private companion object { const val PHOTO_LOCATION_REQUEST = 810 }
+    private companion object {
+        const val PHOTO_LOCATION_REQUEST = 810
+        const val PHOTO_EDIT_REQUEST = 815
+    }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 

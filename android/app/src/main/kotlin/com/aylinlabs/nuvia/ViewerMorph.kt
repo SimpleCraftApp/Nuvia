@@ -13,7 +13,6 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Bundle
 import android.view.View
-import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 
 /** The public launch carries screen pixels only. Private origins stay in the vault Activity. */
@@ -105,13 +104,13 @@ internal class ViewerMorph(private val root: FrameLayout) {
         val fullscreen = RectF(0f, 0f, imageW * scale, imageH * scale).apply {
             offset((root.width - width()) / 2, (root.height - height()) / 2 + shiftY)
         }
-        val image = MorphLayer(root, bitmap, tile, fullscreen, origin.radius)
+        val image = MorphLayer(root, bitmap, tile, fullscreen, origin.radius, closing)
         layer = image
         image.fraction = if (closing) 1f else 0f
         root.addView(image, FrameLayout.LayoutParams(-1, -1))
         val animation = ValueAnimator.ofFloat(image.fraction, if (closing) 0f else 1f).apply {
             duration = if (closing) ViewerMotion.MORPH_OUT else ViewerMotion.MORPH_IN
-            interpolator = PathInterpolator(.2f, 0f, 0f, 1f)
+            interpolator = if (closing) NativeFluidMotion.closing() else NativeFluidMotion.opening()
             addUpdateListener {
                 if (!active()) this@ViewerMorph.cancel() else image.fraction = it.animatedValue as Float
             }
@@ -154,7 +153,8 @@ internal class ViewerMorph(private val root: FrameLayout) {
         private var bitmap: Bitmap,
         private val tile: RectF,
         private val fullscreen: RectF,
-        private val radius: Float
+        private val radius: Float,
+        private val closing: Boolean
     ) : View(root.context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val outline = Path()
@@ -182,13 +182,16 @@ internal class ViewerMorph(private val root: FrameLayout) {
             draw.set(clip.centerX() - halfWidth, clip.centerY() - halfHeight,
                 clip.centerX() + halfWidth, clip.centerY() + halfHeight)
             // The actual media surface takes over as the crop reaches its fitted bounds.
-            canvas.drawARGB((255 * (1 - fraction * fraction * fraction)).toInt(), 0, 0, 0)
-            val corner = radius * (1f - fraction)
+            val coverage = if (closing) ((1f - fraction) / .13f).coerceIn(0f, 1f)
+                else (1f - fraction * fraction * fraction).coerceIn(0f, 1f)
+            canvas.drawARGB((255 * coverage).toInt(), 0, 0, 0)
+            val corner = (radius * (1f - fraction)).coerceAtLeast(0f)
             outline.rewind()
             outline.addRoundRect(clip, corner, corner, Path.Direction.CW)
             val save = canvas.save()
             canvas.clipPath(outline)
-            paint.alpha = (255 * (1f - ((fraction - .88f) / .12f).coerceIn(0f, 1f))).toInt()
+            paint.alpha = if (closing) (255 * coverage).toInt() else
+                (255 * (1f - ((fraction - .88f) / .12f).coerceIn(0f, 1f))).toInt()
             canvas.drawBitmap(bitmap, null, draw, paint)
             canvas.restoreToCount(save)
         }
