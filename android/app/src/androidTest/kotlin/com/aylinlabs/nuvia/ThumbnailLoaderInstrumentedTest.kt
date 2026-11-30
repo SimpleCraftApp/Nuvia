@@ -1,0 +1,94 @@
+package com.aylinlabs.nuvia
+
+import android.content.ContentValues
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import android.provider.MediaStore.MediaColumns as C
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.flutter.plugin.common.MethodChannel
+import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class ThumbnailLoaderInstrumentedTest {
+    @Test fun coalescedLoadSurvivesOneCancellationAndClearsOnMutationAndTrim() {
+        val fixture = InstrumentationRegistry.getInstrumentation()
+        val resolver = fixture.targetContext.contentResolver
+        val gallery = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val uri = requireNotNull(resolver.insert(gallery, ContentValues().apply {
+            put(C.DISPLAY_NAME, "Nuvia-thumbnail-" + UUID.randomUUID() + ".png")
+            put(C.MIME_TYPE, "image/png")
+            put(C.RELATIVE_PATH, "Pictures/NuviaThumbnailTest/")
+            put(C.IS_PENDING, 1)
+        }))
+        val loader = ThumbnailLoader(resolver, Handler(Looper.getMainLooper()), lowRam = true)
+        try {
+            val image = Bitmap.createBitmap(512, 256, Bitmap.Config.ARGB_8888)
+            try {
+                image.eraseColor(Color.GREEN)
+                requireNotNull(resolver.openOutputStream(uri)).use {
+                    check(image.compress(Bitmap.CompressFormat.PNG, 100, it))
+                }
+            } finally { image.recycle() }
+            resolver.update(uri, ContentValues().apply { put(C.IS_PENDING, 0) }, null, null)
+            val key = ThumbnailLoader.Key(uri, 1, 128, 1)
+            val first = Result()
+            val visible = Result()
+            fixture.runOnMainSync {
+                loader.load(1, key, ThumbnailPriority.AHEAD, video = false, first)
+                loader.load(2, key, ThumbnailPriority.VISIBLE, video = false, visible)
+                loader.cancel(1)
+            }
+            assertNull(first.await())
+            val data = requireNotNull(visible.await())
+            val decoded = BitmapFactory.decodeByteArray(data, 0, data.size)
+            try {
+                assertTrue(decoded.width <= 128)
+                assertTrue(decoded.height <= 128)
+                assertTrue(Color.green(decoded.getPixel(decoded.width / 2, decoded.height / 2)) > 200)
+            } finally { decoded.recycle() }
+            fixture.runOnMainSync {
+                assertArrayEquals(data, loader.cached(key))
+                assertNull(loader.cached(key.copy(generation = 2)))
+                assertNull(loader.cached(key.copy(edge = 192)))
+                loader.invalidate(uri)
+                assertNull(loader.cached(key))
+            }
+            val warmed = Result()
+            fixture.runOnMainSync { loader.load(3, key, ThumbnailPriority.VISIBLE, video = false, warmed) }
+            assertNotNull(warmed.await())
+            fixture.runOnMainSync {
+                assertTrue(loader.cachedBytes() > 0)
+                loader.trim()
+                assertEquals(0, loader.cachedBytes())
+            }
+        } finally {
+            fixture.runOnMainSync { loader.close() }
+            resolver.delete(uri, null, null)
+        }
+    }
+
+    private class Result : MethodChannel.Result {
+        private val delivered = CountDownLatch(1)
+        private var value: ByteArray? = null
+        override fun success(result: Any?) {
+            value = result as? ByteArray
+            delivered.countDown()
+        }
+        override fun error(code: String, message: String?, details: Any?) = success(null)
+        override fun notImplemented() = success(null)
+        fun await(): ByteArray? {
+            check(delivered.await(10, TimeUnit.SECONDS))
+            return value
+        }
+    }
+}

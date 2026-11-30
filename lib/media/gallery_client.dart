@@ -87,6 +87,8 @@ typedef MediaActionResult =
       int shared,
     });
 
+enum ThumbnailPriority { visible, ahead, nearby, other }
+
 class MediaItem {
   MediaItem.fromMap(Map<Object?, Object?> map)
     : uri = map['uri'] as String,
@@ -94,6 +96,7 @@ class MediaItem {
       orderValue = map['orderValue'],
       added = map['added'] as int?,
       generation = map['generation'] as int?,
+      generationModified = map['generationModified'] as int? ?? 0,
       video = map['video'] as bool,
       name = map['name'] as String? ?? '',
       mime = map['mime'] as String?,
@@ -112,6 +115,7 @@ class MediaItem {
   final Object? orderValue;
   final int? added;
   final int? generation;
+  final int generationModified;
   MediaIdentity get identity => (
     uri: uri,
     added: added,
@@ -360,13 +364,19 @@ class GalleryClient {
     return (rows ?? []).map(DeviceAlbum.fromMap).toList(growable: false);
   }
 
-  Future<Uint8List?> thumbnail(int request, MediaItem item, int edge) =>
-      _methods.invokeMethod<Uint8List>('thumbnail', {
-        'request': request,
-        'uri': item.uri,
-        'modified': item.modified,
-        'edge': edge,
-      });
+  Future<Uint8List?> thumbnail(
+    int request,
+    MediaItem item,
+    int edge, {
+    ThumbnailPriority priority = ThumbnailPriority.visible,
+  }) => _methods.invokeMethod<Uint8List>('thumbnail', {
+    'request': request,
+    'uri': item.uri,
+    'modified': item.modified,
+    'generationModified': item.generationModified,
+    'priority': priority.index,
+    'edge': edge,
+  });
 
   Future<void> cancelQuery(int request) =>
       _methods.invokeMethod<void>('cancelQuery', {'request': request});
@@ -386,6 +396,7 @@ class GalleryClient {
     if (origin != null) 'viewerOrigin': origin,
     if (thumbnailEdge != null) ...{
       'modified': item.modified,
+      'generationModified': item.generationModified,
       'thumbnailEdge': thumbnailEdge,
     },
     'sort': sort.name,

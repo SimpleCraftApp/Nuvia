@@ -82,6 +82,13 @@ class PrivateBrowsingUiTest {
                 waitFor(scenario, "Bridge.png")
                 scenario.onActivity { activity ->
                     val grid = grid(activity)
+                    val adapter = grid.adapter
+                    val firstCell = adapter.getView(0, null, grid)
+                    val secondCell = adapter.getView(1, firstCell, grid)
+                    assertSame(firstCell, secondCell)
+                    assertNotEquals(adapter.getItem(0), adapter.getItem(1))
+                    assertTrue(secondCell.contentDescription.startsWith((adapter.getItem(1) as PrivateItem).name))
+                    assertNull(tree(secondCell).filterIsInstance<android.widget.ImageView>().first().drawable)
                     item(activity, "Bridge.png", long = true)
                     assertSame(grid, grid(activity))
                     assertTrue(visible(activity, "1 selected"))

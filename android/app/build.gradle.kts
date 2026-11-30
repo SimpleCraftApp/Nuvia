@@ -12,6 +12,7 @@ fun developmentSigningValue(name: String): String =
 
 android {
     namespace = "com.aylinlabs.nuvia"
+    buildFeatures { buildConfig = true }
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 

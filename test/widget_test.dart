@@ -861,8 +861,12 @@ class FakeGallery extends GalleryClient {
   @override
   Future<List<DeviceAlbum>> albums(int request) async => deviceAlbums;
   @override
-  Future<Uint8List?> thumbnail(int request, MediaItem item, int edge) async =>
-      null;
+  Future<Uint8List?> thumbnail(
+    int request,
+    MediaItem item,
+    int edge, {
+    ThumbnailPriority priority = ThumbnailPriority.visible,
+  }) async => null;
   @override
   Future<void> open(
     MediaItem item, {

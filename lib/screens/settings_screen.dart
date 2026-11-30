@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../app/performance_diagnostics.dart';
 import '../app/preferences.dart';
 import '../app/theme.dart';
 import '../widgets/common.dart';
@@ -91,6 +93,18 @@ class SettingsScreen extends StatelessWidget {
             SettingsSection(
               title: 'Preferences',
               children: [
+                if (kProfileMode)
+                  SettingsRow(
+                    icon: Icons.monitor_heart_outlined,
+                    title: 'Performance diagnostics',
+                    onTap:
+                        () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder:
+                                (_) => const PerformanceDiagnosticsScreen(),
+                          ),
+                        ),
+                  ),
                 SettingsRow(
                   icon: Icons.settings_backup_restore_rounded,
                   title: 'Reset preferences',

@@ -427,8 +427,12 @@ class _PreviewGallery extends FakeGallery {
   final List<Uint8List> images;
 
   @override
-  Future<Uint8List?> thumbnail(int request, MediaItem item, int edge) async =>
-      images[(item.id - 1) % images.length];
+  Future<Uint8List?> thumbnail(
+    int request,
+    MediaItem item,
+    int edge, {
+    ThumbnailPriority priority = ThumbnailPriority.visible,
+  }) async => images[(item.id - 1) % images.length];
 }
 
 Future<Uint8List> _syntheticImage(int index) async {

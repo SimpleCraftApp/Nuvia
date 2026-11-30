@@ -48,13 +48,23 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private val cache = object : android.util.LruCache<Thumbnail, Bitmap>(12 * 1024 * 1024) {
         override fun sizeOf(key: Thumbnail, value: Bitmap) = value.allocationByteCount
     }
-    private class ThumbnailFlight {
+    private class ThumbnailFlight(val ticket: ThumbnailTelemetry.Ticket?) {
         val cancel = CancellationSignal()
-        val targets = mutableListOf<WeakReference<ImageView>>()
+        val targets = mutableListOf<ThumbnailBinding>()
         var future: java.util.concurrent.Future<*>? = null
     }
     private val pendingThumbnails = mutableMapOf<Thumbnail, ThumbnailFlight>()
-    private val thumbnailWorker = ThreadPoolExecutor(2, 2, 10, TimeUnit.SECONDS, ArrayBlockingQueue(32))
+    private val thumbnailSlots =
+        if (host.getSystemService(android.app.ActivityManager::class.java).isLowRamDevice) 1 else 2
+    private val thumbnailWorker = ThreadPoolExecutor(
+        thumbnailSlots, thumbnailSlots, 10, TimeUnit.SECONDS, ArrayBlockingQueue(32)
+    )
+    private val activeThumbnailWorkers = java.util.concurrent.atomic.AtomicInteger()
+    private class ThumbnailBinding(image: ImageView) {
+        val image = WeakReference(image)
+        var key: Thumbnail? = null
+        var detach: View.OnAttachStateChangeListener? = null
+    }
     private var viewerBrowsePage: BrowsePage? = null
     private var closePrivateViewer: (() -> Unit)? = null
     @Volatile private var closed = false
@@ -600,7 +610,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         busy = true; work({ store.catalog(access,update) }, { busy=false; selected.clear(); load() })
     }
     fun start(after: () -> Unit) {
-        layout("Private Vault"); status.text = "Opening encrypted collection…"; busy = true
+        layout("Private Vault"); status.text = "Opening encrypted collectionâ€¦"; busy = true
         work({ transfers.recover(access) }, { busy=false; load(after = after) }, {
             error(it); buttons("Retry" to { start(after) }, "Close" to { host.finish() })
         })
@@ -701,74 +711,23 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         }.also { this.grid = it }
         val showFilenames = host.getSharedPreferences("nuvia_preferences", android.content.Context.MODE_PRIVATE)
             .getBoolean("showFilenames", false)
+        val scaling = host.resources.configuration.fontScale.coerceAtLeast(1f)
+        val footerHeight = if (albums) style.dp((34 * scaling).toInt()) else 0
+        val gridWidth = host.resources.configuration.screenWidthDp - 2 * NuviaVisualTheme.GUTTER
+        val tileWidth = ((gridWidth - (grid.numColumns - 1) * (if (albums) 8 else 3)) / grid.numColumns).coerceAtLeast(64)
+        val coverHeight = style.dp(if (albums) (tileWidth / 1.22f).toInt() else tileWidth)
+        val albumLayout = albums
+        grid.setRecyclerListener { view -> (view as? PrivateGridCell)?.let { releaseThumbnail(it.image) } }
         grid.adapter = object : BaseAdapter() {
-            override fun getCount()=rows.size
-            override fun getItem(i:Int)=rows[i]
-            override fun getItemId(i:Int)=rows[i].id.leastSignificantBits
-            override fun getView(i:Int, convertView: View?, group: ViewGroup): View {
-                val v = getItem(i)
-                val scaling = host.resources.configuration.fontScale.coerceAtLeast(1f)
-                val footerHeight = if (albums) style.dp((34 * scaling).toInt()) else 0
-                val gridWidth = host.resources.configuration.screenWidthDp - 2 * NuviaVisualTheme.GUTTER
-                val tileWidth = ((gridWidth - (grid.numColumns - 1) * (if (albums) 8 else 3)) / grid.numColumns).coerceAtLeast(64)
-                val coverHeight = style.dp(if (albums) (tileWidth / 1.22f).toInt() else tileWidth)
-                val cell = FrameLayout(host).apply {
-                    layoutParams = AbsListView.LayoutParams(-1, coverHeight + footerHeight)
-                    tag = v.id
-                }
-                val cover = FrameLayout(host).apply {
-                    background = style.flat(style.recessed, if (albums) 8 else 4)
-                    clipToOutline = true
-                }
-                cell.addView(cover, FrameLayout.LayoutParams(-1, coverHeight, Gravity.TOP))
-                val image = ImageView(host).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-                cover.addView(image, FrameLayout.LayoutParams(-1, -1))
-                val id = if (v.album) v.cover else v.id
-                if (id != null) loadThumbnail(id, image)
-                else if (v.album) {
-                    cover.addView(VaultGlyph.ALBUMS.view(host, style.secondary, 32),
-                        FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
-                }
-                if (albums) {
-                    val count = albumCounts[v.id] ?: 0
-                    cell.addView(LinearLayout(host).apply {
-                        orientation = LinearLayout.VERTICAL
-                        setPadding(0, style.dp(3), 0, 0)
-                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-                        addView(style.text(v.name, 14f, strong = true).apply {
-                            maxLines = 1
-                            ellipsize = android.text.TextUtils.TruncateAt.END
-                        })
-                        addView(style.text(if (count == 1) "1 item" else "$count items", 11f, style.secondary))
-                    }, FrameLayout.LayoutParams(-1, footerHeight, Gravity.BOTTOM))
-                } else if (v.album || showFilenames) {
-                    val label = style.text(v.name, 12f, Color.WHITE, true).apply {
-                        setBackgroundColor(0xd9000000.toInt())
-                        setPadding(style.dp(7), style.dp(5), style.dp(7), style.dp(5))
-                        maxLines = 1
-                        ellipsize = android.text.TextUtils.TruncateAt.END
-                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    }
-                    cover.addView(label, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-                }
-                if (!v.album && v.favorite) {
-                    cover.addView(ImageView(host).apply {
-                        setImageResource(R.drawable.viewer_favorite_filled)
-                        imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-                        val inset = style.dp(5)
-                        setPadding(inset, inset, inset, inset)
-                        background = style.flat(0xa6000000.toInt(), 14)
-                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    }, FrameLayout.LayoutParams(style.dp(24), style.dp(24), Gravity.TOP or Gravity.START)
-                        .apply { setMargins(style.dp(5), style.dp(5), style.dp(5), style.dp(5)) })
-                }
-                cover.addView(VaultGlyph.CHECK.view(host, style.onAccent).apply {
-                    tag = selectionBadge
-                    background = style.flat(style.accent, 10)
-                }, FrameLayout.LayoutParams(style.dp(30), style.dp(30), Gravity.TOP or Gravity.END).apply {
-                    setMargins(style.dp(4), style.dp(4), style.dp(4), style.dp(4))
-                })
-                bindSelection(cell, v)
+            override fun getCount() = rows.size
+            override fun getItem(i: Int) = rows[i]
+            override fun getItemId(i: Int) = rows[i].id.leastSignificantBits
+            override fun getView(i: Int, convertView: View?, group: ViewGroup): View {
+                val item = getItem(i)
+                val cell = convertView as? PrivateGridCell ?: PrivateGridCell(
+                    albumLayout, coverHeight, footerHeight,
+                )
+                cell.bind(item, showFilenames)
                 return cell
             }
         }
@@ -823,6 +782,73 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             bottomMargin = dock.bottomSpace
         })
         updateSelection()
+    }
+
+    private inner class PrivateGridCell(
+        private val albumLayout: Boolean, coverHeight: Int, footerHeight: Int,
+    ) : FrameLayout(host) {
+        private val cover = FrameLayout(host).apply {
+            background = style.flat(style.recessed, if (albumLayout) 8 else 4)
+            clipToOutline = true
+        }
+        val image = ImageView(host).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        private val empty = VaultGlyph.ALBUMS.view(host, style.secondary, 32)
+        private val title = style.text("", if (albumLayout) 14f else 12f,
+            if (albumLayout) style.ink else Color.WHITE, true).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val count = if (albumLayout) style.text("", 11f, style.secondary) else null
+        private val favorite = ImageView(host).apply {
+            setImageResource(R.drawable.viewer_favorite_filled)
+            imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            val inset = style.dp(5)
+            setPadding(inset, inset, inset, inset)
+            background = style.flat(0xa6000000.toInt(), 14)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+
+        init {
+            layoutParams = AbsListView.LayoutParams(-1, coverHeight + footerHeight)
+            addView(cover, LayoutParams(-1, coverHeight, Gravity.TOP))
+            cover.addView(image, LayoutParams(-1, -1))
+            cover.addView(empty, LayoutParams(-1, -1, Gravity.CENTER))
+            if (albumLayout) {
+                addView(LinearLayout(host).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(0, style.dp(3), 0, 0)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    addView(title)
+                    addView(count)
+                }, LayoutParams(-1, footerHeight, Gravity.BOTTOM))
+            } else {
+                title.setBackgroundColor(0xd9000000.toInt())
+                title.setPadding(style.dp(7), style.dp(5), style.dp(7), style.dp(5))
+                cover.addView(title, LayoutParams(-1, -2, Gravity.BOTTOM))
+            }
+            cover.addView(favorite, LayoutParams(style.dp(24), style.dp(24), Gravity.TOP or Gravity.START)
+                .apply { setMargins(style.dp(5), style.dp(5), style.dp(5), style.dp(5)) })
+            cover.addView(VaultGlyph.CHECK.view(host, style.onAccent).apply {
+                tag = selectionBadge
+                background = style.flat(style.accent, 10)
+            }, LayoutParams(style.dp(30), style.dp(30), Gravity.TOP or Gravity.END).apply {
+                setMargins(style.dp(4), style.dp(4), style.dp(4), style.dp(4))
+            })
+        }
+
+        fun bind(item: PrivateItem, showFilenames: Boolean) {
+            tag = item.id
+            val id = if (item.album) item.cover else item.id
+            empty.visibility = if (item.album && id == null) VISIBLE else GONE
+            favorite.visibility = if (!item.album && item.favorite) VISIBLE else GONE
+            title.text = item.name
+            title.visibility = if (albumLayout || showFilenames || item.album) VISIBLE else GONE
+            count?.text = when (val n = albumCounts[item.id] ?: 0) { 1 -> "1 item"; else -> "$n items" }
+            if (id == null) releaseThumbnail(image)
+            else loadThumbnail(id, image, video = if (item.album) null else item.mime.startsWith("video/"))
+            bindSelection(this, item)
+        }
     }
 
     private fun updateGridStatus() {
@@ -931,62 +957,98 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         })
     }
 
+    private fun releaseThumbnail(image: ImageView) {
+        val binding = image.tag as? ThumbnailBinding
+        image.tag = null
+        image.setImageDrawable(null)
+        binding ?: return
+        binding.detach?.let(image::removeOnAttachStateChangeListener)
+        val key = binding.key ?: return
+        val flight = pendingThumbnails[key] ?: return
+        flight.targets.remove(binding)
+        if (flight.targets.isEmpty()) cancelThumbnail(key)
+    }
+
     private fun cancelThumbnail(key: Thumbnail) {
         val flight = pendingThumbnails.remove(key) ?: return
         flight.cancel.cancel()
+        flight.ticket?.cancel()
         flight.future?.cancel(false)
         (flight.future as? Runnable)?.let(thumbnailWorker::remove)
     }
 
-    private fun loadThumbnail(id: UUID, image: ImageView) {
+    private fun loadThumbnail(id: UUID, image: ImageView, video: Boolean? = null, retry: Boolean = true) {
+        releaseThumbnail(image)
+        val binding = ThumbnailBinding(image)
+        image.tag = binding
         image.doOnLayout { view ->
-            if (!valid() || !view.isAttachedToWindow || view.width <= 0 || view.height <= 0) return@doOnLayout
+            if (image.tag !== binding || !valid() || !view.isAttachedToWindow ||
+                view.width <= 0 || view.height <= 0) return@doOnLayout
             val key = Thumbnail(id, PrivatePhotoSampling.viewport(view.width, view.height))
-            cache.get(key)?.let { image.setImageBitmap(it); return@doOnLayout }
+            binding.key = key
+            cache.get(key)?.let {
+                ThumbnailTelemetry.hit(privateMedia = true)
+                image.setImageBitmap(it)
+                return@doOnLayout
+            }
             val existing = pendingThumbnails[key]
-            val flight = existing ?: ThumbnailFlight().also { pendingThumbnails[key] = it }
-            val target = WeakReference(image)
-            flight.targets.add(target)
-            view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            val flight = existing ?: ThumbnailFlight(ThumbnailTelemetry.miss(privateMedia = true))
+                .also { pendingThumbnails[key] = it }
+            flight.targets.add(binding)
+            binding.detach = object : View.OnAttachStateChangeListener {
                 override fun onViewAttachedToWindow(v: View) = Unit
                 override fun onViewDetachedFromWindow(v: View) {
-                    v.removeOnAttachStateChangeListener(this)
-                    flight.targets.remove(target)
-                    if (flight.targets.none { it.get()?.isAttachedToWindow == true } &&
-                        pendingThumbnails[key] === flight) cancelThumbnail(key)
+                    val target = v as ImageView
+                    if (target.tag === binding) releaseThumbnail(target)
                 }
-            })
-            if (existing != null) return@doOnLayout
+            }.also(view::addOnAttachStateChangeListener)
+            if (existing != null) {
+                ThumbnailTelemetry.coalesced(privateMedia = true)
+                return@doOnLayout
+            }
             val stamp = version
             try {
+                flight.ticket?.queue(thumbnailWorker.queue.size + 1)
                 flight.future = thumbnailWorker.submit {
+                    flight.ticket?.let { it.start(activeThumbnailWorkers.incrementAndGet()) }
                     val bitmap = try {
                         flight.cancel.throwIfCanceled()
-                        val item = store.catalog(access) { it.item(id) }
-                        if (item == null) null else PrivateDecoder.thumbnail(host,
-                            item.mime.startsWith("video/"), key.viewport) {
+                        val isVideo = video ?: store.catalog(access) { it.item(id)?.mime?.startsWith("video/") }
+                        if (isVideo == null) null else PrivateDecoder.thumbnail(host, isVideo, key.viewport) {
                             flight.cancel.throwIfCanceled()
                             store.reader(access, id)
                         }
                     } catch (_: OutOfMemoryError) {
                         main.post { if (valid()) trim() }
                         null
-                    } catch (_: Exception) { null }
+                    } catch (_: Exception) {
+                        null
+                    } finally {
+                        if (flight.ticket != null) activeThumbnailWorkers.decrementAndGet()
+                    }
                     main.post {
                         val current = pendingThumbnails[key] === flight
                         if (current) pendingThumbnails.remove(key)
-                        if (bitmap != null) {
-                            if (current && stamp == version && !flight.cancel.isCanceled && valid()) {
-                                cache.put(key, bitmap)
-                                flight.targets.forEach { ref ->
-                                    ref.get()?.takeIf { it.isAttachedToWindow }?.setImageBitmap(bitmap)
+                        if (!current || stamp != version || flight.cancel.isCanceled || !valid()) {
+                            bitmap?.recycle()
+                        } else {
+                            flight.ticket?.finish(bitmap != null)
+                            if (bitmap != null) cache.put(key, bitmap)
+                            flight.targets.forEach { target ->
+                                target.image.get()?.takeIf { it.tag === target && it.isAttachedToWindow }?.let {
+                                    if (bitmap != null) it.setImageBitmap(bitmap)
                                 }
-                            } else bitmap.recycle()
+                            }
                         }
                     }
                 }
             } catch (_: java.util.concurrent.RejectedExecutionException) {
                 cancelThumbnail(key)
+                if (retry) main.postDelayed({
+                    if (valid() && stamp == version && image.tag === binding && image.isAttachedToWindow) {
+                        loadThumbnail(id, image, video, retry = false)
+                    }
+                }, 90)
             }
         }
     }
@@ -1126,14 +1188,14 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     SheetRow("Gallery folders", "Save in Pictures or Movies/Nuvia", VaultGlyph.PHOTOS) { export(ids, false) }
                 ))
             }
-            choices += "Delete permanently…" to ::confirmSelectedDeletion
+            choices += "Delete permanentlyâ€¦" to ::confirmSelectedDeletion
             if(ids.size==1 && v!=null) {
-                choices += "Details" to {confirm(v.name,"${v.mime} · ${v.bytes} bytes\n${v.width} × ${v.height} · ${v.duration} ms\nImported ${java.util.Date(v.added)}","OK"){}}
+                choices += "Details" to {confirm(v.name,"${v.mime} Â· ${v.bytes} bytes\n${v.width} Ã— ${v.height} Â· ${v.duration} ms\nImported ${java.util.Date(v.added)}","OK"){}}
                 if(v.parent!=null) choices += "Use as album cover" to {change { it.cover(v.id) }}
             }
         } else if (ids.size == 1 && v?.album == true) {
             choices += "Rename" to {nameDialog("Rename album",v.name){n->change { it.rename(v.id,n) }}}
-            choices += "Remove album only…" to {confirm("Remove album?","All contents and child albums move up one level.","Remove album"){change{it.dissolve(v.id)}}}
+            choices += "Remove album onlyâ€¦" to {confirm("Remove album?","All contents and child albums move up one level.","Remove album"){change{it.dissolve(v.id)}}}
         }
         options("Organize selection",choices)
     }
@@ -1220,11 +1282,11 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             for ((i,v) in inputs.withIndex()) {
                 if(cancel.isCanceled) break
                 val prefix="Item ${i+1} of ${inputs.size}"
-                fun progress(text:String) { main.post { if(valid() && version==stamp) status.text="$prefix · $text" } }
+                fun progress(text:String) { main.post { if(valid() && version==stamp) status.text="$prefix Â· $text" } }
                 progress(title)
                 try {
                     action(v, cancel, ::progress)
-                    reports.add("$prefix · $success")
+                    reports.add("$prefix Â· $success")
                     completed++
                 }
                 catch(e:Exception) {
@@ -1239,7 +1301,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                         VaultFault.LOCKED -> "vault locked"
                         else -> if(cancel.isCanceled) "cancelled" else if (e is SecurityException) "permission denied; original kept" else "failed"
                     }
-                    reports.add("$prefix · $reason")
+                    reports.add("$prefix Â· $reason")
                     if(!service.session.authorized(access.epoch)) throw e
                 }
             }
@@ -1261,14 +1323,14 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             return
         }
         confirm("Move to Private Vault?",
-            "Nuvia verifies each encrypted copy, then asks Android to remove the original from your gallery. Removed originals go to Android’s Recycle Bin until they expire.",
+            "Nuvia verifies each encrypted copy, then asks Android to remove the original from your gallery. Removed originals go to Androidâ€™s Recycle Bin until they expire.",
             "Verify copies") {
             val prepared = mutableListOf<VaultMoveTicket>()
             val mover = VaultMove(host, service)
             batch("Preparing Vault move", sources, { uri, cancel, progress ->
                 val stamp = expected[uri]
                 prepared += mover.prepare(access, Uri.parse(uri), album, cancel, stamp?.first, stamp?.second) { written, total ->
-                    progress(if (written == total) "Verifying…" else "${written * 100 / total.coerceAtLeast(1)}%")
+                    progress(if (written == total) "Verifyingâ€¦" else "${written * 100 / total.coerceAtLeast(1)}%")
                 }
             }, success = "Verified. Original awaiting Android consent.", finish = { cancelled ->
                 if (!cancelled && prepared.size == sources.size && valid()) host.requestMoveConsent(prepared.toList())
@@ -1280,9 +1342,9 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     fun finishMove(tickets: List<VaultMoveTicket>) {
         val mover = VaultMove(host, service)
         batch("Finishing Vault move", tickets, { ticket, cancel, progress ->
-            progress("Checking the original and encrypted copy…")
+            progress("Checking the original and encrypted copyâ€¦")
             mover.removeFromGallery(access, ticket, cancel)
-        }, success = "Moved. Original is in Android’s Recycle Bin.")
+        }, success = "Moved. Original is in Androidâ€™s Recycle Bin.")
     }
 
     fun confirmImport(sources:List<String>, album:UUID?, expected:Map<String,Pair<Long?,Long?>>) {
@@ -1290,7 +1352,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             batch("Copy to Private Vault",sources,{ u,c,report ->
                 val fp=expected[u]
                 transfers.copy(access, Uri.parse(u), album,c,fp?.first,fp?.second){written,total ->
-                    report(if(written==total) "Verifying encrypted copy…" else "${written*100/total.coerceAtLeast(1)}%")
+                    report(if(written==total) "Verifying encrypted copyâ€¦" else "${written*100/total.coerceAtLeast(1)}%")
                 }
             }, success = "Encrypted copy verified. Original kept.")
         }
@@ -1406,7 +1468,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             adjacent(direction)?.let { neighbor -> pager.setPreview(direction, preview(neighbor.id)) }
         }
         canvas.addView(pager, FrameLayout.LayoutParams(-1, -1))
-        status = chrome.label(if (isVideo) "" else "Opening image…", 14f).apply {
+        status = chrome.label(if (isVideo) "" else "Opening imageâ€¦", 14f).apply {
             gravity = Gravity.CENTER
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
@@ -1449,7 +1511,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 privateDetails?.render(MediaDetails(listOf(DetailSection("Private Vault", buildList {
                     add(DetailValue("Filename", item.name))
                     format.size(item.bytes)?.let { add(DetailValue("File size", it)) }
-                    if (item.width > 0 && item.height > 0) add(DetailValue("Dimensions", "${item.width} × ${item.height}"))
+                    if (item.width > 0 && item.height > 0) add(DetailValue("Dimensions", "${item.width} Ã— ${item.height}"))
                     if (item.duration > 0) add(DetailValue("Duration", videoTime(item.duration)))
                     format.timestamp(item.added)?.let { add(DetailValue("Imported", it)) }
                 })), null))
