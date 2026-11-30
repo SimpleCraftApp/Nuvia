@@ -7,7 +7,6 @@ import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityManager
@@ -182,7 +181,10 @@ internal class VaultPinPad(
             }, LayoutParams(-1, -2))
         }
         submit = style.button("Continue", emphasized = true) {
-            if (size == digits) onSubmit(secret.copyOf())
+            if (size == digits) {
+                NuviaHaptics.perform(this)
+                onSubmit(secret.copyOf())
+            }
         }
         addView(submit, LayoutParams(-1, -2).apply { topMargin = style.dp(10) })
         update()
@@ -235,7 +237,12 @@ internal class VaultPatternPad(
         val actions = LinearLayout(context).apply { orientation = if (stacked) VERTICAL else HORIZONTAL }
         actions.addView(style.button("Clear pattern", click = ::clear),
             if (stacked) LayoutParams(-1, -2) else LayoutParams(0, -2, 1f).apply { marginEnd = style.dp(8) })
-        submit = style.button("Continue", emphasized = true) { if (dots.size >= 4) onSubmit(dots.secret()) }
+        submit = style.button("Continue", emphasized = true) {
+            if (dots.size >= 4) {
+                NuviaHaptics.perform(this)
+                onSubmit(dots.secret())
+            }
+        }
         actions.addView(submit, if (stacked) LayoutParams(-1, -2).apply { topMargin = style.dp(8) }
             else LayoutParams(0, -2, 1f))
         addView(actions, LayoutParams(-1, -2))
@@ -296,7 +303,6 @@ internal class VaultPatternPad(
             val old = dots.size
             dots.add(dot)
             if (dots.size != old) {
-                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 update()
             }
         }

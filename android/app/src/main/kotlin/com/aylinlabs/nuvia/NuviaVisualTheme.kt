@@ -8,7 +8,7 @@ import android.graphics.Typeface
 import android.os.Build
 import android.view.View
 import android.view.Window
-import android.view.WindowInsetsController
+import androidx.core.view.WindowCompat
 import kotlin.math.roundToInt
 
 /** Native counterparts to the Flutter design roles in lib/app/theme.dart. */
@@ -77,14 +77,11 @@ internal class NuviaVisualTheme(context: Context) {
     fun applySystemBars(window: Window) {
         window.statusBarColor = surface
         window.navigationBarColor = surface
-        if (Build.VERSION.SDK_INT >= 30) {
-            val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            window.insetsController?.setSystemBarsAppearance(if (dark) 0 else mask, mask)
-        } else {
-            val mask = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-            val flags = window.decorView.systemUiVisibility
-            window.decorView.systemUiVisibility = if (dark) flags and mask.inv() else flags or mask
+        // Accessing the decor installs it before WindowCompat asks PhoneWindow for its controller.
+        val decor = window.decorView
+        WindowCompat.getInsetsController(window, decor).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
         }
     }
 

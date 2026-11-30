@@ -192,9 +192,26 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         countdown = null
     }
 
+    private var secureSurface = true
+    private val securePanels = mutableSetOf<Any>()
+
     private fun setSecure(secure: Boolean) {
-        if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        secureSurface = secure
+        applyScreenProtection()
+    }
+
+    /** Inline Vault panels retain the protection of the secure dialog windows they replace. */
+    internal fun protectPrivatePanel(owner: Any, showing: Boolean) {
+        if (showing) securePanels.add(owner) else securePanels.remove(owner)
+        applyScreenProtection()
+    }
+
+    private fun applyScreenProtection() {
+        if (secureSurface || securePanels.isNotEmpty() || !session.isUnlocked()) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
     }
 
     private fun reload() {

@@ -37,6 +37,7 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
     private var signal: CancellationSignal? = null
     private var preview: Bitmap? = null
     private var active = false
+    private var restoredCrop: Bundle? = null
     private lateinit var uri: Uri
     private lateinit var identity: FavoriteIdentity
     private lateinit var crop: CropCanvas
@@ -45,11 +46,14 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        restoredCrop = savedInstanceState?.getBundle("crop")
         val input = intent.data
         if (input == null || GalleryBridge.mediaKind(input) != MediaKind.IMAGE) { finish(); return }
         uri = input
         identity = FavoriteIdentity(input.toString(), intent.longOrNull("added"), intent.longOrNull("generation"))
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        // Install an opaque, empty content view before asking Android to style the decor.
+        setContentView(View(this).apply { setBackgroundColor(style.surface) })
         style.applySystemBars(window)
         gate.create()
     }
@@ -60,7 +64,12 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
         if (isFinishing) return
         active = true
         gate.resume()
-        if (gate.allowed && (!::crop.isInitialized || preview == null && signal?.isCanceled != false)) showEditor()
+        if (!gate.allowed) return
+        if (!::crop.isInitialized || preview == null && signal?.isCanceled != false) {
+            showEditor()
+        } else if (preview != null && signal == null) {
+            save.isEnabled = true
+        }
     }
     override fun onPause() {
         active = false
@@ -69,6 +78,11 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
         super.onPause()
     }
     override fun onStop() { gate.stop(); super.onStop() }
+    override fun onSaveInstanceState(state: Bundle) {
+        if (::crop.isInitialized) state.putBundle("crop", crop.saveState())
+        super.onSaveInstanceState(state)
+    }
+
     override fun onDestroy() {
         conceal()
         gate.destroy()
@@ -100,7 +114,12 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
             save = style.button("Save a copy", emphasized = true, click = ::saveCopy).apply { isEnabled = existing != null }
             addView(save)
         }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(style.uiDp(10), style.uiDp(8), style.uiDp(12), style.uiDp(6)) })
-        crop = CropCanvas(this).apply { bitmap = existing }
+        val edit = if (::crop.isInitialized) crop.saveState() else restoredCrop
+        restoredCrop = null
+        crop = CropCanvas(this).apply {
+            bitmap = existing
+            if (edit != null) restoreState(edit)
+        }
         controls.addView(crop, LinearLayout.LayoutParams(-1, 0, 1f))
         status = style.text(if (existing == null) "Opening photo…" else "Drag a corner to crop.", 13f, style.secondary).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -202,10 +221,14 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
                 if (signal !== operation) return@runOnUiThread
                 signal = null
                 if (!active || !gate.allowed || isFinishing) return@runOnUiThread
-                if (result.isSuccess) {
+                val output = result.getOrNull()
+                if (output != null) {
+                    NuviaHaptics.perform(window.decorView, "confirm")
+                    setResult(RESULT_OK, Intent().setData(output))
                     android.widget.Toast.makeText(this, "Copy saved in Pictures/Nuvia.", android.widget.Toast.LENGTH_SHORT).show()
                     finish()
                 } else {
+                    NuviaHaptics.perform(window.decorView, "error")
                     status.text = "Could not save a copy."
                     save.isEnabled = true
                 }
@@ -213,7 +236,7 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 
-    private fun publishCopy(bitmap: Bitmap, operation: CancellationSignal) {
+    private fun publishCopy(bitmap: Bitmap, operation: CancellationSignal): Uri {
         verify(operation)
         val png = contentResolver.getType(uri) == "image/png"
         val type = if (png) "image/png" else "image/jpeg"
@@ -240,6 +263,7 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
         } finally {
             if (!complete) runCatching { contentResolver.delete(destination, null, null) }
         }
+        return destination
     }
 
     private fun Intent.longOrNull(key: String) = if (hasExtra(key)) getLongExtra(key, -1) else null
@@ -315,6 +339,22 @@ private class CropCanvas(context: Context) : View(context) {
         ratio = value
         selection = if (value == null) EditCrop() else EditCrop.centered(value, imageRatio())
         invalidate()
+    }
+
+    fun saveState() = Bundle().apply {
+        putInt("turns", turns)
+        putFloatArray("bounds", floatArrayOf(selection.left, selection.top, selection.right, selection.bottom))
+        ratio?.let { putFloat("ratio", it) }
+    }
+
+    fun restoreState(state: Bundle) {
+        turns = state.getInt("turns").mod(4)
+        val values = state.getFloatArray("bounds")
+        if (values != null && values.size == 4 && values.all { it in 0f..1f } &&
+            values[0] < values[2] && values[1] < values[3]) {
+            selection = EditCrop(values[0], values[1], values[2], values[3])
+        }
+        ratio = state.getFloat("ratio").takeIf { it.isFinite() && it > 0f }
     }
 
     fun rotate(step: Int) {

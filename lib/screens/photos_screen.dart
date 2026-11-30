@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../app/haptics.dart';
 
 import '../app/preferences.dart';
 import '../app/fluid_motion.dart';
@@ -402,6 +403,12 @@ class _GallerySegments extends StatelessWidget {
         reduced ? Duration.zero : const Duration(milliseconds: 170);
     final labelStyle = Theme.of(context).textTheme.labelLarge;
     final direction = Directionality.of(context);
+    void choose(int index) {
+      if (index == selected) return;
+      NuviaHaptics.feedback(context);
+      onSelect?.call(index);
+    }
+
     return Padding(
       padding: const EdgeInsets.only(top: 5),
       child: LayoutBuilder(
@@ -429,8 +436,7 @@ class _GallerySegments extends StatelessWidget {
                   ChoiceChip(
                     label: Text(labels[index]),
                     selected: index == selected,
-                    onSelected:
-                        onSelect == null ? null : (_) => onSelect!(index),
+                    onSelected: onSelect == null ? null : (_) => choose(index),
                   ),
               ],
             );
@@ -470,9 +476,7 @@ class _GallerySegments extends StatelessWidget {
                             child: InkWell(
                               borderRadius: BorderRadius.circular(9),
                               onTap:
-                                  onSelect == null
-                                      ? null
-                                      : () => onSelect!(index),
+                                  onSelect == null ? null : () => choose(index),
                               child: ConstrainedBox(
                                 constraints: const BoxConstraints(
                                   minHeight: 48,

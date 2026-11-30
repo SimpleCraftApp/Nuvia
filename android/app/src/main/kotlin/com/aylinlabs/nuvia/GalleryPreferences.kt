@@ -21,10 +21,13 @@ internal object GalleryPreferences {
         "interfaceFont" to listOf("manrope", "system", "googleSans", "roboto", "varelaRound", "fredoka", "plusJakartaSans"),
     )
     private val booleans = mapOf(
-        "reduceMotion" to false, "dynamicColor" to false, "showFilenames" to false,
+        "reduceMotion" to false, "hapticFeedback" to true, "dynamicColor" to false, "showFilenames" to false,
         "showDurations" to true, "showAnimatedBadges" to true, "showHeadings" to true,
     )
     private val integers = mapOf("galleryColumns" to 3, "lastTab" to 0, "accentRgb" to -1, "interfaceScale" to 100)
+
+    fun hapticsEnabled(context: Context): Boolean =
+        context.getSharedPreferences(STORE, Context.MODE_PRIVATE).getBoolean("hapticFeedback", true)
 
     fun load(context: Context): Map<String, Any?> {
         val prefs = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)

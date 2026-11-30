@@ -158,6 +158,12 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         super.onCreate(savedInstanceState)
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         pendingState = savedInstanceState
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (appGate.consumeBack() || overflow?.dismiss() == true) return
+                if (::pager.isInitialized && resumed) closeViewer() else finish()
+            }
+        })
         appGate.create()
     }
 
@@ -236,7 +242,8 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             pager.picture?.zoomed != true && !reducedMotion) {
             if (morph.start(source, bitmap, closing = true,
                     active = { resumed && appGate.allowed && !isFinishing },
-                    shiftY = pager.dismissOffset, scale = pager.dismissScale, onEnd = ::finish)) {
+                    shiftY = pager.dismissOffset, scale = pager.dismissScale,
+                    holdForWindowExit = true, onEnd = ::finish)) {
                 closingWithMotion = true
                 video?.setForeground(false)
                 videoControls.visibility = View.INVISIBLE
@@ -255,7 +262,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     override fun finish() {
-        if (::morph.isInitialized) morph.cancel()
+        if (::morph.isInitialized && !closingWithMotion) morph.cancel()
         super.finish()
         if (::pager.isInitialized) systemBars.configureLegacyClose(this, reducedMotion)
     }
@@ -298,11 +305,6 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         if (appGate.allowed && !resumed) activateViewer()
     }
 
-    @Deprecated("Native navigation while App Lock is showing")
-    override fun onBackPressed() {
-        if (!appGate.consumeBack() && overflow?.dismiss() != true) super.onBackPressed()
-    }
-
     override fun onPause() {
         appGate.pause()
         pauseViewer()
@@ -313,7 +315,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         if (!viewerRunning) return
         resumed = false
         overflow?.dismiss(animated = false)
-        cancelMorph()
+        if (!closingWithMotion || !isFinishing || !appGate.allowed) cancelMorph()
         if (management.isInitialized()) management.value.stop()
         if (!requestingPhotoLocation) dismissMediaDetails()
         detailsSnapshot = null
@@ -373,6 +375,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
 
     override fun onDestroy() {
         appGate.destroy()
+        if (::morph.isInitialized) morph.cancel()
         if (::pager.isInitialized) releaseCurrent()
         mediaJobs.close()
         neighborJobs.close()
@@ -456,6 +459,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                         if (!work.accepts(pageToken) || signal.isCanceled) return@post
                         if (!presentationReady) showCover(bitmap)
                         val source = origin
+                        if (source != null && navigation.current == launch.initial) returnCover = bitmap
                         if (source != null && resumed && !presentationReady) {
                             viewerRoot.post animateOrigin@{
                                 if (origin !== source || !work.accepts(pageToken) || !resumed ||
@@ -463,7 +467,6 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                                 if (morph.start(source, bitmap, closing = false,
                                         active = { resumed && appGate.allowed && work.accepts(pageToken) && !isFinishing },
                                         onEnd = { updatePlaybackControls(resetHide = true) })) {
-                                    returnCover = bitmap
                                     updatePlaybackControls()
                                 }
                             }

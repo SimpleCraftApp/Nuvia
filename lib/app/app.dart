@@ -13,6 +13,7 @@ import 'preferences.dart';
 import 'privacy.dart';
 import 'theme.dart';
 import 'fluid_motion.dart';
+import 'haptics.dart';
 
 class NuviaApp extends StatelessWidget {
   const NuviaApp({
@@ -43,9 +44,12 @@ class NuviaApp extends StatelessWidget {
           };
           return MediaQuery(
             data: media.copyWith(disableAnimations: disable),
-            child: Listener(
-              onPointerDown: NuviaFluidMotion.capture,
-              child: child!,
+            child: NuviaHaptics(
+              enabled: preferences.hapticFeedback,
+              child: Listener(
+                onPointerDown: NuviaFluidMotion.capture,
+                child: child!,
+              ),
             ),
           );
         },
@@ -114,6 +118,7 @@ class _NuviaShellState extends State<NuviaShell>
   );
   double _direction = 1;
   late int selected = widget.preferences.startupIndex;
+  late bool _settingsVisited = selected == 2;
   late final _library = GallerySession(widget.gallery);
   late final _privacy = VaultEntryController(widget.privacy);
 
@@ -182,15 +187,18 @@ class _NuviaShellState extends State<NuviaShell>
                               ? () => unawaited(_privacy.open())
                               : null,
                     ),
-                    SettingsScreen(
-                      active: selected == 2,
-                      onBackup: () => unawaited(widget.privacy.backups()),
-                      preferences: widget.preferences,
-                      onAppLockSettings:
-                          () => unawaited(widget.privacy.appLockSettings()),
-                      onPrivacySettings:
-                          () => unawaited(_privacy.open(settings: true)),
-                    ),
+                    if (!_settingsVisited)
+                      const SizedBox()
+                    else
+                      SettingsScreen(
+                        active: selected == 2,
+                        onBackup: () => unawaited(widget.privacy.backups()),
+                        preferences: widget.preferences,
+                        onAppLockSettings:
+                            () => unawaited(widget.privacy.appLockSettings()),
+                        onPrivacySettings:
+                            () => unawaited(_privacy.open(settings: true)),
+                      ),
                   ],
                 ),
           ),
@@ -201,10 +209,14 @@ class _NuviaShellState extends State<NuviaShell>
           reducedMotion: reduced,
           onDestinationSelected: (index) {
             if (index != selected) {
+              NuviaHaptics.feedback(context);
               final rtl = Directionality.of(context) == TextDirection.rtl;
               _direction = (index > selected) != rtl ? 1 : -1;
               widget.preferences.rememberTab(index);
-              setState(() => selected = index);
+              setState(() {
+                selected = index;
+                if (index == 2) _settingsVisited = true;
+              });
               if (reduced) {
                 _arrival.value = 1;
               } else {

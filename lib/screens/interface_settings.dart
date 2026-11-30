@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../app/haptics.dart';
 
 import '../app/interface_preferences.dart';
 import '../app/preferences.dart';
@@ -63,7 +64,11 @@ Future<void> chooseInterfaceScale(
         value: scale.toDouble(),
         label: '$scale%',
         semanticFormatterCallback: (value) => '${value.round()} percent',
-        onChanged: (value) => change(value.round()),
+        onChanged: (value) {
+          if (value.round() == scale) return;
+          NuviaHaptics.feedback(context);
+          change(value.round());
+        },
       ),
       const Padding(
         padding: EdgeInsets.symmetric(horizontal: 16),

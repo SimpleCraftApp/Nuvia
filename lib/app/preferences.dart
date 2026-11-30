@@ -24,6 +24,7 @@ class PreferencesController extends ChangeNotifier {
   Appearance appearance = Appearance.system;
   GalleryDensity density = GalleryDensity.comfortable;
   bool reduceMotion = false;
+  bool hapticFeedback = true;
   bool dynamicColor = false;
   AppMotion motion = AppMotion.system;
   StartupTab startup = StartupTab.photos;
@@ -99,6 +100,7 @@ class PreferencesController extends ChangeNotifier {
     final columns = values['galleryColumns'];
     galleryColumns = columns is int ? columns.clamp(2, 5) : 3;
     reduceMotion = values['reduceMotion'] == true;
+    hapticFeedback = values['hapticFeedback'] != false;
     dynamicColor = values['dynamicColor'] == true;
     systemAccent = values['systemAccent'] as int?;
     motion =
@@ -171,6 +173,13 @@ class PreferencesController extends ChangeNotifier {
 
   void setReduceMotion(bool value) {
     setMotion(value ? AppMotion.reduced : AppMotion.system);
+  }
+
+  void setHapticFeedback(bool value) {
+    if (hapticFeedback == value) return;
+    hapticFeedback = value;
+    _save('hapticFeedback', value);
+    notifyListeners();
   }
 
   void setDynamicColor(bool value) {

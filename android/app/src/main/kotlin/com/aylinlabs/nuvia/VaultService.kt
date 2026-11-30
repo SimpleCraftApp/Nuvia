@@ -7,7 +7,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
-import android.view.HapticFeedbackConstants
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -113,7 +112,7 @@ internal class PrivacyBridge(private val activity: Activity, messenger: BinaryMe
                             VaultService.get(activity).dispatch(operation = { status() }) { reply ->
                                 if (opening === result && !closed && AppLock.get(activity).allowed && activity.hasWindowFocus() &&
                                     reply.profile.options.entrance != VaultEntrance.FOLDER) {
-                                    activity.window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    NuviaHaptics.perform(activity.window.decorView)
                                     launch(settings = false)
                                 } else if (opening === result) {
                                     activityResult(REQUEST)

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'haptics.dart';
 import 'package:flutter/rendering.dart';
 
 enum FluidPanelKind { bubble, controls, detail, confirmation }
@@ -49,6 +50,7 @@ abstract final class NuviaFluidMotion {
     bool reduced = false,
     bool drawSurface = true,
   }) {
+    NuviaHaptics.feedback(context);
     final navigator = Navigator.of(context, rootNavigator: true);
     final box =
         anchor?.findRenderObject() ??

@@ -93,6 +93,7 @@ internal class ViewerMorph(private val root: FrameLayout) {
         active: () -> Boolean,
         shiftY: Float = 0f,
         scale: Float = 1f,
+        holdForWindowExit: Boolean = false,
         onEnd: () -> Unit
     ): Boolean {
         val tile = origin.inView(root) ?: return false
@@ -117,8 +118,14 @@ internal class ViewerMorph(private val root: FrameLayout) {
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
                     if (animation !== animator) return
-                    this@ViewerMorph.cancel()
-                    if (active()) onEnd()
+                    if (holdForWindowExit && active()) {
+                        animator = null
+                        // Keep the final crop mounted until the Activity transition takes ownership.
+                        onEnd()
+                    } else {
+                        this@ViewerMorph.cancel()
+                        if (active()) onEnd()
+                    }
                 }
             })
         }

@@ -34,13 +34,16 @@ class AlbumsScreen extends StatefulWidget {
 class _AlbumsScreenState extends State<AlbumsScreen> {
   List<DeviceAlbum> _albums = [];
   int _revision = -1;
+  int _permissionsRevision = 0;
   int? _request;
   bool _failed = false;
+  Timer? _warmup;
 
   @override
   void initState() {
     super.initState();
     widget.session.addListener(_sync);
+    widget.session.firstThumbnailReady.addListener(_sync);
     _sync();
   }
 
@@ -51,6 +54,8 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
   }
 
   void _cancel() {
+    _warmup?.cancel();
+    _warmup = null;
     final request = _request;
     _request = null;
     if (request != null) {
@@ -60,16 +65,36 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
 
   void _sync() {
     final session = widget.session;
-    if (!session.allowed || session.checking) {
+    final accessChanged = _permissionsRevision != session.permissionsRevision;
+    _permissionsRevision = session.permissionsRevision;
+    if (session.retainingFullLibrary) return;
+    if (!session.allowed || session.checking || accessChanged) {
       _cancel();
       setState(() {
         _albums = [];
         _revision = -1;
         _failed = false;
       });
-      return;
+      if (!session.allowed || session.checking) return;
     }
-    if (widget.active && _revision != session.revision) unawaited(_load());
+    if (_revision == session.revision) return;
+    if (widget.active) {
+      unawaited(_load());
+    } else if (_revision < 0 &&
+        session.access?.mode == AccessMode.full &&
+        session.firstThumbnailReady.value &&
+        _warmup == null) {
+      // Let the visible Photos frame finish before enumerating device folders.
+      _warmup = Timer(const Duration(milliseconds: 280), () {
+        _warmup = null;
+        if (mounted &&
+            !session.checking &&
+            session.access?.mode == AccessMode.full &&
+            _revision != session.revision) {
+          unawaited(_load());
+        }
+      });
+    }
   }
 
   Future<void> _load() async {
@@ -99,6 +124,7 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
   @override
   void dispose() {
     widget.session.removeListener(_sync);
+    widget.session.firstThumbnailReady.removeListener(_sync);
     _cancel();
     super.dispose();
   }
@@ -153,9 +179,13 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
             (context, animation, _, child) =>
                 reduced
                     ? child
-                    : FadeTransition(
-                      opacity: animation.drive(
-                        CurveTween(curve: NuviaMotion.settle),
+                    : SlideTransition(
+                      textDirection: Directionality.of(context),
+                      position: animation.drive(
+                        Tween(
+                          begin: const Offset(.12, 0),
+                          end: Offset.zero,
+                        ).chain(CurveTween(curve: NuviaMotion.settle)),
                       ),
                       child: child,
                     ),
@@ -305,10 +335,11 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
                     onTap: () => _open(album),
                     onLongPress: () => _open(album, select: true),
                     thumbnail: MediaThumbnail(
-                      key: ValueKey(widget.session.revision),
+                      key: ValueKey(widget.session.permissionsRevision),
                       session: widget.session,
                       item: album.cover,
                       edge: 320,
+                      active: widget.active,
                     ),
                   );
                 },

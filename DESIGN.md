@@ -87,3 +87,10 @@ Share color meanings and sizing across Flutter ThemeExtension and the native vis
 - Keep the interface scale and OS text size independent. Draw shapes and update opacity without relaying out the panel every frame. Respect Nuvia reduced motion and the system animation setting. Preserve accessible labels and 48 dp interactive targets.
 - The Photos header uses the scripted vector wordmark from the approved source. Draw the stems and diagonal, followed by the orange dot, staggered lettering and a brief sheen. Play once for a fresh Photos session, then keep the vector static. Render the completed artwork immediately for reduced motion.
 - Vault dialogs keep screenshot protection, autofill and content capture restrictions. Locking revokes authorization, clears private views and thumbnails, then briefly animates a lock glyph on an opaque protected surface. Private metadata retains its clipboard restrictions and private thumbnails never leave authorized rendering surfaces.
+
+
+### Vault and haptics
+
+Vault toolbar menus start at the measured Add, More or selection control. Their top edge aligns with the button when space permits. The clip shape, close glyph and first visible rows share one animation, and the button returns at the end of dismissal. Search opens an editable field in the same toolbar row, keeps the visible grid mounted and cancels superseded encrypted-catalog queries. Dismissing an uncommitted search restores the earlier page. Inline panels hold screenshot protection for their entire lifetime and leave the window's underlying protection policy in force on close.
+
+Haptic feedback is enabled by default and can be changed under General. Flutter and native views use Android touch feedback through the same preference gate, with one event per intentional action. An operating-system setting can suppress touch feedback. PIN and pattern entry offer the same feedback on submission without emitting a pulse for each credential input.

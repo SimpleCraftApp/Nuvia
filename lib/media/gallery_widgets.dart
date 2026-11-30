@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart'
+    show RenderAbstractViewport, ScrollDirection;
+import '../app/haptics.dart';
 import 'package:flutter/services.dart' show MethodChannel;
 
 import '../app/preferences.dart';
@@ -32,7 +35,8 @@ class GalleryGate extends StatelessWidget {
       final blocked = session.checking || session.failed || !session.allowed;
       final Widget? status;
       if (session.checking) {
-        status = const GalleryLoadingState();
+        status =
+            session.retainingFullLibrary ? null : const GalleryLoadingState();
       } else if (session.failed) {
         status = GalleryStatus(
           title: 'Gallery is unavailable',
@@ -137,18 +141,21 @@ class MediaThumbnail extends StatefulWidget {
     required GallerySession session,
     required this.item,
     required this.edge,
+    this.active = true,
   }) : _session = session;
 
   const MediaThumbnail.recycleBin({
     super.key,
     required this.item,
     required this.edge,
-  }) : _session = null;
+  }) : active = true,
+       _session = null;
 
   final GallerySession? _session;
   GalleryClient get _client => _session?.client ?? const GalleryClient();
   final MediaItem item;
   final int edge;
+  final bool active;
 
   @override
   State<MediaThumbnail> createState() => _MediaThumbnailState();
@@ -157,11 +164,14 @@ class MediaThumbnail extends StatefulWidget {
 class _MediaThumbnailState extends State<MediaThumbnail> {
   int? _request;
   MemoryImage? _image;
+  int _schedule = 0;
+  ScrollPosition? _waitingForIdle;
+  Timer? _prefetch;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _scheduleLoad();
   }
 
   @override
@@ -172,8 +182,71 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
         oldWidget.item.modified == widget.item.modified;
     if (!sameMedia || oldWidget.edge != widget.edge) {
       _release(keepImage: sameMedia);
-      _load();
+      _scheduleLoad();
+    } else if (!widget.active && oldWidget.active) {
+      _release(keepImage: true);
+    } else if (widget.active && !oldWidget.active && _image == null) {
+      _scheduleLoad();
     }
+  }
+
+  void _scheduleLoad() {
+    if (!widget.active) return;
+    final ticket = ++_schedule;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || ticket != _schedule) return;
+      final position = Scrollable.maybeOf(context)?.position;
+      if (position != null &&
+          Scrollable.recommendDeferredLoadingForContext(context)) {
+        _waitingForIdle = position;
+        position.isScrollingNotifier.addListener(_becameIdle);
+        if (!position.isScrollingNotifier.value) _becameIdle();
+        return;
+      }
+      final object = context.findRenderObject();
+      final viewport =
+          object == null ? null : RenderAbstractViewport.maybeOf(object);
+      if (position != null &&
+          position.haveDimensions &&
+          object is RenderBox &&
+          object.attached &&
+          object.hasSize &&
+          viewport != null) {
+        final start = viewport.getOffsetToReveal(object, 0).offset;
+        final extent =
+            position.axis == Axis.vertical
+                ? object.size.height
+                : object.size.width;
+        final before = start + extent < position.pixels;
+        final after = start > position.pixels + position.viewportDimension;
+        if (before || after) {
+          final inDirection = switch (position.userScrollDirection) {
+            ScrollDirection.forward => before,
+            ScrollDirection.reverse => after,
+            ScrollDirection.idle => true,
+          };
+          _prefetch = Timer(Duration(milliseconds: inDirection ? 24 : 86), () {
+            if (!mounted || ticket != _schedule) return;
+            if (Scrollable.recommendDeferredLoadingForContext(context)) {
+              _scheduleLoad();
+              return;
+            }
+            unawaited(_load());
+          });
+          return;
+        }
+      }
+      unawaited(_load());
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _becameIdle() {
+    final position = _waitingForIdle;
+    if (position == null || position.isScrollingNotifier.value) return;
+    position.isScrollingNotifier.removeListener(_becameIdle);
+    _waitingForIdle = null;
+    _scheduleLoad();
   }
 
   Future<void> _load() async {
@@ -191,10 +264,20 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
       final previous = _image;
       setState(() => _image = MemoryImage(bytes!));
       if (previous != null) unawaited(previous.evict());
+      final first = widget._session?.firstThumbnailReady;
+      if (first != null && !first.value) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !first.value) first.value = true;
+        });
+      }
     }
   }
 
   void _release({bool keepImage = false}) {
+    _schedule++;
+    _prefetch?.cancel();
+    _waitingForIdle?.isScrollingNotifier.removeListener(_becameIdle);
+    _waitingForIdle = null;
     final pending = _request;
     _request = null;
     if (pending != null) {
@@ -438,6 +521,10 @@ class _MediaTimelineState extends State<MediaTimeline>
       _open(tile, item, edge);
       return;
     }
+    NuviaHaptics.feedback(
+      tile,
+      enter ? NuviaHaptic.longPress : NuviaHaptic.select,
+    );
     FocusManager.instance.primaryFocus?.unfocus();
     if (_selectingRange && !_selection.addRange(_feed.items, item)) {
       _feedback('Choose an endpoint within the current scroll window.');
@@ -687,10 +774,12 @@ class _MediaTimelineState extends State<MediaTimeline>
           count == 0
               ? 'Favorites are up to date.'
               : '$count ${favorite ? 'added to' : 'removed from'} Favorites.';
+      if (count > 0) NuviaHaptics.feedback(context, NuviaHaptic.confirm);
       _feedback(skipped > 0 ? '$changed $skipped unavailable.' : changed);
       await widget.session.refresh();
     } on Exception {
       if (mounted && _actionRequest == request) {
+        NuviaHaptics.feedback(context, NuviaHaptic.error);
         _feedback('Could not update Favorites.');
       }
     } finally {
@@ -1457,10 +1546,11 @@ class _MediaTimelineState extends State<MediaTimeline>
             ClipRRect(
               borderRadius: radius,
               child: MediaThumbnail(
-                key: ValueKey(widget.session.revision),
+                key: ValueKey(widget.session.permissionsRevision),
                 session: widget.session,
                 item: item,
                 edge: edge,
+                active: widget.active,
               ),
             ),
             if (selected)

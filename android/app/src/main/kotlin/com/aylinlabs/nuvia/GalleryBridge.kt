@@ -33,6 +33,8 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
     private var pendingAccess: MethodChannel.Result? = null
     private var permissionReply: MethodChannel.Result? = null
     private var observing = false
+    private var foreground = false
+    private var dirtyWhileStopped = false
     private val changed = Runnable { invalidate() }
     private val observer = object : ContentObserver(main) {
         override fun onChange(selfChange: Boolean) {
@@ -59,6 +61,11 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
     fun start() {
         if (!authorized()) return
         management.visible = true
+        foreground = true
+        if (dirtyWhileStopped) {
+            dirtyWhileStopped = false
+            main.post { if (foreground && authorized()) sink?.success(true) }
+        }
         if (observing) return
         try {
             for (kind in MediaKind.values()) {
@@ -71,7 +78,20 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         }
     }
 
+    fun suspend() {
+        if (!authorized() || access.status()["mode"] != LibraryAccess.FULL.wire) {
+            stop()
+            return
+        }
+        foreground = false
+        management.stop()
+        // Keep the bounded cache and observer for a same-process public viewer return.
+        // The observer only records changes while the Flutter activity is stopped.
+    }
+
     fun stop() {
+        foreground = false
+        dirtyWhileStopped = false
         management.stop()
         if (observing) resolver.unregisterContentObserver(observer)
         observing = false
@@ -103,7 +123,8 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
     private fun invalidate() {
         thumbnails.clear()
         queries.values.forEach { it.cancel() }
-        if (authorized()) sink?.success(true)
+        if (!authorized()) return
+        if (foreground) sink?.success(true) else dirtyWhileStopped = true
     }
 
     fun permissionsResult(requestCode: Int) {

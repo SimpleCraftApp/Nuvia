@@ -62,6 +62,7 @@
             android:theme="@style/VaultTheme" />
         <activity
             android:name=".VaultActivity"
+            android:windowSoftInputMode="adjustResize"
             android:exported="false"
             android:enableOnBackInvokedCallback="true"
             android:theme="@style/VaultTheme" />

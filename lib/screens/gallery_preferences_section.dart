@@ -287,6 +287,15 @@ class GeneralPreferencesSection extends StatelessWidget {
                 p.setMotion,
               ),
         ),
+        SettingsRow(
+          icon: Icons.vibration_outlined,
+          title: 'Haptic feedback',
+          subtitle: 'Feel subtle vibrations during interactions.',
+          trailing: Switch(
+            value: p.hapticFeedback,
+            onChanged: p.setHapticFeedback,
+          ),
+        ),
       ],
     );
   }

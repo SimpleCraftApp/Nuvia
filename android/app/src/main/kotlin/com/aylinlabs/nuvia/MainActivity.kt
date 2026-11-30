@@ -45,6 +45,12 @@ class MainActivity : FlutterFragmentActivity() {
                     "aboutNuvia" -> result.success(AboutNuvia.info(this))
                     "composeFeedback" -> result.success(gate.allowed && AboutNuvia.composeFeedback(this))
                     "loadPreferences" -> result.success(GalleryPreferences.load(this))
+                    "hapticFeedback" -> {
+                        if (gate.allowed) call.argument<String>("event")?.let {
+                            NuviaHaptics.perform(window.decorView, it)
+                        }
+                        result.success(null)
+                    }
                     "savePreference" -> {
                         if (GalleryPreferences.save(this, call.argument<String>("key"), call.argument<Any>("value"))) {
                             result.success(null)
@@ -75,7 +81,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onStop() {
         storage?.stop()
-        gallery?.stop()
+        gallery?.suspend()
         gate.stop()
         super.onStop()
     }

@@ -20,11 +20,11 @@ internal object NativeFluidMotion {
 }
 
 /** Animates inside the existing Dialog window. Window security and IME policy stay with its owner. */
-internal class FluidDialogFrame(context: Context, content: View) : FrameLayout(context) {
+internal class FluidDialogFrame(context: Context, content: View, radius: Int = 20) : FrameLayout(context) {
     private val path = Path()
     private val rect = RectF()
     private val origin = RectF()
-    private val corner = 20 * resources.displayMetrics.density
+    private val corner = radius * resources.displayMetrics.density
     private var motion: ValueAnimator? = null
     private var reveal = 1f
     private var reduced = false
@@ -65,7 +65,7 @@ internal class FluidDialogFrame(context: Context, content: View) : FrameLayout(c
         motion?.removeAllListeners()
         motion?.cancel()
         motion = ValueAnimator.ofFloat(reveal, end).apply {
-            duration = if (end == 1f) NativeFluidMotion.OPEN else NativeFluidMotion.CLOSE
+            duration = if (end == 1f) NativeFluidMotion.OPEN else (NativeFluidMotion.CLOSE * reveal.coerceIn(.35f, 1f)).toLong()
             interpolator = if (end == 1f) NativeFluidMotion.opening() else NativeFluidMotion.closing()
             addUpdateListener {
                 reveal = it.animatedValue as Float
