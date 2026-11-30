@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app/preferences.dart';
+import '../app/fluid_motion.dart';
 import '../app/theme.dart';
 import '../media/gallery_layout.dart';
 import '../media/gallery_options.dart';
@@ -41,14 +42,9 @@ Future<T?> _choose<T>(
   T current,
   Map<T, String> choices, {
   Widget Function(T)? preview,
-}) => showModalBottomSheet<T>(
+}) => NuviaFluidMotion.show<T>(
   context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  showDragHandle: true,
-  sheetAnimationStyle: NuviaMotion.sheet(
-    NuviaMotion.reduced(context, prefs.reduceMotion),
-  ),
+  reduced: NuviaMotion.reduced(context, prefs.reduceMotion),
   builder:
       (sheet) => SafeArea(
         top: false,
@@ -471,14 +467,9 @@ class GalleryPreferencesSection extends StatelessWidget {
           title: 'Gallery labels',
           subtitle: 'Filenames, badges and date headings',
           onTap:
-              () => showModalBottomSheet<void>(
+              () => NuviaFluidMotion.show<void>(
                 context: context,
-                useSafeArea: true,
-                isScrollControlled: true,
-                showDragHandle: true,
-                sheetAnimationStyle: NuviaMotion.sheet(
-                  NuviaMotion.reduced(context, p.reduceMotion),
-                ),
+                reduced: NuviaMotion.reduced(context, p.reduceMotion),
                 builder:
                     (sheet) => SafeArea(
                       top: false,

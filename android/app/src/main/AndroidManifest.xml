@@ -46,6 +46,10 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".PhotoEditorActivity"
+            android:exported="false"
+            android:theme="@style/VaultTheme" />
+        <activity
             android:name=".MediaViewerActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
             android:exported="false"

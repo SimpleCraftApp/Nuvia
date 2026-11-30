@@ -225,7 +225,21 @@ void main() {
           ..addFont(rootBundle.load('assets/fonts/Manrope.ttf'));
         final icons = FontLoader('MaterialIcons')
           ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
-        await Future.wait([font.load(), icons.load()]);
+        const families = {
+          'Google Sans': 'GoogleSans',
+          'Roboto': 'Roboto',
+          'Varela Round': 'VarelaRound',
+          'Fredoka': 'Fredoka',
+          'Plus Jakarta Sans': 'PlusJakartaSans',
+        };
+        await Future.wait([
+          font.load(),
+          icons.load(),
+          for (final family in families.entries)
+            (FontLoader(family.key)..addFont(
+              rootBundle.load('assets/fonts/${family.value}.ttf'),
+            )).load(),
+        ]);
         const directory = String.fromEnvironment('NUVIA_PREVIEW_MEDIA');
         if (directory.isNotEmpty) {
           return Future.wait(
@@ -272,14 +286,20 @@ void main() {
           ),
         ),
       );
-      Future<void> capture(String label, {bool photos = false}) async {
-        await tester.pumpAndSettle();
-        await tester.runAsync(() async {
-          final images = tester.widgetList<Image>(find.byType(Image));
-          for (final image in images) {
-            await precacheImage(image.image, boundary.currentContext!);
-          }
-        });
+      Future<void> capture(
+        String label, {
+        bool photos = false,
+        bool settle = true,
+      }) async {
+        if (settle) await tester.pumpAndSettle();
+        if (settle) {
+          await tester.runAsync(() async {
+            final images = tester.widgetList<Image>(find.byType(Image));
+            for (final image in images) {
+              await precacheImage(image.image, boundary.currentContext!);
+            }
+          });
+        }
         await tester.pump();
         if (photos) expect(find.byType(Image), findsWidgets);
         expect(tester.takeException(), isNull);
@@ -338,6 +358,19 @@ void main() {
         }
       }
       prefs.setAppearance(Appearance.dark);
+      prefs.reduceMotion = false;
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Gallery options'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 22));
+      await capture('dark-gallery-options-open-022ms', settle: false);
+      await tester.pump(const Duration(milliseconds: 49));
+      await capture('dark-gallery-options-open-071ms', settle: false);
+      await capture('dark-gallery-options');
+      await tester.tap(find.byTooltip('Close gallery options'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 114));
+      await capture('dark-gallery-options-close-114ms', settle: false);
       await tester.pumpAndSettle();
       await tester.longPress(find.byKey(ValueKey(gallery.items.first.uri)));
       await tester.pumpAndSettle();

@@ -88,6 +88,8 @@ internal class VideoViewerControls(
     private val options = chrome.button(R.drawable.viewer_video_options, "Video options", onOptions)
     private val fullscreen = chrome.button(R.drawable.viewer_fullscreen, "Fullscreen", onFullscreen)
     private val rotate = chrome.button(R.drawable.viewer_video_rotate, "Rotate video", onRotate)
+    val speedAnchor: View get() = if (compact) options else speed
+    val optionsAnchor: View get() = options
     var compact = false
         private set
     private val transport = LinearLayout(context).apply {

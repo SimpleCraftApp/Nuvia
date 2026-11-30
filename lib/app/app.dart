@@ -12,6 +12,7 @@ import '../widgets/navigation_dock.dart';
 import 'preferences.dart';
 import 'privacy.dart';
 import 'theme.dart';
+import 'fluid_motion.dart';
 
 class NuviaApp extends StatelessWidget {
   const NuviaApp({
@@ -42,7 +43,10 @@ class NuviaApp extends StatelessWidget {
           };
           return MediaQuery(
             data: media.copyWith(disableAnimations: disable),
-            child: child!,
+            child: Listener(
+              onPointerDown: NuviaFluidMotion.capture,
+              child: child!,
+            ),
           );
         },
         localizationsDelegates: GlobalMaterialLocalizations.delegates,

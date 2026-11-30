@@ -3,7 +3,11 @@ import 'package:flutter/material.dart';
 enum InterfaceFont {
   system('System default', 'sans-serif'),
   manrope('Manrope', 'Manrope'),
-  googleSans('Google Sans', 'Google Sans');
+  googleSans('Google Sans', 'Google Sans'),
+  roboto('Roboto', 'Roboto'),
+  varelaRound('Varela Round', 'Varela Round'),
+  fredoka('Fredoka SemiBold', 'Fredoka'),
+  plusJakartaSans('Plus Jakarta Sans', 'Plus Jakarta Sans');
 
   const InterfaceFont(this.label, this.family);
   final String label;

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app/interface_preferences.dart';
 import '../app/preferences.dart';
+import '../app/fluid_motion.dart';
 import '../app/theme.dart';
 import '../widgets/common.dart';
 
@@ -22,16 +23,18 @@ Future<void> chooseInterfaceFont(
           groupValue: font,
           title: Text(
             choice.label,
-            style: TextStyle(fontFamily: choice.family),
+            style: TextStyle(
+              fontFamily: choice.family,
+              fontWeight:
+                  choice == InterfaceFont.fredoka ? FontWeight.w600 : null,
+              fontVariations:
+                  choice == InterfaceFont.fredoka
+                      ? const [FontVariation('wght', 600)]
+                      : null,
+            ),
           ),
           onChanged: (value) => change(value!),
         ),
-      const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Text(
-          'Unavailable: Samsung Sans, Linotte Semi Bold, Choco Cooky and Product Sans Regular.',
-        ),
-      ),
       _InterfacePreview(preferences, font, preferences.interfaceScale),
     ],
   );
@@ -84,14 +87,9 @@ Future<T?> _interfaceSheet<T>(
   List<Widget> Function(BuildContext, T, ValueChanged<T>) content,
 ) {
   var draft = initial;
-  return showModalBottomSheet<T>(
+  return NuviaFluidMotion.show<T>(
     context: context,
-    useSafeArea: true,
-    isScrollControlled: true,
-    showDragHandle: true,
-    sheetAnimationStyle: NuviaMotion.sheet(
-      NuviaMotion.reduced(context, preferences.reduceMotion),
-    ),
+    reduced: NuviaMotion.reduced(context, preferences.reduceMotion),
     builder:
         (context) => StatefulBuilder(
           builder:
@@ -103,7 +101,7 @@ Future<T?> _interfaceSheet<T>(
                     maxHeight: MediaQuery.sizeOf(context).height * .78,
                   ),
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,

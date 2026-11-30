@@ -19,7 +19,8 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
                              private val authorized: () -> Boolean = { true }) {
     private val main = Handler(Looper.getMainLooper())
     private val resolver = activity.contentResolver
-    private val repository = MediaRepository(resolver, FavoriteStore.get(activity))
+    private val favorites = FavoriteStore.get(activity)
+    private val repository = MediaRepository(resolver, favorites)
     private val access = MediaAccess(activity)
     private val thumbnails = ThumbnailLoader(resolver, main)
     private val viewerOptions = PublicViewerOptions(activity)
@@ -136,6 +137,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
 
     private fun handleAuthorized(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "setBatchFavorites" -> batchFavorites(call, result)
             "viewerOptions" -> result.success(viewerOptions.values())
             "setViewerOption" -> {
                 if (viewerOptions.set(call.argument("key"), call.argument<Any>("value"))) result.success(viewerOptions.values())
@@ -239,9 +241,14 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
                 }
                 when (call.method) {
                     "albums" -> repository.albums(kinds, signal)
-                    "window" -> repository.window(kinds, limit, requireNotNull(after), album, signal, sort, filter)
+                    "window" -> repository.window(kinds, limit,
+                        requireNotNull(after), album, signal, sort, filter).mapValues { (_, rows) ->
+                        markFavorites(rows, filter.favorites)
+                    }
                     else -> repository.page(kinds, limit, after, album, signal, sort, reverse,
-                        filter = filter, identitiesOnly = selecting, section = section)
+                        filter = filter, identitiesOnly = selecting, section = section).let {
+                        if (selecting) it else markFavorites(it, filter.favorites)
+                    }
                 }
             }
             main.post {
@@ -256,23 +263,68 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         }
     }
 
+    private fun markFavorites(rows: List<Map<String, Any?>>, all: Boolean): List<Map<String, Any?>> {
+        if (all) return rows.map { it + ("favorite" to true) }
+        val identities = rows.map { FavoriteIdentity(it.getValue("uri") as String,
+            it["added"] as? Long, it["generation"] as? Long) }
+        val marked = favorites.matching(identities)
+        return rows.zip(identities).map { (row, identity) ->
+            if (identity in marked) row + ("favorite" to true) else row
+        }
+    }
+
     private fun manageMedia(call: MethodCall, result: MethodChannel.Result) {
         val request = call.argument<Int>("request") ?: return invalid(result)
         val action = MediaAction.values().firstOrNull { it.name == call.argument<String>("action") } ?: return invalid(result)
         val rows = call.argument<List<Map<String, Any?>>>("items") ?: return invalid(result)
         if (rows.isEmpty() || rows.size > action.maxItems) return invalid(result)
+        val items = selectionIdentities(rows) ?: return invalid(result)
+        management.run(request, action, items, result)
+    }
+
+    private fun selectionIdentities(rows: List<Map<String, Any?>>): List<FavoriteIdentity>? {
         val items = rows.map { row ->
-            val uri = (row["uri"] as? String)?.let(Uri::parse) ?: return invalid(result)
-            val kind = mediaKind(uri) ?: return invalid(result)
+            val uri = (row["uri"] as? String)?.let(Uri::parse) ?: return null
+            val kind = mediaKind(uri) ?: return null
             val volume = uri.pathSegments[0]
             if (!volume.matches(Regex("[a-zA-Z0-9_-]{1,80}")) ||
                 android.content.ContentUris.withAppendedId(kind.collection(volume), uri.lastPathSegment!!.toLong()) != uri) {
-                return invalid(result)
+                return null
             }
             FavoriteIdentity(uri.toString(), (row["added"] as? Number)?.toLong(), (row["generation"] as? Number)?.toLong())
         }
-        if (items.distinctBy { it.uri }.size != items.size) return invalid(result)
-        management.run(request, action, items, result)
+        return items.takeIf { it.distinctBy(FavoriteIdentity::uri).size == it.size }
+    }
+
+    private fun batchFavorites(call: MethodCall, result: MethodChannel.Result) {
+        val request = call.argument<Int>("request") ?: return invalid(result)
+        val marked = call.argument<Boolean>("favorite") ?: return invalid(result)
+        val rows = call.argument<List<Map<String, Any?>>>("items") ?: return invalid(result)
+        if (rows.isEmpty() || rows.size > 2000 || request in queries) return invalid(result)
+        val items = selectionIdentities(rows) ?: return invalid(result)
+        val allowedKinds = access.kinds()
+        val signal = CancellationSignal()
+        queries[request] = signal
+        workers.execute {
+            val outcome = runCatching {
+                val verified = items.filter { identity ->
+                    signal.throwIfCanceled()
+                    if (allowedKinds.none { it.video == identity.video }) false
+                    else try {
+                        repository.favoriteIdentity(Uri.parse(identity.uri), signal) == identity
+                    } catch (_: SecurityException) { false }
+                }
+                val changed = favorites.setBatch(verified, marked, signal)
+                mapOf("changed" to changed, "available" to verified.map { it.uri })
+            }
+            main.post {
+                if (queries[request] === signal) queries.remove(request)
+                outcome.fold(onSuccess = { counts ->
+                    result.success(counts)
+                    if (counts["changed"] != 0) invalidate()
+                }, onFailure = { result.error("favorites", "Could not update Favorites", null) })
+            }
+        }
     }
 
     private fun requestedSort(call: MethodCall): GallerySort =

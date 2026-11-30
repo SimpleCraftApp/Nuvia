@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../app/fluid_motion.dart';
 import '../app/theme.dart';
 import '../media/gallery_client.dart';
 import '../media/gallery_session.dart';
@@ -46,13 +47,9 @@ class GalleryFilterBar extends StatelessWidget {
   }
 
   Future<void> _chooseFolder(BuildContext context) async {
-    final selected = await showModalBottomSheet<AlbumKey>(
+    final selected = await NuviaFluidMotion.show<AlbumKey>(
       context: context,
-      useSafeArea: true,
-      showDragHandle: true,
-      sheetAnimationStyle: NuviaMotion.sheet(
-        NuviaMotion.reduced(context, reducedMotion),
-      ),
+      reduced: NuviaMotion.reduced(context, reducedMotion),
       builder: (context) => _FolderPicker(session: session, selected: folder),
     );
     if (context.mounted && selected != null) onFolder(selected);

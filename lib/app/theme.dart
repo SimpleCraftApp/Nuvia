@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'interface_preferences.dart';
+import 'fluid_motion.dart';
 
 abstract final class NuviaTokens {
   static const fontFamily = 'Manrope';
@@ -23,13 +24,17 @@ abstract final class NuviaTokens {
   static const flat = 0.0;
 
   static TextStyle weight(TextStyle style, int value) {
-    final bounded =
-        style.fontFamily == InterfaceFont.googleSans.family
-            ? value.clamp(400, 700)
-            : value;
+    final family = style.fontFamily;
+    final bounded = switch (family) {
+      'Google Sans' => value.clamp(400, 700),
+      'Varela Round' => 400,
+      'Fredoka' => 600,
+      'Plus Jakarta Sans' => value.clamp(200, 800),
+      _ => value,
+    };
     return style.copyWith(
       fontVariations:
-          style.fontFamily == InterfaceFont.system.family
+          family == InterfaceFont.system.family || family == "Varela Round"
               ? const []
               : [FontVariation('wght', bounded.toDouble())],
       fontWeight: FontWeight.values[(bounded / 100).round() - 1],
@@ -72,67 +77,16 @@ abstract final class NuviaMotion {
     required BuildContext context,
     required WidgetBuilder builder,
   }) {
-    final navigator = Navigator.of(context, rootNavigator: true);
-    return navigator.push<T>(
-      _NuviaDialogRoute<T>(
-        context: context,
-        builder: builder,
-        themes: InheritedTheme.capture(from: context, to: navigator.context),
-        barrierColor:
-            DialogTheme.of(context).barrierColor ??
-            Theme.of(context).dialogTheme.barrierColor ??
-            Colors.black54,
-        reduced: reduced(context, false),
-      ),
+    return NuviaFluidMotion.show<T>(
+      context: context,
+      builder: builder,
+      kind: FluidPanelKind.confirmation,
+      drawSurface: false,
     );
   }
 
   static Duration duration(bool reduced, Duration normal) =>
       reduced ? Duration.zero : normal;
-}
-
-class _NuviaDialogRoute<T> extends DialogRoute<T> {
-  _NuviaDialogRoute({
-    required super.context,
-    required super.builder,
-    required super.themes,
-    required super.barrierColor,
-    required this.reduced,
-  }) : super(traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop);
-
-  final bool reduced;
-
-  @override
-  Duration get transitionDuration =>
-      NuviaMotion.duration(reduced, NuviaMotion.control);
-
-  @override
-  Duration get reverseTransitionDuration =>
-      NuviaMotion.duration(reduced, NuviaMotion.touch);
-
-  @override
-  Widget buildTransitions(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    Widget child,
-  ) =>
-      reduced
-          ? child
-          : SlideTransition(
-            position: animation.drive(
-              Tween(
-                begin: const Offset(0, 0.018),
-                end: Offset.zero,
-              ).chain(CurveTween(curve: NuviaMotion.settle)),
-            ),
-            child: super.buildTransitions(
-              context,
-              animation,
-              secondaryAnimation,
-              child,
-            ),
-          );
 }
 
 abstract final class NuviaTheme {

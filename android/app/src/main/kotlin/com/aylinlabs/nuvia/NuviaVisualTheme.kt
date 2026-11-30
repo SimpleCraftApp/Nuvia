@@ -112,13 +112,26 @@ internal class NuviaVisualTheme(context: Context) {
             val preference = context.getSharedPreferences("nuvia_preferences", Context.MODE_PRIVATE)
                 .getString("interfaceFont", "manrope")
             if (preference == "system") return Typeface.create(Typeface.DEFAULT, weight, false)
-            val asset = if (preference == "googleSans") "GoogleSans.ttf" else "Manrope.ttf"
-            val supported = if (asset == "GoogleSans.ttf") weight.coerceIn(400, 700) else weight
+            val asset = when (preference) {
+                "googleSans" -> "GoogleSans.ttf"
+                "roboto" -> "Roboto.ttf"
+                "varelaRound" -> "VarelaRound.ttf"
+                "fredoka" -> "Fredoka.ttf"
+                "plusJakartaSans" -> "PlusJakartaSans.ttf"
+                else -> "Manrope.ttf"
+            }
+            val supported = when (asset) {
+                "GoogleSans.ttf" -> weight.coerceIn(400, 700)
+                "VarelaRound.ttf" -> 400
+                "Fredoka.ttf" -> 600
+                "PlusJakartaSans.ttf" -> weight.coerceIn(200, 800)
+                else -> weight
+            }
             val key = asset to supported
             fonts.get(key)?.let { return it }
             val resolved = runCatching {
                 Typeface.Builder(context.assets, FONT_ASSETS + asset)
-                    .setFontVariationSettings("'wght' $supported")
+                    .apply { if (asset != "VarelaRound.ttf") setFontVariationSettings("'wght' $supported") }
                     .setWeight(supported)
                     .setFallback("sans-serif")
                     .build()

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MethodChannel;
 
 import '../app/preferences.dart';
+import '../app/fluid_motion.dart';
 import '../app/theme.dart';
 import '../widgets/selection_bar.dart';
 import '../widgets/common.dart';
@@ -308,6 +309,9 @@ class _MediaTimelineState extends State<MediaTimeline>
   final _selection = GallerySelection();
   int? _collectRequest;
   int? _actionRequest;
+  int? _favoriteRequest;
+  int? _favoriteRevision;
+  final _favoriteOverrides = <MediaIdentity, bool>{};
   int _scanned = 0;
   bool _selectingRange = false;
   String? _selectionFeedback;
@@ -360,6 +364,9 @@ class _MediaTimelineState extends State<MediaTimeline>
   @override
   void dispose() {
     widget.session.removeListener(_selectionAccessChanged);
+    if (_favoriteRequest case final request?) {
+      unawaited(ignoreGalleryError(widget.session.client.cancelQuery(request)));
+    }
     _cancelCollect();
     _hold?.cancel();
     _gridMotion.dispose();
@@ -370,6 +377,10 @@ class _MediaTimelineState extends State<MediaTimeline>
   }
 
   void _selectionAccessChanged() {
+    if (_favoriteRevision != widget.session.revision ||
+        !widget.session.allowed) {
+      _favoriteOverrides.clear();
+    }
     if (!widget.session.allowed && _inSelection && !widget.session.checking) {
       _cancelCollect();
       setState(() {
@@ -388,6 +399,10 @@ class _MediaTimelineState extends State<MediaTimeline>
   }
 
   void _clearSelection() {
+    if (_favoriteRequest case final request?) {
+      unawaited(ignoreGalleryError(widget.session.client.cancelQuery(request)));
+      return;
+    }
     if (_actionRequest != null) {
       unawaited(_cancelAction(_actionRequest!));
       return;
@@ -498,13 +513,9 @@ class _MediaTimelineState extends State<MediaTimeline>
     }
     if (!mounted || !_canSelect || _selection.isEmpty) return;
     final items = _selection.batch(_selection.count.clamp(1, 2000));
-    final action = await showModalBottomSheet<MediaAction>(
+    final action = await NuviaFluidMotion.show<MediaAction>(
       context: context,
-      useSafeArea: true,
-      showDragHandle: true,
-      sheetAnimationStyle: NuviaMotion.sheet(
-        NuviaMotion.reduced(context, widget.reducedMotion),
-      ),
+      reduced: NuviaMotion.reduced(context, widget.reducedMotion),
       builder:
           (context) => SafeArea(
             child: Column(
@@ -641,18 +652,65 @@ class _MediaTimelineState extends State<MediaTimeline>
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _updateFavorites(bool favorite) async {
+    if (_busy || _selection.isEmpty) return;
+    final items = _selection.batch(2000);
+    if (items.length != _selection.count) {
+      _feedback('Choose up to 2,000 items at a time.');
+      return;
+    }
+    final request = widget.session.requestId();
+    setState(() {
+      _actionRequest = request;
+      _favoriteRequest = request;
+    });
+    try {
+      final result = await widget.session.client.setBatchFavorites(
+        request,
+        items,
+        favorite,
+      );
+      if (!mounted || _actionRequest != request) return;
+      if (widget.session.allowed) {
+        setState(() {
+          _favoriteRevision = widget.session.revision;
+          for (final item in items) {
+            if (result.available.contains(item.uri)) {
+              _favoriteOverrides[item] = favorite;
+            }
+          }
+        });
+      }
+      final count = result.changed;
+      final skipped = items.length - result.available.length;
+      final changed =
+          count == 0
+              ? 'Favorites are up to date.'
+              : '$count ${favorite ? 'added to' : 'removed from'} Favorites.';
+      _feedback(skipped > 0 ? '$changed $skipped unavailable.' : changed);
+      await widget.session.refresh();
+    } on Exception {
+      if (mounted && _actionRequest == request) {
+        _feedback('Could not update Favorites.');
+      }
+    } finally {
+      if (mounted && _actionRequest == request) {
+        setState(() {
+          _actionRequest = null;
+          _favoriteRequest = null;
+        });
+      }
+    }
+  }
+
   Future<void> _organize() async {
     final canRange = _feed.items.any(
       (item) =>
           item.uri == _selection.anchor && _selection.contains(item.identity),
     );
-    final choice = await showModalBottomSheet<String>(
+    final choice = await NuviaFluidMotion.show<String>(
       context: context,
-      useSafeArea: true,
-      showDragHandle: true,
-      sheetAnimationStyle: NuviaMotion.sheet(
-        NuviaMotion.reduced(context, widget.reducedMotion),
-      ),
+      reduced: NuviaMotion.reduced(context, widget.reducedMotion),
       builder:
           (sheet) => SafeArea(
             child: SingleChildScrollView(
@@ -692,6 +750,16 @@ class _MediaTimelineState extends State<MediaTimeline>
                             : null,
                   ),
                   ListTile(
+                    leading: const Icon(Icons.favorite_outline),
+                    title: const Text('Add to Favorites'),
+                    onTap: () => Navigator.pop(sheet, 'favoriteAdd'),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.heart_broken_outlined),
+                    title: const Text('Remove from Favorites'),
+                    onTap: () => Navigator.pop(sheet, 'favoriteRemove'),
+                  ),
+                  ListTile(
                     leading: const Icon(Icons.select_all),
                     title: const Text('Select all matching items'),
                     onTap: () => Navigator.pop(sheet, 'all'),
@@ -710,6 +778,9 @@ class _MediaTimelineState extends State<MediaTimeline>
     );
     if (!mounted || !_canSelect || _selection.isEmpty) return;
     switch (choice) {
+      case 'favoriteAdd':
+      case 'favoriteRemove':
+        await _updateFavorites(choice == 'favoriteAdd');
       case 'vault':
       case 'vaultMove':
         if (_selection.count > 100) return;
@@ -1360,7 +1431,9 @@ class _MediaTimelineState extends State<MediaTimeline>
   Widget _tile(BuildContext context, MediaItem item, int edge) {
     final colors = Theme.of(context).colorScheme;
     final selected = _inSelection && _selection.contains(item.identity);
-    final favorite = widget.filter.favorites;
+    final favorite =
+        _favoriteOverrides[item.identity] ??
+        (item.favorite || widget.filter.favorites);
     final kind = item.video ? 'Video' : 'Photo';
     final name = item.name.isEmpty ? kind : item.name;
     const radius = BorderRadius.all(
@@ -1428,6 +1501,25 @@ class _MediaTimelineState extends State<MediaTimeline>
                           : Icons.favorite,
                       size: 15,
                       color: selected ? colors.onPrimary : NuviaTokens.onMedia,
+                    ),
+                  ),
+                ),
+              ),
+            if (_inSelection && favorite)
+              const PositionedDirectional(
+                bottom: 5,
+                start: 5,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: NuviaTokens.mediaScrim,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.all(4),
+                    child: Icon(
+                      Icons.favorite,
+                      size: 15,
+                      color: NuviaTokens.onMedia,
                     ),
                   ),
                 ),

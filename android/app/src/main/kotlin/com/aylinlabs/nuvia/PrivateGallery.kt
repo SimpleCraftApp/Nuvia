@@ -69,6 +69,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private var viewerMorph: ViewerMorph? = null
     private var rows = emptyList<PrivateItem>()
     private var dialog: Dialog? = null
+    private var actionAnchor: WeakReference<View>? = null
     private var privateDetails: MediaDetailsSheet? = null
     private var player: ExoPlayer? = null
     private var playerView: RotatingVideoSurface? = null
@@ -186,7 +187,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                         }
                     }, LinearLayout.LayoutParams(0, -2, 1f))
                     if (nested) addBrowseActions()
-                    else addView(action(VaultGlyph.LOCK, "Lock vault", allowBusy = true, onClick = ::lockVault), actionSize())
+                    else addView(action(VaultGlyph.LOCK, "Lock Vault", allowBusy = true, onClick = ::lockVault), actionSize())
                 }, LinearLayout.LayoutParams(-1, -2))
                 if (browsing && !nested) {
                     addView(LinearLayout(host).apply {
@@ -215,8 +216,27 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         LinearLayout.LayoutParams(style.touch, style.touch).apply { marginStart = style.uiDp(gap) }
 
     private fun lockVault() {
+        val reduced = NuviaVisualTheme.reducedMotion(host)
+        host.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         service.session.lock()
-        host.finish()
+        close()
+        if (host.isFinishing || reduced) {
+            host.finish()
+            return
+        }
+        val cover = FrameLayout(host).apply {
+            setBackgroundColor(style.surface)
+            val size = style.touch
+            addView(VaultGlyph.LOCK.view(host, style.ink).apply {
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                alpha = .65f
+                scaleX = .9f
+                scaleY = .9f
+                animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(130)
+                    .withEndAction { host.finish() }
+            }, FrameLayout.LayoutParams(size, size, Gravity.CENTER))
+        }
+        host.setContentView(cover)
     }
 
     private fun action(icon: VaultGlyph, label: String, allowBusy: Boolean = false,
@@ -233,7 +253,12 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     scaleX = -1f
                 }
             }, FrameLayout.LayoutParams(-1, -1))
-            setOnClickListener { if (valid() && (allowBusy || !busy)) onClick() }
+            setOnClickListener {
+                if (valid() && (allowBusy || !busy)) {
+                    actionAnchor = WeakReference(this)
+                    onClick()
+                }
+            }
         }
 
     private fun buttons(vararg choices: Pair<String, () -> Unit>): View {
@@ -273,12 +298,12 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         }
         dialog = sheet
         val gutter = style.dp(16)
+        lateinit var frame: FluidDialogFrame
         val panel = LinearLayout(host).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
                 setColor(style.surface)
-                val radius = style.dp(24).toFloat()
-                cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
+                cornerRadius = style.dp(20).toFloat()
             }
             setPadding(gutter, style.dp(14), gutter, style.dp(16))
             addView(style.text(title, 21f, strong = true).apply {
@@ -314,21 +339,30 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     super.onMeasure(width, MeasureSpec.makeMeasureSpec(bounded, MeasureSpec.AT_MOST))
                 }
             }.apply { addView(list) }, LinearLayout.LayoutParams(-1, -2))
-            addView(style.button("Cancel") { sheet.dismiss() },
+            addView(style.button("Cancel") { frame.close(sheet::dismiss) },
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = style.dp(9) })
         }
-        sheet.setContentView(panel)
+        frame = FluidDialogFrame(host, panel)
+        sheet.setContentView(frame)
+        sheet.setOnKeyListener { _, key, event ->
+            if (key == android.view.KeyEvent.KEYCODE_BACK && event.action == android.view.KeyEvent.ACTION_UP) {
+                frame.close(sheet::dismiss)
+                true
+            } else false
+        }
         sheet.window?.apply {
             addFlags(WindowManager.LayoutParams.FLAG_SECURE or WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
             decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setGravity(Gravity.BOTTOM)
+            setGravity(Gravity.CENTER)
             setDimAmount(.35f)
-            setWindowAnimations(if (NuviaVisualTheme.reducedMotion(host)) 0 else R.style.MediaDetailsMotion)
+            setWindowAnimations(0)
         }
         sheet.show()
-        sheet.window?.setLayout(minOf(host.resources.displayMetrics.widthPixels, style.dp(600)), -2)
+        sheet.window?.setLayout(minOf(style.dp(504),
+            (host.resources.displayMetrics.widthPixels - style.dp(28)).coerceAtLeast(1)), -2)
+        frame.revealFrom(actionAnchor?.get(), NuviaVisualTheme.reducedMotion(host))
     }
     private fun form(title: String, description: String, label: String, danger: Boolean = false,
                      build: LinearLayout.() -> Unit = {}, accept: () -> Boolean) {
@@ -337,12 +371,13 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         val sheet = Dialog(host, if (style.dark) android.R.style.Theme_Material_Dialog_NoActionBar
             else android.R.style.Theme_Material_Light_Dialog_NoActionBar)
         dialog = sheet
+        lateinit var frame: FluidDialogFrame
         val layout = LinearLayout(host).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(style.dp(20), style.dp(19), style.dp(20), style.dp(12))
             background = style.flat(style.raised, 20)
             addView(style.text(title, 23f, strong = true).apply { isAccessibilityHeading = true })
-            addView(style.text(description, 14f, style.secondary).apply {
+            if (description.isNotBlank()) addView(style.text(description, 14f, style.secondary).apply {
                 setPadding(0, style.dp(8), 0, style.dp(11))
             })
             build()
@@ -350,7 +385,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 orientation = if (resources.configuration.fontScale > 1.25f || danger)
                     LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
                 gravity = Gravity.END
-                addView(style.button("Cancel") { sheet.dismiss() })
+                addView(style.button("Cancel") { frame.close(sheet::dismiss) })
                 addView(style.button(label, emphasized = !danger) {
                     if (valid() && accept()) sheet.dismiss()
                 }.apply {
@@ -358,22 +393,24 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 })
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = style.dp(12) })
         }
-        sheet.setContentView(ScrollView(host).apply {
+        frame = FluidDialogFrame(host, ScrollView(host).apply {
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
             importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
             addView(layout)
         })
+        sheet.setContentView(frame)
         sheet.window?.apply {
             addFlags(WindowManager.LayoutParams.FLAG_SECURE or WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
                 WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
             setDimAmount(.48f)
-            if (NuviaVisualTheme.reducedMotion(host)) setWindowAnimations(0)
+            setWindowAnimations(0)
         }
         sheet.show()
         sheet.window?.setLayout(minOf(style.dp(460),
             (host.resources.displayMetrics.widthPixels - style.dp(32)).coerceAtLeast(1)), -2)
+        frame.revealFrom(actionAnchor?.get(), NuviaVisualTheme.reducedMotion(host))
     }
 
     private fun confirm(title: String, message: String, label: String, action: () -> Unit) =
@@ -537,6 +574,17 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     }
                     cover.addView(label, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
                 }
+                if (!v.album && v.favorite) {
+                    cover.addView(ImageView(host).apply {
+                        setImageResource(R.drawable.viewer_favorite_filled)
+                        imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                        val inset = style.dp(5)
+                        setPadding(inset, inset, inset, inset)
+                        background = style.flat(0xa6000000.toInt(), 14)
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    }, FrameLayout.LayoutParams(style.dp(24), style.dp(24), Gravity.TOP or Gravity.START)
+                        .apply { setMargins(style.dp(5), style.dp(5), style.dp(5), style.dp(5)) })
+                }
                 cover.addView(VaultGlyph.CHECK.view(host, style.onAccent).apply {
                     tag = selectionBadge
                     background = style.flat(style.accent, 10)
@@ -605,7 +653,9 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         val checked = item.id in selected
         val count = if (item.album) ", ${albumCounts[item.id] ?: 0} items" else ""
         cell.isActivated = checked
-        cell.contentDescription = item.name + count + if (checked) ", selected" else ""
+        cell.contentDescription = item.name + count +
+            (if (!item.album && item.favorite) ", favorite" else "") +
+            (if (checked) ", selected" else "")
         cell.findViewWithTag<View>(selectionBadge).visibility = if (checked) View.VISIBLE else View.GONE
     }
 
@@ -709,13 +759,25 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
             filters = arrayOf(android.text.InputFilter.LengthFilter(96))
         }
-        show(AlertDialog.Builder(host).setTitle("Search Private Vault").setView(field)
-            .setPositiveButton("Search") { _, _ ->
-                if (valid()) { search = field.text.toString().trim(); offset = 0; load() }
-                field.text.clear()
-            }
-            .setNeutralButton("Clear search") { _, _ -> if (valid()) { search = ""; offset = 0; load() } }
-            .setNegativeButton("Cancel", null))
+        form("Search Private Vault", "", "Search", build = {
+            field.setSingleLine()
+            field.typeface = NuviaVisualTheme.typeface(host)
+            field.textSize = 16f * style.factor
+            addView(field)
+            if (search.isNotEmpty()) addView(style.button("Clear search") {
+                if (valid()) {
+                    search = ""
+                    offset = 0
+                    dialog?.dismiss()
+                    load()
+                }
+            })
+        }) {
+            search = field.text.toString().trim()
+            offset = 0
+            load()
+            true
+        }
         dialog?.setOnDismissListener { field.text.clear() }
     }
 
@@ -723,7 +785,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         add("Sort" to { options("Sort by", PrivateSort.values().map { choice ->
             choice.name.lowercase().replaceFirstChar { it.uppercase() } to { sort = choice; offset = 0; load() }
         }) })
-        add("Lock vault" to ::lockVault)
+        add("Lock Vault" to ::lockVault)
         if (!albums) add((if (favoritesOnly) "Show all photos" else "Show Favorites") to {
             favoritesOnly = !favoritesOnly
             offset = 0
@@ -737,7 +799,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         val choices= mutableListOf<Pair<String,()->Unit>>()
         choices += "Move to album" to { chooseDestination(null,0){ dest -> change { it.move(ids,dest) } } }
         if (rows.none { it.id in ids && it.album }) {
-            choices += "Toggle favorite" to {change { it.favorite(ids) }}
+            choices += "Add to Favorites" to { setSelectedFavorites(ids, true) }
+            choices += "Remove from Favorites" to { setSelectedFavorites(ids, false) }
             choices += "Export copies" to {
                 sheet("Export copies to", listOf(
                     SheetRow("Downloads", "Save in Downloads/Nuvia", VaultGlyph.DOWNLOAD) { export(ids, true) },
@@ -755,6 +818,20 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         }
         options("Organize selection",choices)
     }
+    private fun setSelectedFavorites(ids: List<UUID>, marked: Boolean) {
+        busy = true
+        work({ store.catalog(access) { it.setFavorites(ids, marked) } }, { count ->
+            busy = false
+            selected.clear()
+            rememberGrid()
+            load {
+                val action = if (marked) "added to" else "removed from"
+                Toast.makeText(host, if (count == 0) "Favorites are already up to date."
+                    else "$count $action Favorites.", Toast.LENGTH_SHORT).show()
+            }
+        })
+    }
+
     private fun confirmSelectedDeletion() {
         val ids = selected.toList()
         if (ids.isEmpty() || rows.any { it.id in ids && it.album }) return
@@ -1018,13 +1095,15 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 })
             }
         }
-        val details = chrome.button(R.drawable.viewer_media_details, "Media details") {
+        lateinit var details: ImageButton
+        details = chrome.button(R.drawable.viewer_media_details, "Media details") {
             if (active() && privateDetails == null) {
                 player?.pause()
                 pager.cancelInteraction()
                 val format = MediaDetailsFormat()
                 privateDetails = MediaDetailsSheet(host, reduced, onLocationRequest = {}, canCopy = { false },
-                    onDismiss = { privateDetails = null; update() }, allowCopy = false, secure = true)
+                    onDismiss = { privateDetails = null; if (active()) update() }, allowCopy = false, secure = true,
+                    anchor = details, preview = cover, filename = item.name)
                 privateDetails?.render(MediaDetails(listOf(DetailSection("Private Vault", buildList {
                     add(DetailValue("Filename", item.name))
                     format.size(item.bytes)?.let { add(DetailValue("File size", it)) }

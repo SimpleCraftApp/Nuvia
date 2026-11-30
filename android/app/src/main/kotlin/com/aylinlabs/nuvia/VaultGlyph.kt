@@ -22,6 +22,7 @@ internal enum class VaultGlyph(private val shape: String) {
     CHECK("M5,12 L10,17 L19,7"),
     ARROW("M6,18 L18,6 M9,6 H18 V15"),
     MORE("M5,12 H5.1 M12,12 H12.1 M19,12 H19.1"),
+    EDIT("M5,16 L5,20 H9 L20,9 L16,5 L5,16 M14,7 L18,11"),
     SEARCH("M10,4 A6,6 0,1 1,9.9,4 M14,14 L20,20"),
     SORT("M5,6 H19 M5,12 H15 M5,18 H11"),
     CHEVRON("M9,5 L16,12 L9,19"),

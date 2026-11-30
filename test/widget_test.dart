@@ -343,7 +343,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(prefs.galleryColumns, 4);
     expect(gallery.opened, isNull);
-    await tester.tap(find.byTooltip('Organize gallery'));
+    await tester.tap(find.byTooltip('Gallery options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Month'));
     await tester.pumpAndSettle();

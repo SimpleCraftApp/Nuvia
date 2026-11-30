@@ -164,6 +164,17 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
     fun favorite(ids: Collection<UUID>) = transaction {
         for (id in ids) exec("UPDATE item SET favorite=1-favorite WHERE id=? AND mime!='album'", id.toString())
     }
+    fun setFavorites(ids: Collection<UUID>, marked: Boolean): Int = transaction {
+        var changed = 0
+        for (id in ids) {
+            val row = item(id) ?: continue
+            if (row.album || row.state != "ready" || row.favorite == marked) continue
+            exec("UPDATE item SET favorite=? WHERE id=? AND state='ready'", if (marked) 1 else 0, id.toString())
+            changed++
+        }
+        changed
+    }
+
     fun cover(id: UUID) {
         val v = requireNotNull(item(id)); require(!v.album && v.parent != null)
         exec("UPDATE item SET cover=? WHERE id=? AND mime='album'", id.toString(), v.parent.toString())

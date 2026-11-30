@@ -1,6 +1,13 @@
 package com.aylinlabs.nuvia
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.app.Activity
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.os.Build
 import android.view.Gravity
 import android.view.View
@@ -29,31 +36,28 @@ internal fun viewerMenuPosition(anchorLeft: Int, anchorTop: Int, anchorRight: In
     )
 }
 
-/** Lives in the viewer's own window, including when the parent is a protected Vault surface. */
+internal enum class NativeFluidKind(val width: Int, val fraction: Float) {
+    BUBBLE(276, .72f), PANEL(416, .82f), DETAILS(530, .88f), CONFIRM(420, .84f)
+}
+
+/** Draws the measured control-to-panel shape in the same window as its source. */
 internal class AnchoredViewerMenu(private val host: Activity, private val root: FrameLayout,
                                   private val reducedMotion: Boolean, private val changed: () -> Unit) {
     private val chrome = ViewerChrome(host)
-    private var overlay: FrameLayout? = null
-    private var panel: ScrollView? = null
+    private var overlay: FluidLayer? = null
     private var source: View? = null
+    private var sourceAlpha = 1f
     private var backCallback: android.window.OnBackInvokedCallback? = null
     private var accessibility = emptyMap<View, Int>()
+    private var animator: ValueAnimator? = null
     private var exiting = false
-    private val curve = PathInterpolator(.2f, .76f, .23f, 1f)
+    private var dismissed: (() -> Unit)? = null
+    private var layoutListener: View.OnLayoutChangeListener? = null
     val showing get() = overlay != null
 
     fun show(anchor: View, actions: List<ViewerMenuAction>) {
-        if (!anchor.isAttachedToWindow || !anchor.isShown || root.width <= 0 || root.height <= 0 || actions.isEmpty()) return
-        dismiss(animated = false)
-        val actual = ViewCompat.getRootWindowInsets(root)?.getInsetsIgnoringVisibility(
-            WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-        val safeLeft = (actual?.left ?: 0) + chrome.dp(10)
-        val safeTop = (actual?.top ?: 0) + chrome.dp(6)
-        val safeRight = root.width - (actual?.right ?: 0) - chrome.dp(10)
-        val safeBottom = root.height - (actual?.bottom ?: 0) - chrome.dp(8)
-        if (safeRight <= safeLeft || safeBottom <= safeTop) return
-        val width = minOf(chrome.dp(258), safeRight - safeLeft)
-        val menuRows = LinearLayout(host).apply {
+        if (actions.isEmpty()) return
+        val rows = LinearLayout(host).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(chrome.dp(6), chrome.dp(5), chrome.dp(6), chrome.dp(5))
             for (action in actions) {
@@ -71,7 +75,7 @@ internal class AnchoredViewerMenu(private val host: Activity, private val root: 
                     }, LinearLayout.LayoutParams(0, -2, 1f))
                     contentDescription = action.label
                     setOnClickListener {
-                        if (overlay != null && !exiting) {
+                        if (showing && !exiting) {
                             dismiss(animated = false)
                             action.run()
                         }
@@ -79,85 +83,149 @@ internal class AnchoredViewerMenu(private val host: Activity, private val root: 
                 }, LinearLayout.LayoutParams(-1, -2))
             }
         }
-        val surface = ScrollView(host).apply {
-            background = chrome.panel(18)
-            clipToOutline = true
-            isClickable = true
-            addView(menuRows)
+        showPanel(anchor, ScrollView(host).apply { addView(rows) }, NativeFluidKind.BUBBLE)
+        rows.getChildAt(0)?.requestFocus()
+    }
+
+    fun showPanel(anchor: View?, content: View, kind: NativeFluidKind,
+                  fill: Int = 0xf21c2029.toInt(), onDismiss: (() -> Unit)? = null): Boolean {
+        if (!root.isAttachedToWindow || root.width <= 0 || root.height <= 0) return false
+        dismiss(animated = false)
+        val actual = ViewCompat.getRootWindowInsets(root)
+        val safe = actual?.getInsetsIgnoringVisibility(
+            WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+        val ime = actual?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+        val left = (safe?.left ?: 0) + chrome.dp(10)
+        val top = (safe?.top ?: 0) + chrome.dp(8)
+        val right = root.width - (safe?.right ?: 0) - chrome.dp(10)
+        val bottom = root.height - maxOf(safe?.bottom ?: 0, ime) - chrome.dp(8)
+        if (right <= left || bottom <= top) return false
+        val width = minOf(chrome.dp(kind.width), right - left)
+        content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(((bottom - top) * kind.fraction).toInt().coerceAtLeast(1), View.MeasureSpec.AT_MOST))
+        val height = content.measuredHeight.coerceAtLeast(1)
+        val measuredAnchor = anchor?.takeIf { it.isAttachedToWindow && it.isShown && it.width > 0 && it.height > 0 }
+        val origin = measuredAnchor?.let {
+            val rootAt = IntArray(2).also(root::getLocationInWindow)
+            val at = IntArray(2).also(it::getLocationInWindow)
+            val x = at[0] - rootAt[0]
+            val y = at[1] - rootAt[1]
+            RectF(x.toFloat(), y.toFloat(), (x + it.width).toFloat(), (y + it.height).toFloat())
         }
-        surface.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(safeBottom - safeTop, View.MeasureSpec.AT_MOST))
-        val rootAt = IntArray(2).also(root::getLocationInWindow)
-        val at = IntArray(2).also(anchor::getLocationInWindow)
-        val rtl = anchor.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        val left = at[0] - rootAt[0]
-        val top = at[1] - rootAt[1]
-        val position = viewerMenuPosition(left, top, left + anchor.width, top + anchor.height,
-            width, surface.measuredHeight, safeLeft, safeTop, safeRight, safeBottom, chrome.dp(7), rtl)
-        val layer = FrameLayout(host).apply {
+        val position = if (origin == null || kind == NativeFluidKind.CONFIRM) {
+            ViewerMenuPosition(left + (right - left - width) / 2, top + (bottom - top - height) / 2, false)
+        } else viewerMenuPosition(origin.left.toInt(), origin.top.toInt(), origin.right.toInt(), origin.bottom.toInt(),
+            width, height, left, top, right, bottom, chrome.dp(7),
+            measuredAnchor?.layoutDirection == View.LAYOUT_DIRECTION_RTL)
+        val target = RectF(position.left.toFloat(), position.top.toFloat(),
+            (position.left + width).toFloat(), (position.top + height).toFloat())
+        val start = origin ?: RectF(target).apply { inset(width * .08f, height * .06f) }
+        val layer = FluidLayer(host, start, target, fill, chrome.dp(20).toFloat(), kind).apply {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             setOnClickListener { dismiss() }
-            addView(surface, FrameLayout.LayoutParams(width, surface.measuredHeight).apply {
-                gravity = Gravity.TOP or Gravity.LEFT
+            content.isClickable = true
+            addView(content, FrameLayout.LayoutParams(width, height, Gravity.TOP or Gravity.LEFT).apply {
                 leftMargin = position.left
                 topMargin = position.top
             })
         }
-        source = anchor
-        panel = surface
+        source = measuredAnchor
+        sourceAlpha = measuredAnchor?.alpha ?: 1f
+        measuredAnchor?.alpha = 0f
+        dismissed = onDismiss
         overlay = layer
         accessibility = (0 until root.childCount).associate { index ->
             root.getChildAt(index).let { it to it.importantForAccessibility }
         }
         accessibility.keys.forEach { it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
         root.addView(layer, FrameLayout.LayoutParams(-1, -1))
-        ViewCompat.setAccessibilityPaneTitle(surface, anchor.contentDescription)
-        menuRows.getChildAt(0)?.requestFocus()
+        ViewCompat.setAccessibilityPaneTitle(content, measuredAnchor?.contentDescription ?: "Options")
+        layoutListener = View.OnLayoutChangeListener { _, l, t, r, b, oldL, oldT, oldR, oldB ->
+            if (r - l != oldR - oldL || b - t != oldB - oldT) dismiss(animated = false)
+        }.also(root::addOnLayoutChangeListener)
         if (Build.VERSION.SDK_INT >= 33) {
             backCallback = android.window.OnBackInvokedCallback { dismiss() }.also {
                 host.onBackInvokedDispatcher.registerOnBackInvokedCallback(
                     android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, it)
             }
         }
-        surface.pivotX = if (rtl) 0f else width.toFloat()
-        surface.pivotY = if (position.above) surface.measuredHeight.toFloat() else 0f
-        if (!reducedMotion) {
-            surface.alpha = 0f
-            surface.scaleX = .94f
-            surface.scaleY = .94f
-            surface.translationY = chrome.dp(if (position.above) 7 else -7).toFloat()
-            surface.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
-                .setDuration(ViewerMotion.CONTROLS).setInterpolator(curve).start()
-        }
+        if (reducedMotion) layer.progress = 1f else animate(layer, 1f, false)
         changed()
+        return true
     }
 
     fun dismiss(animated: Boolean = true): Boolean {
         val layer = overlay ?: return false
-        val surface = panel
         if (exiting && animated) return true
         exiting = true
-        surface?.animate()?.withEndAction(null)?.cancel()
-        if (animated && !reducedMotion && surface != null && surface.isAttachedToWindow) {
-            surface.animate().alpha(0f).scaleX(.96f).scaleY(.96f)
-                .translationY(if (surface.pivotY > 0f) chrome.dp(5).toFloat() else -chrome.dp(5).toFloat())
-                .setInterpolator(curve).setDuration(ViewerMotion.TOUCH).withEndAction { remove(layer) }.start()
-        } else remove(layer)
+        if (animated && !reducedMotion && layer.isAttachedToWindow) animate(layer, 0f, true) else remove(layer)
         return true
     }
 
-    private fun remove(layer: FrameLayout) {
+    private fun animate(layer: FluidLayer, end: Float, close: Boolean) {
+        animator?.removeAllListeners()
+        animator?.cancel()
+        animator = ValueAnimator.ofFloat(layer.progress, end).apply {
+            duration = if (close) NativeFluidMotion.CLOSE else NativeFluidMotion.OPEN
+            interpolator = if (close) NativeFluidMotion.closing() else NativeFluidMotion.opening()
+            addUpdateListener { layer.progress = it.animatedValue as Float }
+            if (close) addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) = remove(layer)
+            })
+            start()
+        }
+    }
+
+    private fun remove(layer: FluidLayer) {
         if (overlay !== layer) return
+        animator?.removeAllListeners()
+        animator?.cancel()
+        animator = null
         if (Build.VERSION.SDK_INT >= 33) backCallback?.let(host.onBackInvokedDispatcher::unregisterOnBackInvokedCallback)
         backCallback = null
+        layoutListener?.let(root::removeOnLayoutChangeListener)
+        layoutListener = null
         overlay = null
-        panel = null
         exiting = false
         root.removeView(layer)
         accessibility.forEach { (view, original) -> view.importantForAccessibility = original }
         accessibility = emptyMap()
-        source?.requestFocus()
+        source?.let { it.alpha = sourceAlpha; it.requestFocus() }
         source = null
+        val done = dismissed
+        dismissed = null
+        done?.invoke()
         changed()
+    }
+
+    private class FluidLayer(context: Activity, private val source: RectF, private val target: RectF,
+                             private val fill: Int, private val radius: Float, private val kind: NativeFluidKind)
+        : FrameLayout(context) {
+        private val bounds = RectF()
+        private val path = Path()
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        var progress = 0f
+            set(value) {
+                field = value
+                getChildAt(0)?.alpha = ((value - .10f) / .62f).coerceIn(0f, 1f)
+                invalidate()
+            }
+
+        override fun dispatchDraw(canvas: Canvas) {
+            val t = progress
+            canvas.drawColor(((if (kind == NativeFluidKind.BUBBLE) 75 else 112) * t.coerceIn(0f, 1f)).toInt() shl 24)
+            fun blend(a: Float, b: Float) = a + (b - a) * t
+            bounds.set(blend(source.left, target.left), blend(source.top, target.top),
+                blend(source.right, target.right), blend(source.bottom, target.bottom))
+            path.rewind()
+            val corner = blend(minOf(source.width(), source.height()) / 2f, radius).coerceAtLeast(0f)
+            path.addRoundRect(bounds, corner, corner, Path.Direction.CW)
+            paint.color = fill
+            canvas.drawPath(path, paint)
+            canvas.save()
+            canvas.clipPath(path)
+            super.dispatchDraw(canvas)
+            canvas.restore()
+        }
     }
 }

@@ -8,10 +8,12 @@ class ScreenHeader extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
+    this.titleWidget,
     this.actions = const [],
   });
   final String title;
   final String? subtitle;
+  final Widget? titleWidget;
   final List<Widget> actions;
   @override
   Widget build(BuildContext context) => Padding(
@@ -28,13 +30,14 @@ class ScreenHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
-              ),
+              titleWidget ??
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                  ),
               if (subtitle != null) ...[
                 const SizedBox(height: 3),
                 Text(

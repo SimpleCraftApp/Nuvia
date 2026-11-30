@@ -104,6 +104,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private var currentPosition: String? = null
     private lateinit var videoControls: VideoViewerControls
     private lateinit var favoriteButton: ImageButton
+    private lateinit var detailsButton: ImageButton
     private var favoriteIdentity: FavoriteIdentity? = null
     private var favoriteMarked = false
     private var savingFavorite = false
@@ -938,12 +939,12 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             toggleFavorite()
             updatePlaybackControls(resetHide = true)
         }
-        val information = chrome.button(R.drawable.viewer_media_details, "Media details", ::openMediaDetails)
+        detailsButton = chrome.button(R.drawable.viewer_media_details, "Media details", ::openMediaDetails)
         lateinit var more: ImageButton
         more = chrome.button(R.drawable.viewer_more, if (inBin) "Recycle Bin actions" else "Media actions") {
             showMediaActions(more)
         }
-        return VideoViewerControls(this, favoriteButton, information, more, reducedMotion,
+        return VideoViewerControls(this, favoriteButton, detailsButton, more, reducedMotion,
             onClose = ::closeViewer,
             onFullscreen = { setControlsVisible(false) },
             onPlay = { video?.togglePlay(); updatePlaybackControls(resetHide = true) },
@@ -974,12 +975,52 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         if (item.uri != navigation.current.uri) return
         val trash = android.os.Build.VERSION.SDK_INT >= 30
         val destructive = if (trash) "Move to Recycle Bin" else "Delete permanently"
-        overflow?.show(anchor, listOf(
-            ViewerMenuAction("Share", VaultGlyph.SHARE) { runMediaAction(item, MediaAction.share) },
-            ViewerMenuAction(destructive, VaultGlyph.DELETE, destructive = true) {
-                confirmMediaRemoval(item, destructive, trash)
+        overflow?.show(anchor, buildList {
+            add(ViewerMenuAction("Share", VaultGlyph.SHARE) { runMediaAction(item, MediaAction.share) })
+            if (!item.video) {
+                add(ViewerMenuAction("Google Lens via sharing", VaultGlyph.SEARCH) { shareForLens(item) })
+                add(ViewerMenuAction("Set as wallpaper", VaultGlyph.PHOTOS) { openWallpaper(item) })
+                val mime = runCatching { contentResolver.getType(Uri.parse(item.uri)) }.getOrNull()
+                if (mime == "image/jpeg" || mime == "image/png") {
+                    add(ViewerMenuAction("Edit photo", VaultGlyph.EDIT) {
+                        if (mayOpenPublicPhoto(item)) startActivity(PhotoEditorActivity.launch(this@MediaViewerActivity, item))
+                    })
+                }
             }
-        ))
+            add(ViewerMenuAction(destructive, VaultGlyph.DELETE, destructive = true) {
+                confirmMediaRemoval(item, destructive, trash)
+            })
+        })
+    }
+
+    private fun mayOpenPublicPhoto(item: FavoriteIdentity) =
+        !inBin && !item.video && resumed && appGate.allowed && item.uri == navigation.current.uri &&
+            favoriteIdentity == item && GalleryBridge.mediaKind(Uri.parse(item.uri)) == MediaKind.IMAGE
+
+    private fun shareForLens(item: FavoriteIdentity) {
+        if (!mayOpenPublicPhoto(item)) return
+        showViewerDialog(viewerDialog().setTitle("Google Lens")
+            .setMessage("Choose an app that supports Lens, such as Google Photos. That app handles the image you share.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Share image") { _, _ ->
+                if (mayOpenPublicPhoto(item)) runMediaAction(item, MediaAction.share)
+            }.create())
+    }
+
+    private fun openWallpaper(item: FavoriteIdentity) {
+        if (!mayOpenPublicPhoto(item)) return
+        try {
+            val uri = Uri.parse(item.uri)
+            val manager = android.app.WallpaperManager.getInstance(this)
+            check(manager.isWallpaperSupported && manager.isSetWallpaperAllowed)
+            val request = manager.getCropAndSetWallpaperIntent(uri).apply {
+                clipData = android.content.ClipData.newRawUri("Wallpaper image", uri)
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(request)
+        } catch (_: RuntimeException) {
+            feedback("No wallpaper picker is available for this photo.")
+        }
     }
 
     private fun confirmBinAction(item: StorageItem, restore: Boolean) {
@@ -1159,17 +1200,40 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         choose: (Int) -> Unit = {}
     ) {
         if (!resumed || video !== player) return
-        val builder = viewerDialog().setTitle(title)
-        val select = android.content.DialogInterface.OnClickListener { dialog, index ->
-            dialog.dismiss()
-            if (resumed && video === player) choose(index)
+        val menu = overflow ?: return
+        val theme = NuviaVisualTheme(this)
+        val panel = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(chrome.dp(8), chrome.dp(5), chrome.dp(8), chrome.dp(7))
+            addView(chrome.label(title, 16f, true).apply {
+                isAccessibilityHeading = true
+                setPadding(chrome.dp(8), chrome.dp(8), chrome.dp(8), chrome.dp(8))
+            })
+            if (options.isEmpty()) addView(chrome.label("No supported tracks available.", 14f).apply {
+                setPadding(chrome.dp(8), chrome.dp(8), chrome.dp(8), chrome.dp(12))
+            })
+            options.forEachIndexed { index, caption ->
+                addView(chrome.label(caption, 14f, checked == index).apply {
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    minimumHeight = chrome.touchSize
+                    setPadding(chrome.dp(8), chrome.dp(4), chrome.dp(8), chrome.dp(4))
+                    background = chrome.touch()
+                    isSelected = checked == index
+                    isFocusable = true
+                    if (isSelected) setTextColor(chrome.accent)
+                    setOnClickListener {
+                        menu.dismiss()
+                        if (resumed && video === player) choose(index)
+                    }
+                })
+            }
         }
-        when {
-            options.isEmpty() -> builder.setMessage("No supported tracks available.").setPositiveButton("OK", null)
-            checked >= 0 -> builder.setSingleChoiceItems(options, checked, select).setNegativeButton("Cancel", null)
-            else -> builder.setItems(options, select)
-        }
-        showViewerDialog(builder.create())
+        menu.showPanel(
+            if (title == "Playback speed") videoControls.speedAnchor else videoControls.optionsAnchor,
+            android.widget.ScrollView(this).apply { addView(panel) },
+            NativeFluidKind.BUBBLE,
+            fill = theme.raised
+        )
     }
 
     private fun viewerDialog(): AlertDialog.Builder = AlertDialog.Builder(this,
@@ -1203,7 +1267,10 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         video?.pauseForDetails()
         videoDialog?.dismiss()
         var opened: MediaDetailsSheet? = null
+        val preview = (cover?.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+            ?: (pager.picture?.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
         val sheet = MediaDetailsSheet(this, reducedMotion, ::requestPhotoLocation,
+            anchor = detailsButton, filename = currentName, preview = preview,
             allowCopy = !inBin,
             canCopy = { sensitive -> !inBin && detailsSheet != null && detailsSheet === opened &&
                 navigation.current == item && canReadDetails(item) && (!sensitive || hasPhotoLocation()) },

@@ -18,7 +18,7 @@ internal object GalleryPreferences {
         "motion" to listOf("system", "full", "reduced", "minimal"),
         "language" to listOf("system", "en"),
         "startup" to listOf("photos", "albums", "last"),
-        "interfaceFont" to listOf("manrope", "system", "googleSans"),
+        "interfaceFont" to listOf("manrope", "system", "googleSans", "roboto", "varelaRound", "fredoka", "plusJakartaSans"),
     )
     private val booleans = mapOf(
         "reduceMotion" to false, "dynamicColor" to false, "showFilenames" to false,
