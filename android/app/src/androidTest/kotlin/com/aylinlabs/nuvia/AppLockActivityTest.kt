@@ -3,11 +3,13 @@ package com.aylinlabs.nuvia
 import android.app.Activity
 import android.content.Intent
 import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.TextView
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -37,6 +39,29 @@ class AppLockActivityTest {
                 scenario.onActivity { authority = AppLock.get(it) }
                 awaitText(scenario,"Enable App Lock")
                 scenario.onActivity {
+                    assertBackIsBelowBars(it)
+                    press(it, "Enable App Lock")
+                    assertTrue(views(it.window.decorView).filterIsInstance<TextView>()
+                        .any { label -> label.isShown && label.text == "Choose App Lock credential" })
+                    assertFalse(views(it.window.decorView).filterIsInstance<Button>()
+                        .any { button -> button.isShown && button.text == "Continue" })
+                    press(it, "Pattern")
+                }
+                instrumentation.waitForIdleSync()
+                scenario.onActivity {
+                    assertBackIsBelowBars(it)
+                    drawPattern(it, 0, 1, 4, 7)
+                    press(it, "Continue")
+                }
+                instrumentation.waitForIdleSync()
+                scenario.onActivity {
+                    assertTrue(views(it.window.decorView).filterIsInstance<TextView>()
+                        .any { label -> label.isShown && label.text == "Confirm Pattern" })
+                    drawPattern(it, 0, 1, 4, 7)
+                    assertTrue(views(it.window.decorView).filterIsInstance<Button>()
+                        .first { button -> button.isShown && button.text == "Continue" }.isEnabled)
+                    press(it, "Cancel")
+                    assertFalse(record.exists())
                     press(it,"Enable App Lock")
                     press(it,"4-digit PIN")
                     pin(it,"7319")
@@ -74,11 +99,15 @@ class AppLockActivityTest {
                 scenario.onActivity { pin(it,"7319") }
                 awaitText(scenario,"Disable App Lock")
                 scenario.onActivity { press(it,"Disable App Lock"); pin(it,"0000") }
-                awaitText(scenario,"That credential didn’t match.")
+                awaitText(scenario,"That PIN didn’t match.")
                 scenario.onActivity { pin(it,"7319") }
                 awaitText(scenario,"Turn off App Lock")
                 scenario.onActivity { press(it,"Turn off App Lock") }
                 awaitText(scenario,"Enable App Lock")
+                scenario.onActivity { press(it, "Enable App Lock") }
+                awaitText(scenario, "Verify App Lock")
+                scenario.onActivity { pin(it, "7319") }
+                awaitText(scenario, "Disable App Lock")
             }
         } finally {
             // Drain pending PBKDF and atomic writes before deleting the disposable record.
@@ -132,6 +161,35 @@ class AppLockActivityTest {
                 assertEquals(count, seen)
             }
         }
+    }
+
+    private fun assertBackIsBelowBars(activity: Activity) {
+        val root = activity.window.decorView
+        val back = views(root).first { it.contentDescription == "Back" && it.isShown }
+        val insets = WindowInsetsCompat.toWindowInsetsCompat(requireNotNull(root.rootWindowInsets), root)
+        val top = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()).top
+        val location = IntArray(2).also(back::getLocationInWindow)
+        assertTrue(location[1] >= top)
+        assertTrue(back.height >= (48 * back.resources.displayMetrics.density).toInt())
+    }
+
+    private fun drawPattern(activity: Activity, vararg path: Int) {
+        val dots = views(activity.window.decorView).filter { it.isShown && it.contentDescription?.startsWith("Dot ") == true }
+            .toList()
+        assertEquals(9, dots.size)
+        val board = dots.first().let { (it.parent.parent.parent as View) }
+        assertTrue(board.width > 0 && board.height > 0)
+        assertEquals(board.width, board.height)
+        val down = SystemClock.uptimeMillis()
+        fun point(dot: Int, action: Int) {
+            val x = board.width * (dot % 3 + .5f) / 3
+            val y = board.height * (dot / 3 + .5f) / 3
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
+            try { assertTrue(board.dispatchTouchEvent(event)) } finally { event.recycle() }
+        }
+        point(path.first(), MotionEvent.ACTION_DOWN)
+        for (dot in path.drop(1)) point(dot, MotionEvent.ACTION_MOVE)
+        point(path.last(), MotionEvent.ACTION_UP)
     }
 
     private fun pin(activity: Activity, digits: String) {

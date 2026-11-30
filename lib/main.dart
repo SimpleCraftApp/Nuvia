@@ -9,6 +9,11 @@ Future<void> main() async {
   LicenseRegistry.addLicense(() async* {
     const notices = {
       'assets/fonts/OFL.txt': ['Manrope'],
+      'assets/fonts/GoogleSans-OFL.txt': ['Google Sans'],
+      'assets/fonts/Roboto-OFL.txt': ['Roboto'],
+      'assets/fonts/VarelaRound-OFL.txt': ['Varela Round'],
+      'assets/fonts/Fredoka-OFL.txt': ['Fredoka'],
+      'assets/fonts/PlusJakartaSans-OFL.txt': ['Plus Jakarta Sans'],
       'assets/licenses/Apache-2.0.txt': [
         'AndroidX Biometric',
         'AndroidX SQLite',

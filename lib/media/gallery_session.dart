@@ -9,20 +9,27 @@ import 'gallery_options.dart';
 class GallerySession extends ChangeNotifier with WidgetsBindingObserver {
   GallerySession(this.client) {
     WidgetsBinding.instance.addObserver(this);
-    _subscription = client.changes.listen(
-      (_) => refresh(),
-      onError: (Object _, StackTrace _) {},
-    );
+    _subscription = client.changes.listen((_) {
+      if (_suspended || checking) {
+        _libraryChanged = true;
+      } else {
+        unawaited(refresh());
+      }
+    }, onError: (Object _, StackTrace _) {});
     refresh();
   }
 
   final GalleryClient client;
+  final firstThumbnailReady = ValueNotifier(false);
   late final StreamSubscription<void> _subscription;
   GalleryAccess? access;
   bool checking = true;
   bool failed = false;
   bool requesting = false;
   int revision = 0;
+  int permissionsRevision = 0;
+  bool retainingFullLibrary = false;
+  bool _libraryChanged = false;
   static int _sequence = 0;
   int _check = 0;
   bool _disposed = false;
@@ -36,9 +43,11 @@ class GallerySession extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
+      if (_suspended) return;
       _suspended = true;
       if (!requesting && access?.mode == AccessMode.limited && !checking) {
         checking = true;
+        permissionsRevision++;
         notifyListeners();
       }
     } else if (state == AppLifecycleState.resumed && _suspended) {
@@ -50,26 +59,42 @@ class GallerySession extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> refresh({bool verify = false, bool request = false}) async {
     if (requesting) return;
     final token = ++_check;
+    final previous = access;
     requesting = request;
-    if (verify || request || access == null) {
+    final stableFull = verify && !request && previous?.mode == AccessMode.full;
+    if (verify || request || previous == null) {
+      retainingFullLibrary = stableFull;
+      if (!stableFull && previous != null && !checking) permissionsRevision++;
       checking = true;
       notifyListeners();
     }
     try {
-      if (verify || request) await client.clearThumbnails();
+      if (request || (verify && !stableFull)) await client.clearThumbnails();
       final next = await client.access(request: request);
       if (_disposed || token != _check) return;
+      if (previous?.mode != next.mode && previous != null) {
+        retainingFullLibrary = false;
+        checking = true;
+        permissionsRevision++;
+        notifyListeners();
+        await client.clearThumbnails();
+        if (_disposed || token != _check) return;
+      }
       access = next;
       failed = false;
     } on Exception {
       if (_disposed || token != _check) return;
+      if (previous != null) permissionsRevision++;
       access = null;
       failed = true;
     }
-    if (_disposed || token != _check) return;
+    final keep =
+        stableFull && access?.mode == AccessMode.full && !_libraryChanged;
+    _libraryChanged = false;
+    retainingFullLibrary = false;
     checking = false;
     requesting = false;
-    revision++;
+    if (!keep) revision++;
     notifyListeners();
   }
 
@@ -92,6 +117,7 @@ class GallerySession extends ChangeNotifier with WidgetsBindingObserver {
     _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_subscription.cancel());
+    firstThumbnailReady.dispose();
     super.dispose();
   }
 }
@@ -121,6 +147,7 @@ class MediaFeed extends ChangeNotifier {
   GallerySort _sort;
   GalleryFilter _filter;
   int _revision = -1;
+  int _permissionsRevision = 0;
   int? _request;
   bool _disposed = false;
   bool more = true;
@@ -141,7 +168,11 @@ class MediaFeed extends ChangeNotifier {
   }
 
   void _sync() {
-    if (!session.allowed || session.checking) {
+    final permissionsChanged =
+        _permissionsRevision != session.permissionsRevision;
+    _permissionsRevision = session.permissionsRevision;
+    if (session.retainingFullLibrary) return;
+    if (!session.allowed || session.checking || permissionsChanged) {
       _cancel();
       _revision = -1;
       if (!session.allowed && !session.checking) {
@@ -155,7 +186,9 @@ class MediaFeed extends ChangeNotifier {
       previous = false;
       failed = false;
       notifyListeners();
-    } else if (_revision != session.revision) {
+      if (!session.allowed || session.checking) return;
+    }
+    if (_revision != session.revision) {
       _revision = session.revision;
       reload();
     }

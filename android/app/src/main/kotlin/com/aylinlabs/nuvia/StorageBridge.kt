@@ -18,7 +18,8 @@ import java.util.concurrent.Executors
 
 internal class StorageBridge(
     private val activity: Activity, messenger: BinaryMessenger, private val authorized: () -> Boolean,
-    private val thumbnails: () -> Int, private val clearThumbnails: () -> Unit
+    private val thumbnails: () -> Int, private val clearThumbnails: () -> Unit,
+    private val cachedThumbnail: (android.net.Uri, Long, Int) -> ByteArray?
 ) {
     private val channel = MethodChannel(messenger, "com.aylinlabs.nuvia/storage")
     private val main = Handler(Looper.getMainLooper())
@@ -114,7 +115,11 @@ internal class StorageBridge(
         val sort = GallerySort.addedNewest
         val viewer = requireNotNull(ViewerMedia.parse(item.identity.uri, item.identity.added ?: 0L, sort))
         work(reply, CancellationSignal(), {
-            ViewerWindow.open(activity, ViewerLaunch(sort, null, viewer, bin = identities).intent(activity))
+            val intent = ViewerLaunch(sort, null, viewer, bin = identities).intent(activity)
+            ViewerOrigin.attach(activity, intent, call.argument<Map<*, *>>("viewerOrigin"))
+            val modified = (call.argument<Map<*, *>>("item")?.get("modified") as? Number)?.toLong() ?: 0L
+            intent.data?.let { cachedThumbnail(it, modified, 192) }?.let { ViewerLaunchPreview.attach(intent, it) }
+            ViewerWindow.open(activity, intent)
             null
         }, {}) { signal -> require(media.currentBin(item.identity, signal) == item) }
     }

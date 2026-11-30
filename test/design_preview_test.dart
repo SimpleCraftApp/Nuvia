@@ -90,16 +90,124 @@ void main() {
         ),
       ),
     );
-    for (final indicator in tester.widgetList<AnimatedAlign>(
-      find.descendant(
-        of: find.byType(NuviaNavigationDock),
-        matching: find.byType(AnimatedAlign),
-      ),
-    )) {
-      expect(indicator.duration, Duration.zero);
-    }
+    final indicator = tester.widget<TweenAnimationBuilder<Rect?>>(
+      find.byType(TweenAnimationBuilder<Rect?>),
+    );
+    expect(indicator.duration, Duration.zero);
     expect(tester.getSize(find.text('Photos')).height, greaterThan(18));
+    expect(find.text('Albums'), findsNothing);
+    expect(find.text('Settings'), findsNothing);
+    final handle = tester.ensureSemantics();
+    expect(find.bySemanticsLabel('Albums'), findsOneWidget);
+    expect(find.bySemanticsLabel('Settings'), findsOneWidget);
+    handle.dispose();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dock morphs continuously through interrupted tab changes', (
+    tester,
+  ) async {
+    var selected = 0;
+    if (_capture) {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.runAsync(() async {
+        final font = FontLoader(NuviaTokens.fontFamily)
+          ..addFont(rootBundle.load('assets/fonts/Manrope.ttf'));
+        final icons = FontLoader('MaterialIcons')
+          ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+        final googleSans = FontLoader('Google Sans')
+          ..addFont(rootBundle.load('assets/fonts/GoogleSans.ttf'));
+        const systemPreview = String.fromEnvironment(
+          'NUVIA_PREVIEW_SYSTEM_FONT',
+        );
+        Future<void>? system;
+        if (systemPreview.isNotEmpty) {
+          // The Windows widget renderer has no Android system font registry.
+          final loader = FontLoader('sans-serif')..addFont(
+            File(systemPreview).readAsBytes().then(ByteData.sublistView),
+          );
+          system = loader.load();
+        }
+        await Future.wait([
+          font.load(),
+          icons.load(),
+          googleSans.load(),
+          if (system != null) system,
+        ]);
+      });
+    }
+    final boundary = GlobalKey();
+    Future<void> frame(String name) async {
+      if (!_capture) return;
+      await tester.runAsync(() async {
+        final render =
+            boundary.currentContext!.findRenderObject()!
+                as RenderRepaintBoundary;
+        final image = await render.toImage();
+        try {
+          final png = await image.toByteData(format: ui.ImageByteFormat.png);
+          final dir = Directory('build/motion-previews')
+            ..createSync(recursive: true);
+          File.fromUri(
+            dir.uri.resolve('$name.png'),
+          ).writeAsBytesSync(png!.buffer.asUint8List());
+        } finally {
+          image.dispose();
+        }
+      });
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: NuviaTheme.build(Brightness.dark),
+        home: Scaffold(
+          bottomNavigationBar: RepaintBoundary(
+            key: boundary,
+            child: StatefulBuilder(
+              builder:
+                  (context, setState) => NuviaNavigationDock(
+                    selected: selected,
+                    reducedMotion: false,
+                    onDestinationSelected:
+                        (value) => setState(() => selected = value),
+                  ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final indicator = find.byKey(const ValueKey('dock-indicator'));
+    final start = tester.getRect(indicator);
+    expect(
+      tester.getSize(find.byKey(const ValueKey('dock-shell'))),
+      const Size(273, 62),
+    );
+    expect(start.size, const Size(115, 48));
+    await frame('1-photos');
+    await tester.tap(find.byKey(const ValueKey('dock-Settings')));
+    await tester.pump();
+    expect(tester.getRect(indicator), start);
+    await tester.pump(const Duration(milliseconds: 48));
+    final interrupted = tester.getRect(indicator);
+    await frame('2-48ms-toward-settings');
+    expect(interrupted.left, greaterThan(start.left));
+    await tester.tap(find.byKey(const ValueKey('dock-Albums')));
+    await tester.pump();
+    expect(tester.getRect(indicator), interrupted);
+    await tester.pumpAndSettle();
+    final settled = tester.getRect(indicator);
+    await frame('3-settled-on-albums');
+    expect(
+      settled.center.dx,
+      closeTo(
+        tester.getCenter(find.byKey(const ValueKey('dock-Albums'))).dx,
+        .5,
+      ),
+    );
+    expect(settled.width, lessThan(start.width));
   });
 
   if (_capture) {
@@ -117,7 +225,30 @@ void main() {
           ..addFont(rootBundle.load('assets/fonts/Manrope.ttf'));
         final icons = FontLoader('MaterialIcons')
           ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
-        await Future.wait([font.load(), icons.load()]);
+        const families = {
+          'Google Sans': 'GoogleSans',
+          'Roboto': 'Roboto',
+          'Varela Round': 'VarelaRound',
+          'Fredoka': 'Fredoka',
+          'Plus Jakarta Sans': 'PlusJakartaSans',
+        };
+        await Future.wait([
+          font.load(),
+          icons.load(),
+          for (final family in families.entries)
+            (FontLoader(family.key)..addFont(
+              rootBundle.load('assets/fonts/${family.value}.ttf'),
+            )).load(),
+        ]);
+        const directory = String.fromEnvironment('NUVIA_PREVIEW_MEDIA');
+        if (directory.isNotEmpty) {
+          return Future.wait(
+            List.generate(
+              9,
+              (index) => File('$directory/media-$index.jpg').readAsBytes(),
+            ),
+          );
+        }
         return Future.wait(List.generate(9, _syntheticImage));
       });
       const storage = MethodChannel('com.aylinlabs.nuvia/storage');
@@ -155,14 +286,20 @@ void main() {
           ),
         ),
       );
-      Future<void> capture(String label, {bool photos = false}) async {
-        await tester.pumpAndSettle();
-        await tester.runAsync(() async {
-          final images = tester.widgetList<Image>(find.byType(Image));
-          for (final image in images) {
-            await precacheImage(image.image, boundary.currentContext!);
-          }
-        });
+      Future<void> capture(
+        String label, {
+        bool photos = false,
+        bool settle = true,
+      }) async {
+        if (settle) await tester.pumpAndSettle();
+        if (settle) {
+          await tester.runAsync(() async {
+            final images = tester.widgetList<Image>(find.byType(Image));
+            for (final image in images) {
+              await precacheImage(image.image, boundary.currentContext!);
+            }
+          });
+        }
         await tester.pump();
         if (photos) expect(find.byType(Image), findsWidgets);
         expect(tester.takeException(), isNull);
@@ -187,7 +324,7 @@ void main() {
       Future<void> openTab(String tab) async {
         final control = find.descendant(
           of: find.byType(NuviaNavigationDock),
-          matching: find.text(tab),
+          matching: find.byKey(ValueKey('dock-$tab')),
         );
         await tester.tap(control);
         await tester.pumpAndSettle();
@@ -201,14 +338,44 @@ void main() {
         prefs.setAppearance(theme);
         await openTab('Settings');
         await capture('${theme.name}-settings');
+        await tester.tap(find.text('Interface font'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Google Sans'));
+        await capture('${theme.name}-interface-font');
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Interface scale'));
+        await tester.pumpAndSettle();
+        tester.widget<Slider>(find.byType(Slider)).onChanged!(120);
+        await capture('${theme.name}-interface-scale');
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await prefs.setInterfaceScale(100);
         await openTab('Photos');
         await capture('${theme.name}-photos', photos: true);
+        await tester.tap(find.byTooltip('Gallery options'));
+        await capture('${theme.name}-compact-options');
+        await tester.tap(find.byTooltip('Close gallery options'));
+        await tester.pumpAndSettle();
         if (theme != Appearance.amoled) {
           await openTab('Albums');
           await capture('${theme.name}-albums');
         }
       }
       prefs.setAppearance(Appearance.dark);
+      prefs.reduceMotion = false;
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Gallery options'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 22));
+      await capture('dark-gallery-options-open-022ms', settle: false);
+      await tester.pump(const Duration(milliseconds: 49));
+      await capture('dark-gallery-options-open-071ms', settle: false);
+      await capture('dark-gallery-options');
+      await tester.tap(find.byTooltip('Close gallery options'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 114));
+      await capture('dark-gallery-options-close-114ms', settle: false);
       await tester.pumpAndSettle();
       await tester.longPress(find.byKey(ValueKey(gallery.items.first.uri)));
       await tester.pumpAndSettle();
@@ -220,7 +387,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Photo');
       await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Photos'));
+      await tester.tap(find.byKey(const ValueKey(GalleryMediaType.photos)));
       await capture('dark-search-filters');
       await tester.pumpWidget(const SizedBox());
       prefs.dispose();

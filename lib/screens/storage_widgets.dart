@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app/theme.dart';
+import '../media/viewer_origin.dart';
 import '../media/gallery_client.dart';
 import '../media/gallery_widgets.dart';
+import '../widgets/selection_bar.dart';
 
 const _channel = MethodChannel('com.aylinlabs.nuvia/storage');
 typedef _Row = Map<Object?, Object?>;
@@ -28,7 +30,7 @@ Future<bool> _confirm(
   String body,
   String action,
 ) async =>
-    await showDialog<bool>(
+    await NuviaMotion.dialog<bool>(
       context: context,
       builder:
           (dialog) => AlertDialog(
@@ -40,6 +42,15 @@ Future<bool> _confirm(
                 child: const Text('Cancel'),
               ),
               FilledButton(
+                style:
+                    action == 'Delete permanently'
+                        ? FilledButton.styleFrom(
+                          backgroundColor:
+                              Theme.of(dialog).colorScheme.errorContainer,
+                          foregroundColor:
+                              Theme.of(dialog).colorScheme.onErrorContainer,
+                        )
+                        : null,
                 onPressed: () => Navigator.pop(dialog, true),
                 child: Text(action),
               ),
@@ -130,9 +141,9 @@ class _StorageDashboardState extends State<StorageDashboard>
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final data = _data;
-    final accent = colors.primary;
-    final otherColor = Color.lerp(colors.secondary, colors.onSurface, .35)!;
-    final videoColor = Color.lerp(colors.primary, colors.surface, .4)!;
+    final accent = colors.onSurface;
+    final otherColor = colors.primary;
+    final videoColor = colors.outline;
     final total = data?['total'] as int? ?? 0;
     final available = data?['available'] as int? ?? 0;
     final used = (total - available).clamp(0, total).toInt();
@@ -171,56 +182,24 @@ class _StorageDashboardState extends State<StorageDashboard>
         horizontal: NuviaTokens.gutter,
         vertical: 4,
       ),
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.symmetric(vertical: 13),
       decoration: BoxDecoration(
-        color: Color.alphaBlend(
-          accent.withValues(alpha: .11),
-          colors.surfaceContainerLow,
+        border: Border.symmetric(
+          horizontal: BorderSide(color: colors.outlineVariant),
         ),
-        border: Border.all(
-          color: Color.alphaBlend(
-            accent.withValues(alpha: .32),
-            colors.outlineVariant,
-          ),
-        ),
-        borderRadius: BorderRadius.circular(NuviaTokens.panelRadius),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'DEVICE STORAGE',
-            style: theme.textTheme.labelSmall?.copyWith(
-              letterSpacing: 1.4,
-              color: colors.onSurfaceVariant,
-            ),
-          ),
+          Text('Device storage', style: theme.textTheme.titleMedium),
           const SizedBox(height: 9),
           if (data != null && total > 0) ...[
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.end,
-              spacing: 6,
-              children: [
-                Text(
-                  storageBytes(used),
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 3),
-                  child: Text('of ${storageBytes(total)} used'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
             Semantics(
               label: '${storageBytes(available)} available',
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(5),
+                borderRadius: BorderRadius.circular(3),
                 child: SizedBox(
-                  height: 7,
+                  height: 9,
                   child: Row(
                     children: [
                       for (final segment in segments)
@@ -250,7 +229,7 @@ class _StorageDashboardState extends State<StorageDashboard>
             ),
             const SizedBox(height: 6),
             Text(
-              '${storageBytes(available)} available. Media totals cover files Nuvia can access on internal storage.',
+              '${storageBytes(used)} of ${storageBytes(total)} used · ${storageBytes(available)} available',
               style: theme.textTheme.bodySmall,
             ),
           ] else if (_failed)
@@ -262,15 +241,18 @@ class _StorageDashboardState extends State<StorageDashboard>
           else
             const Text('Reading internal storage…'),
           const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: () async {
-                await StorageTools._open(context, _View.tools);
-                if (mounted && widget.active) await _load();
-              },
-              style: FilledButton.styleFrom(shape: const StadiumBorder()),
-              child: const Text('Free up space'),
+          OutlinedButton.icon(
+            onPressed: () async {
+              await StorageTools._open(context, _View.tools);
+              if (mounted && widget.active) await _load();
+            },
+            icon: const Icon(Icons.inventory_2_outlined, size: 18),
+            label: const Text('Free up space'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(NuviaTokens.mediaRadius),
+              ),
             ),
           ),
         ],
@@ -516,7 +498,9 @@ class _StoragePageState extends State<_StoragePage>
         empty
             ? 'Empty Recycle Bin?'
             : deleting
-            ? 'Delete permanently?'
+            ? (items.length == 1
+                ? 'Delete permanently?'
+                : 'Delete ${items.length} items permanently?')
             : action == 'restore'
             ? 'Restore $label?'
             : 'Move to Recycle Bin?';
@@ -524,7 +508,9 @@ class _StoragePageState extends State<_StoragePage>
         empty
             ? 'Android will ask to permanently delete accessible trashed media, up to 2,000 items per confirmation. This cannot be undone.'
             : deleting
-            ? 'Permanently delete $label? This cannot be undone.'
+            ? (items.length == 1
+                ? 'This item will be permanently deleted and cannot be recovered.'
+                : 'These items will be permanently deleted and cannot be recovered.')
             : action == 'restore'
             ? 'Android will return the selected media to your gallery.'
             : 'Move $label to the Recycle Bin. You can restore them before they expire.';
@@ -667,15 +653,21 @@ class _StoragePageState extends State<_StoragePage>
     }
   }
 
-  Future<void> _openBinItem(_Row row) async {
+  Future<void> _openBinItem(BuildContext tile, _Row row) async {
     if (_busy || _openingBinItem) return;
     final index = _rows.indexOf(row);
     if (index < 0) return;
     final start = index > 39 ? index - 39 : 0;
+    final origin = viewerOrigin(
+      tile,
+      cornerRadius: 12,
+      reducedMotion: NuviaMotion.reduced(tile, false),
+    );
     _openingBinItem = true;
     try {
       await _channel.invokeMethod<void>('openBinItem', {
         'item': row,
+        if (origin != null) 'viewerOrigin': origin,
         'window': _rows.skip(start).take(80).toList(),
       });
     } on Exception {
@@ -789,18 +781,21 @@ class _StoragePageState extends State<_StoragePage>
               ),
             Material(
               color: Colors.transparent,
-              child: InkWell(
-                onTap:
-                    _busy
-                        ? null
-                        : () {
-                          if (_choosing) {
-                            _toggleBin(row);
-                          } else {
-                            unawaited(_openBinItem(row));
-                          }
-                        },
-                onLongPress: _busy ? null : () => _toggleBin(row),
+              child: Builder(
+                builder:
+                    (tile) => InkWell(
+                      onTap:
+                          _busy
+                              ? null
+                              : () {
+                                if (_choosing) {
+                                  _toggleBin(row);
+                                } else {
+                                  unawaited(_openBinItem(tile, row));
+                                }
+                              },
+                      onLongPress: _busy ? null : () => _toggleBin(row),
+                    ),
               ),
             ),
           ],
@@ -986,19 +981,38 @@ class _StoragePageState extends State<_StoragePage>
                   top: false,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                    child: OverflowBar(
-                      alignment: MainAxisAlignment.end,
-                      spacing: 8,
-                      children: [
-                        OutlinedButton(
-                          onPressed: _busy ? null : () => _act('delete'),
-                          child: const Text('Delete permanently'),
+                    child: Material(
+                      color: scheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(
+                        NuviaTokens.controlRadius,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 7,
                         ),
-                        FilledButton(
-                          onPressed: _busy ? null : () => _act('restore'),
-                          child: const Text('Restore'),
+                        child: OverflowBar(
+                          alignment: MainAxisAlignment.end,
+                          spacing: 10,
+                          overflowSpacing: 8,
+                          children: [
+                            SelectionActionButton(
+                              label: 'Delete permanently',
+                              icon: Icons.delete_forever_outlined,
+                              destructive: true,
+                              onPressed: _busy ? null : () => _act('delete'),
+                            ),
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, NuviaTokens.touch),
+                              ),
+                              onPressed: _busy ? null : () => _act('restore'),
+                              icon: const Icon(Icons.restore, size: 22),
+                              label: const Text('Restore'),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -1182,7 +1196,10 @@ class _StoragePageState extends State<_StoragePage>
                   spacing: 8,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text('${_selected.length} selected'),
+                    Text(
+                      '${_selected.length} selected',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                     FilledButton(
                       onPressed:
                           _busy

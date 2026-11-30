@@ -1,11 +1,15 @@
 package com.aylinlabs.nuvia
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
+import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
+import android.widget.OverScroller
+import kotlin.math.roundToInt
 
 internal class ZoomPicture(
     context: Context,
@@ -14,6 +18,26 @@ internal class ZoomPicture(
     private val onViewportChanged: (ZoomPicture) -> Unit
 ) : ImageView(context) {
     private val transform = PhotoTransform(initial.source, zoom)
+    private val scroller = OverScroller(context)
+    private var zoomMotion: ValueAnimator? = null
+    private var flingX = 0
+    private var flingY = 0
+    private val panFrame = object : Runnable {
+        override fun run() {
+            if (!scroller.computeScrollOffset()) return
+            val stateBefore = transform.state
+            val x = scroller.currX
+            val y = scroller.currY
+            panBy((x - flingX).toFloat(), (y - flingY).toFloat())
+            flingX = x
+            flingY = y
+            if (transform.state != stateBefore || (x == 0 && y == 0)) {
+                postOnAnimation(this)
+            } else {
+                scroller.forceFinished(true)
+            }
+        }
+    }
     private val baseMatrix = Matrix()
     private val rawMatrix = Matrix()
     private val rawValues = floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 1f)
@@ -49,9 +73,47 @@ internal class ZoomPicture(
         applyTransform()
     }
 
-    fun doubleTap(x: Float, y: Float) {
+    fun doubleTap(x: Float, y: Float, animate: Boolean = false) {
+        stopMotion()
+        val before = transform.state
         transform.doubleTap(PhotoPoint(x.toDouble(), y.toDouble()))
-        applyTransform()
+        val target = transform.state
+        if (!animate || before == target) {
+            applyTransform()
+            return
+        }
+        transform.settle(before, target, 0.0)
+        zoomMotion = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = ViewerMotion.CONTROLS
+            interpolator = DecelerateInterpolator()
+            addUpdateListener {
+                transform.settle(before, target, it.animatedFraction.toDouble())
+                applyTransform()
+            }
+            start()
+        }
+    }
+
+    fun fling(vx: Float, vy: Float) {
+        if (!zoomed || maxOf(kotlin.math.abs(vx), kotlin.math.abs(vy)) < 420f) return
+        stopMotion()
+        flingX = 0
+        flingY = 0
+        scroller.fling(0, 0, vx.roundToInt(), vy.roundToInt(), -width, width, -height, height)
+        postOnAnimation(panFrame)
+    }
+
+    fun stopMotion() {
+        zoomMotion?.removeAllUpdateListeners()
+        zoomMotion?.cancel()
+        zoomMotion = null
+        scroller.forceFinished(true)
+        removeCallbacks(panFrame)
+    }
+
+    override fun onDetachedFromWindow() {
+        stopMotion()
+        super.onDetachedFromWindow()
     }
 
     fun showDetail(detail: PhotoDetail) {
@@ -77,6 +139,7 @@ internal class ZoomPicture(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        stopMotion()
         transform.resize(w, h)
         applyTransform()
     }

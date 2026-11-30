@@ -87,8 +87,10 @@ internal class ThumbnailLoader(private val resolver: ContentResolver, private va
         }
     }
 
+    fun cancelPending() = requests.keys.toList().forEach(::cancel)
+
     fun clear() {
-        requests.keys.toList().forEach(::cancel)
+        cancelPending()
         cache.evictAll()
     }
 

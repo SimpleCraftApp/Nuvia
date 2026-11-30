@@ -38,7 +38,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     private val backup by lazy { VaultBackupScreen(this, service, style) }
     private val biometric = BiometricDialog(this)
     private val recovery = lazy {
-        CredentialRecoveryFlow(this, style, biometric, { title, note, content -> screen(title, note, true, content) },
+        CredentialRecoveryFlow(this, style, biometric, { title, note, content -> credential(title, note).actions.content() },
             { secret, operation, result ->
                 val token = session.token()
                 request(secret, { operation(token) }, result)
@@ -52,6 +52,9 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     private var picked = emptyList<String>()
     private var pickedAlbum: java.util.UUID? = null
     private var pickerOutstanding = false
+    private var moveRequested = false
+    private var moveTickets = emptyList<VaultMoveTicket>()
+    private var moveGranted: Boolean? = null
     private var expected = emptyMap<String, Pair<Long?,Long?>>()
     private fun clearGallery() {
         gallery?.close()
@@ -61,6 +64,8 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != Intent.ACTION_SCREEN_OFF) return
+            moveTickets = emptyList()
+            moveGranted = null
             session.pause()
             session.lock()
             clearGallery()
@@ -72,10 +77,12 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         session.lock()
         if (savedInstanceState == null) {
+            moveRequested = intent.getBooleanExtra("vaultMoveRequested", false)
             picked = intent.getStringArrayListExtra("vaultSources").orEmpty().take(100)
             val gen = intent.getLongArrayExtra("vaultGenerations")
             val added = intent.getLongArrayExtra("vaultAdded")
@@ -185,9 +192,26 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         countdown = null
     }
 
+    private var secureSurface = true
+    private val securePanels = mutableSetOf<Any>()
+
     private fun setSecure(secure: Boolean) {
-        if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        secureSurface = secure
+        applyScreenProtection()
+    }
+
+    /** Inline Vault panels retain the protection of the secure dialog windows they replace. */
+    internal fun protectPrivatePanel(owner: Any, showing: Boolean) {
+        if (showing) securePanels.add(owner) else securePanels.remove(owner)
+        applyScreenProtection()
+    }
+
+    private fun applyScreenProtection() {
+        if (secureSurface || securePanels.isNotEmpty() || !session.isUnlocked()) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
     }
 
     private fun reload() {
@@ -235,58 +259,81 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 
+    private fun credential(title: String, instructions: String? = null, compact: Boolean = false,
+                           onBack: () -> Unit = ::finish): CredentialSurface {
+        input?.clear()
+        input = null
+        countdown?.let(main::removeCallbacks)
+        countdown = null
+        setSecure(true)
+        return CredentialSurface(this, style, SecurityDomain.PRIVATE_VAULT, title, instructions,
+            onBack = onBack, compact = compact).also {
+            setContentView(it)
+            appGate.contentChanged()
+            it.requestApplyInsets()
+        }
+    }
+
     private fun showUnlock(message: String? = null, fresh: (() -> Unit)? = null) {
         val method = profile.method ?: return route()
         val wait = profile.waitMillis
         if (wait > 0) {
-            val ends = SystemClock.elapsedRealtime() + wait
-            screen("Unlock Private Vault", "Too many unsuccessful attempts.") {
-                val label = style.text("", color = style.secondary)
-                addView(label)
-                val timer = object : Runnable {
-                    override fun run() {
-                        val remaining = ends - SystemClock.elapsedRealtime()
-                        if (remaining <= 0) {
-                            profile = profile.copy(waitMillis = 0)
-                            showUnlock(fresh = fresh)
-                        } else {
-                            label.text = "Try again in ${(remaining + 999) / 1000} s."
-                            main.postDelayed(this, minOf(remaining, 250L))
-                        }
-                    }
-                }
-                countdown = timer
-                timer.run()
-            }
+            val surface = credential("Try again shortly", "Too many incorrect attempts. You can try again when the timer ends.")
+            countdown = surface.retryTimer(wait, main) {
+                profile = profile.copy(waitMillis = 0)
+                showUnlock(fresh = fresh)
+            }.also { it.run() }
             return
         }
-        screen("Unlock Private Vault", message ?: "Enter your Nuvia ${if (method == VaultMethod.PATTERN) "pattern" else "PIN"}.") {
-            addInput(method, profile.options.hideTrail) { secret ->
-                val token = session.token()
-                input?.clear()
-                progress("Checking credential…")
-                request(secret, { verify(secret, token) }) { reply ->
-                    when (reply.outcome) {
-                        VaultOutcome.ACCEPTED -> if (session.grant(token)) { if (fresh == null) route() else fresh() } else reload()
-                        VaultOutcome.WRONG -> showUnlock("That credential didn’t match.", fresh)
-                        VaultOutcome.WAIT -> showUnlock(fresh = fresh)
-                        else -> reload()
+        val pattern = method == VaultMethod.PATTERN
+        val surface = credential(
+            if (fresh == null) "Unlock Private Vault" else "Verify it’s you",
+            if (pattern) "Draw your enrolled pattern." else "Enter your ${method.digits}-digit vault PIN."
+        )
+        surface.message(message, error = message != null)
+        val pad = appCredentialInput(this, style, method, profile.options.hideTrail) { secret ->
+            if (!active || busy || isFinishing) {
+                secret.fill('\u0000')
+                return@appCredentialInput
+            }
+            val token = session.token()
+            input?.clear()
+            surface.checking(true)
+            request(secret, { verify(secret, token) }) { reply ->
+                when (reply.outcome) {
+                    VaultOutcome.ACCEPTED -> if (session.grant(token)) {
+                        if (fresh == null) route() else fresh()
+                    } else reload()
+                    VaultOutcome.WRONG -> if (profile.waitMillis > 0) showUnlock(fresh = fresh) else {
+                        surface.checking(false)
+                        surface.message(if (pattern) "That pattern didn’t match." else "That PIN didn’t match.", error = true)
                     }
+                    VaultOutcome.WAIT -> showUnlock(fresh = fresh)
+                    else -> reload()
                 }
             }
-            if (fresh == null && profile.biometrics) row("Use biometrics", null) { vaultBiometric(false) }
-            row(if (method == VaultMethod.PATTERN) "Forgot pattern?" else "Forgot PIN?", null) {
+        }
+        input = pad as VaultInput
+        surface.addCredential(pad)
+        surface.addFooter(if (fresh == null && profile.biometrics) ({ vaultBiometric(false, surface = surface) }) else null, {
+            if (!busy && active) {
                 biometric.cancel()
                 session.lock()
                 recovery.value.start(profile, SecurityDomain.PRIVATE_VAULT)
             }
-        }
+        }, pattern)
     }
 
-    private fun vaultBiometric(enroll: Boolean, forRecovery: Boolean = false) {
+    private fun vaultBiometric(enroll: Boolean, forRecovery: Boolean = false, surface: CredentialSurface? = null) {
+        if (!active || busy) return
         val token = session.token()
         val epoch = viewEpoch
-        progress()
+        if (surface == null) progress()
+        else {
+            input?.clear()
+            surface.checking(true)
+            surface.message("Waiting for fingerprint…")
+        }
         request(operation = { if (forRecovery) beginRecovery(enroll, token) else beginBiometric(enroll, token) }) { reply ->
             val challenge = reply.challenge
             biometric.show(challenge, when {
@@ -314,15 +361,10 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         if (profile.method != null && !session.isUnlocked()) return showUnlock()
         confirmation?.fill('\u0000')
         confirmation = null
-        screen(if (profile.method == null) "Set up Private Vault" else "Change credential",
-            "Choose a PIN or pattern for Private Vault.") {
-            for (method in VaultMethod.enrollmentMethods) {
-                addView(style.setting(method.label,
-                    if (method == VaultMethod.PIN4) "Enter four numbers" else "Connect at least four dots",
-                    VaultGlyph.KEY) { if (active && !busy) credentialInput(method) })
-            }
-            row("Cancel", null) { if (target == Target.SETTINGS) showSettings() else finish() }
-        }
+        credential(if (profile.method == null) "Set up Private Vault" else "Change credential",
+            "Choose how to unlock Private Vault.", compact = true,
+            onBack = { if (target == Target.SETTINGS) showSettings() else finish() })
+            .addCredentialChoices(style) { method -> if (active && !busy) credentialInput(method) }
     }
 
     private fun credentialInput(method: VaultMethod, message: String? = null) {
@@ -494,13 +536,42 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         val album = pickedAlbum
         picked = emptyList()
         expected = emptyMap()
+        val moving = moveRequested
+        moveRequested = false
         ui.start {
-            if (sources.isNotEmpty()) ui.confirmImport(sources, album, fingerprints)
+            val granted = moveGranted
+            if (granted != null) {
+                val tickets = moveTickets
+                moveTickets = emptyList()
+                moveGranted = null
+                if (granted && tickets.isNotEmpty()) ui.finishMove(tickets)
+                else ui.moveNotice("Move not completed. Originals were kept.")
+            } else if (sources.isNotEmpty()) {
+                if (moving) ui.confirmMove(sources, album, fingerprints)
+                else ui.confirmImport(sources, album, fingerprints)
+            }
         }
     }
 
-    internal fun pickMedia(album: java.util.UUID?) {
+    internal fun requestMoveConsent(tickets: List<VaultMoveTicket>) {
+        if (Build.VERSION.SDK_INT < 30 || !active || !session.isUnlocked() ||
+            !appGate.allowed || tickets.isEmpty()) {
+            gallery?.moveNotice("Move not completed. Originals were kept.")
+            return
+        }
+        try {
+            val permission = android.provider.MediaStore.createWriteRequest(contentResolver, tickets.map { it.uri })
+            moveTickets = tickets
+            startIntentSenderForResult(permission.intentSender, 7402, null, 0, 0, 0)
+        } catch (_: Exception) {
+            moveTickets = emptyList()
+            gallery?.moveNotice("Android couldn’t grant access. Originals were kept.")
+        }
+    }
+
+    internal fun pickMedia(album: java.util.UUID?, move: Boolean = false) {
         pickedAlbum = album
+        moveRequested = move
         pickerOutstanding = true
         try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
@@ -516,6 +587,10 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode,resultCode,data)
         if (requestCode == VaultBackupScreen.REQUEST) backup.result(resultCode, data)
+        if (requestCode == 7402 && moveTickets.isNotEmpty()) {
+            moveGranted = resultCode == RESULT_OK
+            if (active && session.isUnlocked()) showVault()
+        }
         if (requestCode == 7401 && pickerOutstanding) {
             pickerOutstanding = false
             if (resultCode == RESULT_OK) {
@@ -547,6 +622,11 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     private fun progress(message: String = "Opening Private Vault…") = screen("Private Vault", message) {}
 
     private fun screen(title: String, subtitle: String?, secure: Boolean = true, build: LinearLayout.() -> Unit) {
+        if (title == "Set up Private Vault" || title == "Change credential" ||
+            title.startsWith("Create ") || title.startsWith("Confirm ")) {
+            credential(title, subtitle).actions.build()
+            return
+        }
         input?.clear()
         input = null
         countdown?.let(main::removeCallbacks)

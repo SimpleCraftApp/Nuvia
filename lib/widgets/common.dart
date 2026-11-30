@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app/interface_preferences.dart';
 import '../app/theme.dart';
 
 class ScreenHeader extends StatelessWidget {
@@ -7,10 +8,12 @@ class ScreenHeader extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
+    this.titleWidget,
     this.actions = const [],
   });
   final String title;
   final String? subtitle;
+  final Widget? titleWidget;
   final List<Widget> actions;
   @override
   Widget build(BuildContext context) => Padding(
@@ -27,13 +30,14 @@ class ScreenHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
-              ),
+              titleWidget ??
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                  ),
               if (subtitle != null) ...[
                 const SizedBox(height: 3),
                 Text(
@@ -119,28 +123,20 @@ class SettingsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final factor = NuviaInterfaceScale.of(context);
     final scaled = MediaQuery.textScalerOf(context).scale(16) > 20;
     final narrow = MediaQuery.sizeOf(context).width < 360;
     final stacked = value != null && (scaled || narrow || value!.length > 14);
     return InkWell(
       onTap: onTap,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 58),
+        constraints: BoxConstraints(minHeight: (56 * factor).clamp(48.0, 68.0)),
         child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(14, 9, 12, 9),
+          padding: EdgeInsetsDirectional.fromSTEB(0, 7 * factor, 0, 7 * factor),
           child: Row(
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: colors.primary.withValues(alpha: .11),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: SizedBox.square(
-                  dimension: 36,
-                  child: Icon(icon, size: 21, color: colors.primary),
-                ),
-              ),
-              const SizedBox(width: 12),
+              Icon(icon, size: 19 * factor, color: colors.onSurfaceVariant),
+              SizedBox(width: 10 * factor),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -183,7 +179,7 @@ class SettingsRow extends StatelessWidget {
               else if (onTap != null)
                 Icon(
                   Icons.chevron_right_rounded,
-                  size: 20,
+                  size: 15,
                   color: colors.onSurfaceVariant,
                 ),
             ],
@@ -270,51 +266,27 @@ class SettingsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const radius = BorderRadius.all(Radius.circular(NuviaTokens.panelRadius));
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         NuviaTokens.gutter,
-        10,
+        12,
         NuviaTokens.gutter,
-        4,
+        8,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.only(start: 4, bottom: 8),
-            child: Semantics(
-              header: true,
-              child: Text(
-                title.toUpperCase(),
-                style: theme.textTheme.labelLarge?.copyWith(
-                  letterSpacing: 1.4,
-                  fontWeight: FontWeight.w700,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
+          Semantics(
+            header: true,
+            child: Text(title, style: theme.textTheme.titleSmall),
           ),
+          const SizedBox(height: 6),
+          const Divider(),
           Material(
-            color: theme.colorScheme.surfaceContainerLow,
-            shape: RoundedRectangleBorder(
-              borderRadius: radius,
-              side: BorderSide(
-                color: theme.colorScheme.outlineVariant.withValues(alpha: .45),
-              ),
-            ),
-            clipBehavior: Clip.hardEdge,
+            type: MaterialType.transparency,
             child: Column(
               children: [
-                for (final (index, child) in children.indexed) ...[
-                  if (index != 0)
-                    const Divider(
-                      height: 1,
-                      indent: 64,
-                      endIndent: NuviaTokens.gutter,
-                    ),
-                  child,
-                ],
+                for (final child in children) ...[child, const Divider()],
               ],
             ),
           ),

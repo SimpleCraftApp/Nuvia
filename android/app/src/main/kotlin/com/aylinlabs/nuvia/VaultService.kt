@@ -7,7 +7,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
-import android.view.HapticFeedbackConstants
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -79,8 +78,7 @@ internal class PrivacyBridge(private val activity: Activity, messenger: BinaryMe
                     }
                     result.success(null)
                 }
-                "vaultMove" -> result.error("unsupported", "Vault imports keep originals.", null)
-                "vault" -> {
+                "vault", "vaultMove" -> {
                     val rows = (call.arguments as? List<*>)?.filterIsInstance<Map<*, *>>().orEmpty()
                     if (opening != null || rows.size !in 1..100 || !activity.hasWindowFocus()) result.success(null)
                     else {
@@ -90,6 +88,7 @@ internal class PrivacyBridge(private val activity: Activity, messenger: BinaryMe
                             opening = result
                             try { activity.startActivityForResult(Intent(activity,VaultActivity::class.java)
                                 .putStringArrayListExtra("vaultSources", ArrayList(uris))
+                                .putExtra("vaultMoveRequested", call.method == "vaultMove")
                                 .putExtra("vaultGenerations", rows.map { (it["generation"] as? Number)?.toLong() ?: -1L }.toLongArray())
                                 .putExtra("vaultAdded", rows.map { (it["added"] as? Number)?.toLong() ?: -1L }.toLongArray()),REQUEST) }
                             catch (_: RuntimeException) { activityResult(REQUEST) }
@@ -113,7 +112,7 @@ internal class PrivacyBridge(private val activity: Activity, messenger: BinaryMe
                             VaultService.get(activity).dispatch(operation = { status() }) { reply ->
                                 if (opening === result && !closed && AppLock.get(activity).allowed && activity.hasWindowFocus() &&
                                     reply.profile.options.entrance != VaultEntrance.FOLDER) {
-                                    activity.window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    NuviaHaptics.perform(activity.window.decorView)
                                     launch(settings = false)
                                 } else if (opening === result) {
                                     activityResult(REQUEST)

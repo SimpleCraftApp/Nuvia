@@ -46,6 +46,9 @@ void main() {
             )
             .first;
     await tester.scrollUntilVisible(row, 260, scrollable: list);
+    await tester.pumpAndSettle();
+    await Scrollable.ensureVisible(tester.element(row), alignment: .35);
+    await tester.pumpAndSettle();
     await tester.tap(row);
     await tester.pumpAndSettle();
   }
@@ -62,10 +65,10 @@ void main() {
     final photosElement = tester.element(find.text('No photos or videos yet'));
     expect(find.bySemanticsLabel('Photos'), findsWidgets);
     semantics.dispose();
-    await tester.tap(find.text('Albums').last);
+    await tester.tap(find.byKey(const ValueKey('dock-Albums')));
     await tester.pumpAndSettle();
     expect(find.text('No albums yet'), findsOneWidget);
-    await tester.tap(find.text('Settings').last);
+    await tester.tap(find.byKey(const ValueKey('dock-Settings')));
     await tester.pumpAndSettle();
     await tapSetting(tester, 'Theme');
     await tester.pumpAndSettle();
@@ -82,7 +85,7 @@ void main() {
     await tester.tap(find.text('Reduced motion'));
     await tester.pumpAndSettle();
     expect(stored['motion'], 'reduced');
-    await tester.tap(find.text('Photos').last);
+    await tester.tap(find.byKey(const ValueKey('dock-Photos')));
     await tester.pumpAndSettle();
     expect(find.text('No photos or videos yet'), findsOneWidget);
     expect(
@@ -114,7 +117,7 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
     await tester.tap(find.byTooltip('Close search'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Settings').last);
+    await tester.tap(find.byKey(const ValueKey('dock-Settings')));
     await tester.pumpAndSettle();
     await tapSetting(tester, 'Album grid');
     await tester.pumpAndSettle();
@@ -185,7 +188,7 @@ void main() {
     expect(gallery.cancelled, isNotEmpty);
     pending.complete([]);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Videos'));
+    await tester.tap(find.byKey(const ValueKey(GalleryMediaType.videos)));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(ValueKey(video.uri)));
     expect(gallery.openedFilter?.search, 'clip_ 100%');
@@ -206,7 +209,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Albums').last);
+    await tester.tap(find.byKey(const ValueKey('dock-Albums')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Favorites'));
     await tester.pumpAndSettle();
@@ -239,7 +242,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Albums').last);
+      await tester.tap(find.byKey(const ValueKey('dock-Albums')));
       await tester.pumpAndSettle();
       expect(find.text('1 item'), findsOneWidget);
       await tester.tap(find.text('Camera'));
@@ -287,6 +290,37 @@ void main() {
     await gallery.events.close();
   });
 
+  testWidgets('rapid dock changes preserve the timeline scroll position', (
+    tester,
+  ) async {
+    final gallery =
+        FakeGallery()..items = [for (var id = 100; id > 0; id--) media(id)];
+    addTearDown(gallery.events.close);
+    await tester.pumpWidget(
+      NuviaApp(
+        preferences: PreferencesController(channel: channel),
+        gallery: gallery,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final timeline = find.byKey(const PageStorageKey('media-timeline'));
+    await tester.drag(timeline, const Offset(0, -440));
+    await tester.pumpAndSettle();
+    final scroll = tester.state<ScrollableState>(
+      find.descendant(of: timeline, matching: find.byType(Scrollable)).first,
+    );
+    final before = scroll.position.pixels;
+    expect(before, greaterThan(0));
+    await tester.tap(find.byKey(const ValueKey('dock-Albums')));
+    await tester.pump(const Duration(milliseconds: 30));
+    await tester.tap(find.byKey(const ValueKey('dock-Settings')));
+    await tester.pump(const Duration(milliseconds: 30));
+    await tester.tap(find.byKey(const ValueKey('dock-Photos')));
+    await tester.pumpAndSettle();
+    expect(scroll.mounted, isTrue);
+    expect(scroll.position.pixels, closeTo(before, .5));
+  });
+
   testWidgets('pinch resizes without opening media and saves display choices', (
     tester,
   ) async {
@@ -309,11 +343,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(prefs.galleryColumns, 4);
     expect(gallery.opened, isNull);
-    await tester.tap(find.byTooltip('Organize gallery'));
+    await tester.tap(find.byTooltip('Gallery options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Month'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Date added · Newest first'));
+    final panel = find.byKey(const ValueKey('compact-gallery-options'));
+    expect(tester.getSize(panel).width, 266);
+    await tester.tap(find.descendant(of: panel, matching: find.text('Oldest')));
+    await tester.pumpAndSettle();
+    expect(gallery.lastSort, GallerySort.addedOldest);
+    await tester.tap(find.byTooltip('Sort details'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Filename · A to Z').last);
     await tester.pumpAndSettle();
@@ -331,6 +370,28 @@ void main() {
     expect(reloaded.gallerySort, GallerySort.nameAscending);
     expect(stored['galleryColumns'], 4);
   });
+
+  testWidgets(
+    'viewer receives tile geometry and omits it with reduced motion',
+    (tester) async {
+      final item = media(1);
+      final gallery = FakeGallery()..items = [item];
+      addTearDown(gallery.events.close);
+      final prefs = PreferencesController(channel: channel);
+      await tester.pumpWidget(NuviaApp(preferences: prefs, gallery: gallery));
+      await tester.pumpAndSettle();
+      final tile = find.byKey(ValueKey(item.uri));
+      final rect = tester.getRect(tile);
+      final dpr = tester.view.devicePixelRatio;
+      await tester.tap(tile);
+      expect(gallery.openedOrigin!['left'], closeTo(rect.left * dpr, .5));
+      expect(gallery.openedOrigin!['bottom'], closeTo(rect.bottom * dpr, .5));
+      prefs.setReduceMotion(true);
+      await tester.pumpAndSettle();
+      await tester.tap(tile);
+      expect(gallery.openedOrigin, isNull);
+    },
+  );
 
   testWidgets('keeps the timeline near the visible item when it is deleted', (
     tester,
@@ -447,7 +508,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Videos'));
+      await tester.tap(find.byKey(const ValueKey(GalleryMediaType.videos)));
       await tester.pumpAndSettle();
       final tile = find.byKey(ValueKey(gallery.items.first.uri));
       await tester.longPress(tile);
@@ -549,20 +610,20 @@ void main() {
     await tester.dragFrom(tester.getCenter(empty), const Offset(0, 150));
     expect(privacy.routes, isEmpty);
 
-    await tester.tap(find.text('Albums').last);
+    await tester.tap(find.byKey(const ValueKey('dock-Albums')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Private'));
     await tester.pumpAndSettle();
     expect(privacy.routes, ['folder']);
 
     privacy.next = VaultEntrance.hidden;
-    await tester.tap(find.text('Settings').last);
+    await tester.tap(find.byKey(const ValueKey('dock-Settings')));
     await tester.pumpAndSettle();
     await openPrivacy();
-    await tester.tap(find.text('Albums').last);
+    await tester.tap(find.byKey(const ValueKey('dock-Albums')));
     await tester.pumpAndSettle();
     expect(find.text('Private'), findsNothing);
-    await tester.tap(find.text('Photos').last);
+    await tester.tap(find.byKey(const ValueKey('dock-Photos')));
     await tester.pumpAndSettle();
     final pull = await tester.startGesture(tester.getCenter(empty));
     await pull.moveBy(const Offset(0, 150));
@@ -577,10 +638,10 @@ void main() {
     expect(privacy.routes, ['folder', 'settings', 'hidden']);
     await tester.tap(find.byTooltip('Close search'));
     privacy.next = VaultEntrance.both;
-    await tester.tap(find.text('Settings').last);
+    await tester.tap(find.byKey(const ValueKey('dock-Settings')));
     await tester.pumpAndSettle();
     await openPrivacy();
-    await tester.tap(find.text('Albums').last);
+    await tester.tap(find.byKey(const ValueKey('dock-Albums')));
     await tester.pumpAndSettle();
     expect(find.text('Private'), findsOneWidget);
   });
@@ -648,7 +709,7 @@ void main() {
       NuviaApp(preferences: prefs, gallery: FakeGallery(), privacy: privacy),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Albums').last);
+    await tester.tap(find.byKey(const ValueKey('dock-Albums')));
     await tester.pumpAndSettle();
     expect(find.text('Private'), findsNothing);
     initial.complete(VaultEntrance.hidden);
@@ -671,7 +732,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Photo');
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Photos'));
+    await tester.tap(find.byKey(const ValueKey(GalleryMediaType.photos)));
     await tester.pumpAndSettle();
     expect(gallery.lastFilter?.type, GalleryMediaType.photos);
     await tester.tap(find.byTooltip('Reset filters (1 active)'));
@@ -764,6 +825,7 @@ class FakeGallery extends GalleryClient {
   List<DeviceAlbum> deviceAlbums = [];
   String? opened;
   int? openedThumbnailEdge;
+  Map<String, double>? openedOrigin;
   GallerySort? openedSort;
   AlbumKey? openedAlbum;
   GalleryFilter? openedFilter;
@@ -808,10 +870,12 @@ class FakeGallery extends GalleryClient {
     AlbumKey? album,
     GalleryFilter filter = allGalleryItems,
     int? thumbnailEdge,
+    Map<String, double>? origin,
   }) async {
     openedFilter = filter;
     opened = item.uri;
     openedThumbnailEdge = thumbnailEdge;
+    openedOrigin = origin;
     openedSort = sort;
     openedAlbum = album;
   }

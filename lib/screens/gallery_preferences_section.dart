@@ -1,7 +1,10 @@
+import 'interface_settings.dart';
+import 'navigation_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app/preferences.dart';
+import '../app/fluid_motion.dart';
 import '../app/theme.dart';
 import '../media/gallery_layout.dart';
 import '../media/gallery_options.dart';
@@ -25,7 +28,7 @@ const _startup = {
   StartupTab.last: 'Last used tab',
 };
 const _accents = {
-  -1: 'Nuvia mint',
+  -1: 'Obsidian',
   0x5794dd: 'Azure',
   0xb286da: 'Orchid',
   0xc68352: 'Copper',
@@ -39,14 +42,9 @@ Future<T?> _choose<T>(
   T current,
   Map<T, String> choices, {
   Widget Function(T)? preview,
-}) => showModalBottomSheet<T>(
+}) => NuviaFluidMotion.show<T>(
   context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  showDragHandle: true,
-  sheetAnimationStyle: NuviaMotion.sheet(
-    NuviaMotion.reduced(context, prefs.reduceMotion),
-  ),
+  reduced: NuviaMotion.reduced(context, prefs.reduceMotion),
   builder:
       (sheet) => SafeArea(
         top: false,
@@ -148,11 +146,11 @@ class GeneralPreferencesSection extends StatelessWidget {
     if (choice == wallpaper) {
       p.setDynamicColor(true);
     } else if (choice == custom) {
-      final rgb = await showDialog<int>(
+      final rgb = await NuviaMotion.dialog<int>(
         context: context,
         builder:
             (_) => _CustomAccent(
-              initial: p.accentRgb < 0 ? 0x49b68a : p.accentRgb,
+              initial: p.accentRgb < 0 ? 0x9298a4 : p.accentRgb,
             ),
       );
       if (rgb != null && context.mounted) p.setAccent(rgb);
@@ -166,7 +164,8 @@ class GeneralPreferencesSection extends StatelessWidget {
     height: 28,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      color: value == null ? const Color(0xff49b68a) : Color(value),
+      color:
+          value == null ? Theme.of(context).colorScheme.primary : Color(value),
       border: Border.all(color: Theme.of(context).colorScheme.outline),
     ),
   );
@@ -177,6 +176,34 @@ class GeneralPreferencesSection extends StatelessWidget {
     return SettingsSection(
       title: 'General',
       children: [
+        SettingsRow(
+          icon: Icons.font_download_outlined,
+          title: 'Interface font',
+          value: p.interfaceFont.label,
+          onTap: () => chooseInterfaceFont(context, p),
+        ),
+        SettingsRow(
+          icon: Icons.format_size,
+          title: 'Interface scale',
+          subtitle: 'Adjust the size of interface elements.',
+          value: '${p.interfaceScale}%',
+          onTap: () => chooseInterfaceScale(context, p),
+        ),
+        SettingsRow(
+          icon: Icons.space_dashboard_outlined,
+          title: 'Navigation Bar',
+          subtitle: 'Glass, size and position',
+          onTap:
+              () => Navigator.of(context).push<void>(
+                NuviaFluidMotion.page(
+                  (_) => NavigationSettings(preferences),
+                  reduced: NuviaMotion.reduced(
+                    context,
+                    preferences.reduceMotion,
+                  ),
+                ),
+              ),
+        ),
         SettingsRow(
           icon: Icons.language_outlined,
           title: 'Language',
@@ -264,6 +291,15 @@ class GeneralPreferencesSection extends StatelessWidget {
                 p.setMotion,
               ),
         ),
+        SettingsRow(
+          icon: Icons.vibration_outlined,
+          title: 'Haptic feedback',
+          subtitle: 'Feel subtle vibrations during interactions.',
+          trailing: Switch(
+            value: p.hapticFeedback,
+            onChanged: p.setHapticFeedback,
+          ),
+        ),
       ],
     );
   }
@@ -296,7 +332,7 @@ class _CustomAccentState extends State<_CustomAccent> {
         controller: _input,
         decoration: const InputDecoration(
           labelText: 'Hex color',
-          hintText: '49B68A',
+          hintText: '9298A4',
           prefixText: '#',
           helperText: 'Six digits, from 0–9 and A–F',
         ),
@@ -444,14 +480,9 @@ class GalleryPreferencesSection extends StatelessWidget {
           title: 'Gallery labels',
           subtitle: 'Filenames, badges and date headings',
           onTap:
-              () => showModalBottomSheet<void>(
+              () => NuviaFluidMotion.show<void>(
                 context: context,
-                useSafeArea: true,
-                isScrollControlled: true,
-                showDragHandle: true,
-                sheetAnimationStyle: NuviaMotion.sheet(
-                  NuviaMotion.reduced(context, p.reduceMotion),
-                ),
+                reduced: NuviaMotion.reduced(context, p.reduceMotion),
                 builder:
                     (sheet) => SafeArea(
                       top: false,
@@ -494,7 +525,7 @@ Future<void> resetGalleryPreferences(
   BuildContext context,
   PreferencesController preferences,
 ) async {
-  final confirm = await showDialog<bool>(
+  final confirm = await NuviaMotion.dialog<bool>(
     context: context,
     builder:
         (dialog) => AlertDialog(

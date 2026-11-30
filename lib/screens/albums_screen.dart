@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../app/fluid_motion.dart';
 import '../app/preferences.dart';
 import '../app/theme.dart';
 import '../media/gallery_client.dart';
@@ -34,13 +35,16 @@ class AlbumsScreen extends StatefulWidget {
 class _AlbumsScreenState extends State<AlbumsScreen> {
   List<DeviceAlbum> _albums = [];
   int _revision = -1;
+  int _permissionsRevision = 0;
   int? _request;
   bool _failed = false;
+  Timer? _warmup;
 
   @override
   void initState() {
     super.initState();
     widget.session.addListener(_sync);
+    widget.session.firstThumbnailReady.addListener(_sync);
     _sync();
   }
 
@@ -51,6 +55,8 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
   }
 
   void _cancel() {
+    _warmup?.cancel();
+    _warmup = null;
     final request = _request;
     _request = null;
     if (request != null) {
@@ -60,16 +66,36 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
 
   void _sync() {
     final session = widget.session;
-    if (!session.allowed || session.checking) {
+    final accessChanged = _permissionsRevision != session.permissionsRevision;
+    _permissionsRevision = session.permissionsRevision;
+    if (session.retainingFullLibrary) return;
+    if (!session.allowed || session.checking || accessChanged) {
       _cancel();
       setState(() {
         _albums = [];
         _revision = -1;
         _failed = false;
       });
-      return;
+      if (!session.allowed || session.checking) return;
     }
-    if (widget.active && _revision != session.revision) unawaited(_load());
+    if (_revision == session.revision) return;
+    if (widget.active) {
+      unawaited(_load());
+    } else if (_revision < 0 &&
+        session.access?.mode == AccessMode.full &&
+        session.firstThumbnailReady.value &&
+        _warmup == null) {
+      // Let the visible Photos frame finish before enumerating device folders.
+      _warmup = Timer(const Duration(milliseconds: 280), () {
+        _warmup = null;
+        if (mounted &&
+            !session.checking &&
+            session.access?.mode == AccessMode.full &&
+            _revision != session.revision) {
+          unawaited(_load());
+        }
+      });
+    }
   }
 
   Future<void> _load() async {
@@ -99,6 +125,7 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
   @override
   void dispose() {
     widget.session.removeListener(_sync);
+    widget.session.firstThumbnailReady.removeListener(_sync);
     _cancel();
     super.dispose();
   }
@@ -116,55 +143,40 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
     bool select = false,
   }) {
     final reduced = NuviaMotion.reduced(context, widget.reducedMotion);
-    final duration = NuviaMotion.duration(reduced, NuviaMotion.control);
     Navigator.of(context).push(
-      PageRouteBuilder<void>(
-        transitionDuration: duration,
-        reverseTransitionDuration: duration,
-        pageBuilder:
-            (context, _, _) => Scaffold(
-              appBar: AppBar(title: Text(title)),
-              body: SafeArea(
-                top: false,
-                child: GalleryGate(
-                  session: widget.session,
-                  child: MediaTimeline(
-                    session: widget.session,
-                    density: widget.density,
-                    album: album,
-                    sort:
-                        widget.preferences?.gallerySort ??
-                        GallerySort.addedNewest,
-                    grouping:
-                        widget.preferences?.galleryGrouping ??
-                        GalleryGrouping.none,
-                    columns: widget.preferences?.galleryColumns,
-                    labels:
-                        widget.preferences?.labels ??
-                        MediaTimeline.defaultLabels,
-                    filter: filter,
-                    selectAlbum: select,
-                    reducedMotion: widget.reducedMotion,
-                  ),
-                ),
+      NuviaFluidMotion.page<void>(
+        (context) => Scaffold(
+          appBar: AppBar(title: Text(title)),
+          body: SafeArea(
+            top: false,
+            child: GalleryGate(
+              session: widget.session,
+              child: MediaTimeline(
+                session: widget.session,
+                density: widget.density,
+                album: album,
+                sort:
+                    widget.preferences?.gallerySort ?? GallerySort.addedNewest,
+                grouping:
+                    widget.preferences?.galleryGrouping ?? GalleryGrouping.none,
+                columns: widget.preferences?.galleryColumns,
+                labels:
+                    widget.preferences?.labels ?? MediaTimeline.defaultLabels,
+                filter: filter,
+                selectAlbum: select,
+                reducedMotion: widget.reducedMotion,
               ),
             ),
-        transitionsBuilder:
-            (context, animation, _, child) =>
-                reduced
-                    ? child
-                    : FadeTransition(
-                      opacity: animation.drive(
-                        CurveTween(curve: NuviaMotion.settle),
-                      ),
-                      child: child,
-                    ),
+          ),
+        ),
+        reduced: reduced,
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) => SafeArea(
+    bottom: false,
     child: Column(
       children: [
         const ScreenHeader(title: 'Albums'),
@@ -194,7 +206,12 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
     ];
     if (entries.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      padding: const EdgeInsets.fromLTRB(
+        NuviaTokens.gutter,
+        4,
+        NuviaTokens.gutter,
+        13,
+      ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
@@ -249,17 +266,25 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
         final titleHeight = MediaQuery.textScalerOf(context).scale(14) * 1.32;
         final footHeight = MediaQuery.textScalerOf(context).scale(12) * 1.4;
         final width =
-            (constraints.maxWidth - 32 - (columns - 1) * 12) / columns;
+            (constraints.maxWidth -
+                2 * NuviaTokens.gutter -
+                (columns - 1) * 10) /
+            columns;
         return CustomScrollView(
           key: const PageStorageKey('albums-scroll'),
           slivers: [
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 3, 16, 10),
+                padding: const EdgeInsets.fromLTRB(
+                  NuviaTokens.gutter,
+                  3,
+                  NuviaTokens.gutter,
+                  10,
+                ),
                 child: Semantics(
                   header: true,
                   child: Text(
-                    'On this device',
+                    'Device albums',
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -268,13 +293,18 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              padding: EdgeInsets.fromLTRB(
+                NuviaTokens.gutter,
+                0,
+                NuviaTokens.gutter,
+                12 + MediaQuery.paddingOf(context).bottom,
+              ),
               sliver: SliverGrid.builder(
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: columns,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  mainAxisExtent: width * .78 + titleHeight + footHeight + 22,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 16,
+                  mainAxisExtent: width / 1.22 + titleHeight + footHeight + 12,
                 ),
                 itemCount: _albums.length,
                 itemBuilder: (context, index) {
@@ -286,10 +316,11 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
                     onTap: () => _open(album),
                     onLongPress: () => _open(album, select: true),
                     thumbnail: MediaThumbnail(
-                      key: ValueKey(widget.session.revision),
+                      key: ValueKey(widget.session.permissionsRevision),
                       session: widget.session,
                       item: album.cover,
                       edge: 320,
+                      active: widget.active,
                     ),
                   );
                 },
@@ -375,7 +406,7 @@ class AlbumTile extends StatelessWidget {
       onLongPress: onLongPress,
       excludeSemantics: true,
       child: Material(
-        color: theme.colorScheme.surfaceContainerLow,
+        type: MaterialType.transparency,
         borderRadius: radius,
         child: Stack(
           fit: StackFit.expand,
@@ -385,14 +416,12 @@ class AlbumTile extends StatelessWidget {
               children: [
                 Expanded(
                   child: ClipRRect(
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(NuviaTokens.mediaRadius),
-                    ),
+                    borderRadius: radius,
                     child: SizedBox.expand(child: thumbnail),
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+                  padding: const EdgeInsets.only(top: 6, bottom: 3),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

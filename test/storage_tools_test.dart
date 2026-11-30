@@ -78,8 +78,15 @@ void main() {
     await tester.tap(find.text('Select all'));
     await tester.pumpAndSettle();
     expect(find.text('1 selected'), findsOneWidget);
-    await tester.tap(find.text('Delete permanently'));
+    await tester.tap(find.byTooltip('Delete permanently'));
     await tester.pumpAndSettle();
+    expect(find.text('Delete permanently?'), findsOneWidget);
+    expect(
+      find.text(
+        'This item will be permanently deleted and cannot be recovered.',
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(actions, isEmpty);

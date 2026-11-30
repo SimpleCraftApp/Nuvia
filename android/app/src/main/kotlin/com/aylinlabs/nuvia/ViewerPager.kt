@@ -12,8 +12,11 @@ import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
+import android.view.VelocityTracker
 import android.view.ViewConfiguration
+import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.animation.LinearInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -33,8 +36,23 @@ internal class ViewerPager(
     val page = FrameLayout(context)
     var picture: ZoomPicture? = null
     var onVideoDoubleTap: ((Float) -> Boolean)? = null
+    var onTouchStart: (() -> Boolean)? = null
+    var canDismiss: () -> Boolean = { false }
+    var onDismiss: () -> Unit = {}
+    var onDismissProgress: (Float) -> Unit = {}
+    val dismissOffset get() = page.translationY
+    val dismissScale get() = page.scaleX
 
-    private val slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+    private val touchConfig = ViewConfiguration.get(context)
+    private val accessibility = context.getSystemService(AccessibilityManager::class.java)
+    private val density get() = resources.displayMetrics.density
+    private var velocity: VelocityTracker? = null
+    private var dismissing = false
+    private var routed = false
+    private var dismissSettle: ValueAnimator? = null
+    private var skipTouch = false
+
+    private val slop = touchConfig.scaledTouchSlop.toFloat()
     private var downX = 0f
     private var downY = 0f
     private var lastX = 0f
@@ -101,6 +119,15 @@ internal class ViewerPager(
 
     fun cancelInteraction() {
         finishSettle(commit = false)
+        dismissSettle?.cancel()
+        dismissSettle = null
+        placeDismiss(0f)
+        velocity?.recycle()
+        velocity = null
+        picture?.stopMotion()
+        dismissing = false
+        routed = false
+        skipTouch = false
         swipe = null
         direction = null
         panning = false
@@ -124,11 +151,31 @@ internal class ViewerPager(
         cancelInteraction()
     }
 
+    override fun onDetachedFromWindow() {
+        cancelInteraction()
+        previous.setImageDrawable(null)
+        next.setImageDrawable(null)
+        super.onDetachedFromWindow()
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            skipTouch = onTouchStart?.invoke() == true
+        }
+        if (skipTouch) return true
         if (settling != null) {
             if (event.actionMasked != MotionEvent.ACTION_DOWN) return true
             finishSettle(commit = true)
         }
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            picture?.stopMotion()
+            dismissSettle?.cancel()
+            dismissSettle = null
+            placeDismiss(0f)
+            velocity?.recycle()
+            velocity = VelocityTracker.obtain()
+        }
+        velocity?.addMovement(event)
         scale.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -139,6 +186,8 @@ internal class ViewerPager(
                 val image = picture
                 swipe = ViewerSwipe(image?.zoomed == true, image?.atLeftEdge != false, image?.atRightEdge != false)
                 direction = null
+                routed = false
+                dismissing = false
                 panning = false
                 pinched = false
                 moved = false
@@ -147,6 +196,8 @@ internal class ViewerPager(
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 pinched = true
+                dismissing = false
+                placeDismiss(0f)
                 doubleTapped = false
                 direction = null
                 val cancel = MotionEvent.obtain(event)
@@ -165,16 +216,33 @@ internal class ViewerPager(
                 drag(event.x, event.y)
             }
             MotionEvent.ACTION_UP -> {
+                velocity?.computeCurrentVelocity(1000, touchConfig.scaledMaximumFlingVelocity.toFloat())
+                val vx = velocity?.getXVelocity(event.getPointerId(0)) ?: 0f
+                val vy = velocity?.getYVelocity(event.getPointerId(0)) ?: 0f
+                velocity?.recycle()
+                velocity = null
                 val active = direction
-                if (active != null) {
-                    val commit = swipe?.commits(active, event.x - downX, width, resources.displayMetrics.density) == true
-                    settle(active.takeIf { commit && canPage(it) })
+                if (dismissing) {
+                    dismissing = false
+                    if (canDismiss() && ViewerMotion.dismisses(event.y - downY, vy, height, density)) {
+                        onDismiss()
+                    } else {
+                        settleDismiss(vy)
+                    }
+                } else if (active != null) {
+                    val dx = event.x - downX
+                    val speed = vx * active.dragSign
+                    val commit = swipe?.commits(active, dx, width, density) == true ||
+                        ViewerMotion.pages(dx * active.dragSign, speed, width, density, swipe?.zoomed == true)
+                    settle(active.takeIf { commit && canPage(it) }, vx)
+                } else if (panning && !pinched && !reducedMotion) {
+                    picture?.fling(vx, vy)
                 }
                 if (!pinched) {
                     taps.onTouchEvent(event)
                     if (doubleTapped && !moved && abs(event.x - downX) < slop && abs(event.y - downY) < slop) {
                         val image = picture
-                        if (image != null) image.doubleTap(event.x, event.y)
+                        if (image != null) image.doubleTap(event.x, event.y, animate = !reducedMotion)
                         else if (width == 0 || onVideoDoubleTap?.invoke(event.x / width) != true) performClick()
                     }
                 }
@@ -192,14 +260,25 @@ internal class ViewerPager(
         val dy = y - downY
         moved = moved || abs(dx) >= slop || abs(dy) >= slop
         val gesture = swipe ?: return
-        if (!panning && direction == null && moved) {
-            direction = gesture.direction(dx, dy, slop, pinched || doubleTapped)
-            panning = direction == null && gesture.zoomed
+        if (!routed && moved) {
+            routed = true
+            val reserved = 24f * density
+            dismissing = !pinched && !doubleTapped && !gesture.zoomed &&
+                dy > slop && dy > abs(dx) * 1.25f &&
+                downX >= reserved && downX <= width - reserved &&
+                accessibility?.isTouchExplorationEnabled != true && canDismiss()
+            if (!dismissing) {
+                direction = gesture.direction(dx, dy, slop, pinched || doubleTapped)
+                panning = direction == null && gesture.zoomed
+            }
         }
         val active = direction
-        if (active != null) {
+        if (dismissing) {
+            placeDismiss(dy.coerceIn(0f, height.toFloat()))
+        } else if (active != null) {
             val travel = (dx * active.dragSign).coerceIn(0f, width.toFloat()) * active.dragSign
-            place(if (canPage(active)) travel else travel * .16f)
+            val resisted = travel / (3f + 5f * abs(travel) / width.coerceAtLeast(1))
+            if (!reducedMotion) place(if (canPage(active)) travel else resisted)
         } else if (picture?.zoomed == true && (panning || pinched)) {
             picture?.panBy(x - lastX, y - lastY)
         }
@@ -217,18 +296,64 @@ internal class ViewerPager(
         if (next.visibility != showNext) next.visibility = showNext
     }
 
-    private fun settle(target: PageDirection?) {
+    private fun placeDismiss(offset: Float) {
+        val progress = if (height == 0) 0f else (offset / (height * .55f)).coerceIn(0f, 1f)
+        page.translationY = if (reducedMotion) 0f else offset
+        val scale = if (reducedMotion) 1f else 1f - .12f * progress
+        page.scaleX = scale
+        page.scaleY = scale
+        onDismissProgress(if (reducedMotion) 0f else progress)
+    }
+
+    fun previewSystemBack(progress: Float) {
+        if (!reducedMotion) placeDismiss(progress.coerceIn(0f, 1f) * height * .12f)
+    }
+
+    fun cancelSystemBack() = settleDismiss(0f)
+
+    private fun settleDismiss(speed: Float) {
+        val start = page.translationY
+        if (reducedMotion || start == 0f) {
+            placeDismiss(0f)
+            return
+        }
+        val animation = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = ViewerMotion.DISMISS_SPRING
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                placeDismiss(ViewerMotion.spring(start, 0f, speed, it.animatedFraction,
+                    ViewerMotion.DISMISS_SPRING).coerceAtLeast(0f))
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (dismissSettle === animation) dismissSettle = null
+                }
+            })
+        }
+        dismissSettle = animation
+        animation.start()
+    }
+
+    private fun settle(target: PageDirection?, speed: Float = 0f) {
         settlingTarget = target
         if (reducedMotion || width == 0) {
             finishSettle(commit = true)
             return
         }
         val destination = (target?.dragSign ?: 0f) * width
-        val remaining = (abs(destination - page.translationX) / width).coerceIn(0f, 1f)
-        val animator = ValueAnimator.ofFloat(page.translationX, destination).apply {
-            duration = if (target == null) 130 else (90 + 90 * remaining).roundToLong()
-            interpolator = settleCurve
-            addUpdateListener { place(it.animatedValue as Float) }
+        val start = page.translationX
+        val remaining = (abs(destination - start) / width).coerceIn(0f, 1f)
+        val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = if (target == null) ViewerMotion.SPRING
+                else ((abs(destination - start) / (abs(speed) + width * 3f)) * 1000f)
+                    .coerceIn(115f, 205f).roundToLong()
+            interpolator = if (target == null) LinearInterpolator() else settleCurve
+            addUpdateListener {
+                val fraction = it.animatedFraction
+                val offset = if (target == null) ViewerMotion.spring(start, destination, speed, fraction)
+                    else start + (destination - start) * fraction
+                place(if (remaining == 0f) destination else offset)
+            }
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
                     if (settling === animation) finishSettle(commit = true)
@@ -272,7 +397,7 @@ internal class ViewerPager(
         if (action == R.id.viewer_zoom) {
             val image = picture ?: return false
             if (settling != null) return false
-            image.doubleTap(width / 2f, height / 2f)
+            image.doubleTap(width / 2f, height / 2f, animate = !reducedMotion)
             return true
         }
         val target = when (action) {

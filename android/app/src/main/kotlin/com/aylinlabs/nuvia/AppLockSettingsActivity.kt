@@ -1,14 +1,15 @@
 package com.aylinlabs.nuvia
 
 import android.app.Activity
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import androidx.core.view.WindowCompat
 
 /** Settings challenges require the current credential even when the application is already unlocked. */
 class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
@@ -24,13 +25,19 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
     private var first: CharArray? = null
     private var active = false
     private var settingsShown = false
+    private var backAction: (() -> Unit)? = null
 
     override fun onCreate(state: Bundle?) {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         super.onCreate(state)
         window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         style.applySystemBars(window)
+        if (Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, ::back)
+        }
         if (NuviaVisualTheme.reducedMotion(this)) window.setWindowAnimations(0)
         gate.create()
     }
@@ -52,7 +59,11 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
     override fun onStop() { gate.stop(); super.onStop() }
     override fun onDestroy() { clear(); gate.destroy(); super.onDestroy() }
     @Deprecated("Native navigation on older Android versions")
-    override fun onBackPressed() { if (!gate.consumeBack()) super.onBackPressed() }
+    override fun onBackPressed() = back()
+
+    private fun back() {
+        if (!gate.consumeBack()) (backAction ?: ::finish).invoke()
+    }
 
     private fun clear() {
         input?.clear()
@@ -60,6 +71,7 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
         first?.fill('\u0000')
         first = null
         timer.removeCallbacksAndMessages(null)
+        backAction = null
         lock.abandon(owner)
     }
 
@@ -159,74 +171,112 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
         val profile = lock.profile ?: return
         val method = profile.method ?: return
         val delay = wait ?: lock.remainingWait
+        input?.clear()
+        input = null
+        timer.removeCallbacksAndMessages(null)
+        val pattern = method == VaultMethod.PATTERN
+        val surface = CredentialSurface(this, style, SecurityDomain.APP_LOCK,
+            if (delay > 0) "Try again shortly" else "Verify App Lock",
+            if (delay > 0) "Too many incorrect attempts. You can try again when the timer ends."
+            else "Confirm your App Lock credential to continue.",
+            ::settingsPage
+        )
+        backAction = ::settingsPage
+        install(surface)
         if (delay > 0) {
-            page("Verify App Lock", null) {
-                val info = style.text("", color=style.secondary)
-                addView(info)
-                val until = SystemClock.elapsedRealtime() + delay
-                val tick = object : Runnable {
-                    override fun run() {
-                        val left = until - SystemClock.elapsedRealtime()
-                        if (left <= 0) verify(wait=0,next=next)
-                        else { info.text = "Try again in ${(left+999)/1000} s."; timer.postDelayed(this,minOf(left,250)) }
-                    }
-                }
-                tick.run()
-                row("Cancel", ::settingsPage)
-            }
+            surface.retryTimer(delay, timer) { verify(wait = 0, next = next) }.run()
             return
         }
-        page("Verify App Lock", message ?: "Enter your current credential to continue.") {
-            credential(method,profile.options.hideTrail) { secret ->
-                page("Checking credential…",null) {}
-                lock.request(owner,secret,operation={ token -> this.verify(secret,token) }) { reply ->
-                    if (!active) return@request
-                    when (reply.outcome) {
-                        VaultOutcome.ACCEPTED -> next()
-                        VaultOutcome.WRONG -> verify("That credential didn’t match.",reply.profile.waitMillis,next)
-                        VaultOutcome.WAIT -> verify(wait=reply.profile.waitMillis,next=next)
-                        else -> settings("Couldn’t verify the credential.")
-                    }
-                }
+        surface.message(message, error = message != null)
+        val pad = appCredentialInput(this, style, method, profile.options.hideTrail) { secret ->
+            if (!active || !gate.allowed || !surface.isAttachedToWindow) {
+                secret.fill('\u0000')
+                return@appCredentialInput
             }
-            row("Cancel", ::settingsPage)
-        }
-    }
-
-    private fun chooseMethod() = page("Choose App Lock credential", "Choose a PIN or pattern for Nuvia.") {
-        for (method in VaultMethod.enrollmentMethods) {
-            addView(style.setting(method.label,
-                if (method == VaultMethod.PIN4) "Enter four numbers" else "Connect at least four dots",
-                VaultGlyph.KEY) { if (active && gate.allowed) enter(method) })
-        }
-        row("Cancel", ::settingsPage)
-    }
-
-    private fun enter(method: VaultMethod, message: String? = null) {
-        page(if (first == null) "Create ${method.label}" else "Confirm ${method.label}",message) {
-            credential(method,lock.profile?.options?.hideTrail == true) { secret ->
-                val original = first
-                first = null
-                if (original == null) {
-                    first = secret
-                    enter(method,"Enter the same credential again.")
-                } else {
-                    var difference = original.size xor secret.size
-                    for (i in 0 until minOf(original.size,secret.size)) difference = difference or (original[i].code xor secret[i].code)
-                    original.fill('\u0000')
-                    if (difference != 0) {
-                        secret.fill('\u0000')
-                        enter(method,"The entries didn’t match. Start again.")
+            input?.clear()
+            surface.checking(true)
+            lock.request(owner, secret, operation = { token -> this.verify(secret, token) }) { reply ->
+                if (!active || !gate.allowed || !surface.isAttachedToWindow) return@request
+                when (reply.outcome) {
+                    VaultOutcome.ACCEPTED -> next()
+                    VaultOutcome.WRONG -> if (reply.profile.waitMillis > 0) {
+                        verify(wait = reply.profile.waitMillis, next = next)
                     } else {
-                        page("Saving credential…",null) {}
-                        lock.request(owner,secret,authorizeApp=true,operation={ token -> setCredential(method,secret,token) }) {
-                            if (active) settings(if (it.outcome == VaultOutcome.ACCEPTED) "Credential saved." else "Couldn’t save the credential.")
-                        }
+                        surface.checking(false)
+                        surface.message(if (pattern) "That pattern didn’t match." else "That PIN didn’t match.", error = true)
+                    }
+                    VaultOutcome.WAIT -> verify(wait = reply.profile.waitMillis, next = next)
+                    else -> settings("Couldn’t verify the credential.")
+                }
+            }
+        }
+        input = pad as VaultInput
+        surface.addCredential(pad)
+    }
+
+    private fun chooseMethod() {
+        first?.fill('\u0000')
+        first = null
+        enrollmentSurface("Choose App Lock credential", "Choose how to unlock Nuvia.", compact = true)
+            .addCredentialChoices(style) { method -> if (active && gate.allowed) enter(method) }
+    }
+
+    private fun enter(method: VaultMethod, error: String? = null) {
+        val confirming = first != null
+        val verb = if (confirming) "Confirm" else "Create"
+        val instructions = when {
+            confirming -> "Enter the same credential again."
+            method == VaultMethod.PATTERN -> "Draw a pattern of at least four dots."
+            else -> "Choose a four-digit PIN."
+        }
+        val surface = enrollmentSurface("$verb ${method.label}", instructions)
+        surface.message(error, error = error != null)
+        val control = appCredentialInput(this, style, method, lock.profile?.options?.hideTrail == true) { secret ->
+            if (!active || !gate.allowed || !surface.isAttachedToWindow) {
+                secret.fill('\u0000')
+                return@appCredentialInput
+            }
+            val original = first
+            first = null
+            if (original == null) {
+                first = secret
+                enter(method)
+            } else {
+                var difference = original.size xor secret.size
+                for (i in 0 until minOf(original.size, secret.size)) {
+                    difference = difference or (original[i].code xor secret[i].code)
+                }
+                original.fill('\u0000')
+                if (difference != 0) {
+                    secret.fill('\u0000')
+                    enter(method, "The entries didn’t match. Start again.")
+                } else {
+                    input?.clear()
+                    surface.checking(true)
+                    surface.message("Saving credential…")
+                    backAction = {}
+                    lock.request(owner, secret, authorizeApp = true, operation = { token ->
+                        setCredential(method, secret, token)
+                    }) { reply ->
+                        if (active) settings(if (reply.outcome == VaultOutcome.ACCEPTED) "Credential saved."
+                            else "Couldn’t save the credential.")
                     }
                 }
             }
-            row("Cancel", ::settingsPage)
         }
+        input = control as VaultInput
+        surface.addCredential(control)
+        surface.actions.row("Cancel", ::settingsPage)
+    }
+
+    private fun enrollmentSurface(title: String, instructions: String, compact: Boolean = false): CredentialSurface {
+        input?.clear()
+        input = null
+        timer.removeCallbacksAndMessages(null)
+        backAction = ::settingsPage
+        return CredentialSurface(this, style, SecurityDomain.APP_LOCK, title, instructions,
+            onBack = { if (backAction != null && active && gate.allowed) backAction?.invoke() },
+            compact = compact).also(::install)
     }
 
     private fun save(update: VaultEngine.(Long) -> VaultReply) {
@@ -234,12 +284,6 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
         lock.request(owner,authorizeApp=true,operation=update) {
             if (active) settings(if (it.outcome == VaultOutcome.SAVED) "Settings saved." else "Couldn’t save settings.")
         }
-    }
-
-    private fun LinearLayout.credential(method: VaultMethod, hideTrail: Boolean, submit: (CharArray) -> Unit) {
-        val widget = appCredentialInput(this@AppLockSettingsActivity,style,method,hideTrail,submit)
-        input = widget as VaultInput
-        addView(widget)
     }
 
     private fun LinearLayout.row(text: String, click: () -> Unit) {
@@ -251,23 +295,32 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
         input?.clear()
         input = null
         timer.removeCallbacksAndMessages(null)
+        backAction = if (title == "App Lock") null else ::settingsPage
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val gutter = style.dp(NuviaVisualTheme.GUTTER)
-            setPadding(gutter, style.dp(20), gutter, style.dp(20))
+            setPadding(gutter, style.dp(4), gutter, style.dp(20))
+            addView(style.backButton(this@AppLockSettingsActivity, ::back))
             addView(style.text(title,27f,strong=true).apply {
                 isAccessibilityHeading = true
                 letterSpacing = -.01f
-                setPadding(0, 0, 0, style.dp(8))
+                setPadding(0, style.dp(10), 0, style.dp(8))
             })
             description?.let { addView(style.text(it,color=style.secondary)) }
             content()
         }
-        setContentView(ScrollView(this).apply {
+        install(ScrollView(this).apply {
             isFillViewport = true
+            clipToPadding = false
             setBackgroundColor(style.surface)
+            applySecurityInsets()
             addView(column)
         })
+    }
+
+    private fun install(view: View) {
+        setContentView(view)
         gate.contentChanged()
+        view.requestApplyInsets()
     }
 }

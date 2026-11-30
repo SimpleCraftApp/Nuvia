@@ -24,12 +24,15 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SafeArea(
+    bottom: false,
     child: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 680),
         child: ListView(
           key: const PageStorageKey('settings-scroll'),
-          padding: const EdgeInsets.only(bottom: NuviaTokens.gutter),
+          padding: EdgeInsets.only(
+            bottom: NuviaTokens.gutter + MediaQuery.paddingOf(context).bottom,
+          ),
           children: [
             const ScreenHeader(title: 'Settings'),
             StorageDashboard(active: active),

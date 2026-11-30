@@ -46,6 +46,21 @@ internal class FavoriteStore internal constructor(context: Context) :
         readableDatabase.query("favorites", COLUMNS, "uri = ?", arrayOf(identity.uri), null, null, null)
             .use { it.moveToFirst() && it.identity() == identity }
 
+    fun matching(items: List<FavoriteIdentity>): Set<FavoriteIdentity> {
+        if (items.isEmpty()) return emptySet()
+        val expected = items.toHashSet()
+        val placeholders = items.joinToString(",") { "?" }
+        return readableDatabase.query("favorites", COLUMNS, "uri IN ($placeholders)",
+            items.map(FavoriteIdentity::uri).toTypedArray(), null, null, null).use { rows ->
+            buildSet {
+                while (rows.moveToNext()) {
+                    val item = rows.identity()
+                    if (item in expected) add(item)
+                }
+            }
+        }
+    }
+
     fun set(identity: FavoriteIdentity, favorite: Boolean) {
         if (!favorite) {
             forget(identity)
@@ -67,6 +82,25 @@ internal class FavoriteStore internal constructor(context: Context) :
         }
         val selection = "uri = ? AND ${match("added", identity.added)} AND ${match("generation", identity.generation)}"
         writableDatabase.delete("favorites", selection, args.toTypedArray())
+    }
+
+    fun setBatch(items: List<FavoriteIdentity>, favorite: Boolean, cancel: android.os.CancellationSignal): Int {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            var changed = 0
+            for (item in items) {
+                cancel.throwIfCanceled()
+                if (contains(item) != favorite) {
+                    set(item, favorite)
+                    check(contains(item) == favorite)
+                    changed++
+                }
+            }
+            cancel.throwIfCanceled()
+            db.setTransactionSuccessful()
+            return changed
+        } finally { db.endTransaction() }
     }
 
     fun forEachBatch(action: (List<FavoriteIdentity>) -> Unit) {

@@ -60,6 +60,11 @@ flutter:
   uses-material-design: true
   assets:
     - assets/fonts/OFL.txt
+    - assets/fonts/GoogleSans-OFL.txt
+    - assets/fonts/Roboto-OFL.txt
+    - assets/fonts/VarelaRound-OFL.txt
+    - assets/fonts/Fredoka-OFL.txt
+    - assets/fonts/PlusJakartaSans-OFL.txt
     - assets/licenses/Apache-2.0.txt
     - assets/licenses/SQLCipher-Android.txt
     - assets/licenses/SQLCipher.txt
@@ -67,6 +72,21 @@ flutter:
     - family: Manrope
       fonts:
         - asset: assets/fonts/Manrope.ttf
+    - family: Google Sans
+      fonts:
+        - asset: assets/fonts/GoogleSans.ttf
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto.ttf
+    - family: Varela Round
+      fonts:
+        - asset: assets/fonts/VarelaRound.ttf
+    - family: Fredoka
+      fonts:
+        - asset: assets/fonts/Fredoka.ttf
+    - family: Plus Jakarta Sans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

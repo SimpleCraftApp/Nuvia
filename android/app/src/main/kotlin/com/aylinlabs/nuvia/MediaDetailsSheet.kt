@@ -28,12 +28,15 @@ import kotlin.math.roundToInt
 
 internal class MediaDetailsSheet(
     private val activity: Activity,
-    reduceMotion: Boolean,
+    private val reduceMotion: Boolean,
     private val onLocationRequest: () -> Unit,
     private val canCopy: (Boolean) -> Boolean,
     onDismiss: () -> Unit,
     private val allowCopy: Boolean = true,
-    secure: Boolean = false
+    secure: Boolean = false,
+    private val anchor: View? = null,
+    private val filename: String? = null,
+    private val preview: android.graphics.Bitmap? = null
 ) {
     private val theme = NuviaVisualTheme(activity)
     private val dark = theme.dark
@@ -45,6 +48,8 @@ internal class MediaDetailsSheet(
     private val bold = NuviaVisualTheme.typeface(activity, 700)
     private val content = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
     private val expanded = mutableSetOf<String>()
+    private val chrome = ViewerChrome(activity)
+    private val badges = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
     private val scroll = object : ScrollView(activity) {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val limit = (activity.resources.displayMetrics.heightPixels * .66f).roundToInt()
@@ -52,31 +57,33 @@ internal class MediaDetailsSheet(
                 else minOf(limit, MeasureSpec.getSize(heightMeasureSpec))
             super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(available, MeasureSpec.AT_MOST))
         }
-    }.apply { addView(content, FrameLayout.LayoutParams(-1, -2)) }
+    }.apply {
+        addView(LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            if (filename != null || preview != null) addView(fileHeader())
+            addView(content)
+        }, FrameLayout.LayoutParams(-1, -2))
+    }
+    private lateinit var motionFrame: FluidDialogFrame
     private val dialog: Dialog = Dialog(activity, if (dark) android.R.style.Theme_Material_Dialog_NoActionBar
         else android.R.style.Theme_Material_Light_Dialog_NoActionBar).apply {
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         setCancelable(true)
         setCanceledOnTouchOutside(true)
         setOnDismissListener { onDismiss() }
-        setContentView(LinearLayout(activity).apply {
+        val body = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
                 setColor(surface)
                 val radius = dp(NuviaVisualTheme.PANEL_RADIUS).toFloat()
-                cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
+                cornerRadius = radius
             }
             setPadding(dp(NuviaVisualTheme.GUTTER), dp(8), dp(NuviaVisualTheme.GUTTER), dp(12))
-            addView(View(activity).apply {
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(2).toFloat()
-                    setColor(divider)
-                }
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(dp(32), dp(4)).apply { gravity = Gravity.CENTER_HORIZONTAL })
             addView(header(), LinearLayout.LayoutParams(-1, -2))
             addView(scroll, LinearLayout.LayoutParams(-1, -2))
-        })
+        }
+        motionFrame = FluidDialogFrame(activity, body)
+        setContentView(motionFrame)
         window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
@@ -86,18 +93,44 @@ internal class MediaDetailsSheet(
                 decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
             }
             setDimAmount(.32f)
-            setGravity(Gravity.BOTTOM)
-            setWindowAnimations(if (reduceMotion) 0 else R.style.MediaDetailsMotion)
+            setGravity(Gravity.CENTER)
+            setWindowAnimations(0)
         }
     }
 
     fun show() {
         dialog.show()
-        dialog.window?.setLayout(minOf(activity.resources.displayMetrics.widthPixels, dp(600)), -2)
+        dialog.window?.setLayout(minOf(activity.resources.displayMetrics.widthPixels - dp(32), dp(520)), -2)
+        motionFrame.revealFrom(anchor, reduceMotion)
+        dialog.setOnKeyListener { _, key, event ->
+            if (key == android.view.KeyEvent.KEYCODE_BACK && event.action == android.view.KeyEvent.ACTION_UP) {
+                motionFrame.close { dialog.dismiss() }
+                true
+            } else false
+        }
     }
 
     fun dismiss() {
         dialog.dismiss()
+    }
+
+    private fun fileHeader() = LinearLayout(activity).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(LinearLayout(activity).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            if (preview != null) addView(ImageView(activity).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                setImageBitmap(preview)
+            }, LinearLayout.LayoutParams(dp(64), dp(64)).apply { marginEnd = dp(10) })
+            addView(label(filename.orEmpty(), 16f, ink, true).apply {
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+        }, LinearLayout.LayoutParams(-1, -2))
+        addView(android.widget.HorizontalScrollView(activity).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(badges)
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) })
     }
 
     fun loading() {
@@ -122,6 +155,32 @@ internal class MediaDetailsSheet(
     fun render(details: MediaDetails) {
         val offset = scroll.scrollY
         content.removeAllViews()
+        badges.removeAllViews()
+        for (entry in details.sections.flatMap { it.rows }.filter {
+            it.label in setOf("Format", "Pixel dimensions", "Resolution", "Megapixels")
+        }.distinctBy { it.label }) {
+            badges.addView(label(entry.value, 12f, secondary, true).apply {
+                setPadding(dp(8), dp(5), dp(8), dp(5))
+                background = GradientDrawable().apply { setColor(theme.recessed); cornerRadius = dp(8).toFloat() }
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+        }
+        val camera = details.sections.firstOrNull { it.label == "Camera" }?.rows.orEmpty()
+            .filter { it.label in setOf("ISO", "Aperture", "Exposure time", "Focal length") }
+        if (camera.isNotEmpty()) content.addView(android.widget.HorizontalScrollView(activity).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(LinearLayout(activity).apply {
+                for (spec in camera) addView(LinearLayout(activity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(10), dp(7), dp(10), dp(7))
+                    background = GradientDrawable().apply {
+                        setColor(theme.recessed)
+                        cornerRadius = dp(10).toFloat()
+                    }
+                    addView(label(spec.value, 15f, ink, true))
+                    addView(label(spec.label, 11f, secondary))
+                }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+            })
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9); bottomMargin = dp(9) })
         details.sections.forEach(::addSection)
         when (details.location) {
             PhotoLocation.LOCKED -> addLocation("Android keeps original photo coordinates private.", request = true)
@@ -142,8 +201,8 @@ internal class MediaDetailsSheet(
             contentDescription = "Close media details"
             background = feedback()
             setPadding(dp(8), 0, dp(8), 0)
-            setOnClickListener { dismiss() }
-        }, LinearLayout.LayoutParams(-2, dp(48)))
+            setOnClickListener { motionFrame.close { dialog.dismiss() } }
+        }, LinearLayout.LayoutParams(-2, chrome.touchSize))
     }
 
     private fun addSection(section: DetailSection) {
@@ -155,7 +214,7 @@ internal class MediaDetailsSheet(
         }
         val title = LinearLayout(activity).apply {
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(NuviaVisualTheme.TOUCH)
+            minimumHeight = chrome.touchSize
             addView(label(section.label, 13f, theme.accent, true).apply { isAccessibilityHeading = true },
                 LinearLayout.LayoutParams(0, -2, 1f))
             if (section.advanced) {
@@ -166,8 +225,16 @@ internal class MediaDetailsSheet(
                 contentDescription = if (body.visibility == View.VISIBLE) "Collapse ${section.label}" else "Expand ${section.label}"
                 setOnClickListener {
                     val open = body.visibility != View.VISIBLE
+                    body.animate().cancel()
                     body.visibility = if (open) View.VISIBLE else View.GONE
-                    if (open) expanded.add(section.label) else expanded.remove(section.label)
+                    if (open) {
+                        expanded.add(section.label)
+                        if (!reduceMotion) {
+                            body.alpha = .3f
+                            body.translationY = -dp(5).toFloat()
+                            body.animate().alpha(1f).translationY(0f).setDuration(150).start()
+                        }
+                    } else expanded.remove(section.label)
                     sign.text = if (open) "−" else "+"
                     contentDescription = if (open) "Collapse ${section.label}" else "Expand ${section.label}"
                 }
@@ -180,7 +247,7 @@ internal class MediaDetailsSheet(
     private fun copyRow(value: DetailValue) = LinearLayout(activity).apply {
         gravity = Gravity.CENTER_VERTICAL
         setPaddingRelative(dp(10), dp(6), dp(9), dp(8))
-        minimumHeight = dp(NuviaVisualTheme.TOUCH)
+        minimumHeight = chrome.touchSize
         background = feedback()
         addView(LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -220,7 +287,7 @@ internal class MediaDetailsSheet(
         })
         content.addView(label(message, 13f, secondary).apply { setPadding(0, 0, 0, dp(8)) })
         if (request) content.addView(label("Allow photo location access", 14f, ink, true).apply {
-            minimumHeight = dp(48)
+            minimumHeight = chrome.touchSize
             gravity = Gravity.CENTER_VERTICAL
             background = feedback()
             setOnClickListener { onLocationRequest() }
@@ -233,7 +300,7 @@ internal class MediaDetailsSheet(
 
     private fun label(value: String, size: Float, color: Int, emphasized: Boolean = false) = TextView(activity).apply {
         text = value
-        textSize = size
+        textSize = size * chrome.factor
         setTextColor(color)
         typeface = if (emphasized) bold else font
     }
@@ -243,5 +310,5 @@ internal class MediaDetailsSheet(
             setColor(Color.WHITE)
             cornerRadius = dp(NuviaVisualTheme.CONTROL_RADIUS).toFloat()
         })
-    private fun dp(value: Int) = (activity.resources.displayMetrics.density * value).roundToInt()
+    private fun dp(value: Int) = chrome.dp(value)
 }

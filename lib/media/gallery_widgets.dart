@@ -3,10 +3,15 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart'
+    show RenderAbstractViewport, ScrollDirection;
+import '../app/haptics.dart';
 import 'package:flutter/services.dart' show MethodChannel;
 
 import '../app/preferences.dart';
+import '../app/fluid_motion.dart';
 import '../app/theme.dart';
+import '../widgets/selection_bar.dart';
 import '../widgets/common.dart';
 import 'gallery_client.dart';
 import 'gallery_layout.dart';
@@ -14,6 +19,7 @@ import 'gallery_options.dart';
 import 'gallery_session.dart';
 import 'gallery_timeline_navigation.dart';
 import 'gallery_selection.dart';
+import 'viewer_origin.dart';
 import 'vault_pull.dart';
 
 class GalleryGate extends StatelessWidget {
@@ -29,7 +35,8 @@ class GalleryGate extends StatelessWidget {
       final blocked = session.checking || session.failed || !session.allowed;
       final Widget? status;
       if (session.checking) {
-        status = const GalleryLoadingState();
+        status =
+            session.retainingFullLibrary ? null : const GalleryLoadingState();
       } else if (session.failed) {
         status = GalleryStatus(
           title: 'Gallery is unavailable',
@@ -134,18 +141,21 @@ class MediaThumbnail extends StatefulWidget {
     required GallerySession session,
     required this.item,
     required this.edge,
+    this.active = true,
   }) : _session = session;
 
   const MediaThumbnail.recycleBin({
     super.key,
     required this.item,
     required this.edge,
-  }) : _session = null;
+  }) : active = true,
+       _session = null;
 
   final GallerySession? _session;
   GalleryClient get _client => _session?.client ?? const GalleryClient();
   final MediaItem item;
   final int edge;
+  final bool active;
 
   @override
   State<MediaThumbnail> createState() => _MediaThumbnailState();
@@ -154,22 +164,89 @@ class MediaThumbnail extends StatefulWidget {
 class _MediaThumbnailState extends State<MediaThumbnail> {
   int? _request;
   MemoryImage? _image;
+  int _schedule = 0;
+  ScrollPosition? _waitingForIdle;
+  Timer? _prefetch;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _scheduleLoad();
   }
 
   @override
   void didUpdateWidget(MediaThumbnail oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.item.uri != widget.item.uri ||
-        oldWidget.item.modified != widget.item.modified ||
-        oldWidget.edge != widget.edge) {
-      _release();
-      _load();
+    final sameMedia =
+        oldWidget.item.uri == widget.item.uri &&
+        oldWidget.item.modified == widget.item.modified;
+    if (!sameMedia || oldWidget.edge != widget.edge) {
+      _release(keepImage: sameMedia);
+      _scheduleLoad();
+    } else if (!widget.active && oldWidget.active) {
+      _release(keepImage: true);
+    } else if (widget.active && !oldWidget.active && _image == null) {
+      _scheduleLoad();
     }
+  }
+
+  void _scheduleLoad() {
+    if (!widget.active) return;
+    final ticket = ++_schedule;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || ticket != _schedule) return;
+      final position = Scrollable.maybeOf(context)?.position;
+      if (position != null &&
+          Scrollable.recommendDeferredLoadingForContext(context)) {
+        _waitingForIdle = position;
+        position.isScrollingNotifier.addListener(_becameIdle);
+        if (!position.isScrollingNotifier.value) _becameIdle();
+        return;
+      }
+      final object = context.findRenderObject();
+      final viewport =
+          object == null ? null : RenderAbstractViewport.maybeOf(object);
+      if (position != null &&
+          position.haveDimensions &&
+          object is RenderBox &&
+          object.attached &&
+          object.hasSize &&
+          viewport != null) {
+        final start = viewport.getOffsetToReveal(object, 0).offset;
+        final extent =
+            position.axis == Axis.vertical
+                ? object.size.height
+                : object.size.width;
+        final before = start + extent < position.pixels;
+        final after = start > position.pixels + position.viewportDimension;
+        if (before || after) {
+          final inDirection = switch (position.userScrollDirection) {
+            ScrollDirection.forward => before,
+            ScrollDirection.reverse => after,
+            ScrollDirection.idle => true,
+          };
+          _prefetch = Timer(Duration(milliseconds: inDirection ? 24 : 86), () {
+            if (!mounted || ticket != _schedule) return;
+            if (Scrollable.recommendDeferredLoadingForContext(context)) {
+              _scheduleLoad();
+              return;
+            }
+            unawaited(_load());
+          });
+          return;
+        }
+      }
+      unawaited(_load());
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _becameIdle() {
+    final position = _waitingForIdle;
+    if (position == null || position.isScrollingNotifier.value) return;
+    position.isScrollingNotifier.removeListener(_becameIdle);
+    _waitingForIdle = null;
+    _scheduleLoad();
   }
 
   Future<void> _load() async {
@@ -184,16 +261,29 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
     if (!mounted || _request != request) return;
     _request = null;
     if (bytes != null && bytes.isNotEmpty) {
+      final previous = _image;
       setState(() => _image = MemoryImage(bytes!));
+      if (previous != null) unawaited(previous.evict());
+      final first = widget._session?.firstThumbnailReady;
+      if (first != null && !first.value) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !first.value) first.value = true;
+        });
+      }
     }
   }
 
-  void _release() {
+  void _release({bool keepImage = false}) {
+    _schedule++;
+    _prefetch?.cancel();
+    _waitingForIdle?.isScrollingNotifier.removeListener(_becameIdle);
+    _waitingForIdle = null;
     final pending = _request;
     _request = null;
     if (pending != null) {
       unawaited(ignoreGalleryError(widget._client.cancelThumbnail(pending)));
     }
+    if (keepImage) return;
     final image = _image;
     _image = null;
     if (image != null) unawaited(image.evict());
@@ -218,11 +308,13 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
     final image = _image;
     if (image == null) return fallback;
     return Image(
+      key: ValueKey((widget.item.uri, widget.item.modified)),
       image: image,
       fit: BoxFit.cover,
       width: double.infinity,
       height: double.infinity,
       excludeFromSemantics: true,
+      gaplessPlayback: true,
       errorBuilder: (_, _, _) => fallback,
     );
   }
@@ -271,7 +363,14 @@ class MediaTimeline extends StatefulWidget {
   State<MediaTimeline> createState() => _MediaTimelineState();
 }
 
-class _MediaTimelineState extends State<MediaTimeline> {
+class _MediaTimelineState extends State<MediaTimeline>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _gridMotion;
+  Map<String, (Offset, double)> _gridOrigins = const {};
+  bool _pendingReflow = false;
+  bool _pagingScheduled = false;
+  double get _remainingReflow =>
+      _pendingReflow ? 1 : 1 - NuviaMotion.settle.transform(_gridMotion.value);
   late final MediaFeed _feed = MediaFeed(
     widget.session,
     widget.album,
@@ -293,8 +392,12 @@ class _MediaTimelineState extends State<MediaTimeline> {
   final _selection = GallerySelection();
   int? _collectRequest;
   int? _actionRequest;
+  int? _favoriteRequest;
+  int? _favoriteRevision;
+  final _favoriteOverrides = <MediaIdentity, bool>{};
   int _scanned = 0;
   bool _selectingRange = false;
+  String? _selectionFeedback;
   bool get _busy => _collectRequest != null || _actionRequest != null;
   bool get _inSelection => !_selection.isEmpty || _busy;
   bool get _canSelect =>
@@ -303,6 +406,11 @@ class _MediaTimelineState extends State<MediaTimeline> {
   @override
   void initState() {
     super.initState();
+    _gridMotion = AnimationController(
+      vsync: this,
+      duration: NuviaMotion.reflow,
+      value: 1,
+    );
     _scroll.addListener(_onScroll);
     widget.session.addListener(_selectionAccessChanged);
     if (widget.selectAlbum) {
@@ -315,6 +423,11 @@ class _MediaTimelineState extends State<MediaTimeline> {
   @override
   void didUpdateWidget(MediaTimeline oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!widget.active && oldWidget.active) {
+      _gridOrigins = const {};
+      _pendingReflow = false;
+      _gridMotion.value = 1;
+    }
     if (oldWidget.active != widget.active ||
         (oldWidget.onVaultPull == null) != (widget.onVaultPull == null) ||
         oldWidget.sort != widget.sort ||
@@ -334,8 +447,12 @@ class _MediaTimelineState extends State<MediaTimeline> {
   @override
   void dispose() {
     widget.session.removeListener(_selectionAccessChanged);
+    if (_favoriteRequest case final request?) {
+      unawaited(ignoreGalleryError(widget.session.client.cancelQuery(request)));
+    }
     _cancelCollect();
     _hold?.cancel();
+    _gridMotion.dispose();
     _scroll.dispose();
     _visibleMonth.dispose();
     _feed.dispose();
@@ -343,6 +460,10 @@ class _MediaTimelineState extends State<MediaTimeline> {
   }
 
   void _selectionAccessChanged() {
+    if (_favoriteRevision != widget.session.revision ||
+        !widget.session.allowed) {
+      _favoriteOverrides.clear();
+    }
     if (!widget.session.allowed && _inSelection && !widget.session.checking) {
       _cancelCollect();
       setState(() {
@@ -361,6 +482,10 @@ class _MediaTimelineState extends State<MediaTimeline> {
   }
 
   void _clearSelection() {
+    if (_favoriteRequest case final request?) {
+      unawaited(ignoreGalleryError(widget.session.client.cancelQuery(request)));
+      return;
+    }
     if (_actionRequest != null) {
       unawaited(_cancelAction(_actionRequest!));
       return;
@@ -385,18 +510,28 @@ class _MediaTimelineState extends State<MediaTimeline> {
     }
   }
 
-  void _toggle(MediaItem item, int edge, {bool enter = false}) {
+  void _toggle(
+    BuildContext tile,
+    MediaItem item,
+    int edge, {
+    bool enter = false,
+  }) {
     if (_suppressTap || !_canSelect) return;
     if (!_inSelection && !enter) {
-      _open(item, edge);
+      _open(tile, item, edge);
       return;
     }
+    NuviaHaptics.feedback(
+      tile,
+      enter ? NuviaHaptic.longPress : NuviaHaptic.select,
+    );
     FocusManager.instance.primaryFocus?.unfocus();
     if (_selectingRange && !_selection.addRange(_feed.items, item)) {
       _feedback('Choose an endpoint within the current scroll window.');
       return;
     }
     setState(() {
+      _selectionFeedback = _selectingRange ? null : item.uri;
       if (!_selectingRange) _selection.toggle(item.identity);
       _selectingRange = false;
     });
@@ -465,13 +600,9 @@ class _MediaTimelineState extends State<MediaTimeline> {
     }
     if (!mounted || !_canSelect || _selection.isEmpty) return;
     final items = _selection.batch(_selection.count.clamp(1, 2000));
-    final action = await showModalBottomSheet<MediaAction>(
+    final action = await NuviaFluidMotion.show<MediaAction>(
       context: context,
-      useSafeArea: true,
-      showDragHandle: true,
-      sheetAnimationStyle: NuviaMotion.sheet(
-        NuviaMotion.reduced(context, widget.reducedMotion),
-      ),
+      reduced: NuviaMotion.reduced(context, widget.reducedMotion),
       builder:
           (context) => SafeArea(
             child: Column(
@@ -528,7 +659,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
     final batch = _selection.batch(action.limit);
     final trash = action == MediaAction.trash;
     if (action != MediaAction.share) {
-      final confirmed = await showDialog<bool>(
+      final confirmed = await NuviaMotion.dialog<bool>(
         context: context,
         builder:
             (context) => AlertDialog(
@@ -608,18 +739,67 @@ class _MediaTimelineState extends State<MediaTimeline> {
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _updateFavorites(bool favorite) async {
+    if (_busy || _selection.isEmpty) return;
+    final items = _selection.batch(2000);
+    if (items.length != _selection.count) {
+      _feedback('Choose up to 2,000 items at a time.');
+      return;
+    }
+    final request = widget.session.requestId();
+    setState(() {
+      _actionRequest = request;
+      _favoriteRequest = request;
+    });
+    try {
+      final result = await widget.session.client.setBatchFavorites(
+        request,
+        items,
+        favorite,
+      );
+      if (!mounted || _actionRequest != request) return;
+      if (widget.session.allowed) {
+        setState(() {
+          _favoriteRevision = widget.session.revision;
+          for (final item in items) {
+            if (result.available.contains(item.uri)) {
+              _favoriteOverrides[item] = favorite;
+            }
+          }
+        });
+      }
+      final count = result.changed;
+      final skipped = items.length - result.available.length;
+      final changed =
+          count == 0
+              ? 'Favorites are up to date.'
+              : '$count ${favorite ? 'added to' : 'removed from'} Favorites.';
+      if (count > 0) NuviaHaptics.feedback(context, NuviaHaptic.confirm);
+      _feedback(skipped > 0 ? '$changed $skipped unavailable.' : changed);
+      await widget.session.refresh();
+    } on Exception {
+      if (mounted && _actionRequest == request) {
+        NuviaHaptics.feedback(context, NuviaHaptic.error);
+        _feedback('Could not update Favorites.');
+      }
+    } finally {
+      if (mounted && _actionRequest == request) {
+        setState(() {
+          _actionRequest = null;
+          _favoriteRequest = null;
+        });
+      }
+    }
+  }
+
   Future<void> _organize() async {
     final canRange = _feed.items.any(
       (item) =>
           item.uri == _selection.anchor && _selection.contains(item.identity),
     );
-    final choice = await showModalBottomSheet<String>(
+    final choice = await NuviaFluidMotion.show<String>(
       context: context,
-      useSafeArea: true,
-      showDragHandle: true,
-      sheetAnimationStyle: NuviaMotion.sheet(
-        NuviaMotion.reduced(context, widget.reducedMotion),
-      ),
+      reduced: NuviaMotion.reduced(context, widget.reducedMotion),
       builder:
           (sheet) => SafeArea(
             child: SingleChildScrollView(
@@ -647,6 +827,28 @@ class _MediaTimelineState extends State<MediaTimeline> {
                             : () => Navigator.pop(sheet, 'vault'),
                   ),
                   ListTile(
+                    leading: const Icon(Icons.drive_file_move_outline),
+                    title: const Text('Move to Private Vault'),
+                    subtitle: const Text(
+                      'Verify encrypted copies, then remove originals from the gallery with Android consent.',
+                    ),
+                    enabled: _selection.count <= 100,
+                    onTap:
+                        _selection.count <= 100
+                            ? () => Navigator.pop(sheet, 'vaultMove')
+                            : null,
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.favorite_outline),
+                    title: const Text('Add to Favorites'),
+                    onTap: () => Navigator.pop(sheet, 'favoriteAdd'),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.heart_broken_outlined),
+                    title: const Text('Remove from Favorites'),
+                    onTap: () => Navigator.pop(sheet, 'favoriteRemove'),
+                  ),
+                  ListTile(
                     leading: const Icon(Icons.select_all),
                     title: const Text('Select all matching items'),
                     onTap: () => Navigator.pop(sheet, 'all'),
@@ -665,12 +867,35 @@ class _MediaTimelineState extends State<MediaTimeline> {
     );
     if (!mounted || !_canSelect || _selection.isEmpty) return;
     switch (choice) {
+      case 'favoriteAdd':
+      case 'favoriteRemove':
+        await _updateFavorites(choice == 'favoriteAdd');
       case 'vault':
+      case 'vaultMove':
         if (_selection.count > 100) return;
+        final batch = _selection.batch(100);
         const channel = MethodChannel('com.aylinlabs.nuvia/privacy');
         try {
-          await channel.invokeMethod<void>('vault', [
-            for (final item in _selection.batch(100))
+          if (choice == 'vaultMove') {
+            const storage = MethodChannel('com.aylinlabs.nuvia/storage');
+            final authorized = await storage.invokeMethod<bool>(
+              'originalAccess',
+            );
+            if (!mounted) return;
+            if (authorized != true) {
+              _feedback(
+                'Android access to the original was denied. Originals were kept.',
+              );
+              return;
+            }
+            if (!_canSelect ||
+                batch.length != _selection.count ||
+                !batch.every(_selection.contains)) {
+              return;
+            }
+          }
+          await channel.invokeMethod<void>(choice!, [
+            for (final item in batch)
               {
                 'uri': item.uri,
                 'generation': item.generation,
@@ -699,64 +924,19 @@ class _MediaTimelineState extends State<MediaTimeline> {
             : _selectingRange
             ? 'Tap the last item in the range'
             : '${_selection.count} selected';
-    final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
-      child: Material(
-        color: colors.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(NuviaTokens.controlRadius),
-        child: Row(
-          children: [
-            IconButton(
-              tooltip: _busy ? 'Cancel operation' : 'Clear selection',
-              onPressed:
-                  progress
-                      ? () {
-                        _cancelCollect();
-                        setState(() {});
-                      }
-                      : _clearSelection,
-              icon: const Icon(Icons.close),
-            ),
-            Expanded(
-              child: Semantics(
-                liveRegion: !_busy,
-                child: Text(
-                  label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-              ),
-            ),
-            if (_busy)
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              )
-            else ...[
-              IconButton(
-                tooltip: 'Share selected',
-                onPressed: () => _runAction(MediaAction.share),
-                icon: const Icon(Icons.share_outlined),
-              ),
-              IconButton(
-                tooltip: 'Remove selected media',
-                onPressed: _manage,
-                icon: const Icon(Icons.delete_outline),
-              ),
-              IconButton(
-                tooltip: 'Organize selection',
-                onPressed: _organize,
-                icon: const Icon(Icons.more_horiz),
-              ),
-            ],
-          ],
-        ),
-      ),
+    return GallerySelectionBar(
+      label: label,
+      busy: _busy,
+      onClose:
+          progress
+              ? () {
+                _cancelCollect();
+                setState(() {});
+              }
+              : _clearSelection,
+      onShare: () => _runAction(MediaAction.share),
+      onDelete: _manage,
+      onOrganize: _organize,
     );
   }
 
@@ -799,7 +979,10 @@ class _MediaTimelineState extends State<MediaTimeline> {
   }
 
   void _schedulePaging() {
+    if (_pagingScheduled) return;
+    _pagingScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pagingScheduled = false;
       if (!mounted ||
           !_scroll.hasClients ||
           _feed.loading ||
@@ -912,6 +1095,21 @@ class _MediaTimelineState extends State<MediaTimeline> {
           _resetToStart || row == null
               ? 0.0
               : row.offset + row.extent * _rowFraction;
+      final animateGrid =
+          old != null &&
+          !dataChanged &&
+          old.columns != columns &&
+          old.width == width &&
+          old.grouping == grouping &&
+          _scroll.hasClients &&
+          widget.active &&
+          !NuviaMotion.reduced(context, widget.reducedMotion);
+      if (animateGrid) {
+        _captureReflow(old, layout, target, Directionality.of(context));
+      } else {
+        _gridOrigins = const {};
+        _pendingReflow = false;
+      }
       _resetToStart = false;
       _restoring = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -925,6 +1123,10 @@ class _MediaTimelineState extends State<MediaTimeline> {
           );
           if ((_scroll.offset - offset).abs() > .5) _scroll.jumpTo(offset);
           _onScroll();
+          if (_pendingReflow) {
+            _pendingReflow = false;
+            _gridMotion.forward(from: 0);
+          }
         }
       });
     } else {
@@ -949,7 +1151,15 @@ class _MediaTimelineState extends State<MediaTimeline> {
     );
   }
 
-  void _open(MediaItem item, int edge) async {
+  void _open(BuildContext tile, MediaItem item, int edge) async {
+    final origin = viewerOrigin(
+      tile,
+      cornerRadius: NuviaTokens.thumbnailRadius,
+      reducedMotion:
+          NuviaMotion.reduced(context, widget.reducedMotion) ||
+          _pendingReflow ||
+          _gridMotion.isAnimating,
+    );
     _onScroll();
     FocusManager.instance.primaryFocus?.unfocus();
     try {
@@ -959,6 +1169,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
         album: widget.album,
         filter: widget.filter,
         thumbnailEdge: edge,
+        origin: origin,
       );
     } on Exception {
       if (!mounted) return;
@@ -1147,6 +1358,22 @@ class _MediaTimelineState extends State<MediaTimeline> {
                                 style: Theme.of(context).textTheme.labelLarge,
                               ),
                             ),
+                            if (!_inSelection &&
+                                row.section != null &&
+                                layout.grouping == GalleryGrouping.day)
+                              Text(
+                                MaterialLocalizations.of(
+                                  context,
+                                ).formatShortMonthDay(row.section!),
+                                style: Theme.of(
+                                  context,
+                                ).textTheme.labelSmall?.copyWith(
+                                  color:
+                                      Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
+                                ),
+                              ),
                             if (_inSelection)
                               IconButton(
                                 tooltip: 'Select date group',
@@ -1175,7 +1402,7 @@ class _MediaTimelineState extends State<MediaTimeline> {
                         SizedBox(
                           width: layout.tile,
                           height: layout.tile,
-                          child: _tile(context, item, edge),
+                          child: _movingTile(context, item, edge),
                         ),
                       ],
                     ],
@@ -1191,6 +1418,9 @@ class _MediaTimelineState extends State<MediaTimeline> {
                     child: const Text('Retry loading media'),
                   ),
                 ),
+              SliverToBoxAdapter(
+                child: SizedBox(height: MediaQuery.paddingOf(context).bottom),
+              ),
             ],
           );
           final timeline = GalleryTimelineNavigation(
@@ -1215,10 +1445,84 @@ class _MediaTimelineState extends State<MediaTimeline> {
     },
   );
 
+  void _captureReflow(
+    GalleryLayout old,
+    GalleryLayout next,
+    double target,
+    TextDirection direction,
+  ) {
+    final position = _scroll.position;
+    final scroll = position.pixels;
+    final viewport = position.viewportDimension;
+    final first = old.near(scroll);
+    final upcoming = <String, (Offset, double)>{};
+    final remaining = _remainingReflow;
+    if (first != null) {
+      final start = old.rows.indexOf(first);
+      int visible = 0;
+      for (var i = start; i < old.rows.length; i++) {
+        final row = old.rows[i];
+        if (row.offset >= scroll + viewport || visible >= 40) break;
+        for (final (column, item) in row.items.indexed) {
+          if (visible++ >= 40) break;
+          final newRow = next.byUri[item.uri];
+          if (newRow == null ||
+              newRow.offset < target - newRow.extent ||
+              newRow.offset >= target + viewport) {
+            continue;
+          }
+          final newColumn = newRow.items.indexOf(item);
+          double x(GalleryLayout grid, int index) =>
+              direction == TextDirection.rtl
+                  ? grid.width - grid.tile - index * (grid.tile + galleryGutter)
+                  : index * (grid.tile + galleryGutter);
+          final previous = _gridOrigins[item.uri];
+          final oldPosition =
+              Offset(x(old, column), row.offset - scroll) +
+              (previous?.$1 ?? Offset.zero) * remaining;
+          final newPosition = Offset(
+            x(next, newColumn),
+            newRow.offset - target,
+          );
+          final oldSize =
+              old.tile * (1 + ((previous?.$2 ?? 1) - 1) * remaining);
+          upcoming[item.uri] = (oldPosition - newPosition, oldSize / next.tile);
+        }
+      }
+    }
+    _gridOrigins = upcoming;
+    _pendingReflow = upcoming.isNotEmpty;
+  }
+
+  Widget _movingTile(BuildContext context, MediaItem item, int edge) {
+    final tile = Builder(builder: (context) => _tile(context, item, edge));
+    final from = _gridOrigins[item.uri];
+    if (from == null || NuviaMotion.reduced(context, widget.reducedMotion)) {
+      return tile;
+    }
+    return AnimatedBuilder(
+      animation: _gridMotion,
+      child: tile,
+      builder: (_, child) {
+        final remaining = _remainingReflow;
+        return Transform.translate(
+          offset: from.$1 * remaining,
+          child: Transform.scale(
+            scale: 1 + (from.$2 - 1) * remaining,
+            alignment: Alignment.topLeft,
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+
   Widget _tile(BuildContext context, MediaItem item, int edge) {
     final colors = Theme.of(context).colorScheme;
     final selected = _inSelection && _selection.contains(item.identity);
-    final favorite = widget.filter.favorites;
+    final favorite =
+        _favoriteOverrides[item.identity] ??
+        (item.favorite || widget.filter.favorites);
     final kind = item.video ? 'Video' : 'Photo';
     final name = item.name.isEmpty ? kind : item.name;
     const radius = BorderRadius.all(
@@ -1229,31 +1533,46 @@ class _MediaTimelineState extends State<MediaTimeline> {
       label: favorite ? '$name, favorite' : name,
       button: true,
       selected: _inSelection ? selected : null,
-      onTap: () => _toggle(item, edge),
-      onLongPress: () => _toggle(item, edge, enter: true),
+      onTap: () => _toggle(context, item, edge),
+      onLongPress: () => _toggle(context, item, edge, enter: true),
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => _toggle(item, edge),
-        onLongPress: () => _toggle(item, edge, enter: true),
+        onTap: () => _toggle(context, item, edge),
+        onLongPress: () => _toggle(context, item, edge, enter: true),
         child: Stack(
           fit: StackFit.expand,
           children: [
             ClipRRect(
               borderRadius: radius,
               child: MediaThumbnail(
-                key: ValueKey(widget.session.revision),
+                key: ValueKey(widget.session.permissionsRevision),
                 session: widget.session,
                 item: item,
                 edge: edge,
+                active: widget.active,
               ),
             ),
             if (selected)
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: radius,
-                  border: Border.all(color: colors.primary, width: 2),
+              TweenAnimationBuilder<double>(
+                tween: Tween(
+                  begin: _selectionFeedback == item.uri ? 0.65 : 1,
+                  end: 1,
                 ),
+                duration: NuviaMotion.duration(
+                  NuviaMotion.reduced(context, widget.reducedMotion),
+                  NuviaMotion.touch,
+                ),
+                builder:
+                    (_, alpha, child) => DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: radius,
+                        border: Border.all(
+                          color: colors.primary.withValues(alpha: alpha),
+                          width: 2,
+                        ),
+                      ),
+                    ),
               ),
             if (_inSelection || favorite)
               PositionedDirectional(
@@ -1272,6 +1591,25 @@ class _MediaTimelineState extends State<MediaTimeline> {
                           : Icons.favorite,
                       size: 15,
                       color: selected ? colors.onPrimary : NuviaTokens.onMedia,
+                    ),
+                  ),
+                ),
+              ),
+            if (_inSelection && favorite)
+              const PositionedDirectional(
+                bottom: 5,
+                start: 5,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: NuviaTokens.mediaScrim,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.all(4),
+                    child: Icon(
+                      Icons.favorite,
+                      size: 15,
+                      color: NuviaTokens.onMedia,
                     ),
                   ),
                 ),

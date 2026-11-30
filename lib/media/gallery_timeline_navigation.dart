@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app/fluid_motion.dart';
 import '../app/theme.dart';
 
 /// The dates and scroll extent belong to the currently loaded media window.
@@ -73,13 +74,9 @@ class GalleryTimelineNavigation extends StatelessWidget {
   Future<void> _chooseDate(BuildContext context) async {
     final dates = months.toList(growable: false);
     final strings = MaterialLocalizations.of(context);
-    final selected = await showModalBottomSheet<DateTime>(
+    final selected = await NuviaFluidMotion.show<DateTime>(
       context: context,
-      useSafeArea: true,
-      showDragHandle: true,
-      sheetAnimationStyle: NuviaMotion.sheet(
-        NuviaMotion.reduced(context, reducedMotion),
-      ),
+      reduced: NuviaMotion.reduced(context, reducedMotion),
       builder:
           (context) => SafeArea(
             top: false,

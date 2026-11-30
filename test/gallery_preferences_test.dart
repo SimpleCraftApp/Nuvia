@@ -1,7 +1,11 @@
+import 'package:flutter/material.dart' show MaterialApp, Slider;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nuvia/app/app.dart';
+import 'package:nuvia/app/navigation_preferences.dart';
 import 'package:nuvia/app/preferences.dart';
+import 'package:nuvia/screens/navigation_settings.dart';
 import 'package:nuvia/media/gallery_options.dart';
 import 'package:nuvia/widgets/navigation_dock.dart';
 
@@ -72,6 +76,38 @@ void main() {
   );
 
   testWidgets(
+    'navigation preview supports cancel and persists applied values',
+    (tester) async {
+      final preferences = PreferencesController(channel: channel);
+      await preferences.load();
+      await tester.pumpWidget(
+        MaterialApp(home: NavigationSettings(preferences)),
+      );
+      await tester.tap(find.text('Glass blur'));
+      await tester.pumpAndSettle();
+      final slider = tester.widget<Slider>(find.byType(Slider));
+      expect(slider.min, 0);
+      expect(slider.max, 100);
+      slider.onChanged!(75);
+      await tester.pump();
+      expect(find.text('75'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(preferences.navigation.blur, NavigationPreferences.defaults.blur);
+
+      await tester.tap(find.text('Glass blur'));
+      await tester.pumpAndSettle();
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(75);
+      await tester.pump();
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+      final restored = PreferencesController(channel: channel);
+      await restored.load();
+      expect(restored.navigation.blur, 75);
+    },
+  );
+
+  testWidgets(
     'launches the saved album tab and skips Settings in tab history',
     (tester) async {
       stored['startup'] = 'albums';
@@ -86,15 +122,24 @@ void main() {
       expect(find.text('No albums yet'), findsOneWidget);
       final dock = find.byType(NuviaNavigationDock);
       await tester.tap(
-        find.descendant(of: dock, matching: find.text('Photos')),
+        find.descendant(
+          of: dock,
+          matching: find.byKey(const ValueKey('dock-Photos')),
+        ),
       );
       await tester.pumpAndSettle();
       await tester.tap(
-        find.descendant(of: dock, matching: find.text('Albums')),
+        find.descendant(
+          of: dock,
+          matching: find.byKey(const ValueKey('dock-Albums')),
+        ),
       );
       await tester.pumpAndSettle();
       await tester.tap(
-        find.descendant(of: dock, matching: find.text('Settings')),
+        find.descendant(
+          of: dock,
+          matching: find.byKey(const ValueKey('dock-Settings')),
+        ),
       );
       await tester.pumpAndSettle();
       expect(stored['lastTab'], 1);

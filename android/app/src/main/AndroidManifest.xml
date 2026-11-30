@@ -25,6 +25,7 @@
         </provider>
         <activity
             android:name=".MainActivity"
+            android:enableOnBackInvokedCallback="true"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
@@ -46,6 +47,11 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".PhotoEditorActivity"
+            android:enableOnBackInvokedCallback="true"
+            android:exported="false"
+            android:theme="@style/VaultTheme" />
+        <activity
             android:name=".MediaViewerActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
             android:exported="false"
@@ -58,6 +64,7 @@
             android:theme="@style/VaultTheme" />
         <activity
             android:name=".VaultActivity"
+            android:windowSoftInputMode="adjustResize"
             android:exported="false"
             android:enableOnBackInvokedCallback="true"
             android:theme="@style/VaultTheme" />

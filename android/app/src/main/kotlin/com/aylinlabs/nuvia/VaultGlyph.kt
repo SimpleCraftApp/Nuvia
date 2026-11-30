@@ -8,29 +8,70 @@ import androidx.core.graphics.PathParser
 
 internal enum class VaultGlyph(private val shape: String) {
     KEY("M14,6 A4,4 0,1 1,18,10 L13,15 L10,15 L10,18 L6,18 L6,14 L14,6 M17,7 L17.1,7"),
+    PIN("M7,5 H7.1 M12,5 H12.1 M17,5 H17.1 M7,10 H7.1 M12,10 H12.1 M17,10 H17.1 M7,15 H7.1 M12,15 H12.1 M17,15 H17.1 M12,20 H12.1"),
+    PATTERN("M5,5 H5.1 M12,5 H12.1 M19,5 H19.1 M5,12 H5.1 M12,12 H12.1 M19,12 H19.1 M5,19 H5.1 M12,19 H12.1 M19,19 H19.1 M5,5 L12,12 L19,5"),
+    SHARE("M8,12 L16,7 M8,12 L16,17 M8,12 A2,2 0,1 1,4,12 A2,2 0,1 1,8,12 M20,6 A2,2 0,1 1,16,6 A2,2 0,1 1,20,6 M20,18 A2,2 0,1 1,16,18 A2,2 0,1 1,20,18"),
+    DELETE("M4,7 H20 M9,7 V4 H15 V7 M6,7 L7,20 H17 L18,7 M10,10 V17 M14,10 V17"),
     SHIELD("M12,3 L19,6 V11 C19,16 16,19 12,21 C8,19 5,16 5,11 V6 Z"),
     LOCK("M7,11 V8 A5,5 0,0 1,17,8 V11 M5,11 H19 V21 H5 Z M12,15 V17"),
     CLOCK("M12,3 A9,9 0,1 1,11.9,3 M12,7 V12 L15,14"),
     VAULT("M4,5 H20 V19 H4 Z M8,9 H16 V15 H8 Z M12,10 V14 M10,12 H14"),
+    CROP("M6,3 V18 H21 M3,6 H18 V21"),
+    ROTATE_LEFT("M4,10 H9 M4,10 L8,5 M4,10 A8,8 0,1 1,8,19"),
+    ROTATE_RIGHT("M20,10 H15 M20,10 L16,5 M20,10 A8,8 0,1 0,16,19"),
     ADD("M12,5 V19 M5,12 H19"),
+    COPY("M9,9 H20 V20 H9 Z M5,15 V6 Q5,4 7,4 H16"),
+    MOVE("M4,12 H19 M13,6 L19,12 L13,18"),
+    FAVORITE("M12,20 L4.8,12.8 C0,8 6.3,2.5 12,8 C17.7,2.5 24,8 19.2,12.8 Z"),
+    INFO("M12,3 A9,9 0,1 1,11.9,3 M12,11 V16 M12,8 H12.1"),
     UPLOAD("M12,16 V4 M7,9 L12,4 L17,9 M5,16 V20 H19 V16"),
     DOWNLOAD("M12,4 V16 M7,11 L12,16 L17,11 M5,16 V20 H19 V16"),
     CHECK("M5,12 L10,17 L19,7"),
     ARROW("M6,18 L18,6 M9,6 H18 V15"),
     MORE("M5,12 H5.1 M12,12 H12.1 M19,12 H19.1"),
+    MORE_VERTICAL("M12,5 H12.1 M12,12 H12.1 M12,19 H12.1"),
+    EDIT("M5,16 L5,20 H9 L20,9 L16,5 L5,16 M14,7 L18,11"),
     SEARCH("M10,4 A6,6 0,1 1,9.9,4 M14,14 L20,20"),
     SORT("M5,6 H19 M5,12 H15 M5,18 H11"),
     CHEVRON("M9,5 L16,12 L9,19"),
+    BACK("M15,5 L8,12 L15,19 M8,12 H21"),
+    CLOSE("M6,6 L18,18 M18,6 L6,18"),
     BACKSPACE("M9,5 H21 V19 H9 L2,12 Z M12,9 L17,15 M17,9 L12,15"),
-    PHOTOS("M3,5 H21 V19 H3 Z M3,16 L8,11 L12,15 L15,12 L21,17 M15,9 H15.1"),
-    ALBUMS("M3,7 H9 L11,9 H21 V20 H3 Z M6,4 H17");
+    PHOTOS("M6,4 H18 Q21,4 21,7 V17 Q21,20 18,20 H6 Q3,20 3,17 V7 Q3,4 6,4 Z M4,16 L9,11 L13,15 L17,10 L20,15 M16.35,8 A1.35,1.35 0,1 1,13.65,8 A1.35,1.35 0,1 1,16.35,8"),
+    ALBUMS("M6,6 H18 Q21.5,6 21.5,9.5 V17.5 Q21.5,21 18,21 H6 Q2.5,21 2.5,17.5 V9.5 Q2.5,6 6,6 Z M6,2.8 H18");
+
+    fun drawable(size: Int): android.graphics.drawable.Drawable {
+        val path = requireNotNull(PathParser.createPathFromPathData(shape))
+        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 1.8f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        return object : android.graphics.drawable.Drawable() {
+            override fun getIntrinsicWidth() = size
+            override fun getIntrinsicHeight() = size
+            override fun draw(canvas: Canvas) {
+                val checkpoint = canvas.save()
+                canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
+                canvas.scale(bounds.width() / 24f, bounds.height() / 24f)
+                canvas.drawPath(path, line)
+                canvas.restoreToCount(checkpoint)
+            }
+            override fun setAlpha(alpha: Int) { line.alpha = alpha }
+            override fun setColorFilter(filter: android.graphics.ColorFilter?) { line.colorFilter = filter }
+            @Deprecated("Required Drawable API")
+            override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+        }
+    }
 
     fun view(context: Context, color: Int, size: Int = 22): View {
         val shape = requireNotNull(PathParser.createPathFromPathData(this.shape))
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = color
             style = Paint.Style.STROKE
-            strokeWidth = 1.7f
+            strokeWidth = if (this@VaultGlyph == MORE_VERTICAL) 3.3f else 1.7f
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }

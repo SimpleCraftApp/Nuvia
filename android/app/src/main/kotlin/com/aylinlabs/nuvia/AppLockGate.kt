@@ -4,14 +4,10 @@ import android.app.Activity
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ScrollView
 
 /** A native window barrier. Protected content is invisible to rendering, input and accessibility. */
 internal class AppLockGate(private val activity: Activity, private val reveal: () -> Unit,
@@ -171,60 +167,54 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
             method == null -> show("Opening Nuvia…") {}
             else -> {
                 val wait = explicitWait ?: lock.remainingWait
-                show("Unlock Nuvia") {
-                    if (wait > 0) {
-                        val text = style.text("", color = style.secondary)
-                        addView(text)
-                        val until = SystemClock.elapsedRealtime() + wait
-                        val timer = object : Runnable {
-                            override fun run() {
-                                val remaining = until - SystemClock.elapsedRealtime()
-                                if (remaining <= 0) prompt(explicitWait = 0) else {
-                                    text.text = "Try again in ${(remaining+999)/1000} s."
-                                    handler.postDelayed(this, minOf(250L, remaining))
+                val pattern = method == VaultMethod.PATTERN
+                if (wait > 0) {
+                    val surface = credential("Try again shortly", "Too many incorrect attempts. You can try again when the timer ends.")
+                    retry = surface.retryTimer(wait, handler) { prompt(explicitWait = 0) }.also { it.run() }
+                } else {
+                    val surface = credential("Unlock Nuvia",
+                        if (pattern) "Draw your enrolled pattern." else "Enter your ${method.digits}-digit App Lock PIN.")
+                    surface.message(message, error = message != null)
+                    val control = appCredentialInput(activity, style, method, requireNotNull(profile).options.hideTrail) { secret ->
+                        if (busy || !activityResumed) { secret.fill('\u0000'); return@appCredentialInput }
+                        input?.clear()
+                        busy = true
+                        surface.checking(true)
+                        lock.request(owner, secret, authorizeApp = true, operation = { token -> verify(secret, token) }) { reply ->
+                            busy = false
+                            when (reply.outcome) {
+                                VaultOutcome.WRONG -> if (reply.profile.waitMillis > 0) {
+                                    prompt(explicitWait = reply.profile.waitMillis)
+                                } else {
+                                    surface.checking(false)
+                                    surface.message(if (pattern) "That pattern didn’t match." else "That PIN didn’t match.", error = true)
                                 }
+                                VaultOutcome.WAIT -> prompt(explicitWait = reply.profile.waitMillis)
+                                else -> update()
                             }
                         }
-                        retry = timer
-                        timer.run()
-                    } else {
-                        addView(style.text(message ?: "Enter your App Lock credential.", color = style.secondary))
-                        val control = appCredentialInput(activity,style,method,requireNotNull(profile).options.hideTrail) { secret ->
-                            if (busy || !activityResumed) { secret.fill('\u0000'); return@appCredentialInput }
-                            input?.clear()
-                            busy = true
-                            show("Checking credential…") {}
-                            lock.request(owner,secret,authorizeApp=true,operation={ token -> verify(secret,token) }) { reply ->
-                                busy = false
-                                when (reply.outcome) {
-                                    VaultOutcome.WRONG -> prompt("That credential didn’t match.", reply.profile.waitMillis)
-                                    VaultOutcome.WAIT -> prompt(explicitWait = reply.profile.waitMillis)
-                                    else -> update()
-                                }
-                            }
-                        }
-                        input = control as VaultInput
-                        addView(control)
-                        if (profile.biometrics) addView(style.button("Use biometrics") { unlockBiometric() })
-                        addView(style.button(if (method == VaultMethod.PATTERN) "Forgot pattern?" else "Forgot PIN?") {
-                            if (!busy && activityResumed) {
-                                busy = true
-                                input?.clear()
-                                input = null
-                                recovery.value.start(profile, SecurityDomain.APP_LOCK)
-                            }
-                        })
                     }
+                    input = control as VaultInput
+                    surface.addCredential(control)
+                    surface.addFooter(if (profile.biometrics) ({ unlockBiometric(surface) }) else null, {
+                        if (!busy && activityResumed) {
+                            busy = true
+                            input?.clear()
+                            input = null
+                            recovery.value.start(profile, SecurityDomain.APP_LOCK)
+                        }
+                    }, pattern)
                 }
             }
         }
     }
 
-    private fun unlockBiometric() {
+    private fun unlockBiometric(surface: CredentialSurface) {
         if (busy || !activityResumed) return
         busy = true
         input?.clear()
-        show("Unlock Nuvia") {}
+        surface.checking(true)
+        surface.message("Waiting for fingerprint…")
         lock.request(owner, operation = { beginBiometric(false, it) }) { reply ->
             val challenge = reply.challenge
             biometric.show(challenge, "Unlock Nuvia") { cipher, message ->
@@ -239,46 +229,28 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
         }
     }
 
+    private fun credential(title: String, instructions: String? = null): CredentialSurface {
+        val view = CredentialSurface(activity, style, SecurityDomain.APP_LOCK, title, instructions)
+        install(view)
+        return view
+    }
+
     private fun show(title: String, build: LinearLayout.() -> Unit) {
+        credential(title).actions.build()
+    }
+
+    private fun install(view: View) {
         val decor = activity.window.decorView as ViewGroup
         overlay?.let(decor::removeView)
-        val scroll = ScrollView(activity).apply {
-            importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
-            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-            setBackgroundColor(style.surface)
-            isFillViewport = true
-            isClickable = true
-            isFocusable = true
-            setOnApplyWindowInsetsListener { view, insets ->
-                if (Build.VERSION.SDK_INT >= 30) {
-                    val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
-                    view.setPadding(bars.left,bars.top,bars.right,bars.bottom)
-                }
-                insets
-            }
-        }
-        val column = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(style.dp(26),style.dp(28),style.dp(26),style.dp(28))
-            addView(style.text(title,28f,strong=true).apply {
-                isAccessibilityHeading = true
-                letterSpacing = -.01f
-                setPadding(0, 0, 0, style.dp(8))
-            })
-            build()
-        }
-        val centered = FrameLayout(activity)
-        centered.addView(column,FrameLayout.LayoutParams(
-            minOf(style.dp(396),activity.resources.displayMetrics.widthPixels),-2,Gravity.CENTER))
-        scroll.addView(centered,ViewGroup.LayoutParams(-1,-1))
-        decor.addView(scroll,ViewGroup.LayoutParams(-1,-1))
-        overlay = scroll
-        scroll.requestApplyInsets()
+        view.isClickable = true
+        view.isFocusable = true
+        decor.addView(view, ViewGroup.LayoutParams(-1, -1))
+        overlay = view
+        view.requestApplyInsets()
         if (Build.VERSION.SDK_INT >= 33 && backCallback == null) {
             val callback = android.window.OnBackInvokedCallback { activity.finish() }
             activity.onBackInvokedDispatcher.registerOnBackInvokedCallback(
-                android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY,callback)
+                android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY, callback)
             backCallback = callback
         }
     }

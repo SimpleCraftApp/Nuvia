@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../app/fluid_motion.dart';
 import '../app/theme.dart';
 import '../media/gallery_client.dart';
 import '../media/gallery_session.dart';
@@ -46,13 +47,9 @@ class GalleryFilterBar extends StatelessWidget {
   }
 
   Future<void> _chooseFolder(BuildContext context) async {
-    final selected = await showModalBottomSheet<AlbumKey>(
+    final selected = await NuviaFluidMotion.show<AlbumKey>(
       context: context,
-      useSafeArea: true,
-      showDragHandle: true,
-      sheetAnimationStyle: NuviaMotion.sheet(
-        NuviaMotion.reduced(context, reducedMotion),
-      ),
+      reduced: NuviaMotion.reduced(context, reducedMotion),
       builder: (context) => _FolderPicker(session: session, selected: folder),
     );
     if (context.mounted && selected != null) onFolder(selected);
@@ -93,11 +90,14 @@ class GalleryFilterBar extends StatelessWidget {
                         padding: const EdgeInsetsDirectional.only(
                           end: NuviaTokens.gap,
                         ),
-                        child: ChoiceChip(
-                          chipAnimationStyle: motion,
-                          label: Text(value.label),
+                        child: _TypeFilter(
+                          key: ValueKey(value),
+                          label:
+                              value == GalleryMediaType.all
+                                  ? 'All'
+                                  : value.label,
                           selected: type == value,
-                          onSelected: (_) => onType(value),
+                          onTap: () => onType(value),
                         ),
                       ),
                     FilterChip(
@@ -154,6 +154,60 @@ class GalleryFilterBar extends StatelessWidget {
       );
     },
   );
+}
+
+class _TypeFilter extends StatelessWidget {
+  const _TypeFilter({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Semantics(
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(5),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  label,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color:
+                        selected ? colors.onSurface : colors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Container(
+                  height: 2,
+                  width: 18,
+                  decoration: BoxDecoration(
+                    color: selected ? colors.primary : Colors.transparent,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _FolderPicker extends StatefulWidget {

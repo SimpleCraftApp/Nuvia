@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app/fluid_motion.dart';
+import '../app/theme.dart';
+
 import '../widgets/common.dart';
 
 class PlaybackPreferences extends StatelessWidget {
@@ -70,10 +73,9 @@ class _ViewerOptionsState extends State<_ViewerOptions> {
       '${speed.toString().replaceFirst(RegExp(r'\.0$'), '')}×';
 
   Future<void> _chooseSpeed(double current) async {
-    final choice = await showModalBottomSheet<double>(
+    final choice = await NuviaFluidMotion.show<double>(
       context: context,
-      useSafeArea: true,
-      showDragHandle: true,
+      reduced: NuviaMotion.reduced(context, false),
       builder:
           (sheet) => ListView(
             shrinkWrap: true,

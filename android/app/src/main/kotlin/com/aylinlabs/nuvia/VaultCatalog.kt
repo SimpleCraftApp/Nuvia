@@ -58,9 +58,18 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
         if (it.moveToFirst()) row(it) else null
     }
     fun page(parent: UUID?, albums: Boolean, sort: PrivateSort, offset: Int, global: Boolean = false,
-             search: String = "", favorites: Boolean = false): List<PrivateItem> {
+             search: String = "", favorites: Boolean = false, includeChildAlbums: Boolean = false,
+             cancel: android.os.CancellationSignal? = null): List<PrivateItem> {
+        checkAccess()
+        cancel?.throwIfCanceled()
         require(offset >= 0)
-        val kind = if (albums) "mime='album'" else "mime!='album'"
+        val mixed = includeChildAlbums && parent != null && !global && !albums && !favorites
+        val kind = when {
+            mixed -> "1=1"
+            albums -> "mime='album'"
+            else -> "mime!='album'"
+        }
+        val folderOrder = if (mixed) "(mime='album') DESC," else ""
         val scope = if (global) "" else if (parent == null) "AND parent IS NULL" else "AND parent=?"
         val query = search.trim().take(96)
         val escaped = query.replace("!", "!!").replace("%", "!%").replace("_", "!_")
@@ -71,11 +80,32 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
             if (query.isNotEmpty()) add("%$escaped%")
         }.toTypedArray()
         val result = mutableListOf<PrivateItem>()
-        db.rawQuery("SELECT * FROM item WHERE state='ready' AND $kind $scope $nameFilter $favoriteFilter ORDER BY ${sort.order},id ${if (sort == PrivateSort.NEWEST || sort == PrivateSort.SIZE) "DESC" else "ASC"} LIMIT 48 OFFSET $offset", args).use {
-            while (it.moveToNext()) result.add(row(it))
+        db.rawQuery("SELECT * FROM item WHERE state='ready' AND $kind $scope $nameFilter $favoriteFilter ORDER BY $folderOrder ${sort.order},id ${if (sort == PrivateSort.NEWEST || sort == PrivateSort.SIZE) "DESC" else "ASC"} LIMIT 48 OFFSET $offset", args, cancel).use {
+            while (it.moveToNext()) {
+                cancel?.throwIfCanceled()
+                result.add(row(it))
+            }
         }
         return result
     }
+    fun albumCounts(ids: List<UUID>): Map<UUID, Int> {
+        checkAccess()
+        if (ids.isEmpty()) return emptyMap()
+        require(ids.size <= 48)
+        val marks = ids.joinToString(",") { "?" }
+        return db.rawQuery(
+            "SELECT parent, COUNT(*) FROM item WHERE state='ready' AND parent IN ($marks) GROUP BY parent",
+            ids.map(UUID::toString).toTypedArray()
+        ).use { rows ->
+            buildMap {
+                while (rows.moveToNext()) {
+                    checkAccess()
+                    put(UUID.fromString(rows.getString(0)), rows.getInt(1))
+                }
+            }
+        }
+    }
+
     fun backupRows(): List<PrivateItem> {
         if (outstanding() != null) throw BackupProblem("Open the private gallery to finish an interrupted transfer before creating a backup.")
         val rows = ArrayList<PrivateItem>()
@@ -140,6 +170,17 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
     fun favorite(ids: Collection<UUID>) = transaction {
         for (id in ids) exec("UPDATE item SET favorite=1-favorite WHERE id=? AND mime!='album'", id.toString())
     }
+    fun setFavorites(ids: Collection<UUID>, marked: Boolean): Int = transaction {
+        var changed = 0
+        for (id in ids) {
+            val row = item(id) ?: continue
+            if (row.album || row.state != "ready" || row.favorite == marked) continue
+            exec("UPDATE item SET favorite=? WHERE id=? AND state='ready'", if (marked) 1 else 0, id.toString())
+            changed++
+        }
+        changed
+    }
+
     fun cover(id: UUID) {
         val v = requireNotNull(item(id)); require(!v.album && v.parent != null)
         exec("UPDATE item SET cover=? WHERE id=? AND mime='album'", id.toString(), v.parent.toString())

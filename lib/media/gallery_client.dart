@@ -104,7 +104,8 @@ class MediaItem {
       height = map['height'] as int?,
       size = map['size'] as int?,
       orientation = map['orientation'] as int?,
-      albumName = map['albumName'] as String?;
+      albumName = map['albumName'] as String?,
+      favorite = map['favorite'] == true;
 
   final String uri;
   final int id;
@@ -127,6 +128,7 @@ class MediaItem {
   final int? size;
   final int? orientation;
   final String? albumName;
+  final bool favorite;
 
   // WebP MIME alone does not distinguish still and animated files.
   bool get gif => mime == 'image/gif';
@@ -152,6 +154,35 @@ class GalleryClient {
   static const _events = EventChannel('com.aylinlabs.nuvia/gallery_changes');
   static const pageSize = 80;
   static const selectionPageSize = 800;
+
+  Future<({int changed, Set<String> available})> setBatchFavorites(
+    int request,
+    List<MediaIdentity> items,
+    bool favorite,
+  ) async {
+    final result = await _methods.invokeMapMethod<String, Object?>(
+      'setBatchFavorites',
+      {
+        'request': request,
+        'favorite': favorite,
+        'items': [
+          for (final item in items)
+            {
+              'uri': item.uri,
+              'added': item.added,
+              'generation': item.generation,
+            },
+        ],
+      },
+    );
+    return (
+      changed: result?['changed'] as int? ?? 0,
+      available:
+          (result?['available'] as List<Object?>? ?? const [])
+              .whereType<String>()
+              .toSet(),
+    );
+  }
 
   Stream<void> get changes =>
       _events.receiveBroadcastStream().map<void>((_) {});
@@ -349,8 +380,10 @@ class GalleryClient {
     AlbumKey? album,
     GalleryFilter filter = allGalleryItems,
     int? thumbnailEdge,
+    Map<String, double>? origin,
   }) => _methods.invokeMethod<void>('open', {
     'uri': item.uri,
+    if (origin != null) 'viewerOrigin': origin,
     if (thumbnailEdge != null) ...{
       'modified': item.modified,
       'thumbnailEdge': thumbnailEdge,

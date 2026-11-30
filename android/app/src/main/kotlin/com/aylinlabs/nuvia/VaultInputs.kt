@@ -7,7 +7,6 @@ import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityManager
@@ -20,6 +19,7 @@ import kotlin.math.roundToInt
 
 internal class VaultStyle(private val context: Context) {
     private val theme = NuviaVisualTheme(context)
+    val factor = NuviaVisualTheme.interfaceScale(context)
     val dark get() = theme.dark
     val surface get() = theme.surface
     val ink get() = theme.ink
@@ -27,6 +27,9 @@ internal class VaultStyle(private val context: Context) {
     val accent get() = theme.accent
     val raised get() = theme.raised
     val outline get() = theme.outlineVariant
+    val controlOutline get() = theme.outline
+    val selection get() = theme.selection
+    val error get() = theme.error
     val recessed get() = theme.recessed
     val onAccent get() = theme.onAccent
 
@@ -36,6 +39,17 @@ internal class VaultStyle(private val context: Context) {
             cornerRadius = dp(radius).toFloat()
             setStroke(dp(1), outline)
         }
+
+    fun flat(fill: Int, radius: Int) = GradientDrawable().apply {
+        setColor(fill)
+        cornerRadius = dp(radius).toFloat()
+    }
+
+    fun flatRipple(fill: Int, radius: Int) = RippleDrawable(
+        ColorStateList.valueOf(if (dark) 0x33ffffff else 0x22000000),
+        flat(fill, radius),
+        flat(android.graphics.Color.WHITE, radius)
+    )
 
     fun ripple(fill: Int = raised, radius: Int = NuviaVisualTheme.CONTROL_RADIUS) =
         RippleDrawable(ColorStateList.valueOf(if (dark) 0x33ffffff else 0x22000000), panel(fill, radius), null)
@@ -55,11 +69,10 @@ internal class VaultStyle(private val context: Context) {
 
     fun setting(title: String, description: String?, icon: VaultGlyph, click: () -> Unit) = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = dp(56)
-        background = ripple()
-        setPaddingRelative(dp(10), dp(8), dp(10), dp(8))
-        addView(icon.view(context, accent).apply { background = panel(recessed, 10) },
-            LinearLayout.LayoutParams(dp(34), dp(34)))
+        minimumHeight = maxOf(touch, uiDp(56))
+        background = flatRipple(surface, 8)
+        setPaddingRelative(0, dp(7), 0, dp(7))
+        addView(icon.view(context, secondary, 19), LinearLayout.LayoutParams(dp(22), dp(34)))
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPaddingRelative(dp(12), 0, dp(5), 0)
@@ -68,7 +81,7 @@ internal class VaultStyle(private val context: Context) {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         }, LinearLayout.LayoutParams(0, -2, 1f))
         addView(VaultGlyph.CHEVRON.view(context, secondary, 16), LinearLayout.LayoutParams(dp(20), dp(28)))
-        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) }
+        layoutParams = LinearLayout.LayoutParams(-1, -2)
         contentDescription = listOfNotNull(title, description).joinToString(". ")
         isFocusable = true
         setOnClickListener { click() }
@@ -78,11 +91,13 @@ internal class VaultStyle(private val context: Context) {
     private val bold = NuviaVisualTheme.typeface(context, 700)
 
     fun dp(value: Int) = (value * context.resources.displayMetrics.density).roundToInt()
+    fun uiDp(value: Int) = (dp(value) * factor).roundToInt()
+    val touch get() = maxOf(dp(48), uiDp(48))
 
     fun text(value: String, size: Float = NuviaVisualTheme.BODY, color: Int = ink, strong: Boolean = false) =
         TextView(context).apply {
             text = value
-            textSize = size
+            textSize = size * factor
             typeface = if (strong) bold else medium
             setTextColor(color)
         }
@@ -91,10 +106,10 @@ internal class VaultStyle(private val context: Context) {
         text = title
         isAllCaps = false
         typeface = bold
-        textSize = NuviaVisualTheme.BODY
+        textSize = NuviaVisualTheme.BODY * factor
         setTextColor(if (emphasized) theme.onAccent else ink)
-        minimumHeight = dp(NuviaVisualTheme.TOUCH)
-        minHeight = dp(NuviaVisualTheme.TOUCH)
+        minimumHeight = touch
+        minHeight = touch
         minWidth = 0
         minimumWidth = 0
         background = RippleDrawable(ColorStateList.valueOf(if (dark) 0x33FFFFFF else 0x22000000),
@@ -103,7 +118,7 @@ internal class VaultStyle(private val context: Context) {
                 cornerRadius = dp(NuviaVisualTheme.CONTROL_RADIUS).toFloat()
             }, null)
         stateListAnimator = null
-        setPadding(dp(12), dp(8), dp(12), dp(8))
+        setPadding(uiDp(12), uiDp(8), uiDp(12), uiDp(8))
         setOnClickListener { click() }
     }
 }
@@ -124,20 +139,20 @@ internal class VaultPinPad(
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val indicators = object : View(context) {
         override fun onDraw(canvas: Canvas) {
-            val gap = style.dp(19)
+            val gap = style.uiDp(19)
             val center = (width - (digits - 1) * gap) / 2f
             for (i in 0 until digits) {
-                dotPaint.color = if (i < size) style.accent else style.secondary
+                dotPaint.color = if (i < size) style.accent else style.controlOutline
                 dotPaint.style = if (i < size) Paint.Style.FILL else Paint.Style.STROKE
-                dotPaint.strokeWidth = style.dp(1).toFloat()
-                canvas.drawCircle(center + i * gap, height / 2f, style.dp(4).toFloat(), dotPaint)
+                dotPaint.strokeWidth = style.dp(17) / 10f
+                canvas.drawCircle(center + i * gap, height / 2f, style.uiDp(13) / 2f, dotPaint)
             }
         }
-    }.apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+    }.apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES }
 
     init {
         orientation = VERTICAL
-        addView(indicators, LayoutParams(-1, style.dp(46)))
+        addView(indicators, LayoutParams(-1, style.dp(34)))
         for (row in listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"),
             listOf("Clear", "0", "⌫"))) {
             addView(LinearLayout(context).apply {
@@ -155,26 +170,41 @@ internal class VaultPinPad(
                             }
                         }
                     }.apply {
-                        background = style.ripple(radius = 17)
-                        textSize = if (value == "Clear") 13f else 23f
+                        background = style.flatRipple(if (value == "Clear" || value == "⌫") style.surface else style.raised, 8)
+                        textSize = (if (value == "Clear") 12f else 26f) * style.factor
+                        typeface = NuviaVisualTheme.typeface(context, if (value == "Clear") 780 else 670)
                         if (value == "⌫") contentDescription = "Backspace"
-                    }, LayoutParams(0, style.dp(52), 1f).apply {
+                    }, LayoutParams(0, maxOf(style.touch, style.uiDp(49)), 1f).apply {
                         setMargins(style.dp(3), style.dp(3), style.dp(3), style.dp(3))
                     })
                 }
             }, LayoutParams(-1, -2))
         }
         submit = style.button("Continue", emphasized = true) {
-            if (size == digits) onSubmit(secret.copyOf())
+            if (size == digits) {
+                NuviaHaptics.perform(this)
+                onSubmit(secret.copyOf())
+            }
         }
         addView(submit, LayoutParams(-1, -2).apply { topMargin = style.dp(10) })
         update()
     }
 
-    private fun update() {
+    private fun update(animate: Boolean = size > 0) {
+        indicators.contentDescription = "$size of $digits PIN digits entered"
         indicators.invalidate()
+        val previous = submit.isEnabled
         submit.isEnabled = size == digits
-        submit.alpha = if (submit.isEnabled) 1f else .58f
+        val opacity = if (submit.isEnabled) 1f else .58f
+        submit.animate().cancel()
+        if (animate && previous != submit.isEnabled && !NuviaVisualTheme.reducedMotion(context)) {
+            submit.animate().alpha(opacity).setDuration(ViewerMotion.TOUCH).start()
+        } else submit.alpha = opacity
+    }
+
+    override fun onDetachedFromWindow() {
+        submit.animate().cancel()
+        super.onDetachedFromWindow()
     }
 
     override fun clear() {
@@ -200,14 +230,21 @@ internal class VaultPatternPad(
 
     init {
         orientation = VERTICAL
-        addView(board, LayoutParams(-1, style.dp(234)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        addView(board, LayoutParams(-1, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
         addView(count, LayoutParams(-1, -2).apply { bottomMargin = style.dp(12) })
-        val actions = LinearLayout(context)
-        actions.addView(style.button("Clear pattern", click = ::clear), LayoutParams(0, -2, 1f).apply {
-            marginEnd = style.dp(8)
-        })
-        submit = style.button("Continue", emphasized = true) { if (dots.size >= 4) onSubmit(dots.secret()) }
-        actions.addView(submit, LayoutParams(0, -2, 1f))
+        val stacked = resources.configuration.fontScale > 1.3f ||
+            resources.configuration.screenWidthDp < 320
+        val actions = LinearLayout(context).apply { orientation = if (stacked) VERTICAL else HORIZONTAL }
+        actions.addView(style.button("Clear pattern", click = ::clear),
+            if (stacked) LayoutParams(-1, -2) else LayoutParams(0, -2, 1f).apply { marginEnd = style.dp(8) })
+        submit = style.button("Continue", emphasized = true) {
+            if (dots.size >= 4) {
+                NuviaHaptics.perform(this)
+                onSubmit(dots.secret())
+            }
+        }
+        actions.addView(submit, if (stacked) LayoutParams(-1, -2).apply { topMargin = style.dp(8) }
+            else LayoutParams(0, -2, 1f))
         addView(actions, LayoutParams(-1, -2))
         update()
     }
@@ -256,11 +293,16 @@ internal class VaultPatternPad(
             addView(rows, FrameLayout.LayoutParams(-1, -1))
         }
 
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val edge = minOf(MeasureSpec.getSize(widthMeasureSpec), style.uiDp(252))
+            val square = MeasureSpec.makeMeasureSpec(edge, MeasureSpec.EXACTLY)
+            super.onMeasure(square, square)
+        }
+
         private fun append(dot: Int) {
             val old = dots.size
             dots.add(dot)
             if (dots.size != old) {
-                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 update()
             }
         }
@@ -278,6 +320,7 @@ internal class VaultPatternPad(
         override fun onInterceptTouchEvent(event: MotionEvent): Boolean = !touchExploration.isTouchExplorationEnabled
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
+            if (!isEnabled) return false
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     clear()
@@ -331,7 +374,7 @@ internal class VaultPatternPad(
             super.dispatchDraw(canvas)
             repeat(9) { index ->
                 val selected = !hideTrail && dots.contains(index)
-                dotsPaint.color = if (selected) style.accent else style.secondary
+                dotsPaint.color = if (selected) style.accent else style.ink
                 dotsPaint.style = Paint.Style.FILL
                 if (selected) {
                     dotsPaint.alpha = 68

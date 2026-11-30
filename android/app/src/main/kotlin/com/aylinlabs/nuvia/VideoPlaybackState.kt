@@ -16,7 +16,8 @@ internal data class VideoPlaybackState(
     val muted: Boolean = false,
     val fit: VideoFit = VideoFit.FIT,
     val audio: String? = null,
-    val subtitles: String? = null
+    val subtitles: String? = null,
+    val rotation: VideoRotation = VideoRotation.ORIGINAL
 ) {
     fun bundle() = Bundle().apply {
         putLong("position", position)
@@ -25,6 +26,7 @@ internal data class VideoPlaybackState(
         putString("fit", fit.name)
         putString("audio", audio)
         putString("subtitles", subtitles)
+        putString("rotation", rotation.name)
     }
 
     companion object {
@@ -36,7 +38,9 @@ internal data class VideoPlaybackState(
                 muted = bundle.getBoolean("muted"),
                 fit = VideoFit.values().firstOrNull { it.name == bundle.getString("fit") } ?: VideoFit.FIT,
                 audio = bundle.getString("audio"),
-                subtitles = bundle.getString("subtitles")
+                subtitles = bundle.getString("subtitles"),
+                rotation = VideoRotation.entries.firstOrNull { it.name == bundle.getString("rotation") }
+                    ?: VideoRotation.ORIGINAL
             )
         }
     }

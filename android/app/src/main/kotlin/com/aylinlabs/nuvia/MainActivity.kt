@@ -35,7 +35,8 @@ class MainActivity : FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
         gallery = GalleryBridge(this, flutterEngine.dartExecutor.binaryMessenger) { gate.allowed }
         storage = StorageBridge(this, flutterEngine.dartExecutor.binaryMessenger, { gate.allowed },
-            { gallery?.thumbnailBytes() ?: 0 }, { gallery?.trim() })
+            { gallery?.thumbnailBytes() ?: 0 }, { gallery?.trim() },
+            { uri, modified, edge -> gallery?.cachedThumbnail(uri, modified, edge) })
         privacy = PrivacyBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.aylinlabs.nuvia/platform")
             .setMethodCallHandler { call, result ->
@@ -44,6 +45,12 @@ class MainActivity : FlutterFragmentActivity() {
                     "aboutNuvia" -> result.success(AboutNuvia.info(this))
                     "composeFeedback" -> result.success(gate.allowed && AboutNuvia.composeFeedback(this))
                     "loadPreferences" -> result.success(GalleryPreferences.load(this))
+                    "hapticFeedback" -> {
+                        if (gate.allowed) call.argument<String>("event")?.let {
+                            NuviaHaptics.perform(window.decorView, it)
+                        }
+                        result.success(null)
+                    }
                     "savePreference" -> {
                         if (GalleryPreferences.save(this, call.argument<String>("key"), call.argument<Any>("value"))) {
                             result.success(null)
@@ -74,7 +81,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onStop() {
         storage?.stop()
-        gallery?.stop()
+        gallery?.suspend()
         gate.stop()
         super.onStop()
     }

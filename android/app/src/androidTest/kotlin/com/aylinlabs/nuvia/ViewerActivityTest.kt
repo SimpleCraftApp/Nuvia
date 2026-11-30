@@ -23,6 +23,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.media3.common.C
 import androidx.media3.common.Player
@@ -37,6 +38,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -109,6 +111,63 @@ class ViewerActivityTest {
         } finally {
             listOf(first, middle, last, foreign, excluded).forEach { resolver.delete(it, null, null) }
         }
+    }
+
+    @Test
+    fun cancelledDismissalAndRevokedMorphReleaseTheirSurfaces() {
+        grantAccess()
+        val folder = "DCIM/NuviaMotionTest-${System.nanoTime()}/"
+        val uri = insert(folder, "swipe.jpg", false, Color.GREEN)
+        val item = ViewerMedia.parse(uri.toString(), "swipe.jpg", GallerySort.nameAscending)!!
+        val intent = ViewerLaunch(GallerySort.nameAscending, null, item).intent(context)
+        try {
+            ActivityScenario.launch<MediaViewerActivity>(intent).use { scenario ->
+                await(scenario) { pager(it)?.picture?.drawable != null }
+                scenario.onActivity { activity ->
+                    val pager = requireNotNull(pager(activity))
+                    val now = SystemClock.uptimeMillis()
+                    val x = pager.width / 2f
+                    val y = pager.height / 3f
+                    fun send(action: Int, offset: Float, elapsed: Long) {
+                        MotionEvent.obtain(now, now + elapsed, action, x, y + offset, 0).also { event ->
+                            try { pager.onTouchEvent(event) } finally { event.recycle() }
+                        }
+                    }
+                    send(MotionEvent.ACTION_DOWN, 0f, 0)
+                    send(MotionEvent.ACTION_MOVE, pager.height * .15f, 64)
+                    send(MotionEvent.ACTION_CANCEL, pager.height * .15f, 80)
+                    assertEquals(0f, pager.dismissOffset, .01f)
+                    assertEquals(1f, pager.dismissScale, .01f)
+                    assertFalse(activity.isFinishing)
+                }
+                val bitmap = Bitmap.createBitmap(48, 32, Bitmap.Config.ARGB_8888)
+                var revoked = false
+                var completed = false
+                lateinit var morph: ViewerMorph
+                lateinit var root: FrameLayout
+                var childCount = 0
+                scenario.onActivity { activity ->
+                    val pager = requireNotNull(pager(activity))
+                    root = pager.parent as FrameLayout
+                    childCount = root.childCount
+                    val start = requireNotNull(ViewerOrigin.fromTile(pager, 0f))
+                    morph = ViewerMorph(root)
+                    assertTrue(morph.start(start, bitmap, closing = false, active = { !revoked }) {
+                        completed = true
+                    })
+                    assertEquals(childCount + 1, root.childCount)
+                    revoked = true
+                }
+                await(scenario) { !morph.playing }
+                scenario.onActivity {
+                    assertFalse(completed)
+                    assertEquals(childCount, root.childCount)
+                }
+                scenario.moveToState(Lifecycle.State.CREATED)
+                scenario.moveToState(Lifecycle.State.RESUMED)
+                await(scenario) { pager(it)?.picture?.drawable != null }
+            }
+        } finally { resolver.delete(uri, null, null) }
     }
 
     @Test
@@ -234,6 +293,52 @@ class ViewerActivityTest {
             }
         } finally {
             resolver.delete(uri, null, null)
+        }
+    }
+
+    @Test
+    fun autoplayWaitsForForegroundAndTheMediaBubbleDismissesWithBack() {
+        grantAccess()
+        val options = PublicViewerOptions(context)
+        val original = options.values()
+        val fixture = instrumentation.context.assets.open("nuvia-player-fixture.mkv").use { it.readBytes() }
+        val clip = insertBytes("DCIM/NuviaAutoplayTest-${System.nanoTime()}/", "autoplay.mkv", "video/x-matroska", fixture)
+        try {
+            val sort = GallerySort.nameAscending
+            val item = requireNotNull(ViewerMedia.parse(clip.toString(), "autoplay.mkv", sort))
+            val launch = ViewerLaunch(sort, null, item)
+            assertTrue(options.set("autoplay", true))
+            assertTrue(options.set("muted", true))
+            ActivityScenario.launch<MediaViewerActivity>(launch.intent(context)).use { scenario ->
+                await(scenario, "autoplay and start muted") {
+                    playerView(it)?.player?.let { player -> player.isPlaying && player.volume == 0f } == true
+                }
+                scenario.onActivity { activity ->
+                    if (videoControl(activity, "Pause")?.isShown != true) pager(activity)?.performClick()
+                    assertTrue(requireNotNull(videoControl(activity, "Pause")).performClick())
+                }
+                scenario.moveToState(Lifecycle.State.CREATED)
+                scenario.moveToState(Lifecycle.State.RESUMED)
+                await(scenario, "paused player is restored") { playerView(it)?.player?.playbackState == Player.STATE_READY }
+                scenario.onActivity { activity ->
+                    assertFalse(requireNotNull(playerView(activity)?.player).playWhenReady)
+                    assertTrue(requireNotNull(videoControl(activity, "Media actions")).performClick())
+                    assertTrue(descendants(activity.window.decorView).any { it.isShown && it.contentDescription == "Share" })
+                }
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                await(scenario, "bubble dismissed") { activity ->
+                    descendants(activity.window.decorView).none { it.isShown && it.contentDescription == "Share" }
+                }
+            }
+            assertTrue(options.set("autoplay", false))
+            ActivityScenario.launch<MediaViewerActivity>(launch.intent(context)).use { scenario ->
+                await(scenario, "video ready with autoplay off") { playerView(it)?.player?.playbackState == Player.STATE_READY }
+                scenario.onActivity { assertFalse(requireNotNull(playerView(it)?.player).playWhenReady) }
+            }
+        } finally {
+            options.set("autoplay", original["autoplay"])
+            options.set("muted", original["muted"])
+            resolver.delete(clip, null, null)
         }
     }
 
@@ -538,6 +643,18 @@ class ViewerActivityTest {
                 }
                 awaitReadiness(scenario, "forward seek") { playerView(it)?.player?.currentPosition?.let { n -> n >= 9_000 } == true }
                 val seekMs = SystemClock.uptimeMillis() - seekStarted
+                scenario.onActivity { activity ->
+                    val position = player.currentPosition
+                    assertTrue(requireNotNull(videoControl(activity, "Rotate video")).performClick())
+                    val rotating = descendants(activity.window.decorView).filterIsInstance<RotatingVideoSurface>().single()
+                    assertEquals(VideoRotation.RIGHT, rotating.orientation)
+                    assertSame(player, playerView(activity)?.player)
+                    assertEquals(position, player.currentPosition)
+                    assertFalse(player.playWhenReady)
+                    repeat(3) { requireNotNull(videoControl(activity, "Rotate video")).performClick() }
+                    assertEquals(VideoRotation.ORIGINAL, rotating.orientation)
+                    assertSame(player, playerView(activity)?.player)
+                }
                 scenario.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
                 await(scenario, "landscape layout with the same player") {
                     (pager(it)?.width ?: 0) > (pager(it)?.height ?: Int.MAX_VALUE) && it.hasWindowFocus()
@@ -549,7 +666,7 @@ class ViewerActivityTest {
                 }
                 captureViewer("landscape-video")
                 android.util.Log.i("NuviaViewerPerf", "seekPositionObservedMs=$seekMs retainedSurfaceOnRotation=true")
-                scenario.onActivity { videoControl(it, "Hide controls")!!.performClick() }
+                scenario.onActivity { videoControl(it, "Fullscreen")!!.performClick() }
                 await(scenario) { videoControl(it, "Seek video")?.isShown == false }
                 scenario.onActivity { pager(it)!!.performClick() }
                 await(scenario) { videoControl(it, "Seek video")?.isShown == true }
