@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kProfileMode;
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import '../media/gallery_client.dart';
@@ -11,12 +12,14 @@ import '../screens/settings_screen.dart';
 import '../widgets/navigation_dock.dart';
 import '../widgets/gallery_dock_visibility.dart';
 import 'preferences.dart';
+import 'interface_preferences.dart';
+import 'performance_diagnostics.dart';
 import 'privacy.dart';
 import 'theme.dart';
 import 'fluid_motion.dart';
 import 'haptics.dart';
 
-class NuviaApp extends StatelessWidget {
+class NuviaApp extends StatefulWidget {
   const NuviaApp({
     super.key,
     required this.preferences,
@@ -28,12 +31,59 @@ class NuviaApp extends StatelessWidget {
   final PrivacyClient privacy;
 
   @override
+  State<NuviaApp> createState() => _NuviaAppState();
+}
+
+class _NuviaAppState extends State<NuviaApp> {
+  (int?, InterfaceFont, double)? _style;
+  bool? _amoled;
+  ThemeData? _light;
+  ThemeData? _dark;
+
+  PreferencesController get preferences => widget.preferences;
+
+  void _resolveThemes(
+    int? accent,
+    InterfaceFont font,
+    double scale,
+    bool amoled,
+  ) {
+    final style = (accent, font, scale);
+    final changed = style != _style;
+    if (changed) {
+      _light = NuviaTheme.build(
+        Brightness.light,
+        accent: accent,
+        font: font,
+        scale: scale,
+      );
+      _style = style;
+    }
+    if (changed || amoled != _amoled) {
+      _dark = NuviaTheme.build(
+        Brightness.dark,
+        amoled: amoled,
+        accent: accent,
+        font: font,
+        scale: scale,
+      );
+      _amoled = amoled;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: preferences,
     builder: (context, _) {
       final accent = preferences.accent;
       final font = preferences.interfaceFont;
       final scale = preferences.interfaceScale / 100;
+      _resolveThemes(
+        accent,
+        font,
+        scale,
+        preferences.appearance == Appearance.amoled,
+      );
       return MaterialApp(
         title: 'Nuvia',
         locale: preferences.english ? const Locale('en') : null,
@@ -68,19 +118,8 @@ class NuviaApp extends StatelessWidget {
           NuviaMotion.theme,
         ),
         themeAnimationCurve: NuviaMotion.settle,
-        theme: NuviaTheme.build(
-          Brightness.light,
-          accent: accent,
-          font: font,
-          scale: scale,
-        ),
-        darkTheme: NuviaTheme.build(
-          Brightness.dark,
-          amoled: preferences.appearance == Appearance.amoled,
-          accent: accent,
-          font: font,
-          scale: scale,
-        ),
+        theme: _light,
+        darkTheme: _dark,
         themeMode: switch (preferences.appearance) {
           Appearance.system => ThemeMode.system,
           Appearance.light => ThemeMode.light,
@@ -88,8 +127,8 @@ class NuviaApp extends StatelessWidget {
         },
         home: NuviaShell(
           preferences: preferences,
-          gallery: gallery,
-          privacy: privacy,
+          gallery: widget.gallery,
+          privacy: widget.privacy,
         ),
       );
     },
@@ -120,7 +159,7 @@ class _NuviaShellState extends State<NuviaShell>
   double _direction = 1;
   final _dockVisibility = GalleryDockVisibility();
   late int selected = widget.preferences.startupIndex;
-  late bool _settingsVisited = selected == 2;
+  late final _visited = <int>{selected};
   late final _library = GallerySession(widget.gallery);
   late final _privacy = VaultEntryController(widget.privacy);
 
@@ -129,7 +168,15 @@ class _NuviaShellState extends State<NuviaShell>
     super.initState();
     widget.preferences.rememberTab(selected);
     _library.addListener(_showDockWithoutLibrary);
-    unawaited(_privacy.refresh());
+    // Entrance presentation is optional. Native authorization remains on the
+    // original path and the first frame need not compete with a Vault read.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(_privacy.refresh());
+      if (kProfileMode) {
+        PerformanceDiagnostics.instance.noteLaunch('flutterFirstFrame');
+      }
+    });
   }
 
   void _showDockWithoutLibrary() {
@@ -179,29 +226,35 @@ class _NuviaShellState extends State<NuviaShell>
                 (context, _) => IndexedStack(
                   index: selected,
                   children: [
-                    PhotosScreen(
-                      session: _library,
-                      preferences: widget.preferences,
-                      active: selected == 0,
-                      dockVisibility: autoHide ? _dockVisibility : null,
-                      onVaultPull:
-                          _privacy.enablesPull
-                              ? () => unawaited(_privacy.open(hidden: true))
-                              : null,
-                    ),
-                    AlbumsScreen(
-                      session: _library,
-                      preferences: widget.preferences,
-                      density: widget.preferences.density,
-                      active: selected == 1,
-                      dockVisibility: autoHide ? _dockVisibility : null,
-                      reducedMotion: widget.preferences.reduceMotion,
-                      onOpenVault:
-                          _privacy.showsFolder
-                              ? () => unawaited(_privacy.open())
-                              : null,
-                    ),
-                    if (!_settingsVisited)
+                    if (!_visited.contains(0))
+                      const SizedBox()
+                    else
+                      PhotosScreen(
+                        session: _library,
+                        preferences: widget.preferences,
+                        active: selected == 0,
+                        dockVisibility: autoHide ? _dockVisibility : null,
+                        onVaultPull:
+                            _privacy.enablesPull
+                                ? () => unawaited(_privacy.open(hidden: true))
+                                : null,
+                      ),
+                    if (!_visited.contains(1))
+                      const SizedBox()
+                    else
+                      AlbumsScreen(
+                        session: _library,
+                        preferences: widget.preferences,
+                        density: widget.preferences.density,
+                        active: selected == 1,
+                        dockVisibility: autoHide ? _dockVisibility : null,
+                        reducedMotion: widget.preferences.reduceMotion,
+                        onOpenVault:
+                            _privacy.showsFolder
+                                ? () => unawaited(_privacy.open())
+                                : null,
+                      ),
+                    if (!_visited.contains(2))
                       const SizedBox()
                     else
                       SettingsScreen(
@@ -237,7 +290,7 @@ class _NuviaShellState extends State<NuviaShell>
                 widget.preferences.rememberTab(index);
                 setState(() {
                   selected = index;
-                  if (index == 2) _settingsVisited = true;
+                  _visited.add(index);
                 });
                 if (reduced) {
                   _arrival.value = 1;

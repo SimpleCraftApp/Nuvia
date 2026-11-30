@@ -41,7 +41,9 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private val store = service.storage
     private val transfers = PrivateTransfers(host,store,service.session)
     private val main = Handler(Looper.getMainLooper())
-    private val worker = ThreadPoolExecutor(1,1,10,TimeUnit.SECONDS,ArrayBlockingQueue(80))
+    private val worker = ThreadPoolExecutor(1, 1, 10L, TimeUnit.SECONDS, ArrayBlockingQueue(80)).apply {
+        allowCoreThreadTimeOut(true)
+    }
     private val selected = linkedSetOf<UUID>()
     private val selectionBadge = Any()
     private data class Thumbnail(val id: UUID, val viewport: PhotoSize)
@@ -58,7 +60,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         if (host.getSystemService(android.app.ActivityManager::class.java).isLowRamDevice) 1 else 2
     private val thumbnailWorker = ThreadPoolExecutor(
         thumbnailSlots, thumbnailSlots, 10, TimeUnit.SECONDS, ArrayBlockingQueue(32)
-    )
+    ).apply { allowCoreThreadTimeOut(true) }
     private val activeThumbnailWorkers = java.util.concurrent.atomic.AtomicInteger()
     private class ThumbnailBinding(val id: UUID, image: ImageView) {
         val image = WeakReference(image)
@@ -100,7 +102,9 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private var queuedSearch: Runnable? = null
     private var searchTask: java.util.concurrent.Future<*>? = null
     private var searchSignal: CancellationSignal? = null
-    private val searchWorker = ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, ArrayBlockingQueue(1))
+    private val searchWorker = ThreadPoolExecutor(1, 1, 10L, TimeUnit.SECONDS, ArrayBlockingQueue(1)).apply {
+        allowCoreThreadTimeOut(true)
+    }
     private data class BrowsePage(val rows: List<PrivateItem>, val counts: Map<UUID, Int>, val offset: Int)
     private var searchBase: BrowsePage? = null
     private var searchBaseQuery = ""

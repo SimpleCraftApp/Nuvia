@@ -208,8 +208,16 @@ internal class MediaRepository(
     }
 
     fun favoriteIdentity(uri: Uri, signal: CancellationSignal): FavoriteIdentity? =
-        resolver.query(uri, FavoriteIdentity.columns(), Bundle(), signal)
-            ?.use { if (it.moveToFirst()) FavoriteIdentity.read(uri.toString(), it) else null }
+        viewerIdentity(uri, signal, withName = false)?.first
+
+    fun viewerIdentity(uri: Uri, signal: CancellationSignal, withName: Boolean): Pair<FavoriteIdentity, String?>? {
+        val identity = FavoriteIdentity.columns()
+        val columns = if (withName) identity + C.DISPLAY_NAME else identity
+        return resolver.query(uri, columns, Bundle(), signal)?.use {
+            if (!it.moveToFirst()) null
+            else FavoriteIdentity.read(uri.toString(), it) to if (withName) it.string(C.DISPLAY_NAME) else null
+        }
+    }
 
     fun reconcileFavorites(mounted: Set<String>, signal: CancellationSignal) {
         val store = favorites ?: return

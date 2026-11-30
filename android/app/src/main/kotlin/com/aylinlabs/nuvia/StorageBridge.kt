@@ -24,10 +24,12 @@ internal class StorageBridge(
     private val channel = MethodChannel(messenger, "com.aylinlabs.nuvia/storage")
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
-    private val media = StorageMedia(activity)
-    private val cache = RemovableCache(activity.cacheDir)
-    private val scratch = File(activity.cacheDir, "duplicate-review")
-    private val detector = DuplicateScan(media::scanBySize, activity.contentResolver, scratch)
+    private val mediaResources = lazy { StorageMedia(activity) }
+    private val media by mediaResources
+    private val cache by lazy { RemovableCache(activity.cacheDir) }
+    private val detector by lazy {
+        DuplicateScan(media::scanBySize, activity.contentResolver, File(activity.cacheDir, "duplicate-review"))
+    }
     private val signals = mutableSetOf<CancellationSignal>()
     private var scan: CancellationSignal? = null
     @Volatile private var checked = 0
@@ -44,7 +46,7 @@ internal class StorageBridge(
         visible = false
         signals.forEach { it.cancel() }
         groups = emptyList()
-        media.invalidate()
+        if (mediaResources.isInitialized()) media.invalidate()
     }
     fun close() {
         closed = true

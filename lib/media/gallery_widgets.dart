@@ -314,12 +314,6 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
       _measureDisplay = measure;
       setState(() => _image = MemoryImage(bytes!));
       if (previous != null) unawaited(previous.evict());
-      final first = widget._session?.firstThumbnailReady;
-      if (first != null && !first.value) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && !first.value) first.value = true;
-        });
-      }
     } else if (retryVisible && priority != ThumbnailPriority.visible) {
       // Admission may discard a waiting prefetch. A now-visible cell gets
       // one visible-priority retry, without polling unsupported media.
@@ -383,18 +377,36 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
       excludeFromSemantics: true,
       gaplessPlayback: true,
       frameBuilder:
-          _measureDisplay == null
-              ? null
-              : (context, child, frame, _) {
-                final measure = _measureDisplay;
-                if (frame != null && measure != null) {
+          _measureDisplay != null ||
+                  (kProfileMode &&
+                      PerformanceDiagnostics
+                          .instance
+                          .waitingForVisibleThumbnail)
+              ? (context, child, frame, _) {
+                if (frame != null) {
+                  final measure = _measureDisplay;
                   _measureDisplay = null;
                   WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted && identical(_image, image)) measure();
+                    if (!mounted || !identical(_image, image)) return;
+                    measure?.call();
+                    if (kProfileMode &&
+                        widget.active &&
+                        PerformanceDiagnostics
+                            .instance
+                            .waitingForVisibleThumbnail &&
+                        _viewportPriority(
+                              Scrollable.maybeOf(context)?.position,
+                            ) ==
+                            ThumbnailPriority.visible) {
+                      PerformanceDiagnostics.instance.noteLaunch(
+                        'firstVisibleThumbnail',
+                      );
+                    }
                   });
                 }
                 return child;
-              },
+              }
+              : null,
       errorBuilder: (_, _, _) => fallback,
     );
   }
@@ -1359,6 +1371,9 @@ class _MediaTimelineState extends State<MediaTimeline>
   Widget _timeline() => ListenableBuilder(
     listenable: _feed,
     builder: (context, _) {
+      if (kProfileMode && widget.active && _feed.items.isNotEmpty) {
+        PerformanceDiagnostics.instance.noteLaunchAfterFrame('galleryContent');
+      }
       if (_feed.items.isEmpty) {
         final visibility = widget.dockVisibility;
         if (widget.active && visibility?.value == true) {

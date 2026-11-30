@@ -20,7 +20,6 @@ class GallerySession extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   final GalleryClient client;
-  final firstThumbnailReady = ValueNotifier(false);
   late final StreamSubscription<void> _subscription;
   GalleryAccess? access;
   bool checking = true;
@@ -117,7 +116,6 @@ class GallerySession extends ChangeNotifier with WidgetsBindingObserver {
     _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_subscription.cancel());
-    firstThumbnailReady.dispose();
     super.dispose();
   }
 }

@@ -476,7 +476,10 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             if (cached == null && initialCover != null) {
                 photos.launchPreview(initialCover, signal)?.let { bitmap ->
                     main.post {
-                        if (!work.accepts(pageToken) || signal.isCanceled) return@post
+                        if (!work.accepts(pageToken) || signal.isCanceled) {
+                            bitmap.recycle()
+                            return@post
+                        }
                         if (!presentationReady) showCover(bitmap)
                         val source = origin
                         if (source != null && navigation.current == launch.initial) returnCover = bitmap
@@ -501,7 +504,10 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 }
                 val photo = reusable ?: photos.frame(uri, viewport, baseEdge, basePixels, signal)
                 main.post {
-                    if (!work.accepts(pageToken) || signal.isCanceled) return@post
+                    if (!work.accepts(pageToken) || signal.isCanceled) {
+                        if (reusable == null) photo?.bitmap?.recycle()
+                        return@post
+                    }
                     if (photo == null) {
                         unavailable()
                     } else {
@@ -515,8 +521,9 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 if (photo == null) return@run
             }
             if (signal.isCanceled) return@run
-            val favorite = if (inBin) null else readFavorite(uri, signal)
-            val filename = if (showFilenames || inBin) trashed?.name ?: readFilename(uri, signal) else null
+            val info = if (inBin) null else readViewerIdentity(uri, signal)
+            val favorite = info?.first
+            val filename = trashed?.name ?: info?.second
             main.post {
                 if (work.accepts(pageToken) && !signal.isCanceled && !savingFavorite) {
                     if (inBin && kind.video && !showVideo(uri, pageToken)) return@post
@@ -563,17 +570,12 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         schedulePreviews()
     }
 
-    private fun readFilename(uri: Uri, signal: CancellationSignal): String? = try {
-        contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, signal)
-            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-    } catch (_: RuntimeException) {
-        null
-    }
-
-    private fun readFavorite(uri: Uri, signal: CancellationSignal): Pair<FavoriteIdentity, Boolean>? = try {
-        repository.favoriteIdentity(uri, signal)?.let { it to favorites.contains(it) }
-    } catch (_: Exception) {
-        null
+    private fun readViewerIdentity(uri: Uri, signal: CancellationSignal): Pair<Pair<FavoriteIdentity, Boolean>?, String?>? {
+        val identity = try { repository.viewerIdentity(uri, signal, withName = showFilenames) }
+            catch (_: Exception) { null } ?: return null
+        val favorite = try { identity.first to favorites.contains(identity.first) }
+            catch (_: Exception) { null }
+        return favorite to identity.second
     }
 
     private fun clearFavoriteState() {
@@ -928,11 +930,11 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 val uri = Uri.parse(item.uri)
                 val preview = if (item.key.video) photos.thumbnail(uri, signal)
                     else photos.preview(uri, signal) ?: photos.thumbnail(uri, signal)
-                if (preview != null && !signal.isCanceled) main.post {
+                if (preview != null) main.post {
                     if (work.accepts(pageToken) && !signal.isCanceled && previews.get(item.uri) == null) {
                         previews.put(item.uri, preview)
                         updatePreviews()
-                    }
+                    } else preview.bitmap.recycle()
                 }
             }
         }
@@ -1396,7 +1398,9 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
 
     /** One pending job per worker, with stale results discarded even if decoding is already running. */
     private class LatestJob {
-        private val executor = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, ArrayBlockingQueue(1))
+        private val executor = ThreadPoolExecutor(1, 1, 15L, TimeUnit.SECONDS, ArrayBlockingQueue(1)).apply {
+            allowCoreThreadTimeOut(true)
+        }
         private var signal: CancellationSignal? = null
         private var task: Future<*>? = null
 

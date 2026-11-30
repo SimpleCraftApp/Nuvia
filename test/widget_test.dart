@@ -837,6 +837,7 @@ class FakeGallery extends GalleryClient {
   int? lastAfter;
   GallerySort? lastSort;
   int pageCalls = 0;
+  int albumCalls = 0;
   Future<List<MediaItem>>? delayedPage;
   MediaItem? windowAnchor;
   bool deleteWindowAnchor = false;
@@ -859,7 +860,11 @@ class FakeGallery extends GalleryClient {
   @override
   Future<void> cancelThumbnail(int request) async {}
   @override
-  Future<List<DeviceAlbum>> albums(int request) async => deviceAlbums;
+  Future<List<DeviceAlbum>> albums(int request) async {
+    albumCalls++;
+    return deviceAlbums;
+  }
+
   @override
   Future<Uint8List?> thumbnail(
     int request,

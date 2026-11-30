@@ -13,7 +13,6 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import java.util.concurrent.Executors
 
 internal class GalleryBridge(private val activity: Activity, messenger: BinaryMessenger,
                              private val authorized: () -> Boolean = { true }) {
@@ -25,7 +24,10 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
     private val thumbnails = ThumbnailLoader(resolver, main,
         activity.getSystemService(android.app.ActivityManager::class.java).isLowRamDevice)
     private val viewerOptions = PublicViewerOptions(activity)
-    private val workers = Executors.newFixedThreadPool(2)
+    private val workers = java.util.concurrent.ThreadPoolExecutor(2, 2, 20L,
+        java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.LinkedBlockingQueue()).apply {
+        allowCoreThreadTimeOut(true)
+    }
     private val management = MediaManagement(activity, repository, access, workers, main, ::invalidate)
     private val queries = mutableMapOf<Int, CancellationSignal>()
     private val methods = MethodChannel(messenger, "com.aylinlabs.nuvia/gallery")
@@ -36,6 +38,18 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
     private var observing = false
     private var foreground = false
     private var dirtyWhileStopped = false
+    private val deferredChanges = linkedSetOf<Uri?>()
+    private var exposedAccess = false
+    private var sharePruneScheduled = false
+    private var sharePruned = false
+    private val pruneShares = Runnable {
+        sharePruneScheduled = false
+        if (foreground && authorized() && !sharePruned) {
+            sharePruned = true
+            val context = activity.applicationContext
+            workers.execute { PublicShareCopies(context).prune() }
+        }
+    }
     private var mediaRevision = 0
     private var albumSnapshot: List<Map<String, Any?>>? = null
     private val changed = Runnable { libraryChanged() }
@@ -43,9 +57,19 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         override fun onChange(selfChange: Boolean, uri: Uri?) {
             mediaRevision++
             albumSnapshot = null
-            thumbnails.invalidate(uri)
-            main.removeCallbacks(changed)
-            main.postDelayed(changed, 200)
+            if (foreground) {
+                thumbnails.invalidate(uri)
+                main.removeCallbacks(changed)
+                main.postDelayed(changed, 200)
+            } else {
+                dirtyWhileStopped = true
+                // Bound the offscreen change set. Unknown or larger batches
+                // retain the safe full-invalidation fallback.
+                if (uri == null || deferredChanges.size >= 128) {
+                    deferredChanges.clear()
+                    deferredChanges.add(null)
+                } else if (null !in deferredChanges) deferredChanges.add(uri)
+            }
         }
     }
 
@@ -59,15 +83,26 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
 
     fun unlock() {
         start()
-        pendingAccess?.success(access.status())
+        val refresh = exposedAccess
+        pendingAccess?.let {
+            exposedAccess = true
+            it.success(access.status())
+        }
         pendingAccess = null
-        invalidate()
+        if (refresh) libraryChanged()
     }
 
     fun start() {
         if (!authorized()) return
         management.visible = true
         foreground = true
+        thumbnails.invalidate(deferredChanges)
+        deferredChanges.clear()
+        thumbnails.setForeground(true)
+        if (!sharePruned && !sharePruneScheduled) {
+            sharePruneScheduled = true
+            main.postDelayed(pruneShares, 2000L)
+        }
         if (dirtyWhileStopped) {
             dirtyWhileStopped = false
             main.post { if (foreground && authorized()) sink?.success(true) }
@@ -90,13 +125,27 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
             return
         }
         foreground = false
+        thumbnails.setForeground(false)
+        cancelMaintenance()
+        if (main.hasCallbacks(changed)) {
+            main.removeCallbacks(changed)
+            dirtyWhileStopped = true
+        }
         management.stop()
         // Keep the bounded cache and observer for a same-process public viewer return.
         // The observer only records changes while the Flutter activity is stopped.
     }
 
+    private fun cancelMaintenance() {
+        main.removeCallbacks(pruneShares)
+        sharePruneScheduled = false
+    }
+
     fun stop() {
         foreground = false
+        cancelMaintenance()
+        thumbnails.setForeground(false)
+        deferredChanges.clear()
         dirtyWhileStopped = false
         management.stop()
         if (observing) resolver.unregisterContentObserver(observer)
@@ -123,6 +172,8 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
     }
 
     fun trim() = thumbnails.trim()
+
+    fun trimForBackground() = thumbnails.trimForBackground()
 
     fun thumbnailBytes() = thumbnails.cachedBytes()
     fun cachedThumbnail(uri: android.net.Uri, modified: Long, edge: Int) =
@@ -178,7 +229,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
                 if (viewerOptions.set(call.argument("key"), call.argument<Any>("value"))) result.success(viewerOptions.values())
                 else invalid(result)
             }
-            "access" -> result.success(access.status())
+            "access" -> { exposedAccess = true; result.success(access.status()) }
             "clearThumbnails" -> {
                 mediaRevision++
                 albumSnapshot = null

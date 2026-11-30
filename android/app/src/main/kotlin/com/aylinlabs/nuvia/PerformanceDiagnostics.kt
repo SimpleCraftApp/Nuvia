@@ -7,6 +7,8 @@ import android.os.Bundle
 import android.os.Debug
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Process
+import android.os.SystemClock
 import android.view.FrameMetrics
 import android.view.Window
 import io.flutter.plugin.common.BinaryMessenger
@@ -131,7 +133,30 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
     Application.ActivityLifecycleCallbacks {
     private val activity = owner
     private val channel = MethodChannel(messenger, "com.aylinlabs.nuvia/performance")
-    private val main = Handler(owner.mainLooper)
+    private val launchPrefs = owner.getSharedPreferences("nuvia_profile_diagnostics", Activity.MODE_PRIVATE)
+    private var launch: LaunchTiming? = null
+    private var launchSequence = 0
+    private var firstActivity = true
+    private var activityBegan = 0L
+    private var activityStarted = false
+    private var resources: ProcessResourceSamples? = null
+    @Volatile private var resourceHandler: Handler? = null
+    @Volatile private var visible = true
+    private val sampleResources = object : Runnable {
+        override fun run() {
+            val handler = resourceHandler ?: return
+            val window = resources ?: return
+            val markedVisible = visible
+            val now = SystemClock.elapsedRealtime()
+            val cpu = Process.getElapsedCpuTime()
+            val pss = Debug.getPss()
+            val runtime = Runtime.getRuntime()
+            if (resourceHandler === handler && visible == markedVisible) {
+                window.add(now, cpu, pss, runtime.totalMemory() - runtime.freeMemory(), markedVisible)
+                handler.postDelayed(this, 2000)
+            } else if (resourceHandler === handler) handler.postDelayed(this, 2000)
+        }
+    }
     private var sample: PerformanceSample? = null
     private var worker: HandlerThread? = null
     private var window: Window? = null
@@ -141,27 +166,76 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "start" -> { start(); result.success(null) }
-                "stop" -> {
-                    val report = stop()
-                    if (report == null) result.success(null)
-                    else Thread({
-                        val memory = mapOf("processPssKiB" to Debug.getPss(),
-                            "managedHeapBytes" to (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()))
-                        main.post { result.success(report + memory) }
-                    }, "Nuvia performance snapshot").start()
+                "stop" -> result.success(stop())
+                "reset" -> {
+                    stop()
+                    launch = null
+                    launchPrefs.edit().remove(ARMED_KEY).apply()
+                    result.success(null)
                 }
-                "reset" -> { stop(); result.success(null) }
+                "armLaunch" -> {
+                    launch = null
+                    launchPrefs.edit().putBoolean(ARMED_KEY, true).apply()
+                    result.success(launchState())
+                }
+                "launchState" -> result.success(launchState())
+                "markLaunch" -> {
+                    val name = call.argument<String>("name")
+                    if (call.argument<Int>("sequence") == launchSequence && name in LaunchTiming.flutterMilestones &&
+                        (name == "flutterFirstFrame" || (activity as? MainActivity)?.allowsGalleryForDiagnostics == true)) {
+                        launch?.mark(requireNotNull(name), SystemClock.uptimeMillis())
+                    }
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
     }
+
+    fun activityCreated(startedAt: Long) {
+        activityBegan = startedAt
+        firstActivity = !activityCreatedInProcess
+        activityCreatedInProcess = true
+    }
+
+    fun activityStarting(startedAt: Long) {
+        val firstStart = !activityStarted
+        activityStarted = true
+        if (!launchPrefs.getBoolean(ARMED_KEY, false)) return
+        launchPrefs.edit().remove(ARMED_KEY).apply()
+        val kind = when {
+            !firstStart -> "hotReturn"
+            firstActivity -> "coldProcess"
+            else -> "warmActivity"
+        }
+        val from = when (kind) {
+            "coldProcess" -> Process.getStartUptimeMillis().coerceAtMost(activityBegan)
+            "warmActivity" -> activityBegan
+            else -> startedAt
+        }
+        launchSequence++
+        launch = LaunchTiming(kind, from, if (firstStart) activityBegan else startedAt)
+    }
+
+    fun activityResumed() { launch?.mark("activityResumed", SystemClock.uptimeMillis()) }
+
+    private fun launchState() = mapOf(
+        "armed" to launchPrefs.getBoolean(ARMED_KEY, false),
+        "sequence" to launchSequence,
+        "recording" to (launch?.collecting(SystemClock.uptimeMillis()) == true),
+        "timing" to launch?.report(),
+    )
 
     private fun start() {
         stop()
         val run = PerformanceSample()
         sample = run
         ThumbnailTelemetry.active = run
-        worker = HandlerThread("Nuvia window metrics").apply { start() }
+        val thread = HandlerThread("Nuvia window metrics").apply { start() }
+        worker = thread
+        visible = true
+        resources = ProcessResourceSamples()
+        resourceHandler = Handler(thread.looper).also { it.post(sampleResources) }
         activity.application.registerActivityLifecycleCallbacks(this)
         attach(activity, run)
     }
@@ -199,9 +273,14 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
         if (ThumbnailTelemetry.active === previous) ThumbnailTelemetry.active = null
         activity.application.unregisterActivityLifecycleCallbacks(this)
         detach()
+        val handler = resourceHandler
+        resourceHandler = null
+        handler?.removeCallbacks(sampleResources)
+        val usage = resources?.report()
+        resources = null
         worker?.quitSafely()
         worker = null
-        return previous.finish()
+        return previous.finish() + mapOf("processResources" to usage, "startup" to launch?.report())
     }
 
     fun close() {
@@ -209,11 +288,26 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
         channel.setMethodCallHandler(null)
     }
 
-    override fun onActivityResumed(activity: Activity) { sample?.let { attach(activity, it) } }
-    override fun onActivityPaused(activity: Activity) { if (window === activity.window) detach() }
+    override fun onActivityResumed(activity: Activity) {
+        if (!visible) resources?.boundary()
+        visible = true
+        sample?.let { attach(activity, it) }
+    }
+    override fun onActivityPaused(activity: Activity) {
+        if (window === activity.window) {
+            visible = false
+            resources?.boundary()
+            detach()
+        }
+    }
     override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
     override fun onActivityStarted(activity: Activity) = Unit
     override fun onActivityStopped(activity: Activity) = Unit
     override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
     override fun onActivityDestroyed(activity: Activity) = Unit
+
+    private companion object {
+        const val ARMED_KEY = "recordNextLaunch"
+        var activityCreatedInProcess = false
+    }
 }

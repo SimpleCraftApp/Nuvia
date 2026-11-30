@@ -2,6 +2,7 @@ package com.aylinlabs.nuvia
 
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -12,13 +13,18 @@ class MainActivity : FlutterFragmentActivity() {
     private var gallery: GalleryBridge? = null
     private var privacy: PrivacyBridge? = null
     private var performance: PerformanceDiagnostics? = null
+    internal val allowsGalleryForDiagnostics get() = gate.allowed
 
-    override fun attachBaseContext(base: android.content.Context) =
+    override fun attachBaseContext(base: android.content.Context) {
+        GalleryPreferences.warmStore(base)
         super.attachBaseContext(GalleryPreferences.localized(base))
+    }
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        val began = if (BuildConfig.BUILD_TYPE == "profile") SystemClock.uptimeMillis() else 0L
         setIntent(launcherIntent())
         super.onCreate(savedInstanceState)
+        performance?.activityCreated(began)
         gate.create()
     }
 
@@ -70,13 +76,18 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onStart() {
+        performance?.activityStarting(SystemClock.uptimeMillis())
         super.onStart()
         gate.start()
         if (gate.allowed) gallery?.start()
         if (gate.allowed) storage?.start()
     }
 
-    override fun onResume() { super.onResume(); gate.resume() }
+    override fun onResume() {
+        super.onResume()
+        gate.resume()
+        performance?.activityResumed()
+    }
     override fun onPause() { gate.pause(); super.onPause() }
     override fun onDestroy() { gate.destroy(); super.onDestroy() }
 
@@ -90,8 +101,17 @@ class MainActivity : FlutterFragmentActivity() {
         super.onStop()
     }
 
+    @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        when {
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> gallery?.trimForBackground()
+            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> gallery?.trim()
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
         gallery?.trim()
     }
 

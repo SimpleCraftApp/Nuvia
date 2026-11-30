@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' show FrameTiming, FlutterView;
 
@@ -81,7 +82,8 @@ class _PerformanceSession {
   }
 }
 
-class PerformanceDiagnostics extends ChangeNotifier {
+class PerformanceDiagnostics extends ChangeNotifier
+    with WidgetsBindingObserver {
   PerformanceDiagnostics._();
 
   static final instance = PerformanceDiagnostics._();
@@ -92,6 +94,100 @@ class PerformanceDiagnostics extends ChangeNotifier {
   bool get recording => _session != null;
   String? report;
   String? error;
+  bool launchArmed = false;
+  bool _launchRecording = false;
+  int? _sequence;
+  Map<Object?, Object?>? launchTiming;
+  final _sentLaunchMilestones = <String>{};
+  final _queuedLaunchMilestones = <String>{};
+
+  bool get waitingForVisibleThumbnail =>
+      _launchRecording &&
+      !_sentLaunchMilestones.contains('firstVisibleThumbnail');
+
+  void initializeLaunchRecording() {
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(refreshLaunch());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && launchArmed) {
+      unawaited(
+        refreshLaunch().then((_) => noteLaunchAfterFrame('flutterFirstFrame')),
+      );
+    }
+  }
+
+  void _restoreLaunch(Map<String, Object?>? state) {
+    final sequence = state?['sequence'] as int?;
+    if (_sequence != sequence) {
+      _sentLaunchMilestones.clear();
+      _queuedLaunchMilestones.clear();
+    }
+    _sequence = sequence;
+    launchArmed = state?['armed'] == true;
+    _launchRecording = state?['recording'] == true;
+    launchTiming = state?['timing'] as Map<Object?, Object?>?;
+    notifyListeners();
+  }
+
+  Future<void> refreshLaunch() async {
+    try {
+      _restoreLaunch(
+        await _channel.invokeMapMethod<String, Object?>('launchState'),
+      );
+    } on PlatformException {
+      // The gallery stays usable if a diagnostic session is unavailable.
+    } on MissingPluginException {
+      // This method is only registered in Android profile builds.
+    }
+  }
+
+  Future<void> armLaunch() async {
+    if (busy) return;
+    busy = true;
+    error = null;
+    notifyListeners();
+    try {
+      _restoreLaunch(
+        await _channel.invokeMapMethod<String, Object?>('armLaunch'),
+      );
+    } on PlatformException {
+      error = 'Could not prepare the next launch measurement.';
+    } on MissingPluginException {
+      error = 'A profile testing build is required.';
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  void noteLaunchAfterFrame(String milestone) {
+    if (!_launchRecording ||
+        _sentLaunchMilestones.contains(milestone) ||
+        !_queuedLaunchMilestones.add(milestone)) {
+      return;
+    }
+    final current = _sequence;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (current == _sequence) {
+        _queuedLaunchMilestones.remove(milestone);
+        noteLaunch(milestone);
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void noteLaunch(String milestone) {
+    if (!_launchRecording || !_sentLaunchMilestones.add(milestone)) return;
+    final arguments = {'name': milestone, 'sequence': _sequence};
+    unawaited(
+      _channel
+          .invokeMethod<void>('markLaunch', arguments)
+          .then<void>((_) {}, onError: (Object _, StackTrace _) {}),
+    );
+  }
 
   Future<void> toggle(FlutterView view) async {
     if (busy) return;
@@ -110,7 +206,7 @@ class PerformanceDiagnostics extends ChangeNotifier {
         _session = null;
         SchedulerBinding.instance.removeTimingsCallback(running.frames);
         final android = await _channel.invokeMapMethod<String, Object?>('stop');
-        final data = {'schema': 1, ...running.report(), 'android': android};
+        final data = {'schema': 2, ...running.report(), 'android': android};
         report = const JsonEncoder.withIndent('  ').convert(data);
       }
     } on PlatformException {
@@ -135,6 +231,7 @@ class PerformanceDiagnostics extends ChangeNotifier {
     notifyListeners();
     try {
       await _channel.invokeMethod<void>('reset');
+      _restoreLaunch(null);
     } on PlatformException {
       error = 'Android measurements are unavailable.';
     } on MissingPluginException {
@@ -157,12 +254,26 @@ class PerformanceDiagnostics extends ChangeNotifier {
   }
 }
 
-class PerformanceDiagnosticsScreen extends StatelessWidget {
+class PerformanceDiagnosticsScreen extends StatefulWidget {
   const PerformanceDiagnosticsScreen({super.key});
 
   @override
+  State<PerformanceDiagnosticsScreen> createState() =>
+      _PerformanceDiagnosticsScreenState();
+}
+
+class _PerformanceDiagnosticsScreenState
+    extends State<PerformanceDiagnosticsScreen> {
+  final diagnostics = PerformanceDiagnostics.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(diagnostics.refreshLaunch());
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final diagnostics = PerformanceDiagnostics.instance;
     return Scaffold(
       appBar: AppBar(title: const Text('Performance diagnostics')),
       body: SafeArea(
@@ -197,7 +308,10 @@ class PerformanceDiagnosticsScreen extends StatelessWidget {
                     OutlinedButton(
                       onPressed:
                           diagnostics.busy ||
-                                  (!diagnostics.recording && report == null)
+                                  (!diagnostics.recording &&
+                                      report == null &&
+                                      !diagnostics.launchArmed &&
+                                      diagnostics.launchTiming == null)
                               ? null
                               : diagnostics.reset,
                       child: const Text('Reset'),
@@ -218,6 +332,42 @@ class PerformanceDiagnosticsScreen extends StatelessWidget {
                       ),
                   ],
                 ),
+                const SizedBox(height: 16),
+                OutlinedButton(
+                  onPressed:
+                      diagnostics.launchArmed || diagnostics.busy
+                          ? null
+                          : diagnostics.armLaunch,
+                  child: Text(
+                    diagnostics.launchArmed
+                        ? 'Next launch armed'
+                        : 'Record next launch',
+                  ),
+                ),
+                if (diagnostics.launchArmed)
+                  const Text(
+                    'Leave and return for a hot launch, or force stop in Android Settings and reopen for a cold launch.',
+                  ),
+                if (diagnostics.launchTiming case final startup?)
+                  OutlinedButton(
+                    onPressed: () async {
+                      await diagnostics.refreshLaunch();
+                      await Clipboard.setData(
+                        ClipboardData(
+                          text: const JsonEncoder.withIndent('  ').convert({
+                            'schema': 2,
+                            'startup': diagnostics.launchTiming ?? startup,
+                          }),
+                        ),
+                      );
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Launch report copied')),
+                        );
+                      }
+                    },
+                    child: const Text('Copy launch report'),
+                  ),
                 if (diagnostics.error case final error?) ...[
                   const SizedBox(height: 16),
                   Text(error),

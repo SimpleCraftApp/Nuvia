@@ -26,13 +26,16 @@ internal class VaultService private constructor(context: Context, domain: Securi
     private val executor = ThreadPoolExecutor(1, 1, 20, TimeUnit.SECONDS, ArrayBlockingQueue(8)).apply {
         allowCoreThreadTimeOut(true)
     }
-    private val fallbackBoot = SecureRandom().nextInt(Int.MAX_VALUE) - Int.MAX_VALUE
     private val boot by lazy {
         runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1) }
-            .getOrDefault(-1).takeIf { it >= 0 } ?: fallbackBoot
+            .getOrDefault(-1).takeIf { it >= 0 } ?: (SecureRandom().nextInt(Int.MAX_VALUE) - Int.MAX_VALUE)
     }
-    private val engine = VaultEngine(AndroidVaultRecords(context, domain),
-        { VaultClock(boot, SystemClock.elapsedRealtime()) }, session, biometrics = BiometricKeys(domain), recoveryBiometrics = BiometricKeys(domain, recovery = true))
+    // Construct the credential engine on its existing worker. The main thread
+    // still enforces the gate while credential status is pending.
+    private val engine by lazy {
+        VaultEngine(AndroidVaultRecords(context, domain), { VaultClock(boot, SystemClock.elapsedRealtime()) },
+            session, biometrics = BiometricKeys(domain), recoveryBiometrics = BiometricKeys(domain, recovery = true))
+    }
 
     fun dispatch(secret: CharArray? = null, operation: VaultEngine.() -> VaultReply, deliver: (VaultReply) -> Unit) {
         try {

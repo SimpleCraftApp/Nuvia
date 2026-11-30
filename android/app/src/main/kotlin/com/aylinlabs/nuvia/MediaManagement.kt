@@ -42,9 +42,8 @@ internal class MediaManagement(
         val updated = mutableListOf<String>()
     }
 
-    private val shareCopies = PublicShareCopies(activity.applicationContext)
+    private val shareCopies by lazy { PublicShareCopies(activity.applicationContext) }
     private val viewerOptions = PublicViewerOptions(activity)
-    init { workers.execute(shareCopies::prune) }
 
     private var active: Operation? = null
     var visible = false

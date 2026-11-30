@@ -1,0 +1,42 @@
+package com.aylinlabs.nuvia
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class StartupDiagnosticsTest {
+    @Test fun launchUsesMonotonicOriginsAndKeepsFirstMilestonesOnly() {
+        val launch = LaunchTiming("coldProcess", 100L, 200L)
+        launch.mark("activityResumed", 240L)
+        launch.mark("flutterFirstFrame", 370L)
+        launch.mark("galleryContent", 190L)
+        assertNull(launch.report()["galleryContentMs"])
+        launch.mark("galleryContent", 420L)
+        launch.mark("galleryContent", 470L)
+        assertEquals(320L, launch.report()["galleryContentMs"])
+        assertEquals(270L, launch.report()["flutterFirstFrameMs"])
+        assertEquals(100L, launch.report()["activityBeginMs"])
+        assertTrue(launch.collecting(430L))
+        launch.mark("firstVisibleThumbnail", 500L)
+        assertFalse(launch.collecting(520L))
+        val expired = LaunchTiming("hotReturn", 100L)
+        expired.mark("firstVisibleThumbnail", 61_000L)
+        assertNull(expired.report()["firstVisibleThumbnailMs"])
+    }
+
+    @Test fun resourceCountersExcludeIntervalsThatSpanVisibilityChanges() {
+        val usage = ProcessResourceSamples()
+        usage.add(1000, 50, 250, 500, true)
+        usage.add(2000, 150, 320, 600, true)
+        usage.boundary()
+        usage.add(3000, 300, 270, 800, false)
+        usage.add(5000, 340, 280, 750, false)
+        val foreground = usage.report()["foreground"] as Map<*, *>
+        val background = usage.report()["background"] as Map<*, *>
+        assertEquals(100L, foreground["processCpuTimeMs"])
+        assertEquals(10.0, foreground["meanCpuPercentOfOneCore"])
+        assertEquals(320L, foreground["peakSampledPssKiB"])
+        assertEquals(40L, background["processCpuTimeMs"])
+        assertEquals(2.0, background["meanCpuPercentOfOneCore"])
+        assertEquals(800L, background["peakSampledManagedHeapBytes"])
+    }
+}

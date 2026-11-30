@@ -44,11 +44,14 @@ class ThumbnailLoaderInstrumentedTest {
             val first = Result()
             val visible = Result()
             fixture.runOnMainSync {
+                loader.setForeground(false)
                 loader.load(1, key, ThumbnailPriority.AHEAD, video = false, first)
                 loader.load(2, key, ThumbnailPriority.VISIBLE, video = false, visible)
                 loader.cancel(1)
             }
             assertNull(first.await())
+            assertFalse(visible.completed())
+            fixture.runOnMainSync { loader.setForeground(true) }
             val data = requireNotNull(visible.await())
             val decoded = BitmapFactory.decodeByteArray(data, 0, data.size)
             try {
@@ -68,6 +71,8 @@ class ThumbnailLoaderInstrumentedTest {
             assertNotNull(warmed.await())
             fixture.runOnMainSync {
                 assertTrue(loader.cachedBytes() > 0)
+                loader.trimForBackground()
+                assertNotNull(loader.cached(key))
                 loader.trim()
                 assertEquals(0, loader.cachedBytes())
             }
@@ -86,6 +91,7 @@ class ThumbnailLoaderInstrumentedTest {
         }
         override fun error(code: String, message: String?, details: Any?) = success(null)
         override fun notImplemented() = success(null)
+        fun completed() = delivered.count == 0L
         fun await(): ByteArray? {
             check(delivered.await(10, TimeUnit.SECONDS))
             return value
