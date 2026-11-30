@@ -13,6 +13,7 @@ import '../app/preferences.dart';
 import '../app/fluid_motion.dart';
 import '../app/theme.dart';
 import '../widgets/selection_bar.dart';
+import '../widgets/gallery_dock_visibility.dart';
 import '../widgets/common.dart';
 import 'gallery_client.dart';
 import 'gallery_layout.dart';
@@ -413,6 +414,7 @@ class MediaTimeline extends StatefulWidget {
     this.onColumnsChanged,
     this.active = true,
     this.selectAlbum = false,
+    this.dockVisibility,
     this.onVaultPull,
     this.onBackWithoutSelection,
     this.reducedMotion = false,
@@ -434,6 +436,7 @@ class MediaTimeline extends StatefulWidget {
   final ValueChanged<int>? onColumnsChanged;
   final bool active;
   final bool selectAlbum;
+  final GalleryDockVisibility? dockVisibility;
   final VoidCallback? onVaultPull;
   final VoidCallback? onBackWithoutSelection;
   final bool reducedMotion;
@@ -561,6 +564,7 @@ class _MediaTimelineState extends State<MediaTimeline>
   }
 
   void _clearSelection() {
+    widget.dockVisibility?.show();
     if (_favoriteRequest case final request?) {
       unawaited(ignoreGalleryError(widget.session.client.cancelQuery(request)));
       return;
@@ -596,6 +600,7 @@ class _MediaTimelineState extends State<MediaTimeline>
     bool enter = false,
   }) {
     if (_suppressTap || !_canSelect) return;
+    if (enter) widget.dockVisibility?.show();
     if (!_inSelection && !enter) {
       _open(tile, item, edge);
       return;
@@ -1088,6 +1093,7 @@ class _MediaTimelineState extends State<MediaTimeline>
     if (_pointers.isEmpty) _suppressTap = false;
     _pointers[event.pointer] = event.position;
     if (_pointers.length == 2) {
+      widget.dockVisibility?.endScroll();
       setState(() => _suppressTap = true);
       _pinchDistance = _distance;
       _pinchColumns = columns;
@@ -1354,6 +1360,14 @@ class _MediaTimelineState extends State<MediaTimeline>
     listenable: _feed,
     builder: (context, _) {
       if (_feed.items.isEmpty) {
+        final visibility = widget.dockVisibility;
+        if (widget.active && visibility?.value == true) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && widget.active && _feed.items.isEmpty) {
+              visibility?.show();
+            }
+          });
+        }
         _layout = null;
         if (_feed.loading) return const GalleryLoadingState();
         if (_feed.failed) {
@@ -1515,13 +1529,23 @@ class _MediaTimelineState extends State<MediaTimeline>
             onJump: _jumpToMonth,
             child: view,
           );
-          if (widget.onColumnsChanged == null) return timeline;
+          final scrollRegion = GalleryDockScrollRegion(
+            visibility: widget.dockVisibility,
+            enabled:
+                () =>
+                    widget.active &&
+                    !_inSelection &&
+                    !_restoring &&
+                    !(_suppressTap && _pointers.isNotEmpty),
+            child: timeline,
+          );
+          if (widget.onColumnsChanged == null) return scrollRegion;
           return Listener(
             onPointerDown: (event) => _pointerDown(event, columns),
             onPointerMove: (event) => _pointerMove(event, maxColumns),
             onPointerUp: _pointerEnd,
             onPointerCancel: _pointerEnd,
-            child: timeline,
+            child: scrollRegion,
           );
         },
       );

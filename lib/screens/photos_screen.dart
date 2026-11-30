@@ -13,6 +13,7 @@ import '../media/gallery_options.dart';
 import '../media/gallery_session.dart';
 import '../media/gallery_widgets.dart';
 import '../widgets/common.dart';
+import '../widgets/gallery_dock_visibility.dart';
 import '../widgets/nuvia_wordmark.dart';
 import 'gallery_filter_bar.dart';
 
@@ -22,12 +23,14 @@ class PhotosScreen extends StatefulWidget {
     required this.session,
     required this.preferences,
     this.active = true,
+    this.dockVisibility,
     this.onVaultPull,
   });
 
   final GallerySession session;
   final PreferencesController preferences;
   final bool active;
+  final GalleryDockVisibility? dockVisibility;
   final VoidCallback? onVaultPull;
 
   @override
@@ -172,6 +175,8 @@ class _PhotosScreenState extends State<PhotosScreen> {
                 onColumnsChanged: preferences.setGalleryColumns,
                 filter: filter,
                 active: widget.active,
+                dockVisibility:
+                    _searching || _optionsOpen ? null : widget.dockVisibility,
                 reducedMotion: preferences.reduceMotion,
                 onBackWithoutSelection:
                     _searching ? () => _clearSearch(close: true) : null,
@@ -213,6 +218,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
                               ) &
                               control.size
                           : null;
+                  widget.dockVisibility?.show();
                   _searching = true;
                 });
               },
@@ -297,6 +303,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
 
   void _showOptions(BuildContext anchor) {
     if (_optionsOpen) return;
+    widget.dockVisibility?.show();
     final maxColumns = availableColumns(MediaQuery.sizeOf(anchor).width);
     setState(() => _optionsOpen = true);
     NuviaFluidMotion.show<void>(

@@ -96,6 +96,7 @@ internal class NuviaVisualTheme(context: Context) {
         const val DOCK_INSET = 7
         const val VAULT_DOCK_WIDTH = 227
         const val DOCK_TRAVEL = 245L
+        const val DOCK_VISIBILITY = 170L
         private const val FONT_ASSETS = "flutter_assets/assets/fonts/"
         private val fonts = android.util.LruCache<Pair<String, Int>, Typeface>(16)
 

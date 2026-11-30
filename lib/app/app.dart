@@ -9,6 +9,7 @@ import '../screens/albums_screen.dart';
 import '../screens/photos_screen.dart';
 import '../screens/settings_screen.dart';
 import '../widgets/navigation_dock.dart';
+import '../widgets/gallery_dock_visibility.dart';
 import 'preferences.dart';
 import 'privacy.dart';
 import 'theme.dart';
@@ -117,6 +118,7 @@ class _NuviaShellState extends State<NuviaShell>
     value: 1,
   );
   double _direction = 1;
+  final _dockVisibility = GalleryDockVisibility();
   late int selected = widget.preferences.startupIndex;
   late bool _settingsVisited = selected == 2;
   late final _library = GallerySession(widget.gallery);
@@ -126,12 +128,19 @@ class _NuviaShellState extends State<NuviaShell>
   void initState() {
     super.initState();
     widget.preferences.rememberTab(selected);
+    _library.addListener(_showDockWithoutLibrary);
     unawaited(_privacy.refresh());
+  }
+
+  void _showDockWithoutLibrary() {
+    if (!_library.allowed && !_library.checking) _dockVisibility.show();
   }
 
   @override
   void dispose() {
+    _library.removeListener(_showDockWithoutLibrary);
     _arrival.dispose();
+    _dockVisibility.dispose();
     _library.dispose();
     _privacy.dispose();
     super.dispose();
@@ -140,6 +149,9 @@ class _NuviaShellState extends State<NuviaShell>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final autoHide =
+        !widget.preferences.navigation.disableAutoHide &&
+        !MediaQuery.accessibleNavigationOf(context);
     final reduced = NuviaMotion.reduced(
       context,
       widget.preferences.reduceMotion,
@@ -171,6 +183,7 @@ class _NuviaShellState extends State<NuviaShell>
                       session: _library,
                       preferences: widget.preferences,
                       active: selected == 0,
+                      dockVisibility: autoHide ? _dockVisibility : null,
                       onVaultPull:
                           _privacy.enablesPull
                               ? () => unawaited(_privacy.open(hidden: true))
@@ -181,6 +194,7 @@ class _NuviaShellState extends State<NuviaShell>
                       preferences: widget.preferences,
                       density: widget.preferences.density,
                       active: selected == 1,
+                      dockVisibility: autoHide ? _dockVisibility : null,
                       reducedMotion: widget.preferences.reduceMotion,
                       onOpenVault:
                           _privacy.showsFolder
@@ -203,27 +217,36 @@ class _NuviaShellState extends State<NuviaShell>
                 ),
           ),
         ),
-        bottomNavigationBar: NuviaNavigationDock(
-          preferences: widget.preferences.navigation,
-          selected: selected,
-          reducedMotion: reduced,
-          onDestinationSelected: (index) {
-            if (index != selected) {
-              NuviaHaptics.feedback(context);
-              final rtl = Directionality.of(context) == TextDirection.rtl;
-              _direction = (index > selected) != rtl ? 1 : -1;
-              widget.preferences.rememberTab(index);
-              setState(() {
-                selected = index;
-                if (index == 2) _settingsVisited = true;
-              });
-              if (reduced) {
-                _arrival.value = 1;
-              } else {
-                _arrival.forward(from: _arrival.isAnimating ? 0.55 : 0);
+        bottomNavigationBar: AdaptiveGalleryDock(
+          visibility: _dockVisibility,
+          enabled:
+              selected != 2 &&
+              autoHide &&
+              MediaQuery.viewInsetsOf(context).bottom == 0,
+          reduced: reduced,
+          child: NuviaNavigationDock(
+            preferences: widget.preferences.navigation,
+            selected: selected,
+            reducedMotion: reduced,
+            onDestinationSelected: (index) {
+              if (index != selected) {
+                _dockVisibility.show();
+                NuviaHaptics.feedback(context);
+                final rtl = Directionality.of(context) == TextDirection.rtl;
+                _direction = (index > selected) != rtl ? 1 : -1;
+                widget.preferences.rememberTab(index);
+                setState(() {
+                  selected = index;
+                  if (index == 2) _settingsVisited = true;
+                });
+                if (reduced) {
+                  _arrival.value = 1;
+                } else {
+                  _arrival.forward(from: _arrival.isAnimating ? 0.55 : 0);
+                }
               }
-            }
-          },
+            },
+          ),
         ),
       ),
     );

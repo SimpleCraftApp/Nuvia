@@ -10,6 +10,7 @@ import '../media/gallery_session.dart';
 import '../media/gallery_options.dart';
 import '../media/gallery_widgets.dart';
 import '../widgets/common.dart';
+import '../widgets/gallery_dock_visibility.dart';
 
 class AlbumsScreen extends StatefulWidget {
   const AlbumsScreen({
@@ -17,6 +18,7 @@ class AlbumsScreen extends StatefulWidget {
     required this.session,
     required this.density,
     required this.active,
+    this.dockVisibility,
     this.preferences,
     this.onOpenVault,
     this.reducedMotion = false,
@@ -25,6 +27,7 @@ class AlbumsScreen extends StatefulWidget {
   final PreferencesController? preferences;
   final GalleryDensity density;
   final bool active;
+  final GalleryDockVisibility? dockVisibility;
   final VoidCallback? onOpenVault;
   final bool reducedMotion;
 
@@ -118,7 +121,10 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
         });
       }
     } finally {
-      if (mounted && _request == request) setState(() => _request = null);
+      if (mounted && _request == request) {
+        if (widget.active && _albums.isEmpty) widget.dockVisibility?.show();
+        setState(() => _request = null);
+      }
     }
   }
 
@@ -142,6 +148,7 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
     GalleryFilter filter = allGalleryItems,
     bool select = false,
   }) {
+    widget.dockVisibility?.show();
     final reduced = NuviaMotion.reduced(context, widget.reducedMotion);
     Navigator.of(context).push(
       NuviaFluidMotion.page<void>(
@@ -270,7 +277,7 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
                 2 * NuviaTokens.gutter -
                 (columns - 1) * 10) /
             columns;
-        return CustomScrollView(
+        final albums = CustomScrollView(
           key: const PageStorageKey('albums-scroll'),
           slivers: [
             SliverToBoxAdapter(
@@ -327,6 +334,11 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
               ),
             ),
           ],
+        );
+        return GalleryDockScrollRegion(
+          visibility: widget.dockVisibility,
+          enabled: () => widget.active,
+          child: albums,
         );
       },
     );

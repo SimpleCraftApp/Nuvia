@@ -55,16 +55,19 @@ class PrivateBrowsingUiTest {
                 }
                 val png = File.createTempFile("nuvia-synthetic-photo", ".png", context.cacheDir)
                 try {
-                    val bitmap = Bitmap.createBitmap(600, 400, Bitmap.Config.ARGB_8888)
-                    try {
-                        bitmap.eraseColor(Color.MAGENTA)
-                        png.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-                    } finally { bitmap.recycle() }
-                    for (name in listOf("Bridge.png", "River.png")) {
+                    for ((name, width, height) in listOf(
+                        Triple("Bridge.png", 600, 400), Triple("River.png", 400, 600),
+                        Triple("Square.png", 600, 600),
+                    )) {
+                        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                        try {
+                            bitmap.eraseColor(Color.MAGENTA)
+                            png.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+                        } finally { bitmap.recycle() }
                         png.inputStream().use { source ->
                             vault.storage.importItem(access,
                                 PrivateItem(UUID.randomUUID(), folders.second, name, "image/png", 0, 0,
-                                    png.length(), 600, 400),
+                                    png.length(), width, height),
                                 source, CancellationSignal(), { _, _ -> }) {}
                         }
                     }
@@ -80,6 +83,31 @@ class PrivateBrowsingUiTest {
                 waitFor(scenario, "Night walk")
                 scenario.onActivity { activity -> item(activity, "Night walk") }
                 waitFor(scenario, "Bridge.png")
+                fun loadedImages(activity: VaultActivity) = tree(grid(activity))
+                    .filterIsInstance<android.widget.ImageView>()
+                    .filter { it.scaleType == android.widget.ImageView.ScaleType.CENTER_CROP &&
+                        it.drawable is android.graphics.drawable.BitmapDrawable }.toList()
+                waitFor(scenario) { loadedImages(it).size == 3 }
+                var finalColumns = 0
+                scenario.onActivity { activity ->
+                    for (image in loadedImages(activity)) {
+                        assertEquals(image.width, image.height)
+                        val drawable = image.drawable as android.graphics.drawable.BitmapDrawable
+                        val painted = android.graphics.RectF(drawable.bounds)
+                        image.imageMatrix.mapRect(painted)
+                        assertTrue(painted.width() >= image.width - 1)
+                        assertTrue(painted.height() >= image.height - 1)
+                    }
+                    val grid = grid(activity)
+                    val startColumns = grid.numColumns
+                    finalColumns = startColumns
+                    if (startColumns > 2) {
+                        spread(grid)
+                        finalColumns = startColumns - 1
+                        assertEquals(finalColumns, GalleryPreferences.privateGridColumns(activity, startColumns))
+                    }
+                }
+                waitFor(scenario) { grid(it).numColumns == finalColumns && loadedImages(it).isNotEmpty() }
                 scenario.onActivity { activity ->
                     val grid = grid(activity)
                     val adapter = grid.adapter
@@ -124,6 +152,13 @@ class PrivateBrowsingUiTest {
                 }
                 instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
                 waitFor(scenario, "Field notes")
+                scenario.onActivity { activity ->
+                    val count = tree(grid(activity)).filterIsInstance<TextView>()
+                        .first { it.isShown && it.text == "1 item" }
+                    val footer = count.parent as View
+                    assertTrue(count.bottom <= footer.height)
+                    assertTrue(count.height >= count.layout.height)
+                }
                 val currentAccess = vault.session.storageAccess()
                 scenario.moveToState(Lifecycle.State.CREATED)
                 assertFalse(vault.session.authorized(currentAccess.epoch))
@@ -134,6 +169,35 @@ class PrivateBrowsingUiTest {
             authFiles.forEach(File::delete)
             aliases.filter(keys::containsAlias).forEach(keys::deleteEntry)
         }
+    }
+
+    private fun spread(grid: GridView) {
+        val now = SystemClock.uptimeMillis()
+        val centerX = grid.width / 2f
+        val centerY = grid.getChildAt(0).height / 2f
+        val left = centerX - grid.width / 8f
+        val right = centerX + grid.width / 8f
+        fun event(action: Int, vararg x: Float) {
+            val properties = Array(x.size) { index -> android.view.MotionEvent.PointerProperties().apply {
+                id = index
+                toolType = android.view.MotionEvent.TOOL_TYPE_FINGER
+            } }
+            val coordinates = Array(x.size) { index -> android.view.MotionEvent.PointerCoords().apply {
+                this.x = x[index]
+                y = centerY
+                pressure = 1f
+                size = 1f
+            } }
+            val motion = android.view.MotionEvent.obtain(now, SystemClock.uptimeMillis(), action, x.size,
+                properties, coordinates, 0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN, 0)
+            try { grid.dispatchTouchEvent(motion) } finally { motion.recycle() }
+        }
+        val pointer = 1 shl android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT
+        event(android.view.MotionEvent.ACTION_DOWN, left)
+        event(android.view.MotionEvent.ACTION_POINTER_DOWN or pointer, left, right)
+        event(android.view.MotionEvent.ACTION_MOVE, left - grid.width / 12f, right + grid.width / 12f)
+        event(android.view.MotionEvent.ACTION_POINTER_UP or pointer, left, right)
+        event(android.view.MotionEvent.ACTION_UP, left)
     }
 
     private fun grid(activity: VaultActivity) = tree(activity.window.decorView)

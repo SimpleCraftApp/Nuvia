@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart' show MaterialApp, Slider;
+import 'package:nuvia/widgets/common.dart';
+import 'package:flutter/material.dart'
+    show Scrollable, Switch, MaterialApp, Slider;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -83,6 +85,22 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(home: NavigationSettings(preferences)),
       );
+      final autoHideSetting = find.widgetWithText(
+        SettingsRow,
+        'Disable bottom bar auto hide',
+      );
+      final toggle = find.descendant(
+        of: autoHideSetting,
+        matching: find.byType(Switch),
+      );
+      expect(
+        tester.getTopLeft(autoHideSetting).dy,
+        lessThan(tester.getTopLeft(find.text('Glass')).dy),
+      );
+      expect(tester.widget<Switch>(toggle).value, isFalse);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(preferences.navigation.disableAutoHide, isTrue);
       await tester.tap(find.text('Glass blur'));
       await tester.pumpAndSettle();
       final slider = tester.widget<Slider>(find.byType(Slider));
@@ -104,6 +122,22 @@ void main() {
       final restored = PreferencesController(channel: channel);
       await restored.load();
       expect(restored.navigation.blur, 75);
+      expect(restored.navigation.disableAutoHide, isTrue);
+      await tester.scrollUntilVisible(
+        find.text('Reset to defaults'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      final reset = find.widgetWithText(SettingsRow, 'Reset to defaults');
+      await tester.ensureVisible(reset);
+      await tester.pumpAndSettle();
+      expect(reset.hitTestable(), findsOneWidget);
+      await tester.tap(reset.hitTestable());
+      await tester.pumpAndSettle();
+      await restored.load();
+      expect(restored.navigation.disableAutoHide, isFalse);
+      expect(restored.navigation.blur, NavigationPreferences.defaults.blur);
     },
   );
 

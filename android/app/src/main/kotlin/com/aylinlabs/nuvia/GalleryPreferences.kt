@@ -26,6 +26,19 @@ internal object GalleryPreferences {
     )
     private val integers = mapOf("galleryColumns" to 3, "lastTab" to 0, "accentRgb" to -1, "interfaceScale" to 100)
 
+    fun privateGridColumns(context: Context, fallback: Int): Int =
+        context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
+            .getInt("privateGridColumns", fallback).coerceIn(2, 5)
+
+    fun savePrivateGridColumns(context: Context, columns: Int) {
+        require(columns in 2..5)
+        context.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit()
+            .putInt("privateGridColumns", columns).apply()
+    }
+
+    fun dockAutoHideDisabled(context: Context): Boolean =
+        (load(context)["navigationBar"] as? Map<*, *>)?.get("disableAutoHide") == true
+
     fun hapticsEnabled(context: Context): Boolean =
         context.getSharedPreferences(STORE, Context.MODE_PRIVATE).getBoolean("hapticFeedback", true)
 
@@ -61,7 +74,9 @@ internal object GalleryPreferences {
                 val choices = mapOf("style" to setOf("tinted", "frosted"),
                     "strength" to setOf("soft", "balanced", "strong"),
                     "color" to setOf("auto", "light", "dark"))
-                if (value.size != 9 || value["roundEnds"] !is Boolean ||
+                val allowed = ranges.keys + choices.keys + setOf("roundEnds", "disableAutoHide")
+                if (value.keys.any { it !in allowed } || value["roundEnds"] !is Boolean ||
+                    ("disableAutoHide" in value && value["disableAutoHide"] !is Boolean) ||
                     ranges.any { (name, range) -> (value[name] as? Int)?.let { it in range } != true } ||
                     choices.any { (name, options) -> options.none { it == value[name] } }) return false
                 edit.putString(key, org.json.JSONObject(value).toString())
@@ -87,7 +102,7 @@ internal object GalleryPreferences {
 
     internal fun removeGalleryKeys(prefs: android.content.SharedPreferences) {
         val editor = prefs.edit()
-        (strings.keys + booleans.keys + integers.keys + "navigationBar").forEach { editor.remove(it) }
+        (strings.keys + booleans.keys + integers.keys + setOf("navigationBar", "privateGridColumns")).forEach { editor.remove(it) }
         editor.apply()
     }
 

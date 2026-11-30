@@ -40,3 +40,14 @@ Decode telemetry reports native results, and the Flutter thumbnail timing ends a
 ## Validation boundary
 
 Local source checks and synthetic rendering validate behavior under the test harness. Device measurements for missed-frame estimates, p95 and p99 timing, real thumbnail display latency, cache hit rate and memory remain pending. The approved gallery style and dimensions were checked with the same synthetic Flutter fixtures. Native thumbnail output and permission behavior require instrumentation or manual testing on Android. Use the version-code 10 diagnostic baseline before installing the version-code 11 test APK on the same device profile. If the newer APK is already installed, use a separate disposable device for baseline measurements.
+
+
+## Stage 8A.1 behavior
+
+Vault photo cells use the actual GridView column width for their covers. Layout and attachment changes update the thumbnail request for its current physical-pixel bounds. A recycled view receives a result only if its authorized binding and measured size still match. Album footers measure both text lines using the selected font and text scale.
+
+Pinch in the Vault Photos grid or a nested album to choose a supported density. The gesture settles on release around the media nearest the focal point. The grid reuses its cells and can paint an already authorized thumbnail from the preceding density while the new size loads. The ordinary gallery keeps a separate preference.
+
+The floating dock hides after a downward browsing movement and returns after a shorter reverse movement. It keeps its layout footprint and uses the configured height and safe area. Search, selection, the top of the grid and destination changes restore access to the dock. **Disable bottom bar auto hide** in Navigation Bar settings keeps it visible. Reduced motion changes visibility immediately.
+
+For an 8A versus 8A.1 comparison, record the same public and Vault browse sequence at the same density with auto-hide disabled on the newer build. Then measure another run with auto-hide enabled, including repeated reversals and a Vault pinch. Check portrait, landscape, and square fixtures, plus a long album name at high Android text scale. Native frame timings, warm cache behavior and real-device thumbnail rendering still need measurements on the POCO F6.
