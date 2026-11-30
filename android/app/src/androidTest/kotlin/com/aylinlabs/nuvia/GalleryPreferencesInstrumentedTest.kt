@@ -27,7 +27,21 @@ class GalleryPreferencesInstrumentedTest {
             assertTrue(GalleryPreferences.save(isolated, "motion", "minimal"))
             assertTrue(GalleryPreferences.save(isolated, "lastTab", 1))
             assertEquals(1, GalleryPreferences.load(isolated)["lastTab"])
+            val navigation = mapOf("style" to "frosted", "strength" to "balanced", "color" to "auto",
+                "blur" to 35, "opacity" to 30, "height" to 90, "width" to 70,
+                "position" to 8, "roundEnds" to true)
+            assertTrue(GalleryPreferences.save(isolated, "navigationBar", navigation))
+            assertFalse(GalleryPreferences.dockAutoHideDisabled(isolated))
+            assertTrue(GalleryPreferences.save(isolated, "navigationBar", navigation + ("disableAutoHide" to true)))
+            assertTrue(GalleryPreferences.dockAutoHideDisabled(isolated))
+            assertFalse(GalleryPreferences.save(isolated, "navigationBar", navigation + ("disableAutoHide" to "true")))
+            GalleryPreferences.savePrivateGridColumns(isolated, 5)
+            assertEquals(5, GalleryPreferences.privateGridColumns(isolated, 3))
+            assertEquals(3, GalleryPreferences.load(isolated)["galleryColumns"])
+            assertEquals("Opening image\u2026", isolated.getString(R.string.vault_opening_image))
             GalleryPreferences.removeGalleryKeys(store)
+            assertFalse(GalleryPreferences.dockAutoHideDisabled(isolated))
+            assertEquals(3, GalleryPreferences.privateGridColumns(isolated, 3))
             assertEquals(mapOf("protected-sentinel" to "keep"), store.all)
             assertEquals(3, GalleryPreferences.load(isolated)["galleryColumns"])
         } finally {

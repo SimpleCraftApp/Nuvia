@@ -203,6 +203,16 @@ class _NavigationSettingsState extends State<NavigationSettings> {
                 (index) => setState(() => _tab = index),
               ),
             ),
+            SettingsRow(
+              icon: Icons.vertical_align_bottom,
+              title: 'Disable bottom bar auto hide',
+              subtitle: 'Keep the navigation bar visible while scrolling.',
+              trailing: Switch(
+                value: _value.disableAutoHide,
+                onChanged:
+                    (value) => _apply(_value.change('disableAutoHide', value)),
+              ),
+            ),
             SettingsSection(
               title: 'Glass',
               children: [

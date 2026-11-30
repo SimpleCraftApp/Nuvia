@@ -15,6 +15,7 @@ class NavigationPreferences {
     this.width = 70,
     this.position = 8,
     this.roundEnds = true,
+    this.disableAutoHide = false,
   });
 
   static const defaults = NavigationPreferences();
@@ -38,6 +39,7 @@ class NavigationPreferences {
       height: number('height', defaults.height, 70, 150),
       width: number('width', defaults.width, 50, 100),
       position: number('position', defaults.position, 0, 32),
+      disableAutoHide: data['disableAutoHide'] == true,
       roundEnds:
           data['roundEnds'] is bool
               ? data['roundEnds'] as bool
@@ -54,6 +56,7 @@ class NavigationPreferences {
   final int width;
   final int position;
   final bool roundEnds;
+  final bool disableAutoHide;
 
   Map<String, Object> toMap() => {
     'style': style.name,
@@ -65,6 +68,7 @@ class NavigationPreferences {
     'width': width,
     'position': position,
     'roundEnds': roundEnds,
+    'disableAutoHide': disableAutoHide,
   };
 
   NavigationPreferences change(String key, Object value) =>

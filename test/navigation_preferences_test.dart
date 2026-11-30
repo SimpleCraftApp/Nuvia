@@ -14,6 +14,7 @@ void main() {
       'width': 70,
       'position': 8,
       'roundEnds': true,
+      'disableAutoHide': false,
     });
     final edited = defaults.change('color', 'light').change('roundEnds', false);
     expect(

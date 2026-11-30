@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
     show RenderAbstractViewport, ScrollDirection;
+import '../app/performance_diagnostics.dart';
 import '../app/haptics.dart';
 import 'package:flutter/services.dart' show MethodChannel;
 
@@ -12,6 +13,7 @@ import '../app/preferences.dart';
 import '../app/fluid_motion.dart';
 import '../app/theme.dart';
 import '../widgets/selection_bar.dart';
+import '../widgets/gallery_dock_visibility.dart';
 import '../widgets/common.dart';
 import 'gallery_client.dart';
 import 'gallery_layout.dart';
@@ -135,6 +137,25 @@ class GalleryStatus extends StatelessWidget {
   );
 }
 
+ThumbnailPriority galleryThumbnailPriority({
+  required double start,
+  required double end,
+  required double viewportStart,
+  required double viewportSize,
+  required ScrollDirection direction,
+}) {
+  final viewportEnd = viewportStart + viewportSize;
+  final before = end <= viewportStart;
+  final after = start >= viewportEnd;
+  if (!before && !after) return ThumbnailPriority.visible;
+  final gap = before ? viewportStart - end : start - viewportEnd;
+  if (gap > viewportSize / 2) return ThumbnailPriority.other;
+  final toward =
+      direction == ScrollDirection.forward && before ||
+      direction == ScrollDirection.reverse && after;
+  return toward ? ThumbnailPriority.ahead : ThumbnailPriority.nearby;
+}
+
 class MediaThumbnail extends StatefulWidget {
   const MediaThumbnail({
     super.key,
@@ -167,19 +188,28 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
   int _schedule = 0;
   ScrollPosition? _waitingForIdle;
   Timer? _prefetch;
+  VoidCallback? _measureDisplay;
+  int? _libraryRevision;
 
   @override
   void initState() {
     super.initState();
+    _libraryRevision = widget._session?.revision;
     _scheduleLoad();
   }
 
   @override
   void didUpdateWidget(MediaThumbnail oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final revision = widget._session?.revision;
+    final legacyChange =
+        widget.item.generationModified == 0 && revision != _libraryRevision;
+    _libraryRevision = revision;
     final sameMedia =
+        !legacyChange &&
         oldWidget.item.uri == widget.item.uri &&
-        oldWidget.item.modified == widget.item.modified;
+        oldWidget.item.modified == widget.item.modified &&
+        oldWidget.item.generationModified == widget.item.generationModified;
     if (!sameMedia || oldWidget.edge != widget.edge) {
       _release(keepImage: sameMedia);
       _scheduleLoad();
@@ -203,42 +233,49 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
         if (!position.isScrollingNotifier.value) _becameIdle();
         return;
       }
-      final object = context.findRenderObject();
-      final viewport =
-          object == null ? null : RenderAbstractViewport.maybeOf(object);
-      if (position != null &&
-          position.haveDimensions &&
-          object is RenderBox &&
-          object.attached &&
-          object.hasSize &&
-          viewport != null) {
-        final start = viewport.getOffsetToReveal(object, 0).offset;
-        final extent =
-            position.axis == Axis.vertical
-                ? object.size.height
-                : object.size.width;
-        final before = start + extent < position.pixels;
-        final after = start > position.pixels + position.viewportDimension;
-        if (before || after) {
-          final inDirection = switch (position.userScrollDirection) {
-            ScrollDirection.forward => before,
-            ScrollDirection.reverse => after,
-            ScrollDirection.idle => true,
-          };
-          _prefetch = Timer(Duration(milliseconds: inDirection ? 24 : 86), () {
+      final priority = _viewportPriority(position);
+      if (priority == ThumbnailPriority.visible) {
+        unawaited(_load(priority));
+      } else {
+        _prefetch = Timer(
+          Duration(milliseconds: priority == ThumbnailPriority.ahead ? 24 : 86),
+          () {
             if (!mounted || ticket != _schedule) return;
             if (Scrollable.recommendDeferredLoadingForContext(context)) {
               _scheduleLoad();
               return;
             }
-            unawaited(_load());
-          });
-          return;
-        }
+            // The cell may now be visible or behind the latest scroll direction.
+            unawaited(_load(_viewportPriority(position)));
+          },
+        );
       }
-      unawaited(_load());
     });
     WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  ThumbnailPriority _viewportPriority(ScrollPosition? position) {
+    final object = context.findRenderObject();
+    final viewport =
+        object == null ? null : RenderAbstractViewport.maybeOf(object);
+    if (position == null ||
+        !position.haveDimensions ||
+        object is! RenderBox ||
+        !object.attached ||
+        !object.hasSize ||
+        viewport == null) {
+      return ThumbnailPriority.visible;
+    }
+    final start = viewport.getOffsetToReveal(object, 0).offset;
+    final extent =
+        position.axis == Axis.vertical ? object.size.height : object.size.width;
+    return galleryThumbnailPriority(
+      start: start,
+      end: start + extent,
+      viewportStart: position.pixels,
+      viewportSize: position.viewportDimension,
+      direction: position.userScrollDirection,
+    );
   }
 
   void _becameIdle() {
@@ -249,12 +286,24 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
     _scheduleLoad();
   }
 
-  Future<void> _load() async {
+  Future<void> _load(
+    ThumbnailPriority priority, {
+    bool retryVisible = true,
+  }) async {
     final request = GallerySession.nextRequestId();
     _request = request;
+    final measure =
+        kProfileMode
+            ? PerformanceDiagnostics.instance.thumbnailDisplayTimer()
+            : null;
     Uint8List? bytes;
     try {
-      bytes = await widget._client.thumbnail(request, widget.item, widget.edge);
+      bytes = await widget._client.thumbnail(
+        request,
+        widget.item,
+        widget.edge,
+        priority: priority,
+      );
     } on Exception {
       // A missing, inaccessible or unsupported item keeps its fallback icon.
     }
@@ -262,6 +311,7 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
     _request = null;
     if (bytes != null && bytes.isNotEmpty) {
       final previous = _image;
+      _measureDisplay = measure;
       setState(() => _image = MemoryImage(bytes!));
       if (previous != null) unawaited(previous.evict());
       final first = widget._session?.firstThumbnailReady;
@@ -270,11 +320,24 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
           if (mounted && !first.value) first.value = true;
         });
       }
+    } else if (retryVisible && priority != ThumbnailPriority.visible) {
+      // Admission may discard a waiting prefetch. A now-visible cell gets
+      // one visible-priority retry, without polling unsupported media.
+      final ticket = _schedule;
+      _prefetch = Timer(const Duration(milliseconds: 100), () {
+        if (!mounted || ticket != _schedule) return;
+        final position = Scrollable.maybeOf(context)?.position;
+        if (!Scrollable.recommendDeferredLoadingForContext(context) &&
+            _viewportPriority(position) == ThumbnailPriority.visible) {
+          unawaited(_load(ThumbnailPriority.visible, retryVisible: false));
+        }
+      });
     }
   }
 
   void _release({bool keepImage = false}) {
     _schedule++;
+    _measureDisplay = null;
     _prefetch?.cancel();
     _waitingForIdle?.isScrollingNotifier.removeListener(_becameIdle);
     _waitingForIdle = null;
@@ -308,13 +371,30 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
     final image = _image;
     if (image == null) return fallback;
     return Image(
-      key: ValueKey((widget.item.uri, widget.item.modified)),
+      key: ValueKey((
+        widget.item.uri,
+        widget.item.modified,
+        widget.item.generationModified,
+      )),
       image: image,
       fit: BoxFit.cover,
       width: double.infinity,
       height: double.infinity,
       excludeFromSemantics: true,
       gaplessPlayback: true,
+      frameBuilder:
+          _measureDisplay == null
+              ? null
+              : (context, child, frame, _) {
+                final measure = _measureDisplay;
+                if (frame != null && measure != null) {
+                  _measureDisplay = null;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted && identical(_image, image)) measure();
+                  });
+                }
+                return child;
+              },
       errorBuilder: (_, _, _) => fallback,
     );
   }
@@ -334,6 +414,7 @@ class MediaTimeline extends StatefulWidget {
     this.onColumnsChanged,
     this.active = true,
     this.selectAlbum = false,
+    this.dockVisibility,
     this.onVaultPull,
     this.onBackWithoutSelection,
     this.reducedMotion = false,
@@ -355,6 +436,7 @@ class MediaTimeline extends StatefulWidget {
   final ValueChanged<int>? onColumnsChanged;
   final bool active;
   final bool selectAlbum;
+  final GalleryDockVisibility? dockVisibility;
   final VoidCallback? onVaultPull;
   final VoidCallback? onBackWithoutSelection;
   final bool reducedMotion;
@@ -482,6 +564,7 @@ class _MediaTimelineState extends State<MediaTimeline>
   }
 
   void _clearSelection() {
+    widget.dockVisibility?.show();
     if (_favoriteRequest case final request?) {
       unawaited(ignoreGalleryError(widget.session.client.cancelQuery(request)));
       return;
@@ -517,6 +600,7 @@ class _MediaTimelineState extends State<MediaTimeline>
     bool enter = false,
   }) {
     if (_suppressTap || !_canSelect) return;
+    if (enter) widget.dockVisibility?.show();
     if (!_inSelection && !enter) {
       _open(tile, item, edge);
       return;
@@ -720,7 +804,9 @@ class _MediaTimelineState extends State<MediaTimeline>
           '${result.failed} could not be completed or verified',
       ];
       _feedback(
-        summary.isEmpty ? 'No media was changed.' : '${summary.join(' · ')}.',
+        summary.isEmpty
+            ? 'No media was changed.'
+            : '${summary.join(' Ã‚Â· ')}.',
       );
       if (action != MediaAction.share &&
           (changed > 0 || result.failed > 0 || result.skipped > 0)) {
@@ -918,9 +1004,11 @@ class _MediaTimelineState extends State<MediaTimeline>
     final progress = _collectRequest != null;
     final label =
         progress
-            ? (_scanned == 0 ? 'Selecting…' : 'Selecting… $_scanned found')
+            ? (_scanned == 0
+                ? 'SelectingÃ¢â‚¬Â¦'
+                : 'SelectingÃ¢â‚¬Â¦ $_scanned found')
             : _actionRequest != null
-            ? 'Preparing media action…'
+            ? 'Preparing media actionÃ¢â‚¬Â¦'
             : _selectingRange
             ? 'Tap the last item in the range'
             : '${_selection.count} selected';
@@ -1005,6 +1093,7 @@ class _MediaTimelineState extends State<MediaTimeline>
     if (_pointers.isEmpty) _suppressTap = false;
     _pointers[event.pointer] = event.position;
     if (_pointers.length == 2) {
+      widget.dockVisibility?.endScroll();
       setState(() => _suppressTap = true);
       _pinchDistance = _distance;
       _pinchColumns = columns;
@@ -1271,6 +1360,14 @@ class _MediaTimelineState extends State<MediaTimeline>
     listenable: _feed,
     builder: (context, _) {
       if (_feed.items.isEmpty) {
+        final visibility = widget.dockVisibility;
+        if (widget.active && visibility?.value == true) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && widget.active && _feed.items.isEmpty) {
+              visibility?.show();
+            }
+          });
+        }
         _layout = null;
         if (_feed.loading) return const GalleryLoadingState();
         if (_feed.failed) {
@@ -1432,13 +1529,23 @@ class _MediaTimelineState extends State<MediaTimeline>
             onJump: _jumpToMonth,
             child: view,
           );
-          if (widget.onColumnsChanged == null) return timeline;
+          final scrollRegion = GalleryDockScrollRegion(
+            visibility: widget.dockVisibility,
+            enabled:
+                () =>
+                    widget.active &&
+                    !_inSelection &&
+                    !_restoring &&
+                    !(_suppressTap && _pointers.isNotEmpty),
+            child: timeline,
+          );
+          if (widget.onColumnsChanged == null) return scrollRegion;
           return Listener(
             onPointerDown: (event) => _pointerDown(event, columns),
             onPointerMove: (event) => _pointerMove(event, maxColumns),
             onPointerUp: _pointerEnd,
             onPointerCancel: _pointerEnd,
-            child: timeline,
+            child: scrollRegion,
           );
         },
       );

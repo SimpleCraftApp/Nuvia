@@ -43,6 +43,38 @@ internal class PrivateNavigationDock(
     private var albums = initialAlbum
     private var fraction = if (albums) 1f else 0f
     private var animation: ValueAnimator? = null
+    val autoHideDisabled = preferences?.get("disableAutoHide") == true
+    var systemBottom = 0
+    private var hidden = false
+
+    fun setScrollHidden(hide: Boolean, immediately: Boolean = false) {
+        val target = hide && !autoHideDisabled
+        if (hidden == target && !immediately) return
+        hidden = target
+        animate().cancel()
+        if (target) {
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            clearFocus()
+        } else {
+            visibility = VISIBLE
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        }
+        val destination = if (target) (height + bottomSpace + systemBottom + style.dp(12)).toFloat() else 0f
+        if (immediately || NuviaVisualTheme.reducedMotion(context) || !isAttachedToWindow) {
+            translationY = destination
+            alpha = if (target) 0f else 1f
+            visibility = if (target) INVISIBLE else VISIBLE
+        } else {
+            animate().translationY(destination).alpha(if (target) 0f else 1f)
+                .setDuration(NuviaVisualTheme.DOCK_VISIBILITY)
+                .setInterpolator(PathInterpolator(.2f, .76f, .23f, 1f))
+                .withEndAction { if (hidden) visibility = INVISIBLE }
+                .start()
+        }
+    }
+
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean =
+        if (hidden) false else super.dispatchTouchEvent(event)
     private val tabs = listOf(
         destination("Photos", VaultGlyph.PHOTOS) { onSelect(false) },
         destination("Albums", VaultGlyph.ALBUMS) { onSelect(true) }
@@ -132,6 +164,7 @@ internal class PrivateNavigationDock(
     }
 
     override fun onDetachedFromWindow() {
+        setScrollHidden(false, immediately = true)
         animation?.cancel()
         animation = null
         fraction = if (albums) 1f else 0f

@@ -11,6 +11,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var storage: StorageBridge? = null
     private var gallery: GalleryBridge? = null
     private var privacy: PrivacyBridge? = null
+    private var performance: PerformanceDiagnostics? = null
 
     override fun attachBaseContext(base: android.content.Context) =
         super.attachBaseContext(GalleryPreferences.localized(base))
@@ -33,6 +34,9 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        if (BuildConfig.BUILD_TYPE == "profile") {
+            performance = PerformanceDiagnostics(this, flutterEngine.dartExecutor.binaryMessenger)
+        }
         gallery = GalleryBridge(this, flutterEngine.dartExecutor.binaryMessenger) { gate.allowed }
         storage = StorageBridge(this, flutterEngine.dartExecutor.binaryMessenger, { gate.allowed },
             { gallery?.thumbnailBytes() ?: 0 }, { gallery?.trim() },
@@ -105,6 +109,8 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        performance?.close()
+        performance = null
         storage?.close()
         storage = null
         gallery?.close()

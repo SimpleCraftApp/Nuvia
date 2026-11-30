@@ -40,7 +40,10 @@ internal class MediaRepository(
     private val identityColumns = FavoriteIdentity.columns()
     private val metadata = arrayOf(
         C.DISPLAY_NAME, C.MIME_TYPE, C.DATE_TAKEN, C.DATE_MODIFIED, C.WIDTH, C.HEIGHT, C.SIZE, C.ORIENTATION
-    )
+    ) + thumbnailRevisionColumns()
+
+    private fun thumbnailRevisionColumns() =
+        if (Build.VERSION.SDK_INT >= 30) arrayOf(C.GENERATION_MODIFIED) else emptyArray<String>()
 
     fun page(
         kinds: List<MediaKind>,
@@ -125,7 +128,7 @@ internal class MediaRepository(
     fun albums(kinds: List<MediaKind>, signal: CancellationSignal): List<Map<String, Any?>> {
         data class Bucket(val name: String, var count: Int, var newest: MediaKey, var cover: Map<String, Any?>)
         val buckets = mutableMapOf<AlbumKey, Bucket>()
-        val columns = baseColumns + arrayOf(C.DISPLAY_NAME, C.MIME_TYPE, C.DATE_MODIFIED)
+        val columns = baseColumns + arrayOf(C.DISPLAY_NAME, C.MIME_TYPE, C.DATE_MODIFIED) + thumbnailRevisionColumns()
         for (kind in kinds) {
             query(kind, columns, null, null, null, signal) { cursor ->
                 while (cursor.moveToNext()) {
@@ -289,7 +292,7 @@ internal class MediaRepository(
         return mapOf(
             "uri" to ContentUris.withAppendedId(kind.collection(volume), key.id).toString(),
             "id" to key.id, "added" to key.added, "video" to kind.video,
-            "generation" to number(C.GENERATION_ADDED),
+            "generation" to number(C.GENERATION_ADDED), "generationModified" to number(C.GENERATION_MODIFIED),
             "name" to string(C.DISPLAY_NAME), "mime" to string(C.MIME_TYPE),
             "modified" to number(C.DATE_MODIFIED), "taken" to number(C.DATE_TAKEN),
             "width" to number(C.WIDTH), "height" to number(C.HEIGHT), "size" to number(C.SIZE),
