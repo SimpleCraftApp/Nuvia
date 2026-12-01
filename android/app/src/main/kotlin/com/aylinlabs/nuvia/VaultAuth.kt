@@ -336,7 +336,74 @@ internal class VaultEngine(
         reply(if (challenge.enroll) VaultOutcome.SAVED else VaultOutcome.ACCEPTED, updated, now)
     }
 
+    private data class CombinedEnrollment(
+        val token: Long,
+        val original: VaultRecord,
+        val staged: VaultRecord,
+        val challenge: BiometricChallenge,
+        val recoveryStep: Boolean,
+    )
+
+    private var combinedEnrollment: CombinedEnrollment? = null
+
+    fun beginCombinedBiometrics(token: Long) = protected {
+        pending = null
+        cancelRecovery()
+        val now = clock()
+        val record = current(now)
+        val state = reply(VaultOutcome.STATE, record, now)
+        if (record == null || !record.enabled || !fresh(token) || !session.authorized(token) ||
+            record.retries.remaining(now) > 0 || biometrics == null || recoveryBiometrics == null ||
+            record.biometric != null && record.recovery != null) return@protected state
+        val recoveryStep = record.biometric != null
+        val keys = if (recoveryStep) requireNotNull(recoveryBiometrics) else biometrics
+        val challenge = runCatching { keys.prepare(record, true, token) }.getOrNull()
+            ?: return@protected state
+        combinedEnrollment = CombinedEnrollment(token, record, record, challenge, recoveryStep)
+        state.copy(challenge = challenge)
+    }
+
+    fun finishCombinedBiometrics(challenge: BiometricChallenge, cipher: javax.crypto.Cipher?, token: Long) = protected {
+        val now = clock()
+        val record = current(now)
+        val enrollment = combinedEnrollment
+        fun denied(): VaultReply {
+            cancelCombinedBiometrics()
+            return reply(VaultOutcome.LOCKED, record, now)
+        }
+        if (enrollment == null || enrollment.challenge !== challenge || cipher !== challenge.cipher ||
+            enrollment.token != token || challenge.epoch != token || !session.authorized(token) || !fresh(token) ||
+            record == null || !record.enabled || record.retries.remaining(now) > 0 ||
+            !MessageDigest.isEqual(enrollment.original.credential.salt, record.credential.salt) ||
+            !enrollment.original.biometric.contentEquals(record.biometric) ||
+            !enrollment.original.recovery.contentEquals(record.recovery)) return@protected denied()
+        val keys = if (enrollment.recoveryStep) recoveryBiometrics else biometrics
+        val staged = runCatching { requireNotNull(keys).complete(enrollment.staged, challenge) }.getOrNull()
+            ?: return@protected denied()
+        if (!session.authorized(token)) return@protected denied()
+        if (staged.recovery == null) {
+            val next = runCatching { requireNotNull(recoveryBiometrics).prepare(staged, true, token) }.getOrNull()
+                ?: return@protected denied()
+            combinedEnrollment = enrollment.copy(staged = staged, challenge = next, recoveryStep = true)
+            return@protected reply(VaultOutcome.STATE, record, now).copy(challenge = next)
+        }
+        // Publish both bindings in one record write. Existing bindings survive a cancelled prompt.
+        combinedEnrollment = null
+        verifiedToken = null
+        val updated = record.copy(biometric = requireNotNull(staged.biometric), recovery = staged.recovery)
+        records.write(updated)
+        reply(VaultOutcome.SAVED, updated, now)
+    }
+
+    private fun cancelCombinedBiometrics() {
+        val enrollment = combinedEnrollment ?: return
+        combinedEnrollment = null
+        if (enrollment.original.biometric == null) biometrics?.remove()
+        if (enrollment.recoveryStep && enrollment.original.recovery == null) recoveryBiometrics?.remove()
+    }
+
     fun cancelRecovery() {
+        cancelCombinedBiometrics()
         recoveryPrompt = null
         recoveryGrant = null
     }
@@ -422,10 +489,12 @@ internal class VaultEngine(
         if (record == null || !session.authorized(token) || !fresh(token) || record.retries.remaining(now) > 0)
             return@protected reply(VaultOutcome.LOCKED, record, now)
         pending = null
+        cancelRecovery()
         verifiedToken = null
-        val updated = record.copy(biometric = null)
+        val updated = record.copy(biometric = null, recovery = null)
         records.write(updated)
         biometrics?.remove()
+        recoveryBiometrics?.remove()
         reply(VaultOutcome.SAVED, updated, now)
     }
 

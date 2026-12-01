@@ -17,7 +17,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
-import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import java.util.Locale
 
@@ -48,7 +48,8 @@ internal class LocalVideoPlayer(
     autoplay: Boolean,
     private val onChanged: () -> Unit,
     private val onFirstFrame: () -> Unit,
-    private val onFailure: (String) -> Unit
+    private val onFailure: (String) -> Unit,
+    private val onSidecarFailure: () -> Unit = {},
 ) : AutoCloseable {
     private val main = Handler(Looper.getMainLooper())
     private val app = context.applicationContext
@@ -67,10 +68,32 @@ internal class LocalVideoPlayer(
         }
     private val player = ExoPlayer.Builder(app, renderers)
         .setTrackSelector(selector)
-        .setMediaSourceFactory(ProgressiveMediaSource.Factory(DataSource.Factory { ContentDataSource(app) }))
+        .setMediaSourceFactory(DefaultMediaSourceFactory(DataSource.Factory { ContentDataSource(app) }))
         .build()
 
     private var settings = initial
+    private var mediaUri: Uri? = null
+    var sidecar: SidecarSubtitle? = null
+        private set
+    private var selectSidecar = false
+    private var resumeAfterPreparation = false
+    private var activeDecoder: String? = null
+    val decoderName get() = activeDecoder
+    private val decoderListener = object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+        override fun onVideoDecoderInitialized(
+            eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+            decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long,
+        ) {
+            activeDecoder = decoderName
+            onChanged()
+        }
+
+        override fun onVideoDecoderReleased(
+            eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, decoderName: String,
+        ) {
+            if (activeDecoder == decoderName) activeDecoder = null
+        }
+    }
     private var foreground = false
     private var started = false
     private var closed = false
@@ -90,8 +113,24 @@ internal class LocalVideoPlayer(
                 fail(VIDEO_UNAVAILABLE)
                 return
             }
-            if (events.contains(Player.EVENT_TRACKS_CHANGED)) applyTracks()
+            if (events.contains(Player.EVENT_TRACKS_CHANGED)) {
+                if (selectSidecar) {
+                    val chosen = tracks(C.TRACK_TYPE_TEXT).firstOrNull {
+                        it.group.getTrackFormat(it.index).id == SidecarSubtitle.TRACK_ID ||
+                            it.group.getTrackFormat(it.index).label == sidecar?.name
+                    }
+                    if (chosen != null) {
+                        selectSidecar = false
+                        settings = settings.copy(subtitles = chosen.key)
+                    }
+                }
+                applyTracks()
+            }
             fulfillAutoplay()
+            if (resumeAfterPreparation && foreground && player.playbackState == Player.STATE_READY) {
+                resumeAfterPreparation = false
+                player.play()
+            }
             view.keepScreenOn = foreground && player.playWhenReady &&
                 player.playbackState in Player.STATE_BUFFERING..Player.STATE_READY
             updateWatchdog()
@@ -107,6 +146,11 @@ internal class LocalVideoPlayer(
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            if (sidecar != null) {
+                changeSidecar(null, resumeAfterPreparation || player.playWhenReady)
+                onSidecarFailure()
+                return
+            }
             fail(when (error.errorCode) {
                 PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND, PlaybackException.ERROR_CODE_IO_NO_PERMISSION ->
                     "This video is no longer accessible."
@@ -128,19 +172,58 @@ internal class LocalVideoPlayer(
             resize(settings.fit)
             view.rotate(settings.rotation)
             player.addListener(listener)
+            player.addAnalyticsListener(decoderListener)
         } catch (error: Throwable) {
             runCatching { close() }.exceptionOrNull()?.let(error::addSuppressed)
             throw error
         }
     }
 
-    fun open(uri: Uri) {
+    fun open(uri: Uri, externallyAuthorized: Boolean = false, subtitle: SidecarSubtitle? = null) {
         check(!closed && !started)
-        require(GalleryBridge.mediaKind(uri) == MediaKind.VIDEO)
+        require(if (externallyAuthorized) uri.scheme == "content" else GalleryBridge.mediaKind(uri) == MediaKind.VIDEO)
         started = true
-        player.setMediaItem(MediaItem.fromUri(uri), settings.position)
+        mediaUri = uri
+        sidecar = subtitle
+        prepare(uri, settings.position)
+    }
+
+    fun changeSidecar(subtitle: SidecarSubtitle?, resume: Boolean = player.playWhenReady) {
+        val uri = mediaUri ?: return
+        if (closed || failed) return
+        if (subtitle == sidecar) {
+            if (resume) resumeWhenReady()
+            return
+        }
+        val position = snapshot().position
+        sidecar = subtitle
+        selectSidecar = subtitle != null
+        settings = settings.copy(subtitles = null)
+        resumeAfterPreparation = resume
+        prepare(uri, position)
+    }
+
+    private fun prepare(uri: Uri, position: Long) {
+        val item = MediaItem.Builder().setUri(uri).setSubtitleConfigurations(
+            listOfNotNull(sidecar?.configuration()),
+        ).build()
+        firstFrame = false
+        player.setMediaItem(item, position)
         player.prepare()
         updateWatchdog()
+    }
+
+    fun resumeWhenReady() {
+        if (!foreground || closed || failed) return
+        if (player.playbackState == Player.STATE_READY) player.play()
+        else resumeAfterPreparation = true
+    }
+
+    val repeating get() = player.repeatMode == Player.REPEAT_MODE_ONE
+
+    fun toggleRepeat() {
+        player.repeatMode = if (repeating) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE
+        onChanged()
     }
 
     fun setForeground(value: Boolean) {
@@ -184,6 +267,7 @@ internal class LocalVideoPlayer(
     fun togglePlay() {
         if (!foreground || closed || failed) return
         launchPlayback.cancel()
+        resumeAfterPreparation = false
         if (player.playWhenReady && player.playbackState != Player.STATE_ENDED) {
             player.pause()
         } else {
@@ -255,7 +339,8 @@ internal class LocalVideoPlayer(
                         Locale.forLanguageTag(language).getDisplayLanguage(Locale.getDefault()).ifBlank { language }
                     }
                 val number = size + 1
-                add(VideoTrack("${group.mediaTrackGroup.id}:$index",
+                val key = if (type == C.TRACK_TYPE_AUDIO) "audio:$number" else "${group.mediaTrackGroup.id}:$index"
+                add(VideoTrack(key,
                     if (name == null) "Track $number" else "$name · $number", group, index))
             }
         }
@@ -318,6 +403,7 @@ internal class LocalVideoPlayer(
         view.keepScreenOn = false
         try {
             player.removeListener(listener)
+            player.removeAnalyticsListener(decoderListener)
             view.player = null
         } finally {
             player.release()

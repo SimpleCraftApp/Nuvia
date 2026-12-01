@@ -26,12 +26,23 @@ internal class VideoViewerControls(
     onOptions: () -> Unit,
     onRotate: () -> Unit,
     onSeek: (Long) -> Unit,
-    onScrubbing: () -> Unit
+    onScrubbing: () -> Unit,
+    onPage: (PageDirection) -> Unit = {},
+    onLock: (Boolean) -> Unit = {},
+    onAudio: (() -> Unit)? = null,
+    onSubtitles: (() -> Unit)? = null,
 ) : FrameLayout(context) {
     private val chrome = ViewerChrome(context)
     private val title = chrome.caption()
-    private val header = chrome.top(chrome.button(R.drawable.viewer_close, "Close viewer", onClose),
-        listOfNotNull(favorite, details, more).takeIf { it.isNotEmpty() }?.let { chrome.actionStrip(*it.toTypedArray()) }).apply {
+    private fun glyphButton(glyph: VaultGlyph, label: String, action: () -> Unit) =
+        chrome.button(R.drawable.viewer_more, label, action).apply {
+            setImageDrawable(glyph.drawable(dp(20)))
+        }
+    private val audio = onAudio?.let { chrome.button(R.drawable.viewer_video_volume, "Audio tracks", it) }
+    private val subtitles = onSubtitles?.let { glyphButton(VaultGlyph.SUBTITLES, "Subtitles", it) }
+    private val header = chrome.top(glyphButton(VaultGlyph.BACK, "Close viewer", onClose),
+        listOfNotNull(favorite, details, audio, subtitles, more).takeIf { it.isNotEmpty() }
+            ?.let { chrome.actionStrip(*it.toTypedArray()) }).apply {
         addView(title, LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { topMargin = chrome.touchSize + dp(8) })
     }
     private var duration = -1L
@@ -86,6 +97,20 @@ internal class VideoViewerControls(
         setOnClickListener { onSpeed() }
     }
     private val options = chrome.button(R.drawable.viewer_video_options, "Video options", onOptions)
+    private val lock = glyphButton(VaultGlyph.LOCK, "Lock playback controls") { onLock(true) }
+    private val unlock = PlaybackUnlock(context, chrome, reducedMotion) { onLock(false) }.apply {
+        visibility = GONE
+    }
+    private val previous = glyphButton(VaultGlyph.PREVIOUS, "Previous media") { onPage(PageDirection.PREVIOUS) }
+    private val next = glyphButton(VaultGlyph.NEXT, "Next media") { onPage(PageDirection.NEXT) }
+    private val centerTransport = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        background = chrome.panel(34)
+        val edge = chrome.touchSize
+        addView(previous, LinearLayout.LayoutParams(edge, edge))
+        addView(play, LinearLayout.LayoutParams(edge, edge))
+        addView(next, LinearLayout.LayoutParams(edge, edge))
+    }
     private val fullscreen = chrome.button(R.drawable.viewer_fullscreen, "Fullscreen", onFullscreen)
     private val rotate = chrome.button(R.drawable.viewer_video_rotate, "Rotate video", onRotate)
     val speedAnchor: View get() = if (compact) options else speed
@@ -98,7 +123,7 @@ internal class VideoViewerControls(
         val edge = chrome.touchSize
         addView(mute, LinearLayout.LayoutParams(edge, edge))
         addView(speed, LinearLayout.LayoutParams(edge, edge))
-        addView(play, LinearLayout.LayoutParams(edge, edge).apply { marginEnd = dp(3) })
+        addView(lock, LinearLayout.LayoutParams(edge, edge).apply { marginEnd = dp(3) })
         addView(rotate, LinearLayout.LayoutParams(edge, edge))
         addView(options, LinearLayout.LayoutParams(edge, edge))
         addView(fullscreen, LinearLayout.LayoutParams(edge, edge))
@@ -122,7 +147,10 @@ internal class VideoViewerControls(
         play.background = chrome.touch(radius = 40, fill = 0xffdbe0e7.toInt())
         play.imageTintList = ColorStateList.valueOf(0xff1b2028.toInt())
         addView(header, LayoutParams(-1, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        addView(centerTransport, LayoutParams(-2, -2, Gravity.CENTER))
         addView(rail, LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(4) })
+        addView(unlock, LayoutParams(dp(248), chrome.touchSize + dp(8), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+            .apply { bottomMargin = dp(20) })
         visibility = GONE
     }
 
@@ -135,7 +163,16 @@ internal class VideoViewerControls(
             speed.visibility = if (narrow) GONE else VISIBLE
             fullscreen.visibility = if (narrow) GONE else VISIBLE
         }
+        val height = MeasureSpec.getSize(heightMeasureSpec)
+        val landscape = width > height && width >= dp(490)
+        val titleParams = title.layoutParams as LayoutParams
+        titleParams.topMargin = if (landscape) dp(4) else chrome.touchSize + dp(8)
+        titleParams.marginStart = if (landscape) chrome.touchSize + dp(8) else 0
+        title.maxWidth = (width - chrome.touchSize * if (landscape) 7 else 1).coerceAtLeast(dp(90))
+        audio?.visibility = if (landscape && showingVideo == true) VISIBLE else GONE
+        subtitles?.visibility = if (landscape && showingVideo == true) VISIBLE else GONE
         if (rail.layoutParams.width != railWidth) rail.layoutParams.width = railWidth
+        unlock.layoutParams.width = width.coerceIn(0, dp(248))
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
@@ -145,18 +182,36 @@ internal class VideoViewerControls(
         title.visibility = if (value.isNotEmpty()) VISIBLE else GONE
     }
 
-    fun render(video: VideoUiState?, visible: Boolean, active: Boolean, hasFavorite: Boolean, hasManagement: Boolean = hasFavorite) {
-        hitTargetsVisible = visible
-        revealViewerChrome(visible, reducedMotion)
-        val videoPresent = video != null
+    fun render(
+        video: VideoUiState?, visible: Boolean, active: Boolean, hasFavorite: Boolean,
+        hasManagement: Boolean = hasFavorite, locked: Boolean = false, showUnlock: Boolean = false,
+        hasPrevious: Boolean = false, hasNext: Boolean = false, hasDetails: Boolean = true,
+    ) {
+        val ordinary = visible && !locked
+        val unlocking = active && video != null && locked && showUnlock
+        hitTargetsVisible = ordinary || unlocking
+        if (unlock.visibility != if (unlocking) VISIBLE else GONE) {
+            unlock.reset(animate = false)
+            unlock.visibility = if (unlocking) VISIBLE else GONE
+        }
+        header.visibility = if (locked) GONE else VISIBLE
+        val videoPresent = video != null && !locked
         if (showingVideo != videoPresent) {
             showingVideo = videoPresent
             rail.visibility = if (videoPresent) VISIBLE else GONE
+            centerTransport.visibility = if (videoPresent) VISIBLE else GONE
+            requestLayout()
         }
+        revealViewerChrome(ordinary || unlocking, reducedMotion)
+        previous.isEnabled = active && hasPrevious
+        next.isEnabled = active && hasNext
+        lock.isEnabled = active
+        details?.visibility = if (hasDetails) VISIBLE else GONE
         favorite?.visibility = if (hasFavorite) VISIBLE else GONE
         details?.isEnabled = active
+        more?.visibility = if (hasManagement) VISIBLE else GONE
         more?.isEnabled = active && hasManagement
-        if (!visible || video == null) scrubbing = false
+        if (!ordinary || video == null) scrubbing = false
         if (video == null) return
         duration = video.duration
         play.isEnabled = active

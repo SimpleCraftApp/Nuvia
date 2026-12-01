@@ -108,37 +108,33 @@ void main() {
     tester,
   ) async {
     var selected = 0;
-    if (_capture) {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.runAsync(() async {
-        final font = FontLoader(NuviaTokens.fontFamily)
-          ..addFont(rootBundle.load('assets/fonts/Manrope.ttf'));
-        final icons = FontLoader('MaterialIcons')
-          ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
-        final googleSans = FontLoader('Google Sans')
-          ..addFont(rootBundle.load('assets/fonts/GoogleSans.ttf'));
-        const systemPreview = String.fromEnvironment(
-          'NUVIA_PREVIEW_SYSTEM_FONT',
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.runAsync(() async {
+      final font = FontLoader(NuviaTokens.fontFamily)
+        ..addFont(rootBundle.load('assets/fonts/Manrope.ttf'));
+      final icons = FontLoader('MaterialIcons')
+        ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+      final googleSans = FontLoader('Google Sans')
+        ..addFont(rootBundle.load('assets/fonts/GoogleSans.ttf'));
+      const systemPreview = String.fromEnvironment('NUVIA_PREVIEW_SYSTEM_FONT');
+      Future<void>? system;
+      if (systemPreview.isNotEmpty) {
+        // The Windows widget renderer has no Android system font registry.
+        final loader = FontLoader('sans-serif')..addFont(
+          File(systemPreview).readAsBytes().then(ByteData.sublistView),
         );
-        Future<void>? system;
-        if (systemPreview.isNotEmpty) {
-          // The Windows widget renderer has no Android system font registry.
-          final loader = FontLoader('sans-serif')..addFont(
-            File(systemPreview).readAsBytes().then(ByteData.sublistView),
-          );
-          system = loader.load();
-        }
-        await Future.wait([
-          font.load(),
-          icons.load(),
-          googleSans.load(),
-          if (system != null) system,
-        ]);
-      });
-    }
+        system = loader.load();
+      }
+      await Future.wait([
+        font.load(),
+        icons.load(),
+        googleSans.load(),
+        if (system != null) system,
+      ]);
+    });
     final boundary = GlobalKey();
     Future<void> frame(String name) async {
       if (!_capture) return;

@@ -58,6 +58,20 @@
             android:enableOnBackInvokedCallback="true"
             android:theme="@style/MediaViewerTheme" />
         <activity
+            android:name=".ExternalMediaViewerActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:exported="true"
+            android:enableOnBackInvokedCallback="true"
+            android:theme="@style/MediaViewerTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity>
+        <activity
             android:name=".AppLockSettingsActivity"
             android:exported="false"
             android:enableOnBackInvokedCallback="true"

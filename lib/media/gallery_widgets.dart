@@ -1430,7 +1430,9 @@ class _MediaTimelineState extends State<MediaTimeline>
           final pixels =
               (layout.tile * MediaQuery.devicePixelRatioOf(context)).ceil();
           final edge = ((pixels + 63) ~/ 64 * 64).clamp(96, 384);
-          final showDateRail =
+          final showFastScroll =
+              widget.active && !_inSelection && layout.rows.length > 8;
+          final showDateJump =
               widget.columns != null &&
               !_inSelection &&
               layout.monthOffsets.length > 1;
@@ -1521,7 +1523,7 @@ class _MediaTimelineState extends State<MediaTimeline>
                   );
                 },
               ),
-              if (showDateRail)
+              if (showDateJump)
                 const SliverToBoxAdapter(child: SizedBox(height: 54)),
               if (_feed.failed)
                 SliverToBoxAdapter(
@@ -1538,8 +1540,10 @@ class _MediaTimelineState extends State<MediaTimeline>
           final timeline = GalleryTimelineNavigation(
             controller: _scroll,
             current: _visibleMonth,
-            months: layout.monthOffsets.keys,
-            enabled: showDateRail,
+            months: showDateJump ? layout.monthOffsets.keys : const [],
+            enabled: showFastScroll || (widget.active && showDateJump),
+            showDates: layout.grouping != GalleryGrouping.none,
+            revision: (widget.sort, widget.grouping),
             reducedMotion: widget.reducedMotion,
             onJump: _jumpToMonth,
             child: view,

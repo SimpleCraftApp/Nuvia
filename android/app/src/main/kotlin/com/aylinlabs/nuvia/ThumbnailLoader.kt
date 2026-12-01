@@ -86,7 +86,7 @@ internal class ThumbnailLoader(private val resolver: ContentResolver, private va
             running[work] = work.demand()
             work.telemetry?.start(running.size)
             workers.execute {
-                var memoryPressure = false
+                var outcome = ThumbnailOutcome.NO_PREVIEW
                 val bytes = try {
                     work.signal.throwIfCanceled()
                     val bitmap = resolver.loadThumbnail(key.uri, Size(key.edge, key.edge), work.signal)
@@ -99,25 +99,26 @@ internal class ThumbnailLoader(private val resolver: ContentResolver, private va
                         bitmap.recycle()
                     }
                 } catch (_: OutOfMemoryError) {
-                    memoryPressure = true
+                    outcome = ThumbnailOutcome.MEMORY_PRESSURE
                     null
-                } catch (_: Exception) {
+                } catch (error: Exception) {
+                    outcome = ThumbnailOutcome.from(error)
                     null
                 }
                 main.post {
                     running.remove(work)
-                    if (memoryPressure) trim()
-                    if (pending[key] === work) complete(key, work, bytes)
+                    if (outcome == ThumbnailOutcome.MEMORY_PRESSURE) trim()
+                    if (pending[key] === work) complete(key, work, bytes, outcome)
                     dispatch()
                 }
             }
         }
     }
 
-    private fun complete(key: Key, work: Work, bytes: ByteArray?) {
+    private fun complete(key: Key, work: Work, bytes: ByteArray?, outcome: ThumbnailOutcome) {
         pending.remove(key)
         if (bytes != null) cache.put(key, bytes)
-        work.telemetry?.finish(bytes != null)
+        work.telemetry?.finish(if (bytes == null) outcome else ThumbnailOutcome.COMPLETED)
         work.clients.forEach { (id, client) ->
             requests.remove(id)
             client.result.success(bytes)

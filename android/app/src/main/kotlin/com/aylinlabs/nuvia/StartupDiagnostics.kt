@@ -8,10 +8,15 @@ internal class LaunchTiming(
 ) {
     private val times = linkedMapOf<String, Long>()
 
-    fun collecting(now: Long) = now - beganMs in 0..60_000 && "firstVisibleThumbnail" !in times
+    fun collecting(now: Long) = withinWindow(now) &&
+        !times.keys.containsAll(flutterMilestones + "activityResumed")
 
-    fun mark(name: String, now: Long) {
-        if (now >= activityBeganMs && now - beganMs <= 60_000) times.putIfAbsent(name, now - beganMs)
+    private fun withinWindow(now: Long) = now - activityBeganMs in 0..120_000
+
+    fun mark(name: String, now: Long): Boolean {
+        if (!withinWindow(now)) return false
+        times.putIfAbsent(name, now - beganMs)
+        return true
     }
 
     fun report(): Map<String, Any?> = mapOf(
@@ -20,6 +25,7 @@ internal class LaunchTiming(
         "activityBeginMs" to activityBeganMs - beganMs,
         "activityResumedMs" to times["activityResumed"],
         "flutterFirstFrameMs" to times["flutterFirstFrame"],
+        "galleryAuthorizedMs" to times["galleryAuthorized"],
         "galleryContentMs" to times["galleryContent"],
         "firstVisibleThumbnailMs" to times["firstVisibleThumbnail"],
     )

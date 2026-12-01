@@ -76,8 +76,11 @@ class _PerformanceSession {
       'flutterOverBudgetPercentEstimate':
           budgetSamples == 0 ? null : 100 * overBudget / budgetSamples,
       'thumbnailRequestToFlutterFrame': display.summary(),
-      'flutterDecodedCacheBytes':
+      'flutterKeepAliveImageCacheBytes':
           PaintingBinding.instance.imageCache.currentSizeBytes,
+      'flutterLiveImages': PaintingBinding.instance.imageCache.liveImageCount,
+      'flutterPendingImages':
+          PaintingBinding.instance.imageCache.pendingImageCount,
     };
   }
 }
@@ -96,18 +99,21 @@ class PerformanceDiagnostics extends ChangeNotifier
   String? error;
   bool launchArmed = false;
   bool _launchRecording = false;
+  bool _refreshingLaunch = false;
+  final _earlyMilestones = <String>{};
   int? _sequence;
   Map<Object?, Object?>? launchTiming;
   final _sentLaunchMilestones = <String>{};
   final _queuedLaunchMilestones = <String>{};
 
   bool get waitingForVisibleThumbnail =>
-      _launchRecording &&
+      (_launchRecording || _refreshingLaunch) &&
       !_sentLaunchMilestones.contains('firstVisibleThumbnail');
 
   void initializeLaunchRecording() {
     WidgetsBinding.instance.addObserver(this);
     unawaited(refreshLaunch());
+    noteLaunchAfterFrame('flutterFirstFrame');
   }
 
   @override
@@ -133,6 +139,8 @@ class PerformanceDiagnostics extends ChangeNotifier
   }
 
   Future<void> refreshLaunch() async {
+    if (_refreshingLaunch) return;
+    _refreshingLaunch = true;
     try {
       _restoreLaunch(
         await _channel.invokeMapMethod<String, Object?>('launchState'),
@@ -141,6 +149,15 @@ class PerformanceDiagnostics extends ChangeNotifier
       // The gallery stays usable if a diagnostic session is unavailable.
     } on MissingPluginException {
       // This method is only registered in Android profile builds.
+    } finally {
+      _refreshingLaunch = false;
+      final early = _earlyMilestones.toList(growable: false);
+      _earlyMilestones.clear();
+      if (_launchRecording) {
+        for (final milestone in early) {
+          noteLaunch(milestone);
+        }
+      }
     }
   }
 
@@ -164,14 +181,14 @@ class PerformanceDiagnostics extends ChangeNotifier
   }
 
   void noteLaunchAfterFrame(String milestone) {
-    if (!_launchRecording ||
+    if ((!_launchRecording && !_refreshingLaunch) ||
         _sentLaunchMilestones.contains(milestone) ||
         !_queuedLaunchMilestones.add(milestone)) {
       return;
     }
     final current = _sequence;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (current == _sequence) {
+      if (current == _sequence || current == null) {
         _queuedLaunchMilestones.remove(milestone);
         noteLaunch(milestone);
       }
@@ -180,12 +197,28 @@ class PerformanceDiagnostics extends ChangeNotifier
   }
 
   void noteLaunch(String milestone) {
+    if (_refreshingLaunch) {
+      _earlyMilestones.add(milestone);
+      return;
+    }
     if (!_launchRecording || !_sentLaunchMilestones.add(milestone)) return;
-    final arguments = {'name': milestone, 'sequence': _sequence};
+    final sequence = _sequence;
+    final arguments = {'name': milestone, 'sequence': sequence};
     unawaited(
       _channel
-          .invokeMethod<void>('markLaunch', arguments)
-          .then<void>((_) {}, onError: (Object _, StackTrace _) {}),
+          .invokeMethod<bool>('markLaunch', arguments)
+          .then<void>(
+            (accepted) {
+              if (accepted != true && _sequence == sequence) {
+                _sentLaunchMilestones.remove(milestone);
+              }
+            },
+            onError: (Object _, StackTrace _) {
+              if (_sequence == sequence) {
+                _sentLaunchMilestones.remove(milestone);
+              }
+            },
+          ),
     );
   }
 

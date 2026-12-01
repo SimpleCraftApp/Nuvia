@@ -78,7 +78,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private var sort = PrivateSort.NEWEST
     private var search = ""
     private var favoritesOnly = false
-    private var grid: GridView? = null
+    private var grid: PrivateMediaGrid? = null
     private data class GridAnchor(
         val id: UUID, val position: Int, val top: Int, val offset: Int,
         val parent: UUID?, val query: String, val favorites: Boolean, val sort: PrivateSort
@@ -162,7 +162,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         detailSignal?.cancel(); detailSignal=null
         version++
         worker.queue.clear()
-        pendingThumbnails.keys.toList().forEach(::cancelThumbnail)
+        val outcome = if (valid()) ThumbnailOutcome.SUPERSEDED else ThumbnailOutcome.SESSION_ENDED
+        pendingThumbnails.keys.toList().forEach { cancelThumbnail(it, outcome) }
         closePrivateViewer = null
         dialog?.dismiss(); dialog = null
         privateDetails?.dismiss(); privateDetails = null
@@ -1010,6 +1011,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     }
 
     private fun updateSelection() {
+        grid?.showFastScroll = selected.isEmpty()
         val selecting = selected.isNotEmpty()
         showDock()
         browseHeader?.visibility = if (selecting) View.GONE else View.VISIBLE
@@ -1096,7 +1098,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         binding.key = null
         val flight = pendingThumbnails[key] ?: return
         flight.targets.remove(binding)
-        if (flight.targets.isEmpty()) cancelThumbnail(key)
+        if (flight.targets.isEmpty()) cancelThumbnail(key, ThumbnailOutcome.SUPERSEDED)
     }
 
     private fun releaseThumbnail(image: ImageView, keepImage: Boolean = false) {
@@ -1109,10 +1111,10 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         disconnectThumbnail(binding)
     }
 
-    private fun cancelThumbnail(key: Thumbnail) {
+    private fun cancelThumbnail(key: Thumbnail, outcome: ThumbnailOutcome) {
         val flight = pendingThumbnails.remove(key) ?: return
         flight.cancel.cancel()
-        flight.ticket?.cancel()
+        flight.ticket?.cancel(outcome)
         flight.future?.cancel(false)
         (flight.future as? Runnable)?.let(thumbnailWorker::remove)
     }
@@ -1168,17 +1170,22 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             flight.ticket?.queue(thumbnailWorker.queue.size + 1)
             flight.future = thumbnailWorker.submit {
                 flight.ticket?.let { it.start(activeThumbnailWorkers.incrementAndGet()) }
+                var outcome = ThumbnailOutcome.NO_PREVIEW
                 val bitmap = try {
                     flight.cancel.throwIfCanceled()
                     val isVideo = video ?: store.catalog(access) { it.item(key.id)?.mime?.startsWith("video/") }
-                    if (isVideo == null) null else PrivateDecoder.thumbnail(host, isVideo, key.viewport) {
+                    if (isVideo == null) {
+                        outcome = ThumbnailOutcome.UNAVAILABLE
+                        null
+                    } else PrivateDecoder.thumbnail(host, isVideo, key.viewport) {
                         flight.cancel.throwIfCanceled()
                         store.reader(access, key.id)
                     }
                 } catch (_: OutOfMemoryError) {
-                    main.post { if (valid()) trim() }
+                    outcome = ThumbnailOutcome.MEMORY_PRESSURE
                     null
-                } catch (_: Exception) {
+                } catch (error: Exception) {
+                    outcome = ThumbnailOutcome.from(error)
                     null
                 } finally {
                     if (flight.ticket != null) activeThumbnailWorkers.decrementAndGet()
@@ -1187,9 +1194,11 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     val current = pendingThumbnails[key] === flight
                     if (current) pendingThumbnails.remove(key)
                     if (!current || stamp != version || flight.cancel.isCanceled || !valid()) {
+                        flight.ticket?.cancel(if (!valid()) ThumbnailOutcome.SESSION_ENDED else ThumbnailOutcome.SUPERSEDED)
                         bitmap?.recycle()
                     } else {
-                        flight.ticket?.finish(bitmap != null)
+                        flight.ticket?.finish(if (bitmap == null) outcome else ThumbnailOutcome.COMPLETED)
+                        if (outcome == ThumbnailOutcome.MEMORY_PRESSURE) trim()
                         if (bitmap != null) {
                             cache.put(key, bitmap)
                             flight.targets.forEach { target ->
@@ -1204,7 +1213,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 }
             }
         } catch (_: java.util.concurrent.RejectedExecutionException) {
-            cancelThumbnail(key)
+            cancelThumbnail(key, ThumbnailOutcome.QUEUE_FULL)
             if (retry) main.postDelayed({
                 val image = binding.image.get()
                 if (valid() && stamp == version && image?.tag === binding && image.isAttachedToWindow &&
@@ -1551,6 +1560,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         val chrome = ViewerChrome(host)
         val viewerWindow = ViewerWindow(host.window).also { immersiveWindow = it }
         var visible = isVideo
+        var playbackLocked = false
+        var revealUnlock = false
         var marked = item.favorite
         var favoritePending = false
         var closing = false
@@ -1592,7 +1603,12 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         val pager = ViewerPager(host, reduced, { direction ->
             active() && !closing && privateDetails == null && (adjacent(direction) != null ||
                 if (direction == PageDirection.NEXT) rows.size == 48 else offset > 0)
-        }, ::move, { visibility(!visible) }).apply {
+        }, ::move, {
+            if (playbackLocked) {
+                revealUnlock = !revealUnlock
+                update()
+            } else visibility(!visible)
+        }).apply {
             contentDescription = if (isVideo) "Private video viewer" else "Private photo viewer"
         }
         val canvas = FrameLayout(host).apply { setBackgroundColor(Color.BLACK) }
@@ -1611,7 +1627,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             } else returnToGrid()
         }
         closePrivateViewer = ::dismiss
-        pager.canDismiss = { active() && !closing && !morph.playing && privateDetails == null &&
+        pager.canDismiss = { active() && !closing && !playbackLocked && !morph.playing && privateDetails == null &&
             dialog?.isShowing != true && !menu.showing && !controls.scrubbing }
         var cancelEntrance = false
         pager.onTouchStart = {
@@ -1734,6 +1750,13 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     add("Aspect ratio" to ::privateAspect)
                     add("Audio tracks" to { privateTracks(C.TRACK_TYPE_AUDIO) })
                     add("Subtitles" to { privateTracks(C.TRACK_TYPE_TEXT) })
+                    player?.let { playback ->
+                        val repeating = playback.repeatMode == Player.REPEAT_MODE_ONE
+                        add((if (repeating) "Turn repeat off" else "Repeat video") to {
+                            playback.repeatMode = if (repeating) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE
+                            update()
+                        })
+                    }
                     if (playerView?.orientation != VideoRotation.ORIGINAL) {
                         add("Original orientation" to { playerView?.rotate(VideoRotation.ORIGINAL); update() })
                     }
@@ -1750,7 +1773,19 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             },
             onRotate = { if (active()) playerView?.let { it.rotate(it.orientation.next()); update() } },
             onSeek = { seekTo(it); update() },
-            onScrubbing = { update() }
+            onScrubbing = { update() },
+            onPage = { if (!playbackLocked) move(it) },
+            onLock = { locked ->
+                if (active() && player != null) {
+                    playbackLocked = locked
+                    revealUnlock = false
+                    pager.playbackLocked = locked
+                    visibility(!locked)
+                    if (locked) pager.announceForAccessibility("Playback controls locked. Tap the video to reveal unlock.")
+                }
+            },
+            onAudio = { if (active()) { actionAnchor = WeakReference(controls.optionsAnchor); privateTracks(C.TRACK_TYPE_AUDIO) } },
+            onSubtitles = { if (active()) { actionAnchor = WeakReference(controls.optionsAnchor); privateTracks(C.TRACK_TYPE_TEXT) } },
         )
         var subtitleInset: Boolean? = null
         val tick = Runnable { update() }
@@ -1768,7 +1803,10 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                         it.isCurrentMediaItemSeekable, it.currentTracks.isTypeSupported(C.TRACK_TYPE_AUDIO),
                         it.volume == 0f, it.playbackParameters.speed, playerView?.orientation ?: VideoRotation.ORIGINAL)
                 }
-                controls.render(state, visible && !morph.playing, true, true)
+                controls.render(state, visible && !morph.playing, true, true,
+                    locked = playbackLocked, showUnlock = revealUnlock,
+                    hasPrevious = adjacent(PageDirection.PREVIOUS) != null || offset > 0,
+                    hasNext = adjacent(PageDirection.NEXT) != null || rows.size == 48)
                 if (dragging > 0f) controls.alpha = 1f - dragging
                 favorite.isEnabled = !favoritePending
                 if (favorite.isSelected != marked) {

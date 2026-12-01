@@ -20,6 +20,11 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
     private val style by lazy { VaultStyle(this) }
     private val owner = Any()
     private val biometric = BiometricDialog(this)
+    private val biometricFlow by lazy {
+        CombinedBiometricFlow(this, biometric, { active && gate.allowed },
+            { operation, done -> lock.request(owner, operation = operation, deliver = done) },
+            ::settings)
+    }
     private val timer = Handler(Looper.getMainLooper())
     private var input: VaultInput? = null
     private var first: CharArray? = null
@@ -50,6 +55,7 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
     }
     override fun onPause() {
         active = false
+        biometricFlow.clear()
         biometric.cancel()
         settingsShown = false
         clear()
@@ -93,8 +99,9 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
                     verify(next = ::chooseMethod)
                 })
                 addView(style.setting("Biometric unlock & recovery",
-                    if (profile.recovery) "Credential recovery enabled" else "Manage biometric access",
-                    VaultGlyph.SHIELD) { biometricSettings() })
+                    profile.biometricSummary(), VaultGlyph.SHIELD) {
+                    biometricFlow.confirm(profile) { verified -> verify(next = verified) }
+                })
                 addView(style.groupHeading("Protection"))
                 addView(style.setting("Automatic locking", profile.options.autoLock.label, VaultGlyph.CLOCK) {
                     verify(next = ::chooseInterval)
@@ -119,41 +126,6 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
             addView(style.groupHeading("Important information"))
             addView(style.infoPanel("Keep your App Lock credential safe",
                 "Remember your PIN or pattern. Enable biometric recovery while you still know it to reset a forgotten credential. Without prior enrollment, a forgotten credential cannot be reset. Changes to device biometrics may invalidate recovery. App Lock and Private Vault use independent credentials."))
-        }
-    }
-
-    private fun biometricSettings(message: String? = null) {
-        val profile = lock.profile ?: return
-        page("Biometric unlock & recovery", message) {
-            addView(style.setting("Biometric unlock", if (profile.biometrics) "On" else "Off", VaultGlyph.LOCK) {
-                verify { if (profile.biometrics) saveBiometrics { disableBiometric(it) } else enrollBiometric(false) }
-            })
-            addView(style.setting("Credential recovery", if (profile.recovery) "On" else "Off", VaultGlyph.SHIELD) {
-                verify { if (profile.recovery) saveBiometrics { disableRecovery(it) } else enrollBiometric(true) }
-            })
-            addView(style.text("Unlock opens Nuvia. Recovery can replace this lock’s forgotten credential using a separate strong biometric check.", 13f, style.secondary))
-            row("Back to App Lock settings", ::settingsPage)
-        }
-    }
-
-    private fun saveBiometrics(update: VaultEngine.(Long) -> VaultReply) {
-        lock.request(owner, operation = update) { reply ->
-            if (active) biometricSettings(if (reply.outcome == VaultOutcome.SAVED) "Settings saved." else "Couldn’t save settings.")
-        }
-    }
-
-    private fun enrollBiometric(forRecovery: Boolean) {
-        val title = if (forRecovery) "Enable App Lock recovery" else "Enable biometric unlock"
-        page(title, null) {}
-        lock.request(owner, operation = { if (forRecovery) beginRecovery(true, it) else beginBiometric(true, it) }) { reply ->
-            val challenge = reply.challenge
-            biometric.show(challenge, title) { cipher, message ->
-                if (!active) return@show
-                if (cipher == null || challenge == null) biometricSettings(message ?: "Enrollment cancelled.")
-                else saveBiometrics {
-                    if (forRecovery) finishRecovery(challenge, cipher, it) else finishBiometric(challenge, cipher, it)
-                }
-            }
         }
     }
 

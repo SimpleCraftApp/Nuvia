@@ -19,8 +19,21 @@ class StartupDiagnosticsTest {
         launch.mark("firstVisibleThumbnail", 500L)
         assertFalse(launch.collecting(520L))
         val expired = LaunchTiming("hotReturn", 100L)
-        expired.mark("firstVisibleThumbnail", 61_000L)
+        expired.mark("firstVisibleThumbnail", 121_000L)
         assertNull(expired.report()["firstVisibleThumbnailMs"])
+    }
+
+    @Test fun eligibilityStartsAtActivityAndEarlierMilestonesCanArriveAfterThumbnail() {
+        val launch = LaunchTiming("coldProcess", 100L, 90_000L)
+        assertTrue(launch.collecting(90_003L))
+        assertTrue(launch.mark("firstVisibleThumbnail", 90_003L))
+        assertTrue(launch.collecting(90_004L))
+        assertTrue(launch.mark("galleryAuthorized", 90_005L))
+        assertTrue(launch.mark("activityResumed", 90_006L))
+        assertTrue(launch.mark("flutterFirstFrame", 90_007L))
+        assertTrue(launch.mark("galleryContent", 90_008L))
+        assertFalse(launch.collecting(90_010L))
+        assertEquals(89_905L, launch.report()["galleryAuthorizedMs"])
     }
 
     @Test fun resourceCountersExcludeIntervalsThatSpanVisibilityChanges() {

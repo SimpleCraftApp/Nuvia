@@ -158,6 +158,37 @@ internal class ViewerPager(
         super.onDetachedFromWindow()
     }
 
+    var playbackLocked = false
+        set(value) {
+            if (field == value) return
+            cancelInteraction()
+            field = value
+            lockedTap = false
+        }
+    private var lockedTap = false
+    private var lockedX = 0f
+    private var lockedY = 0f
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (!playbackLocked) return super.dispatchTouchEvent(event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                lockedX = event.x
+                lockedY = event.y
+                lockedTap = true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (abs(event.x - lockedX) > slop || abs(event.y - lockedY) > slop) lockedTap = false
+            }
+            MotionEvent.ACTION_UP -> {
+                if (lockedTap) performClick()
+                lockedTap = false
+            }
+            MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> lockedTap = false
+        }
+        return true
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             skipTouch = onTouchStart?.invoke() == true
@@ -383,6 +414,7 @@ internal class ViewerPager(
 
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
+        if (playbackLocked) return
         info.isScrollable = canPage(PageDirection.NEXT) || canPage(PageDirection.PREVIOUS)
         if (canPage(PageDirection.NEXT)) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
         if (canPage(PageDirection.PREVIOUS)) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
@@ -394,6 +426,7 @@ internal class ViewerPager(
     }
 
     override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
+        if (playbackLocked) return super.performAccessibilityAction(action, arguments)
         if (action == R.id.viewer_zoom) {
             val image = picture ?: return false
             if (settling != null) return false

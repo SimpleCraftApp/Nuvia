@@ -8,7 +8,10 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
-    private val gate by lazy { AppLockGate(this, { gallery?.unlock(); storage?.start() }, { gallery?.stop(); storage?.stop() }) }
+    private val gate by lazy {
+        AppLockGate(this, { performance?.galleryAuthorized(); gallery?.unlock(); storage?.start() },
+            { gallery?.stop(); storage?.stop() })
+    }
     private var storage: StorageBridge? = null
     private var gallery: GalleryBridge? = null
     private var privacy: PrivacyBridge? = null
@@ -89,7 +92,7 @@ class MainActivity : FlutterFragmentActivity() {
         performance?.activityResumed()
     }
     override fun onPause() { gate.pause(); super.onPause() }
-    override fun onDestroy() { gate.destroy(); super.onDestroy() }
+    override fun onDestroy() { performance?.close(); gate.destroy(); super.onDestroy() }
 
     @Deprecated("Native navigation while App Lock is showing")
     override fun onBackPressed() { if (!gate.consumeBack()) super.onBackPressed() }

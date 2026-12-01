@@ -15,6 +15,28 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import kotlin.math.ceil
 
+internal enum class ThumbnailOutcome {
+    COMPLETED, DECODE_FAILED, NO_PREVIEW, UNAVAILABLE, UNSUPPORTED, MEMORY_PRESSURE,
+    SUPERSEDED, SESSION_ENDED, QUEUE_FULL, CANCELLED;
+
+    val cancellation get() = this in setOf(SUPERSEDED, SESSION_ENDED, QUEUE_FULL, CANCELLED)
+
+    companion object {
+        fun from(error: Exception): ThumbnailOutcome = when (error) {
+            is android.os.OperationCanceledException -> CANCELLED
+            is SecurityException, is java.io.FileNotFoundException -> UNAVAILABLE
+            is VaultFailure -> when (error.fault) {
+                VaultFault.LOCKED -> SESSION_ENDED
+                VaultFault.CANCELLED -> CANCELLED
+                VaultFault.MISSING, VaultFault.KEY_UNAVAILABLE, VaultFault.ACCESS_DENIED -> UNAVAILABLE
+                VaultFault.UNSUPPORTED -> UNSUPPORTED
+                else -> DECODE_FAILED
+            }
+            else -> DECODE_FAILED
+        }
+    }
+}
+
 internal object ThumbnailTelemetry {
     @Volatile var active: PerformanceSample? = null
 
@@ -32,13 +54,22 @@ internal object ThumbnailTelemetry {
             queueWait.add(System.nanoTime() - queuedAt)
             decodePeak = maxOf(decodePeak, concurrency)
         }
-        fun finish(success: Boolean) = run.update(privateMedia) {
-            if (success) {
-                completed++
-                latency.add(System.nanoTime() - queuedAt)
-            } else failed++
+        private val finished = java.util.concurrent.atomic.AtomicBoolean()
+        fun finish(outcome: ThumbnailOutcome) {
+            if (!finished.compareAndSet(false, true)) return
+            run.update(privateMedia) {
+                outcomes[outcome.ordinal]++
+                when {
+                    outcome == ThumbnailOutcome.COMPLETED -> {
+                        completed++
+                        latency.add(System.nanoTime() - queuedAt)
+                    }
+                    outcome.cancellation -> cancelled++
+                    else -> failed++
+                }
+            }
         }
-        fun cancel() = run.update(privateMedia) { cancelled++ }
+        fun cancel(outcome: ThumbnailOutcome = ThumbnailOutcome.CANCELLED) = finish(outcome)
     }
 }
 
@@ -71,6 +102,7 @@ internal class PerformanceSample {
         var completed = 0
         var failed = 0
         var cancelled = 0
+        val outcomes = IntArray(ThumbnailOutcome.entries.size)
         var queuePeak = 0
         var decodePeak = 0
         val latency = TimingWindow()
@@ -79,6 +111,7 @@ internal class PerformanceSample {
             "cacheHits" to hits, "decodeMisses" to misses, "joinedRequests" to joined,
             "cacheHitPercent" to (hits + misses + joined).takeIf { it > 0 }?.let { 100.0 * hits / it },
             "completed" to completed, "failed" to failed, "cancelled" to cancelled,
+            "outcomes" to ThumbnailOutcome.entries.associate { it.name to outcomes[it.ordinal] },
             "peakQueued" to queuePeak, "peakConcurrent" to decodePeak,
             "requestToNativeResult" to latency.summary(), "queueWait" to queueWait.summary()
         )
@@ -159,6 +192,7 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
     }
     private var sample: PerformanceSample? = null
     private var worker: HandlerThread? = null
+    private var samplingWorker: HandlerThread? = null
     private var window: Window? = null
     private var metrics: Window.OnFrameMetricsAvailableListener? = null
 
@@ -170,22 +204,28 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
                 "reset" -> {
                     stop()
                     launch = null
-                    launchPrefs.edit().remove(ARMED_KEY).apply()
+                    launchPrefs.edit().remove(ARMED_KEY).remove(TIMING_KEY).apply()
                     result.success(null)
                 }
                 "armLaunch" -> {
                     launch = null
-                    launchPrefs.edit().putBoolean(ARMED_KEY, true).apply()
-                    result.success(launchState())
+                    val editor = launchPrefs.edit().putBoolean(ARMED_KEY, true).remove(TIMING_KEY)
+                    Thread({
+                        val written = editor.commit()
+                        activity.runOnUiThread {
+                            if (written) result.success(launchState())
+                            else result.error("arm_failed", "Could not persist launch recording", null)
+                        }
+                    }, "Nuvia arm launch").start()
                 }
                 "launchState" -> result.success(launchState())
                 "markLaunch" -> {
                     val name = call.argument<String>("name")
-                    if (call.argument<Int>("sequence") == launchSequence && name in LaunchTiming.flutterMilestones &&
-                        (name == "flutterFirstFrame" || (activity as? MainActivity)?.allowsGalleryForDiagnostics == true)) {
-                        launch?.mark(requireNotNull(name), SystemClock.uptimeMillis())
-                    }
-                    result.success(null)
+                    val accepted = call.argument<Int>("sequence") == launchSequence &&
+                        name in LaunchTiming.flutterMilestones &&
+                        (name == "flutterFirstFrame" || (activity as? MainActivity)?.allowsGalleryForDiagnostics == true) &&
+                        markLaunch(requireNotNull(name))
+                    result.success(accepted)
                 }
                 else -> result.notImplemented()
             }
@@ -215,15 +255,36 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
         }
         launchSequence++
         launch = LaunchTiming(kind, from, if (firstStart) activityBegan else startedAt)
+        persistLaunch()
     }
 
-    fun activityResumed() { launch?.mark("activityResumed", SystemClock.uptimeMillis()) }
+    fun activityResumed() { markLaunch("activityResumed") }
+    fun galleryAuthorized() { markLaunch("galleryAuthorized") }
+
+    private fun markLaunch(name: String): Boolean {
+        val accepted = launch?.mark(name, SystemClock.uptimeMillis()) == true
+        if (accepted) persistLaunch()
+        return accepted
+    }
+
+    private fun persistLaunch() {
+        val timing = launch?.report() ?: return
+        val data = org.json.JSONObject()
+        timing.forEach { (key, value) -> data.put(key, value ?: org.json.JSONObject.NULL) }
+        launchPrefs.edit().putString(TIMING_KEY, data.toString()).apply()
+    }
+
+    private fun lastLaunch(): Map<String, Any?>? = launch?.report() ?: runCatching {
+        val encoded = launchPrefs.getString(TIMING_KEY, null) ?: return null
+        val data = org.json.JSONObject(encoded)
+        data.keys().asSequence().associateWith { key -> data.get(key).takeUnless { it == org.json.JSONObject.NULL } }
+    }.getOrNull()
 
     private fun launchState() = mapOf(
         "armed" to launchPrefs.getBoolean(ARMED_KEY, false),
         "sequence" to launchSequence,
         "recording" to (launch?.collecting(SystemClock.uptimeMillis()) == true),
-        "timing" to launch?.report(),
+        "timing" to lastLaunch(),
     )
 
     private fun start() {
@@ -235,7 +296,9 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
         worker = thread
         visible = true
         resources = ProcessResourceSamples()
-        resourceHandler = Handler(thread.looper).also { it.post(sampleResources) }
+        val sampler = HandlerThread("Nuvia process samples", Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
+        samplingWorker = sampler
+        resourceHandler = Handler(sampler.looper).also { it.post(sampleResources) }
         activity.application.registerActivityLifecycleCallbacks(this)
         attach(activity, run)
     }
@@ -280,7 +343,9 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
         resources = null
         worker?.quitSafely()
         worker = null
-        return previous.finish() + mapOf("processResources" to usage, "startup" to launch?.report())
+        samplingWorker?.quitSafely()
+        samplingWorker = null
+        return previous.finish() + mapOf("processResources" to usage, "startup" to lastLaunch())
     }
 
     fun close() {
@@ -307,6 +372,7 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
     override fun onActivityDestroyed(activity: Activity) = Unit
 
     private companion object {
+        const val TIMING_KEY = "latestLaunchTiming"
         const val ARMED_KEY = "recordNextLaunch"
         var activityCreatedInProcess = false
     }
