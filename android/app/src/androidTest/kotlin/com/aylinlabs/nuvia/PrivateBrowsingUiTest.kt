@@ -159,9 +159,58 @@ class PrivateBrowsingUiTest {
                     assertTrue(count.bottom <= footer.height)
                     assertTrue(count.height >= count.layout.height)
                 }
+                val clip = File.createTempFile("nuvia-synthetic-video", ".mkv", context.cacheDir)
+                try {
+                    instrumentation.context.assets.open("nuvia-player-fixture.mkv").use { source ->
+                        clip.outputStream().use { source.copyTo(it) }
+                    }
+                    clip.inputStream().use { source ->
+                        vault.storage.importItem(vault.session.storageAccess(),
+                            PrivateItem(UUID.randomUUID(), folders.second, "Test clip.mkv", "video/x-matroska",
+                                0, 18_000, clip.length(), 96, 54),
+                            source, CancellationSignal(), { _, _ -> }) {}
+                    }
+                } finally { clip.delete() }
+                scenario.recreate()
+                waitFor(scenario, "Unlock Private Vault")
+                scenario.onActivity { submitPin(it) }
+                waitFor(scenario, "Private Vault")
+                scenario.onActivity { tap(it, "Albums") }
+                waitFor(scenario, "Field notes")
+                scenario.onActivity { item(it, "Field notes") }
+                waitFor(scenario, "Night walk")
+                scenario.onActivity { item(it, "Night walk") }
+                waitFor(scenario, "Test clip.mkv")
+                scenario.onActivity { item(it, "Test clip.mkv") }
+                waitFor(scenario, "Private video viewer")
+                waitFor(scenario) { activity ->
+                    tree(activity.window.decorView).filterIsInstance<androidx.media3.ui.PlayerView>()
+                        .any { it.player?.playbackState == androidx.media3.common.Player.STATE_READY }
+                }
+                lateinit var slider: ViewerLevels
+                scenario.onActivity { activity ->
+                    val pager = tree(activity.window.decorView).filterIsInstance<ViewerPager>().first { it.isShown }
+                    slider = requireNotNull(pager.videoLevels)
+                    val time = SystemClock.uptimeMillis()
+                    val x = pager.width * .25f
+                    fun event(action: Int, y: Float) {
+                        val motion = android.view.MotionEvent.obtain(time, SystemClock.uptimeMillis(), action, x, y, 0)
+                        try { assertTrue(pager.dispatchTouchEvent(motion)) } finally { motion.recycle() }
+                    }
+                    event(android.view.MotionEvent.ACTION_DOWN, pager.height * .7f)
+                    event(android.view.MotionEvent.ACTION_MOVE, pager.height * .3f)
+                    assertTrue(slider.isShown)
+                    assertTrue(activity.window.attributes.screenBrightness > 0f)
+                }
                 val currentAccess = vault.session.storageAccess()
-                scenario.moveToState(Lifecycle.State.CREATED)
-                assertFalse(vault.session.authorized(currentAccess.epoch))
+                scenario.moveToState(Lifecycle.State.STARTED)
+                scenario.onActivity {
+                    assertFalse(vault.session.authorized(currentAccess.epoch))
+                    assertFalse(slider.isShown)
+                    assertEquals(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE,
+                        it.window.attributes.screenBrightness, .001f)
+                    assertTrue(it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+                }
             }
         } finally {
             vault.session.lock()

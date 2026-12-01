@@ -3,6 +3,7 @@ package com.aylinlabs.nuvia
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -15,10 +16,17 @@ import android.widget.ScrollView
 import androidx.core.widget.doAfterTextChanged
 import kotlin.math.roundToInt
 
-internal enum class ViewerScreen(val label: String, val request: Int) {
-    AUTOMATIC("Automatic", ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED),
-    PORTRAIT("Portrait", ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT),
-    LANDSCAPE("Landscape", ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE);
+internal enum class ViewerScreen(val request: Int) {
+    AUTOMATIC(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED),
+    PORTRAIT(ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT),
+    LANDSCAPE(ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE);
+
+    val actionLabel get() = if (this == PORTRAIT) "Switch to portrait" else "Switch to landscape"
+
+    companion object {
+        fun opposite(configurationOrientation: Int) =
+            if (configurationOrientation == Configuration.ORIENTATION_LANDSCAPE) PORTRAIT else LANDSCAPE
+    }
 
     fun applyTo(activity: Activity) {
         if (!activity.isInMultiWindowMode && activity.requestedOrientation != request) {

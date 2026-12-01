@@ -118,6 +118,14 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private var viewing: PrivateItem? = null
     private var immersiveRoot: FrameLayout? = null
     private var immersiveWindow: ViewerWindow? = null
+    private var viewerLevels: ViewerLevels? = null
+
+    fun onViewerKey(event: android.view.KeyEvent) {
+        if (dialog?.isShowing != true && privateDetails == null && viewerOverflow?.showing != true) {
+            viewerLevels?.onHardwareKey(event)
+        }
+    }
+
     private var cancelViewerCallbacks: (() -> Unit)? = null
     private var detailSignal: CancellationSignal? = null
     private var detailRequest: Runnable? = null
@@ -155,6 +163,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         viewerMorph = null
         cancelViewerCallbacks?.invoke()
         cancelViewerCallbacks = null
+        viewerLevels?.reset()
+        viewerLevels = null
         immersiveRoot?.removeAllViews()
         immersiveRoot = null
         immersiveWindow?.let { it.restore(); style.applySystemBars(host.window) }
@@ -1631,6 +1641,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         val morph = ViewerMorph(canvas).also { viewerMorph = it }
         fun dismiss() {
             if (!active() || closing) return
+            viewerLevels?.reset()
             if (origin != null && transitionCover != null && pager.picture?.zoomed != true &&
                 morph.start(origin, transitionCover, closing = true, active = ::active,
                     shiftY = pager.dismissOffset, scale = pager.dismissScale, onEnd = ::returnToGrid)) {
@@ -1661,6 +1672,19 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             adjacent(direction)?.let { neighbor -> pager.setPreview(direction, preview(neighbor.id)) }
         }
         canvas.addView(pager, FrameLayout.LayoutParams(-1, -1))
+        val levels = if (isVideo) ViewerLevels(host, reduced,
+            active = { active() && !closing && !playbackLocked && player != null },
+            isPlayerMuted = { player?.volume == 0f },
+            unmutePlayer = { player?.volume = 1f; update() }).also {
+                pager.videoLevels = it
+                viewerLevels = it
+                canvas.addView(it, FrameLayout.LayoutParams(-1, -1))
+            } else null
+        fun changeOrientation(mode: ViewerScreen) {
+            if (!active() || closing || playbackLocked || player == null || host.isInMultiWindowMode) return
+            if (originalViewerOrientation == null) originalViewerOrientation = host.requestedOrientation
+            mode.applyTo(host)
+        }
         status = chrome.label(if (isVideo || cover != null) "" else host.getString(R.string.vault_opening_image), 14f).apply {
             gravity = Gravity.CENTER
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -1746,7 +1770,13 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     else { if (it.playbackState == Player.STATE_ENDED) it.seekTo(0L); it.play() }
                 }
             },
-            onMute = { if (active()) player?.let { it.volume = if (it.volume == 0f) 1f else 0f; update() } },
+            onMute = {
+                if (active()) player?.let {
+                    it.volume = if (it.volume == 0f) 1f else 0f
+                    levels?.onPlayerMuteChanged()
+                    update()
+                }
+            },
             onSpeed = {
                 if (active()) {
                     actionAnchor = WeakReference(controls.speedAnchor)
@@ -1758,7 +1788,15 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             onOptions = {
                 if (active()) {
                     actionAnchor = WeakReference(controls.optionsAnchor)
+                    pager.cancelInteraction()
                     options("Video options", buildList {
+                        if (levels != null) {
+                            add("Brightness" to { options("Brightness", levels.alternatives(VideoLevel.BRIGHTNESS)) })
+                            add("Media volume" to { options("Media volume", levels.alternatives(VideoLevel.VOLUME)) })
+                        }
+                        if (!host.isInMultiWindowMode) {
+                            add("Automatic orientation" to { changeOrientation(ViewerScreen.AUTOMATIC) })
+                        }
                         if (!controls.directTracks) {
                             add("Audio tracks" to { privateTracks(C.TRACK_TYPE_AUDIO) })
                             add("Subtitles" to { privateTracks(C.TRACK_TYPE_TEXT) })
@@ -1771,15 +1809,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     })
                 }
             },
-            onOrientation = {
-                if (active()) {
-                    actionAnchor = WeakReference(controls.orientationAnchor)
-                    options("Screen orientation", ViewerScreen.entries.map { mode -> mode.label to {
-                        if (originalViewerOrientation == null) originalViewerOrientation = host.requestedOrientation
-                        mode.applyTo(host)
-                    } })
-                }
-            },
+            onOrientation = { changeOrientation(ViewerScreen.opposite(host.resources.configuration.orientation)) },
             onAspect = {
                 val surface = playerView
                 if (active() && surface != null) showVideoPresentation(host, menu, controls.aspectAnchor, surface.presentation,
@@ -1854,7 +1884,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         }
         controls.caption(item.name, null)
         canvas.addView(controls, FrameLayout.LayoutParams(-1, -1))
-        viewerWindow.configure(canvas, controls)
+        viewerWindow.configure(canvas, controls, levels)
         host.setContentView(canvas)
         canvas.requestApplyInsets()
         visibility(visible)

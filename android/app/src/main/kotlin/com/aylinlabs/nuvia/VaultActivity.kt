@@ -144,6 +144,12 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         progress()
     }
 
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val handled = super.dispatchKeyEvent(event)
+        if (active && appAuthorized) gallery?.onViewerKey(event)
+        return handled
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) backup.hideKey()

@@ -137,12 +137,25 @@ internal class VideoViewerControls(
     private val forward = glyphButton(VaultGlyph.FORWARD, "Forward 10 seconds") { onJump(VIDEO_JUMP_MS) }
     private val aspect = glyphButton(VaultGlyph.ASPECT, "Aspect ratio", onAspect)
     private val repeat = glyphButton(VaultGlyph.REPEAT, "Repeat video", onRepeat)
-    private val orientation = glyphButton(VaultGlyph.ORIENTATION, "Screen orientation", onOrientation)
+    private val orientation = glyphButton(VaultGlyph.SCREEN_LANDSCAPE, "Switch to landscape", onOrientation)
+    private var orientationTarget: ViewerScreen? = null
+
+    private fun updateOrientationAction() {
+        val target = ViewerScreen.opposite(resources.configuration.orientation)
+        val enabled = (context as? android.app.Activity)?.isInMultiWindowMode != true
+        if (orientationTarget != target) {
+            orientationTarget = target
+            val glyph = if (target == ViewerScreen.PORTRAIT) VaultGlyph.SCREEN_PORTRAIT else VaultGlyph.SCREEN_LANDSCAPE
+            orientation.setImageDrawable(glyph.drawable(dp(20)))
+            orientation.contentDescription = target.actionLabel
+            orientation.tooltipText = target.actionLabel
+        }
+        orientation.visibility = if (enabled) VISIBLE else GONE
+    }
     private val options = chrome.button(R.drawable.viewer_video_options, "Video options", onOptions)
     val speedAnchor: View get() = speed
     val optionsAnchor: View get() = options
     val aspectAnchor: View get() = aspect
-    val orientationAnchor: View get() = orientation
     var directTracks = false
         private set
 
@@ -215,6 +228,11 @@ internal class VideoViewerControls(
         addView(unlock, LayoutParams(dp(248), chrome.touchSize + dp(8), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
             .apply { bottomMargin = dp(20) })
         visibility = GONE
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        updateOrientationAction()
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -294,6 +312,7 @@ internal class VideoViewerControls(
         speed.isEnabled = active
         options.isEnabled = active
         orientation.isEnabled = active
+        updateOrientationAction()
         aspect.isEnabled = active
         repeat.isEnabled = active
         rewind.isEnabled = active && video.canSeek

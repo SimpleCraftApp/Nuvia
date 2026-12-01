@@ -121,6 +121,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private var showPlaybackUnlock = false
     private var currentPosition: String? = null
     private lateinit var videoControls: VideoViewerControls
+    private lateinit var videoLevels: ViewerLevels
     private lateinit var favoriteButton: ImageButton
     private lateinit var detailsButton: ImageButton
     private var favoriteIdentity: FavoriteIdentity? = null
@@ -272,9 +273,14 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             if (::videoControls.isInitialized) videoControls.alpha = 1f - progress
         }
         overflow = AnchoredViewerMenu(this, viewerRoot, reducedMotion) { updatePlaybackControls(resetHide = true) }
+        videoLevels = ViewerLevels(this, reducedMotion, ::canAdjustVideoLevels,
+            isPlayerMuted = { video?.muted == true },
+            unmutePlayer = { video?.toggleMute(); updatePlaybackControls(resetHide = true) })
+        pager.videoLevels = videoLevels
+        viewerRoot.addView(videoLevels, FrameLayout.LayoutParams(-1, -1))
         videoControls = createVideoControls()
         viewerRoot.addView(videoControls, FrameLayout.LayoutParams(-1, -1))
-        systemBars.configure(viewerRoot, videoControls)
+        systemBars.configure(viewerRoot, videoControls, videoLevels)
         setContentView(viewerRoot)
         viewerRoot.requestApplyInsets()
     }
@@ -293,6 +299,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun closeViewer() {
         if (!resumed || !appGate.allowed || closingWithMotion) return
+        videoLevels.reset()
         val source = origin
         val bitmap = (pager.picture?.drawable as? BitmapDrawable)?.bitmap ?: returnCover
         if (source != null && bitmap != null && navigation.current == launch.initial &&
@@ -394,6 +401,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private fun pauseViewer() {
         if (!viewerRunning) return
         resumed = false
+        videoLevels.reset()
         overflow?.dismiss(animated = false)
         if (editingPhoto && appGate.allowed) morph.cancel()
         else if (!closingWithMotion || !isFinishing || !appGate.allowed) cancelMorph()
@@ -939,6 +947,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun releaseCurrent(closeDetails: Boolean = true) {
+        videoLevels.reset()
         overflow?.dismiss(animated = false)
         if (closeDetails) dismissMediaDetails()
         cancelPreviews()
@@ -1121,10 +1130,14 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         return VideoViewerControls(this, favoriteButton, detailsButton, more, reducedMotion,
             onClose = ::closeViewer,
             onPlay = { video?.togglePlay(); updatePlaybackControls(resetHide = true) },
-            onMute = { video?.toggleMute(); updatePlaybackControls(resetHide = true) },
+            onMute = {
+                video?.toggleMute()
+                videoLevels.onPlayerMuteChanged()
+                updatePlaybackControls(resetHide = true)
+            },
             onSpeed = ::showSpeed,
             onOptions = ::showVideoOptions,
-            onOrientation = ::showOrientation,
+            onOrientation = { changeViewerOrientation(ViewerScreen.opposite(resources.configuration.orientation)) },
             onAspect = ::showAspect,
             onRepeat = { video?.toggleRepeat(); updatePlaybackControls(resetHide = true) },
             onJump = { delta -> video?.jump(delta); updatePlaybackControls(resetHide = true) },
@@ -1359,14 +1372,27 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             videoSpeeds.indexOf(player.ui().speed)) { player.speed(videoSpeeds[it]) }
     }
 
-    private fun showOrientation() {
-        val player = video ?: return
-        val modes = ViewerScreen.entries
-        showVideoDialog(player, "Screen orientation", modes.map { it.label }.toTypedArray(),
-            modes.indexOf(viewerScreen), videoControls.orientationAnchor) {
-            viewerScreen = modes[it]
-            viewerScreen.applyTo(this)
+    private fun canAdjustVideoLevels() =
+        resumed && appGate.allowed && !playbackLocked && !closingWithMotion && video != null
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val handled = super.dispatchKeyEvent(event)
+        if (::videoLevels.isInitialized && detailsSheet == null && videoDialog == null && overflow?.showing != true) {
+            videoLevels.onHardwareKey(event)
         }
+        return handled
+    }
+
+    private fun changeViewerOrientation(mode: ViewerScreen) {
+        if (!canAdjustVideoLevels() || isInMultiWindowMode) return
+        viewerScreen = mode
+        mode.applyTo(this)
+    }
+
+    private fun showLevelOptions(player: LocalVideoPlayer, side: VideoLevel) {
+        val choices = videoLevels.alternatives(side)
+        showVideoDialog(player, if (side == VideoLevel.BRIGHTNESS) "Brightness" else "Media volume",
+            choices.map { it.first }.toTypedArray()) { choices[it].second() }
     }
 
     private fun showAspect() {
@@ -1380,7 +1406,11 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun showVideoOptions() {
         val player = video ?: return
+        pager.cancelInteraction()
         val items = buildList<Pair<String, () -> Unit>> {
+            add("Brightness" to { showLevelOptions(player, VideoLevel.BRIGHTNESS) })
+            add("Media volume" to { showLevelOptions(player, VideoLevel.VOLUME) })
+            if (!isInMultiWindowMode) add("Automatic orientation" to { changeViewerOrientation(ViewerScreen.AUTOMATIC) })
             if (!videoControls.directTracks) {
                 add("Audio tracks" to { showTracks(player, C.TRACK_TYPE_AUDIO) })
                 add("Subtitles" to { showTracks(player, C.TRACK_TYPE_TEXT) })

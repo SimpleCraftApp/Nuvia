@@ -32,7 +32,7 @@ internal class ViewerWindow(private val window: Window) {
         }
     }
 
-    fun configure(root: FrameLayout, controls: View) {
+    fun configure(root: FrameLayout, controls: View, levels: View? = null) {
         window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
@@ -62,6 +62,7 @@ internal class ViewerWindow(private val window: Window) {
                 resize(above, maxOf(insets.stableInsetTop, cutout?.safeInsetTop ?: 0))
                 resize(below, maxOf(insets.stableInsetBottom, cutout?.safeInsetBottom ?: 0))
             }
+            levels?.setPadding(controls.paddingLeft, controls.paddingTop, controls.paddingRight, controls.paddingBottom)
             insets
         }
     }

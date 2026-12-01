@@ -308,6 +308,8 @@ internal class LocalVideoPlayer(
         onChanged()
     }
 
+    val muted get() = settings.muted
+
     fun toggleMute() {
         if (closed || failed) return
         settings = settings.copy(muted = !settings.muted)
