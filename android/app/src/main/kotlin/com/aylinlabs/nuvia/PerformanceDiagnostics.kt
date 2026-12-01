@@ -17,7 +17,8 @@ import kotlin.math.ceil
 
 internal enum class ThumbnailOutcome {
     COMPLETED, DECODE_FAILED, NO_PREVIEW, UNAVAILABLE, UNSUPPORTED, MEMORY_PRESSURE,
-    SUPERSEDED, SESSION_ENDED, QUEUE_FULL, CANCELLED;
+    SUPERSEDED, SESSION_ENDED, QUEUE_FULL, CANCELLED,
+    SOURCE_IO, INVALID_IMAGE, TRUNCATED_IMAGE, AUTHENTICATION, READER_BUSY, VIDEO_OPEN, VIDEO_FRAME;
 
     val cancellation get() = this in setOf(SUPERSEDED, SESSION_ENDED, QUEUE_FULL, CANCELLED)
 
@@ -25,17 +26,31 @@ internal enum class ThumbnailOutcome {
         fun from(error: Exception): ThumbnailOutcome = when (error) {
             is android.os.OperationCanceledException -> CANCELLED
             is SecurityException, is java.io.FileNotFoundException -> UNAVAILABLE
+            is ThumbnailFailure -> error.outcome
+            is android.graphics.ImageDecoder.DecodeException -> when (error.error) {
+                android.graphics.ImageDecoder.DecodeException.SOURCE_EXCEPTION -> SOURCE_IO
+                android.graphics.ImageDecoder.DecodeException.SOURCE_INCOMPLETE -> TRUNCATED_IMAGE
+                android.graphics.ImageDecoder.DecodeException.SOURCE_MALFORMED_DATA -> INVALID_IMAGE
+                else -> DECODE_FAILED
+            }
             is VaultFailure -> when (error.fault) {
                 VaultFault.LOCKED -> SESSION_ENDED
                 VaultFault.CANCELLED -> CANCELLED
                 VaultFault.MISSING, VaultFault.KEY_UNAVAILABLE, VaultFault.ACCESS_DENIED -> UNAVAILABLE
                 VaultFault.UNSUPPORTED -> UNSUPPORTED
+                VaultFault.CORRUPT -> AUTHENTICATION
+                VaultFault.BUSY -> READER_BUSY
+                VaultFault.IO -> SOURCE_IO
                 else -> DECODE_FAILED
             }
+            is java.io.IOException -> SOURCE_IO
             else -> DECODE_FAILED
         }
     }
 }
+
+internal class ThumbnailFailure(val outcome: ThumbnailOutcome, cause: Throwable? = null) :
+    java.io.IOException(outcome.name, cause)
 
 internal object ThumbnailTelemetry {
     @Volatile var active: PerformanceSample? = null
@@ -162,16 +177,10 @@ internal class PerformanceSample {
     }
 }
 
-internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenger) :
+internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenger, private val startup: StartupRecorder) :
     Application.ActivityLifecycleCallbacks {
     private val activity = owner
     private val channel = MethodChannel(messenger, "com.aylinlabs.nuvia/performance")
-    private val launchPrefs = owner.getSharedPreferences("nuvia_profile_diagnostics", Activity.MODE_PRIVATE)
-    private var launch: LaunchTiming? = null
-    private var launchSequence = 0
-    private var firstActivity = true
-    private var activityBegan = 0L
-    private var activityStarted = false
     private var resources: ProcessResourceSamples? = null
     @Volatile private var resourceHandler: Handler? = null
     @Volatile private var visible = true
@@ -201,91 +210,23 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
             when (call.method) {
                 "start" -> { start(); result.success(null) }
                 "stop" -> result.success(stop())
-                "reset" -> {
-                    stop()
-                    launch = null
-                    launchPrefs.edit().remove(ARMED_KEY).remove(TIMING_KEY).apply()
-                    result.success(null)
+                "reset" -> { stop(); startup.reset(); result.success(null) }
+                "armLaunch" -> startup.arm { written ->
+                    if (written) result.success(startup.state())
+                    else result.error("arm_failed", "Could not persist launch recording", null)
                 }
-                "armLaunch" -> {
-                    launch = null
-                    val editor = launchPrefs.edit().putBoolean(ARMED_KEY, true).remove(TIMING_KEY)
-                    Thread({
-                        val written = editor.commit()
-                        activity.runOnUiThread {
-                            if (written) result.success(launchState())
-                            else result.error("arm_failed", "Could not persist launch recording", null)
-                        }
-                    }, "Nuvia arm launch").start()
-                }
-                "launchState" -> result.success(launchState())
+                "launchState" -> result.success(startup.state())
                 "markLaunch" -> {
                     val name = call.argument<String>("name")
-                    val accepted = call.argument<Int>("sequence") == launchSequence &&
-                        name in LaunchTiming.flutterMilestones &&
+                    val accepted = name in LaunchTiming.flutterMilestones &&
                         (name == "flutterFirstFrame" || (activity as? MainActivity)?.allowsGalleryForDiagnostics == true) &&
-                        markLaunch(requireNotNull(name))
+                        startup.mark(requireNotNull(name), call.argument<String>("sessionId"))
                     result.success(accepted)
                 }
                 else -> result.notImplemented()
             }
         }
     }
-
-    fun activityCreated(startedAt: Long) {
-        activityBegan = startedAt
-        firstActivity = !activityCreatedInProcess
-        activityCreatedInProcess = true
-    }
-
-    fun activityStarting(startedAt: Long) {
-        val firstStart = !activityStarted
-        activityStarted = true
-        if (!launchPrefs.getBoolean(ARMED_KEY, false)) return
-        launchPrefs.edit().remove(ARMED_KEY).apply()
-        val kind = when {
-            !firstStart -> "hotReturn"
-            firstActivity -> "coldProcess"
-            else -> "warmActivity"
-        }
-        val from = when (kind) {
-            "coldProcess" -> Process.getStartUptimeMillis().coerceAtMost(activityBegan)
-            "warmActivity" -> activityBegan
-            else -> startedAt
-        }
-        launchSequence++
-        launch = LaunchTiming(kind, from, if (firstStart) activityBegan else startedAt)
-        persistLaunch()
-    }
-
-    fun activityResumed() { markLaunch("activityResumed") }
-    fun galleryAuthorized() { markLaunch("galleryAuthorized") }
-
-    private fun markLaunch(name: String): Boolean {
-        val accepted = launch?.mark(name, SystemClock.uptimeMillis()) == true
-        if (accepted) persistLaunch()
-        return accepted
-    }
-
-    private fun persistLaunch() {
-        val timing = launch?.report() ?: return
-        val data = org.json.JSONObject()
-        timing.forEach { (key, value) -> data.put(key, value ?: org.json.JSONObject.NULL) }
-        launchPrefs.edit().putString(TIMING_KEY, data.toString()).apply()
-    }
-
-    private fun lastLaunch(): Map<String, Any?>? = launch?.report() ?: runCatching {
-        val encoded = launchPrefs.getString(TIMING_KEY, null) ?: return null
-        val data = org.json.JSONObject(encoded)
-        data.keys().asSequence().associateWith { key -> data.get(key).takeUnless { it == org.json.JSONObject.NULL } }
-    }.getOrNull()
-
-    private fun launchState() = mapOf(
-        "armed" to launchPrefs.getBoolean(ARMED_KEY, false),
-        "sequence" to launchSequence,
-        "recording" to (launch?.collecting(SystemClock.uptimeMillis()) == true),
-        "timing" to lastLaunch(),
-    )
 
     private fun start() {
         stop()
@@ -345,7 +286,7 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
         worker = null
         samplingWorker?.quitSafely()
         samplingWorker = null
-        return previous.finish() + mapOf("processResources" to usage, "startup" to lastLaunch())
+        return previous.finish() + mapOf("processResources" to usage, "startup" to startup.report())
     }
 
     fun close() {
@@ -371,9 +312,4 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
     override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
     override fun onActivityDestroyed(activity: Activity) = Unit
 
-    private companion object {
-        const val TIMING_KEY = "latestLaunchTiming"
-        const val ARMED_KEY = "recordNextLaunch"
-        var activityCreatedInProcess = false
-    }
 }

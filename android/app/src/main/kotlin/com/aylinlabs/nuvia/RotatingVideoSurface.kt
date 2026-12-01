@@ -25,7 +25,8 @@ internal class RotatingVideoSurface(context: Context) : FrameLayout(context) {
     private var output = original
     private var subtitlePadding = .08f
     private var transparentShutter = false
-    private var fit = VideoFit.FIT
+    var presentation = VideoPresentation()
+        private set
     var orientation = VideoRotation.ORIGINAL
         private set
 
@@ -63,9 +64,13 @@ internal class RotatingVideoSurface(context: Context) : FrameLayout(context) {
         requestLayout()
     }
 
-    fun resize(value: VideoFit) {
-        fit = value
+    fun resize(value: VideoFit) = resize(VideoPresentation(value))
+
+    fun resize(value: VideoPresentation) {
+        if (presentation == value) return
+        presentation = value
         configure()
+        requestLayout()
     }
 
     fun subtitles(fraction: Float) {
@@ -79,16 +84,21 @@ internal class RotatingVideoSurface(context: Context) : FrameLayout(context) {
     }
 
     private fun configure() {
-        output.resizeMode = if (fit == VideoFit.FIT) AspectRatioFrameLayout.RESIZE_MODE_FIT
-            else AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+        output.resizeMode = when (presentation.fit) {
+            VideoFit.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+            VideoFit.CROP -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            VideoFit.STRETCH -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+        }
         output.subtitleView?.setBottomPaddingFraction(subtitlePadding)
         output.setShutterBackgroundColor(if (transparentShutter) Color.TRANSPARENT else Color.BLACK)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-        val width = if (orientation.swapsAxes) measuredHeight else measuredWidth
-        val height = if (orientation.swapsAxes) measuredWidth else measuredHeight
+        val (frameWidth, frameHeight) = presentation.ratio?.frame(measuredWidth, measuredHeight)
+            ?: (measuredWidth to measuredHeight)
+        val width = if (orientation.swapsAxes) frameHeight else frameWidth
+        val height = if (orientation.swapsAxes) frameWidth else frameHeight
         output.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
     }

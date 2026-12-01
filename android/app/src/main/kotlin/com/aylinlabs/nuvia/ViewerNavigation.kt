@@ -129,6 +129,11 @@ internal class ViewerNavigation(initial: ViewerMedia) {
 
     fun clearNeighbors() = replaceNeighbors(current, emptyList(), emptyList())
 
+    fun select(target: ViewerMedia) {
+        current = target
+        clearNeighbors()
+    }
+
     fun neighbor(direction: PageDirection) =
         if (direction == PageDirection.PREVIOUS) previous.firstOrNull() else next.firstOrNull()
 

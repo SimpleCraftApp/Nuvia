@@ -7,6 +7,7 @@ class StartupDiagnosticsTest {
     @Test fun launchUsesMonotonicOriginsAndKeepsFirstMilestonesOnly() {
         val launch = LaunchTiming("coldProcess", 100L, 200L)
         launch.mark("activityResumed", 240L)
+        launch.mark("galleryAuthorized", 241L)
         launch.mark("flutterFirstFrame", 370L)
         launch.mark("galleryContent", 190L)
         assertNull(launch.report()["galleryContentMs"])

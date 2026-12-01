@@ -5,11 +5,12 @@ internal class LaunchTiming(
     private val kind: String,
     private val beganMs: Long,
     private val activityBeganMs: Long = beganMs,
+    private val sessionId: String? = null,
 ) {
     private val times = linkedMapOf<String, Long>()
 
     fun collecting(now: Long) = withinWindow(now) &&
-        !times.keys.containsAll(flutterMilestones + "activityResumed")
+        !times.keys.containsAll(requiredMilestones)
 
     private fun withinWindow(now: Long) = now - activityBeganMs in 0..120_000
 
@@ -19,7 +20,13 @@ internal class LaunchTiming(
         return true
     }
 
-    fun report(): Map<String, Any?> = mapOf(
+    fun report(now: Long = activityBeganMs): Map<String, Any?> = mapOf(
+        "sessionId" to sessionId,
+        "status" to when {
+            times.keys.containsAll(requiredMilestones) -> "complete"
+            withinWindow(now) -> "recording"
+            else -> "incomplete"
+        },
         "kind" to kind,
         "origin" to if (kind == "coldProcess") "process uptime start" else "activity callback entry",
         "activityBeginMs" to activityBeganMs - beganMs,
@@ -32,6 +39,7 @@ internal class LaunchTiming(
 
     companion object {
         val flutterMilestones = setOf("flutterFirstFrame", "galleryContent", "firstVisibleThumbnail")
+        val requiredMilestones = flutterMilestones + setOf("activityResumed", "galleryAuthorized")
     }
 }
 

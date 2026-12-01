@@ -2,7 +2,11 @@ package com.aylinlabs.nuvia
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
@@ -11,7 +15,7 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 
-/** An inset-aware sibling of the pager. Scrub touches stay on this surface. */
+/** Resizes chrome around the same player and rendering surface. */
 internal class VideoViewerControls(
     context: Context,
     private val favorite: ImageButton? = null,
@@ -19,39 +23,63 @@ internal class VideoViewerControls(
     private val more: ImageButton? = null,
     private val reducedMotion: Boolean,
     onClose: () -> Unit,
-    onFullscreen: () -> Unit,
     onPlay: () -> Unit,
     onMute: () -> Unit,
     onSpeed: () -> Unit,
     onOptions: () -> Unit,
-    onRotate: () -> Unit,
+    onOrientation: () -> Unit,
     onSeek: (Long) -> Unit,
     onScrubbing: () -> Unit,
     onPage: (PageDirection) -> Unit = {},
     onLock: (Boolean) -> Unit = {},
     onAudio: (() -> Unit)? = null,
     onSubtitles: (() -> Unit)? = null,
+    onAspect: () -> Unit = {},
+    onRepeat: () -> Unit = {},
+    onJump: (Long) -> Unit = {},
+    pageKind: String = "media",
 ) : FrameLayout(context) {
     private val chrome = ViewerChrome(context)
-    private val title = chrome.caption()
+    private val title = chrome.label("", 15f, true).apply {
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+    }
+    private val info = chrome.label("", 12f).apply {
+        setTextColor(chrome.secondary)
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+    }
+
     private fun glyphButton(glyph: VaultGlyph, label: String, action: () -> Unit) =
         chrome.button(R.drawable.viewer_more, label, action).apply {
             setImageDrawable(glyph.drawable(dp(20)))
         }
+
     private val audio = onAudio?.let { chrome.button(R.drawable.viewer_video_volume, "Audio tracks", it) }
     private val subtitles = onSubtitles?.let { glyphButton(VaultGlyph.SUBTITLES, "Subtitles", it) }
-    private val header = chrome.top(glyphButton(VaultGlyph.BACK, "Close viewer", onClose),
-        listOfNotNull(favorite, details, audio, subtitles, more).takeIf { it.isNotEmpty() }
-            ?.let { chrome.actionStrip(*it.toTypedArray()) }).apply {
-        addView(title, LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { topMargin = chrome.touchSize + dp(8) })
+    private val header = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(2), dp(3), dp(2), dp(9))
+        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xe6000000.toInt(), 0x84000000.toInt(), Color.TRANSPARENT))
+        addView(glyphButton(VaultGlyph.BACK, "Close viewer", onClose), LinearLayout.LayoutParams(chrome.touchSize, chrome.touchSize))
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPaddingRelative(dp(4), 0, dp(6), 0)
+            addView(title)
+            addView(info)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        for (button in listOfNotNull(favorite, details, audio, subtitles, more)) {
+            addView(button, LinearLayout.LayoutParams(chrome.touchSize, chrome.touchSize))
+        }
     }
     private var duration = -1L
-    private var showingVideo: Boolean? = null
+    private var videoPresent = false
     private var hitTargetsVisible = false
     var scrubbing = false
         private set
     private val position = timeLabel()
     private val total = timeLabel()
+    private var seekCancelled = false
     private val seek = SeekBar(context).apply {
         max = VIDEO_SEEK_STEPS
         contentDescription = "Seek video"
@@ -59,6 +87,11 @@ internal class VideoViewerControls(
         thumbTintList = ColorStateList.valueOf(chrome.accent)
         progressBackgroundTintList = ColorStateList.valueOf(0xff777c87.toInt())
         setPaddingRelative(dp(10), 0, dp(10), 0)
+        setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) seekCancelled = false
+            if (event.actionMasked == MotionEvent.ACTION_CANCEL) seekCancelled = true
+            false
+        }
         setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onStartTrackingTouch(bar: SeekBar) {
                 scrubbing = true
@@ -69,7 +102,7 @@ internal class VideoViewerControls(
             override fun onStopTrackingTouch(bar: SeekBar) {
                 scrubbing = false
                 parent.requestDisallowInterceptTouchEvent(false)
-                if (isEnabled && duration > 0) onSeek(videoPosition(bar.progress, duration))
+                if (!seekCancelled && isEnabled && duration > 0) onSeek(videoPosition(bar.progress, duration))
                 onScrubbing()
             }
 
@@ -89,97 +122,138 @@ internal class VideoViewerControls(
         minWidth = chrome.touchSize
         minimumWidth = chrome.touchSize
         textSize = 14f * chrome.factor
-        typeface = NuviaVisualTheme.typeface(context)
+        typeface = NuviaVisualTheme.typeface(context, 700)
         setTextColor(chrome.ink)
         background = chrome.touch()
         maxLines = 1
-        setPadding(dp(8), 0, dp(8), 0)
+        setPadding(dp(4), 0, dp(4), 0)
         setOnClickListener { onSpeed() }
     }
-    private val options = chrome.button(R.drawable.viewer_video_options, "Video options", onOptions)
     private val lock = glyphButton(VaultGlyph.LOCK, "Lock playback controls") { onLock(true) }
-    private val unlock = PlaybackUnlock(context, chrome, reducedMotion) { onLock(false) }.apply {
-        visibility = GONE
-    }
-    private val previous = glyphButton(VaultGlyph.PREVIOUS, "Previous media") { onPage(PageDirection.PREVIOUS) }
-    private val next = glyphButton(VaultGlyph.NEXT, "Next media") { onPage(PageDirection.NEXT) }
+    private val unlock = PlaybackUnlock(context, chrome, reducedMotion) { onLock(false) }.apply { visibility = GONE }
+    private val previous = glyphButton(VaultGlyph.PREVIOUS, "Previous $pageKind") { onPage(PageDirection.PREVIOUS) }
+    private val next = glyphButton(VaultGlyph.NEXT, "Next $pageKind") { onPage(PageDirection.NEXT) }
+    private val rewind = glyphButton(VaultGlyph.REWIND, "Rewind 10 seconds") { onJump(-VIDEO_JUMP_MS) }
+    private val forward = glyphButton(VaultGlyph.FORWARD, "Forward 10 seconds") { onJump(VIDEO_JUMP_MS) }
+    private val aspect = glyphButton(VaultGlyph.ASPECT, "Aspect ratio", onAspect)
+    private val repeat = glyphButton(VaultGlyph.REPEAT, "Repeat video", onRepeat)
+    private val orientation = glyphButton(VaultGlyph.ORIENTATION, "Screen orientation", onOrientation)
+    private val options = chrome.button(R.drawable.viewer_video_options, "Video options", onOptions)
+    val speedAnchor: View get() = speed
+    val optionsAnchor: View get() = options
+    val aspectAnchor: View get() = aspect
+    val orientationAnchor: View get() = orientation
+    var directTracks = false
+        private set
+
     private val centerTransport = LinearLayout(context).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        background = chrome.panel(34)
+        gravity = Gravity.CENTER
         val edge = chrome.touchSize
+        val emphasis = edge + dp(5)
         addView(previous, LinearLayout.LayoutParams(edge, edge))
-        addView(play, LinearLayout.LayoutParams(edge, edge))
+        addView(rewind, LinearLayout.LayoutParams(edge, edge))
+        addView(play, LinearLayout.LayoutParams(emphasis, emphasis).apply {
+            marginStart = dp(3)
+            marginEnd = dp(3)
+        })
+        addView(forward, LinearLayout.LayoutParams(edge, edge))
         addView(next, LinearLayout.LayoutParams(edge, edge))
     }
-    private val fullscreen = chrome.button(R.drawable.viewer_fullscreen, "Fullscreen", onFullscreen)
-    private val rotate = chrome.button(R.drawable.viewer_video_rotate, "Rotate video", onRotate)
-    val speedAnchor: View get() = if (compact) options else speed
-    val optionsAnchor: View get() = options
-    var compact = false
-        private set
-    private val transport = LinearLayout(context).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        background = chrome.panel(34)
-        val edge = chrome.touchSize
-        addView(mute, LinearLayout.LayoutParams(edge, edge))
-        addView(speed, LinearLayout.LayoutParams(edge, edge))
-        addView(lock, LinearLayout.LayoutParams(edge, edge).apply { marginEnd = dp(3) })
-        addView(rotate, LinearLayout.LayoutParams(edge, edge))
-        addView(options, LinearLayout.LayoutParams(edge, edge))
-        addView(fullscreen, LinearLayout.LayoutParams(edge, edge))
+
+    private val tools = object : FrameLayout(context) {
+        private val items = listOf(mute, speed, aspect, repeat, lock, orientation, options)
+        var spread = false
+        init { items.forEach { addView(it, LayoutParams(chrome.touchSize, chrome.touchSize)) } }
+
+        override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+            val width = MeasureSpec.getSize(widthSpec)
+            val edge = chrome.touchSize
+            val columns = (width / edge).coerceIn(1, items.size)
+            val rows = (items.size + columns - 1) / columns
+            val match = MeasureSpec.makeMeasureSpec(edge, MeasureSpec.EXACTLY)
+            items.forEach { it.measure(match, match) }
+            setMeasuredDimension(width, rows * edge)
+        }
+
+        override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+            val edge = chrome.touchSize
+            val columns = (width / edge).coerceIn(1, items.size)
+            items.forEachIndexed { index, tool ->
+                val row = index / columns
+                val col = index % columns
+                val count = minOf(columns, items.size - row * columns)
+                val start = (width - count * edge) / 2
+                val logical = if (spread && columns == items.size && index >= 3)
+                    width - (items.size - index) * edge else if (spread && columns == items.size) col * edge
+                    else start + col * edge
+                val x = if (layoutDirection == LAYOUT_DIRECTION_RTL) width - logical - edge else logical
+                tool.layout(x, row * edge, x + edge, (row + 1) * edge)
+            }
+        }
     }
+
     private val rail = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(dp(10), dp(12), dp(10), dp(6))
+        background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xec000000.toInt(), 0xb4000000.toInt(), Color.TRANSPARENT))
+        addView(tools, LinearLayout.LayoutParams(-1, -2))
         addView(LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            background = chrome.panel(32)
-            setPadding(dp(12), 0, dp(12), 0)
             addView(position, LinearLayout.LayoutParams(-2, -2))
             addView(seek, LinearLayout.LayoutParams(0, chrome.touchSize, 1f))
             addView(total, LinearLayout.LayoutParams(-2, -2))
-        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
-        addView(transport, LinearLayout.LayoutParams(-2, -2))
+        }, LinearLayout.LayoutParams(-1, -2))
         visibility = GONE
     }
 
     init {
-        play.background = chrome.touch(radius = 40, fill = 0xffdbe0e7.toInt())
+        play.background = chrome.touch(radius = 36, fill = 0xffdbe0e7.toInt())
         play.imageTintList = ColorStateList.valueOf(0xff1b2028.toInt())
-        addView(header, LayoutParams(-1, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        addView(header, LayoutParams(-1, -2, Gravity.TOP))
+        addView(rail, LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         addView(centerTransport, LayoutParams(-2, -2, Gravity.CENTER))
-        addView(rail, LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(4) })
         addView(unlock, LayoutParams(dp(248), chrome.touchSize + dp(8), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
             .apply { bottomMargin = dp(20) })
         visibility = GONE
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val width = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
-        val railWidth = width.coerceIn(0, dp(380))
-        val narrow = railWidth < chrome.touchSize * 6 + dp(3)
-        if (narrow != compact) {
-            compact = narrow
-            speed.visibility = if (narrow) GONE else VISIBLE
-            fullscreen.visibility = if (narrow) GONE else VISIBLE
+        val width = (MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight).coerceAtLeast(0)
+        val height = MeasureSpec.getSize(heightMeasureSpec) - paddingTop - paddingBottom
+        val landscape = width > height && width >= dp(430)
+        directTracks = landscape && width >= chrome.touchSize * 6 + dp(130)
+        audio?.visibility = if (directTracks && videoPresent) VISIBLE else GONE
+        subtitles?.visibility = if (directTracks && videoPresent) VISIBLE else GONE
+        val compactTransport = width < chrome.touchSize * 5 + dp(11)
+        previous.visibility = if (compactTransport && !previous.isEnabled) GONE else VISIBLE
+        next.visibility = if (compactTransport && !next.isEnabled) GONE else VISIBLE
+        val gaps = if (compactTransport) 0 else dp(3)
+        val minimumEdge = (48 * resources.displayMetrics.density).toInt()
+        val buttonEdge = if (compactTransport) (width / 5).coerceIn(minimumEdge, chrome.touchSize) else chrome.touchSize
+        for (button in listOf(previous, rewind, forward, next)) {
+            button.layoutParams.width = buttonEdge
+            button.layoutParams.height = buttonEdge
         }
-        val height = MeasureSpec.getSize(heightMeasureSpec)
-        val landscape = width > height && width >= dp(490)
-        val titleParams = title.layoutParams as LayoutParams
-        titleParams.topMargin = if (landscape) dp(4) else chrome.touchSize + dp(8)
-        titleParams.marginStart = if (landscape) chrome.touchSize + dp(8) else 0
-        title.maxWidth = (width - chrome.touchSize * if (landscape) 7 else 1).coerceAtLeast(dp(90))
-        audio?.visibility = if (landscape && showingVideo == true) VISIBLE else GONE
-        subtitles?.visibility = if (landscape && showingVideo == true) VISIBLE else GONE
-        if (rail.layoutParams.width != railWidth) rail.layoutParams.width = railWidth
-        unlock.layoutParams.width = width.coerceIn(0, dp(248))
+        (play.layoutParams as LinearLayout.LayoutParams).apply {
+            this.width = buttonEdge + if (compactTransport) 0 else dp(5)
+            this.height = this.width
+            marginStart = gaps
+            marginEnd = gaps
+        }
+        tools.spread = landscape
+        rail.layoutParams.width = width.coerceAtMost(dp(1050))
+        unlock.layoutParams.width = width.coerceAtMost(dp(248))
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        val slots = centerTransport.layoutParams as LayoutParams
+        slots.gravity = if (landscape || height < dp(520)) Gravity.CENTER else Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        slots.bottomMargin = if (slots.gravity == Gravity.CENTER) 0 else rail.measuredHeight + dp(18)
     }
 
     fun caption(name: String?, position: String?) {
-        val value = listOfNotNull(name, position).joinToString("  ·  ")
-        if (title.text.toString() != value) title.text = value
-        title.visibility = if (value.isNotEmpty()) VISIBLE else GONE
+        if (title.text.toString() != name.orEmpty()) title.text = name.orEmpty()
+        title.visibility = if (name.isNullOrEmpty()) GONE else VISIBLE
+        if (info.text.toString() != position.orEmpty()) info.text = position.orEmpty()
+        info.visibility = if (position.isNullOrEmpty()) GONE else VISIBLE
     }
 
     fun render(
@@ -190,16 +264,17 @@ internal class VideoViewerControls(
         val ordinary = visible && !locked
         val unlocking = active && video != null && locked && showUnlock
         hitTargetsVisible = ordinary || unlocking
-        if (unlock.visibility != if (unlocking) VISIBLE else GONE) {
+        val unlockVisibility = if (unlocking) VISIBLE else GONE
+        if (unlock.visibility != unlockVisibility) {
             unlock.reset(animate = false)
-            unlock.visibility = if (unlocking) VISIBLE else GONE
+            unlock.visibility = unlockVisibility
         }
         header.visibility = if (locked) GONE else VISIBLE
-        val videoPresent = video != null && !locked
-        if (showingVideo != videoPresent) {
-            showingVideo = videoPresent
-            rail.visibility = if (videoPresent) VISIBLE else GONE
-            centerTransport.visibility = if (videoPresent) VISIBLE else GONE
+        val present = video != null && !locked
+        if (videoPresent != present) {
+            videoPresent = present
+            rail.visibility = if (present) VISIBLE else GONE
+            centerTransport.visibility = if (present) VISIBLE else GONE
             requestLayout()
         }
         revealViewerChrome(ordinary || unlocking, reducedMotion)
@@ -218,9 +293,17 @@ internal class VideoViewerControls(
         mute.isEnabled = active && video.hasAudio
         speed.isEnabled = active
         options.isEnabled = active
-        rotate.isEnabled = active
-        androidx.core.view.ViewCompat.setStateDescription(rotate, video.rotation.label)
+        orientation.isEnabled = active
+        aspect.isEnabled = active
+        repeat.isEnabled = active
+        rewind.isEnabled = active && video.canSeek
+        forward.isEnabled = active && video.canSeek
         seek.isEnabled = active && video.canSeek
+        if (repeat.isSelected != video.repeating) {
+            repeat.isSelected = video.repeating
+            repeat.imageTintList = ColorStateList.valueOf(if (video.repeating) chrome.accent else chrome.ink)
+            androidx.core.view.ViewCompat.setStateDescription(repeat, if (video.repeating) "On" else "Off")
+        }
         val pause = video.wantsPlayback && !video.ended
         val playLabel = if (pause) "Pause" else if (video.ended) "Replay" else "Play"
         if (play.contentDescription != playLabel) {
@@ -264,7 +347,7 @@ internal class VideoViewerControls(
         hitTargetsVisible && super.dispatchTouchEvent(event)
 
     override fun onDetachedFromWindow() {
-        for (view in listOf(play, mute, speed)) {
+        for (view in listOf(play, mute, speed, repeat)) {
             view.animate().cancel()
             view.scaleX = 1f
             view.scaleY = 1f

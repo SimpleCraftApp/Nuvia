@@ -21,6 +21,15 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import java.util.Locale
 
+/** Local sources need a short read-ahead window. Decoder and GPU buffers are separate. */
+@UnstableApi
+internal fun localVideoBuffer(wallpaper: Boolean = false): androidx.media3.exoplayer.DefaultLoadControl =
+    androidx.media3.exoplayer.DefaultLoadControl.Builder()
+        .setBufferDurationsMs(1_500, if (wallpaper) 5_000 else 12_000, 450, 900)
+        .setTargetBufferBytes((if (wallpaper) 10 else 24) * 1024 * 1024)
+        .setPrioritizeTimeOverSizeThresholds(false)
+        .build()
+
 internal const val VIDEO_UNAVAILABLE = "This item is unavailable or unsupported on this device."
 
 internal data class VideoUiState(
@@ -34,7 +43,8 @@ internal data class VideoUiState(
     val hasAudio: Boolean,
     val muted: Boolean,
     val speed: Float,
-    val rotation: VideoRotation = VideoRotation.ORIGINAL
+    val rotation: VideoRotation = VideoRotation.ORIGINAL,
+    val repeating: Boolean = false
 )
 
 internal data class VideoTrack(val key: String, val label: String, val group: Tracks.Group, val index: Int)
@@ -68,6 +78,7 @@ internal class LocalVideoPlayer(
         }
     private val player = ExoPlayer.Builder(app, renderers)
         .setTrackSelector(selector)
+        .setLoadControl(localVideoBuffer())
         .setMediaSourceFactory(DefaultMediaSourceFactory(DataSource.Factory { ContentDataSource(app) }))
         .build()
 
@@ -164,12 +175,12 @@ internal class LocalVideoPlayer(
     init {
         try {
             player.setHandleAudioBecomingNoisy(true)
-            player.repeatMode = if (repeat) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+            player.repeatMode = if (settings.repeating ?: repeat) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
             player.playWhenReady = false
             applyAudio()
             player.setPlaybackSpeed(settings.speed)
             view.player = player
-            resize(settings.fit)
+            resize(VideoPresentation(settings.fit, settings.ratio))
             view.rotate(settings.rotation)
             player.addListener(listener)
             player.addAnalyticsListener(decoderListener)
@@ -223,6 +234,7 @@ internal class LocalVideoPlayer(
 
     fun toggleRepeat() {
         player.repeatMode = if (repeating) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE
+        settings = settings.copy(repeating = repeating)
         onChanged()
     }
 
@@ -250,7 +262,7 @@ internal class LocalVideoPlayer(
             playing = player.isPlaying, wantsPlayback = player.playWhenReady, ended = state == Player.STATE_ENDED,
             buffering = waitingForVideo(), canSeek = duration > 0 && player.isCurrentMediaItemSeekable,
             hasAudio = player.currentTracks.isTypeSupported(C.TRACK_TYPE_AUDIO), muted = settings.muted,
-            speed = settings.speed, rotation = settings.rotation)
+            speed = settings.speed, rotation = settings.rotation, repeating = repeating)
     }
 
     fun snapshot(): VideoPlaybackState {
@@ -310,9 +322,10 @@ internal class LocalVideoPlayer(
         if (!settings.muted) player.volume = 1f
     }
 
-    fun resize(fit: VideoFit) {
-        settings = settings.copy(fit = fit)
-        view.resize(fit)
+    fun resize(value: VideoPresentation) {
+        settings = settings.copy(fit = value.fit, ratio = value.ratio)
+        view.resize(value)
+        onChanged()
     }
 
     fun rotate(value: VideoRotation = view.orientation.next()) {

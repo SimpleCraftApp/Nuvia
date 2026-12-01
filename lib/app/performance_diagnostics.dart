@@ -101,7 +101,7 @@ class PerformanceDiagnostics extends ChangeNotifier
   bool _launchRecording = false;
   bool _refreshingLaunch = false;
   final _earlyMilestones = <String>{};
-  int? _sequence;
+  String? _sequence;
   Map<Object?, Object?>? launchTiming;
   final _sentLaunchMilestones = <String>{};
   final _queuedLaunchMilestones = <String>{};
@@ -118,7 +118,7 @@ class PerformanceDiagnostics extends ChangeNotifier
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && launchArmed) {
+    if (state == AppLifecycleState.resumed) {
       unawaited(
         refreshLaunch().then((_) => noteLaunchAfterFrame('flutterFirstFrame')),
       );
@@ -126,7 +126,7 @@ class PerformanceDiagnostics extends ChangeNotifier
   }
 
   void _restoreLaunch(Map<String, Object?>? state) {
-    final sequence = state?['sequence'] as int?;
+    final sequence = state?['sessionId'] as String?;
     if (_sequence != sequence) {
       _sentLaunchMilestones.clear();
       _queuedLaunchMilestones.clear();
@@ -203,7 +203,7 @@ class PerformanceDiagnostics extends ChangeNotifier
     }
     if (!_launchRecording || !_sentLaunchMilestones.add(milestone)) return;
     final sequence = _sequence;
-    final arguments = {'name': milestone, 'sequence': sequence};
+    final arguments = {'name': milestone, 'sessionId': sequence};
     unawaited(
       _channel
           .invokeMethod<bool>('markLaunch', arguments)
@@ -239,7 +239,7 @@ class PerformanceDiagnostics extends ChangeNotifier
         _session = null;
         SchedulerBinding.instance.removeTimingsCallback(running.frames);
         final android = await _channel.invokeMapMethod<String, Object?>('stop');
-        final data = {'schema': 2, ...running.report(), 'android': android};
+        final data = {'schema': 3, ...running.report(), 'android': android};
         report = const JsonEncoder.withIndent('  ').convert(data);
       }
     } on PlatformException {
@@ -379,16 +379,17 @@ class _PerformanceDiagnosticsScreenState
                 ),
                 if (diagnostics.launchArmed)
                   const Text(
-                    'Leave and return for a hot launch, or force stop in Android Settings and reopen for a cold launch.',
+                    'Wait for “Next launch armed.” For a cold launch, open Android Settings → Apps → Nuvia → Force stop, then reopen Nuvia from its launcher icon. Keep app data.',
                   ),
-                if (diagnostics.launchTiming case final startup?)
+                if (diagnostics.launchTiming case final startup?) ...[
+                  Text('Launch status: ${startup['status'] ?? 'legacy'}'),
                   OutlinedButton(
                     onPressed: () async {
                       await diagnostics.refreshLaunch();
                       await Clipboard.setData(
                         ClipboardData(
                           text: const JsonEncoder.withIndent('  ').convert({
-                            'schema': 2,
+                            'schema': 3,
                             'startup': diagnostics.launchTiming ?? startup,
                           }),
                         ),
@@ -401,6 +402,7 @@ class _PerformanceDiagnosticsScreenState
                     },
                     child: const Text('Copy launch report'),
                   ),
+                ],
                 if (diagnostics.error case final error?) ...[
                   const SizedBox(height: 16),
                   Text(error),

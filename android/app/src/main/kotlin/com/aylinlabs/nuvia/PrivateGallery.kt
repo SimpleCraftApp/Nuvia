@@ -112,6 +112,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private var privateDetails: MediaDetailsSheet? = null
     private var player: ExoPlayer? = null
     private var playerView: RotatingVideoSurface? = null
+    private var originalViewerOrientation: Int? = null
     private var viewerOverflow: AnchoredViewerMenu? = null
     private var animated: Animatable? = null
     private var viewing: PrivateItem? = null
@@ -170,6 +171,10 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         animated?.stop(); animated = null
         playerView?.player = null; playerView = null
         player?.release(); player = null
+        originalViewerOrientation?.let { requested ->
+            runCatching { if (!host.isInMultiWindowMode) host.requestedOrientation = requested }
+        }
+        originalViewerOrientation = null
         viewing = null
     }
     fun close() {
@@ -1177,7 +1182,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     if (isVideo == null) {
                         outcome = ThumbnailOutcome.UNAVAILABLE
                         null
-                    } else PrivateDecoder.thumbnail(host, isVideo, key.viewport) {
+                    } else PrivateDecoder.thumbnail(host, isVideo, key.viewport, flight.cancel) {
                         flight.cancel.throwIfCanceled()
                         store.reader(access, key.id)
                     }
@@ -1198,6 +1203,14 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                         bitmap?.recycle()
                     } else {
                         flight.ticket?.finish(if (bitmap == null) outcome else ThumbnailOutcome.COMPLETED)
+                        if (retry && outcome == ThumbnailOutcome.READER_BUSY) main.postDelayed({
+                            val image = binding.image.get()
+                            if (valid() && stamp == version && image?.tag === binding && image.isAttachedToWindow &&
+                                binding.key == key) {
+                                binding.key = null
+                                loadThumbnail(key.id, image, video, retry = false)
+                            }
+                        }, 120)
                         if (outcome == ThumbnailOutcome.MEMORY_PRESSURE) trim()
                         if (bitmap != null) {
                             cache.put(key, bitmap)
@@ -1727,7 +1740,6 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         }
         controls = VideoViewerControls(host, favorite, details, more, reducedMotion = reduced,
             onClose = ::dismiss,
-            onFullscreen = { visibility(false) },
             onPlay = {
                 if (active()) player?.let {
                     if (it.playWhenReady && it.playbackState != Player.STATE_ENDED) it.pause()
@@ -1747,31 +1759,40 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 if (active()) {
                     actionAnchor = WeakReference(controls.optionsAnchor)
                     options("Video options", buildList {
-                    add("Aspect ratio" to ::privateAspect)
-                    add("Audio tracks" to { privateTracks(C.TRACK_TYPE_AUDIO) })
-                    add("Subtitles" to { privateTracks(C.TRACK_TYPE_TEXT) })
-                    player?.let { playback ->
-                        val repeating = playback.repeatMode == Player.REPEAT_MODE_ONE
-                        add((if (repeating) "Turn repeat off" else "Repeat video") to {
-                            playback.repeatMode = if (repeating) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE
-                            update()
-                        })
-                    }
-                    if (playerView?.orientation != VideoRotation.ORIGINAL) {
-                        add("Original orientation" to { playerView?.rotate(VideoRotation.ORIGINAL); update() })
-                    }
-                    if (controls.compact) {
-                        add("Playback speed" to {
-                            options("Playback speed", videoSpeeds.map { speed ->
-                                videoSpeedLabel(speed) to { player?.setPlaybackSpeed(speed); update() }
-                            })
-                        })
-                        add("Fullscreen" to { visibility(false) })
-                    }
+                        if (!controls.directTracks) {
+                            add("Audio tracks" to { privateTracks(C.TRACK_TYPE_AUDIO) })
+                            add("Subtitles" to { privateTracks(C.TRACK_TYPE_TEXT) })
+                        }
+                        add("Rotate picture 90°" to { playerView?.let { it.rotate(it.orientation.next()); update() } })
+                        if (playerView?.orientation != VideoRotation.ORIGINAL) {
+                            add("Reset picture rotation" to { playerView?.rotate(VideoRotation.ORIGINAL); update() })
+                        }
+                        add("Hide controls" to { visibility(false) })
                     })
                 }
             },
-            onRotate = { if (active()) playerView?.let { it.rotate(it.orientation.next()); update() } },
+            onOrientation = {
+                if (active()) {
+                    actionAnchor = WeakReference(controls.orientationAnchor)
+                    options("Screen orientation", ViewerScreen.entries.map { mode -> mode.label to {
+                        if (originalViewerOrientation == null) originalViewerOrientation = host.requestedOrientation
+                        mode.applyTo(host)
+                    } })
+                }
+            },
+            onAspect = {
+                val surface = playerView
+                if (active() && surface != null) showVideoPresentation(host, menu, controls.aspectAnchor, surface.presentation,
+                    protectScreen = true, active = ::active,
+                    registerDialog = { alert -> dialog?.dismiss(); dialog = alert }) { surface.resize(it) }
+            },
+            onRepeat = {
+                if (active()) player?.let {
+                    it.repeatMode = if (it.repeatMode == Player.REPEAT_MODE_ONE) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE
+                    update()
+                }
+            },
+            onJump = { delta -> player?.let { seekTo(it.currentPosition + delta) }; update() },
             onSeek = { seekTo(it); update() },
             onScrubbing = { update() },
             onPage = { if (!playbackLocked) move(it) },
@@ -1801,7 +1822,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     VideoUiState(it.currentPosition, it.duration, it.isPlaying, it.playWhenReady,
                         it.playbackState == Player.STATE_ENDED, it.playbackState == Player.STATE_BUFFERING,
                         it.isCurrentMediaItemSeekable, it.currentTracks.isTypeSupported(C.TRACK_TYPE_AUDIO),
-                        it.volume == 0f, it.playbackParameters.speed, playerView?.orientation ?: VideoRotation.ORIGINAL)
+                        it.volume == 0f, it.playbackParameters.speed, playerView?.orientation ?: VideoRotation.ORIGINAL,
+                        it.repeatMode == Player.REPEAT_MODE_ONE)
                 }
                 controls.render(state, visible && !morph.playing, true, true,
                     locked = playbackLocked, showUnlock = revealUnlock,
@@ -1823,7 +1845,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 if (visible && state?.playing == true) {
                     main.postDelayed(tick, 200L)
                     if (!controls.scrubbing && dialog?.isShowing != true && privateDetails == null &&
-                        !menu.showing && !main.hasCallbacks(hide) &&
+                        !menu.showing && !controls.hasFocus() && !main.hasCallbacks(hide) &&
                         !host.getSystemService(android.view.accessibility.AccessibilityManager::class.java).isTouchExplorationEnabled) {
                         main.postDelayed(hide, 3_200L)
                     }
@@ -1866,7 +1888,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         if (isVideo) {
             val factory = DataSource.Factory { PrivateDataSource({ store.reader(access, item.id) }, item.id) }
             val source = ProgressiveMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri("nuvia-private:/${item.id}"))
-            val video = ExoPlayer.Builder(host).build()
+            val video = ExoPlayer.Builder(host).setLoadControl(localVideoBuffer()).build()
             player = video
             val surface = RotatingVideoSurface(host).apply {
                 transparentShutter(preview != null)
@@ -1925,10 +1947,6 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 status.text = host.getString(R.string.vault_image_unavailable)
             })
         }
-    }
-
-    private fun privateAspect() {
-        options("Aspect ratio", VideoFit.entries.map { mode -> mode.label to { playerView?.resize(mode) } })
     }
 
     private fun privateTracks(type: Int) {

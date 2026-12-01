@@ -267,6 +267,34 @@ class GeneralPreferencesSection extends StatelessWidget {
               ),
         ),
         SettingsRow(
+          icon: Icons.apps_rounded,
+          title: 'Nuvia Icon Pack',
+          subtitle: 'App icon on your Home screen',
+          onTap: () async {
+            try {
+              await const MethodChannel(
+                'com.aylinlabs.nuvia/platform',
+              ).invokeMethod<bool>('openLauncherIconPicker');
+            } on PlatformException {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Couldn’t open the icon picker'),
+                  ),
+                );
+              }
+            } on MissingPluginException {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Icon selection is available on Android'),
+                  ),
+                );
+              }
+            }
+          },
+        ),
+        SettingsRow(
           icon: Icons.color_lens_outlined,
           title: 'Accent color',
           subtitle:

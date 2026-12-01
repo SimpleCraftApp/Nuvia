@@ -409,9 +409,8 @@ class ViewerActivityTest {
                 chooseDialogItem("English · 1")
                 await(scenario, "embedded subtitle selection") { playerView(it)?.player?.currentTracks?.isTypeSelected(C.TRACK_TYPE_TEXT) == true }
 
-                clickVideoOptions(scenario)
-                chooseDialogItem("Aspect ratio")
-                chooseDialogItem("Crop to fill")
+                scenario.onActivity { assertTrue(requireNotNull(videoControl(it, "Aspect ratio")).performClick()) }
+                chooseDialogItem("Fill / Crop")
                 await(scenario, "crop resize mode") {
                     it.hasWindowFocus() && playerView(it)?.resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                 }
@@ -643,30 +642,56 @@ class ViewerActivityTest {
                 }
                 awaitReadiness(scenario, "forward seek") { playerView(it)?.player?.currentPosition?.let { n -> n >= 9_000 } == true }
                 val seekMs = SystemClock.uptimeMillis() - seekStarted
-                scenario.onActivity { activity ->
-                    val position = player.currentPosition
-                    assertTrue(requireNotNull(videoControl(activity, "Rotate video")).performClick())
-                    val rotating = descendants(activity.window.decorView).filterIsInstance<RotatingVideoSurface>().single()
-                    assertEquals(VideoRotation.RIGHT, rotating.orientation)
-                    assertSame(player, playerView(activity)?.player)
-                    assertEquals(position, player.currentPosition)
-                    assertFalse(player.playWhenReady)
-                    repeat(3) { requireNotNull(videoControl(activity, "Rotate video")).performClick() }
-                    assertEquals(VideoRotation.ORIGINAL, rotating.orientation)
-                    assertSame(player, playerView(activity)?.player)
+                var positionBeforeRotate = 0L
+                scenario.onActivity { positionBeforeRotate = player.currentPosition }
+                clickVideoOptions(scenario)
+                chooseDialogItem("Rotate picture 90°")
+                await(scenario, "picture rotated without changing player") { activity ->
+                    descendants(activity.window.decorView).filterIsInstance<RotatingVideoSurface>()
+                        .singleOrNull()?.orientation == VideoRotation.RIGHT && playerView(activity)?.player === player
                 }
-                scenario.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+                clickVideoOptions(scenario)
+                chooseDialogItem("Reset picture rotation")
+                await(scenario) { activity ->
+                    descendants(activity.window.decorView).filterIsInstance<RotatingVideoSurface>()
+                        .singleOrNull()?.orientation == VideoRotation.ORIGINAL
+                }
+                scenario.onActivity {
+                    assertSame(surface, playerView(it))
+                    assertEquals(positionBeforeRotate, player.currentPosition)
+                    assertFalse(player.playWhenReady)
+                    assertTrue(requireNotNull(videoControl(it, "Screen orientation")).performClick())
+                }
+                chooseDialogItem("Landscape")
                 await(scenario, "landscape layout with the same player") {
                     (pager(it)?.width ?: 0) > (pager(it)?.height ?: Int.MAX_VALUE) && it.hasWindowFocus()
                 }
                 scenario.onActivity {
                     assertTrue(playerView(it) === surface && surface.player === player)
-                    assertTrue(player.currentPosition >= 9_000)
+                    assertEquals(positionBeforeRotate, player.currentPosition)
                     assertTrue(videoControl(it, "Seek video")!!.isShown)
+                    assertTrue(requireNotNull(videoControl(it, "Play")).performClick())
                 }
+                await(scenario, "playing in landscape") { playerView(it)?.player?.isPlaying == true }
+                scenario.onActivity {
+                    if (videoControl(it, "Screen orientation")?.isShown != true) pager(it)!!.performClick()
+                    assertTrue(requireNotNull(videoControl(it, "Screen orientation")).performClick())
+                }
+                chooseDialogItem("Portrait")
+                await(scenario, "portrait while staying in active playback") {
+                    (pager(it)?.height ?: 0) > (pager(it)?.width ?: Int.MAX_VALUE) &&
+                        playerView(it)?.player === player && player.playWhenReady
+                }
+                scenario.onActivity {
+                    if (videoControl(it, "Screen orientation")?.isShown != true) pager(it)!!.performClick()
+                    assertTrue(requireNotNull(videoControl(it, "Screen orientation")).performClick())
+                }
+                chooseDialogItem("Landscape")
+                await(scenario, "landscape restored for capture") { (pager(it)?.width ?: 0) > (pager(it)?.height ?: Int.MAX_VALUE) }
                 captureViewer("landscape-video")
                 android.util.Log.i("NuviaViewerPerf", "seekPositionObservedMs=$seekMs retainedSurfaceOnRotation=true")
-                scenario.onActivity { videoControl(it, "Fullscreen")!!.performClick() }
+                clickVideoOptions(scenario)
+                chooseDialogItem("Hide controls")
                 await(scenario) { videoControl(it, "Seek video")?.isShown == false }
                 scenario.onActivity { pager(it)!!.performClick() }
                 await(scenario) { videoControl(it, "Seek video")?.isShown == true }
