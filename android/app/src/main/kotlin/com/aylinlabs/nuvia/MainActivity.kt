@@ -1,6 +1,8 @@
 package com.aylinlabs.nuvia
 
 import android.content.Intent
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Build
 import android.os.SystemClock
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -21,6 +23,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var startup: StartupRecorder? = null
     private var iconPicker: LauncherIconPicker? = null
     private var launchRenderer: FlutterRenderer? = null
+    private var languageResources: Resources? = null
     private val startupUi = object : FlutterUiDisplayListener {
         override fun onFlutterUiDisplayed() { startup?.mark("flutterFirstFrame") }
         override fun onFlutterUiNoLongerDisplayed() = Unit
@@ -29,7 +32,21 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun attachBaseContext(base: android.content.Context) {
         GalleryPreferences.warmStore(base)
-        super.attachBaseContext(GalleryPreferences.localized(base))
+        super.attachBaseContext(base)
+        languageResources = GalleryPreferences.localized(base).resources
+    }
+
+    override fun getResources(): Resources = languageResources ?: super.getResources()
+
+    private fun refreshLocaleResources() {
+        val previous = languageResources?.configuration?.locales
+        languageResources = GalleryPreferences.localized(baseContext).resources
+        if (previous != resources.configuration.locales) gate.localeChanged()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        refreshLocaleResources()
+        super.onConfigurationChanged(newConfig)
     }
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
@@ -82,7 +99,7 @@ class MainActivity : FlutterFragmentActivity() {
                         else result.success(mapOf(
                             "selected" to LauncherIcons.selected(this).name,
                             "choices" to LauncherIcon.entries.map { icon ->
-                                mapOf("id" to icon.name, "title" to icon.title,
+                                mapOf("id" to icon.name, "title" to getString(icon.title),
                                     "art" to AboutNuvia.iconBytes(requireNotNull(getDrawable(icon.icon))))
                             }
                         ))
@@ -103,12 +120,15 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(null)
                     }
                     "savePreference" -> {
-                        if (GalleryPreferences.save(this, call.argument<String>("key"), call.argument<Any>("value"))) {
+                        val key = call.argument<String>("key")
+                        if (GalleryPreferences.save(this, key, call.argument<Any>("value"))) {
+                            if (key == "language") refreshLocaleResources()
                             result.success(null)
                         } else result.error("invalid_preference", "Unsupported preference", null)
                     }
                     "resetGalleryPreferences" -> {
                         GalleryPreferences.reset(this)
+                        refreshLocaleResources()
                         result.success(null)
                     }
                     else -> result.notImplemented()
@@ -127,6 +147,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onResume() {
         startup?.mark("activityResumed")
         super.onResume()
+        refreshLocaleResources()
         gate.resume()
         if (gate.allowed) startup?.mark("galleryAuthorized")
     }

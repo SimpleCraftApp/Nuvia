@@ -50,7 +50,7 @@ internal class CredentialSurface(
                 gravity = Gravity.CENTER_VERTICAL
                 addView(style.backButton(activity, onBack))
                 addView(View(activity), LinearLayout.LayoutParams(0, 1, 1f))
-                addView(style.text(if (isVault) "Private Vault" else "App Lock", 12f, style.secondary, true))
+                addView(style.text(if (isVault) context.getString(R.string.copy_private_vault) else context.getString(R.string.text_app_lock), 12f, style.secondary, true))
             }, LinearLayout.LayoutParams(-1, -2))
             addView((if (isVault) VaultGlyph.LOCK else VaultGlyph.SHIELD).view(activity, style.accent, 27).apply {
                 background = style.panel(if (isVault) style.selection else style.surface, 8)
@@ -172,7 +172,7 @@ internal fun VaultStyle.backButton(activity: Activity, onBack: () -> Unit) =
 internal fun CredentialSurface.addCredentialChoices(style: VaultStyle, choose: (VaultMethod) -> Unit) {
     for ((index, method) in VaultMethod.enrollmentMethods.withIndex()) {
         val pin = method == VaultMethod.PIN4
-        actions.addView(style.setting(method.label, if (pin) context.getString(R.string.pin_choice_instructions) else context.getString(R.string.pattern_choice_instructions),
+        actions.addView(style.setting(context.getString(method.label), if (pin) context.getString(R.string.pin_choice_instructions) else context.getString(R.string.pattern_choice_instructions),
             if (pin) VaultGlyph.PIN else VaultGlyph.PATTERN) { choose(method) }.apply {
             minimumHeight = maxOf(style.touch, style.uiDp(60))
             setPaddingRelative(style.dp(12), style.dp(9), style.dp(10), style.dp(9))

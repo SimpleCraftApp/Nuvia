@@ -55,13 +55,13 @@ internal class VideoViewerControls(
             setImageDrawable(glyph.drawable(dp(20)))
         }
 
-    private val audio = onAudio?.let { chrome.button(R.drawable.viewer_video_volume, "Audio tracks", it) }
-    private val subtitles = onSubtitles?.let { glyphButton(VaultGlyph.SUBTITLES, "Subtitles", it) }
+    private val audio = onAudio?.let { chrome.button(R.drawable.viewer_video_volume, context.getString(R.string.text_audio_tracks), it) }
+    private val subtitles = onSubtitles?.let { glyphButton(VaultGlyph.SUBTITLES, context.getString(R.string.text_subtitles), it) }
     private val header = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(2), dp(3), dp(2), dp(9))
         background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xe6000000.toInt(), 0x84000000.toInt(), Color.TRANSPARENT))
-        addView(glyphButton(VaultGlyph.BACK, "Close viewer", onClose), LinearLayout.LayoutParams(chrome.touchSize, chrome.touchSize))
+        addView(glyphButton(VaultGlyph.BACK, context.getString(R.string.text_close_viewer), onClose), LinearLayout.LayoutParams(chrome.touchSize, chrome.touchSize))
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPaddingRelative(dp(4), 0, dp(6), 0)
@@ -82,7 +82,7 @@ internal class VideoViewerControls(
     private var seekCancelled = false
     private val seek = SeekBar(context).apply {
         max = VIDEO_SEEK_STEPS
-        contentDescription = "Seek video"
+        contentDescription = context.getString(R.string.text_seek_video)
         progressTintList = ColorStateList.valueOf(chrome.accent)
         thumbTintList = ColorStateList.valueOf(chrome.accent)
         progressBackgroundTintList = ColorStateList.valueOf(0xff777c87.toInt())
@@ -115,8 +115,8 @@ internal class VideoViewerControls(
             }
         })
     }
-    private val play = chrome.button(R.drawable.viewer_video_play, "Play", onPlay)
-    private val mute = chrome.button(R.drawable.viewer_video_volume, "Mute", onMute)
+    private val play = chrome.button(R.drawable.viewer_video_play, context.getString(R.string.text_play), onPlay)
+    private val mute = chrome.button(R.drawable.viewer_video_volume, context.getString(R.string.text_mute), onMute)
     private val speed = Button(context, null, android.R.attr.borderlessButtonStyle).apply {
         isAllCaps = false
         minWidth = chrome.touchSize
@@ -129,15 +129,15 @@ internal class VideoViewerControls(
         setPadding(dp(4), 0, dp(4), 0)
         setOnClickListener { onSpeed() }
     }
-    private val lock = glyphButton(VaultGlyph.LOCK, "Lock playback controls") { onLock(true) }
+    private val lock = glyphButton(VaultGlyph.LOCK, context.getString(R.string.text_lock_playback_controls)) { onLock(true) }
     private val unlock = PlaybackUnlock(context, chrome, reducedMotion) { onLock(false) }.apply { visibility = GONE }
-    private val previous = glyphButton(VaultGlyph.PREVIOUS, "Previous $pageKind") { onPage(PageDirection.PREVIOUS) }
-    private val next = glyphButton(VaultGlyph.NEXT, "Next $pageKind") { onPage(PageDirection.NEXT) }
-    private val rewind = glyphButton(VaultGlyph.REWIND, "Rewind 10 seconds") { onJump(-VIDEO_JUMP_MS) }
-    private val forward = glyphButton(VaultGlyph.FORWARD, "Forward 10 seconds") { onJump(VIDEO_JUMP_MS) }
-    private val aspect = glyphButton(VaultGlyph.ASPECT, "Aspect ratio", onAspect)
-    private val repeat = glyphButton(VaultGlyph.REPEAT, "Repeat video", onRepeat)
-    private val orientation = glyphButton(VaultGlyph.SCREEN_LANDSCAPE, "Switch to landscape", onOrientation)
+    private val previous = glyphButton(VaultGlyph.PREVIOUS, context.getString(if (pageKind == "video") R.string.previous_video else R.string.previous_media)) { onPage(PageDirection.PREVIOUS) }
+    private val next = glyphButton(VaultGlyph.NEXT, context.getString(if (pageKind == "video") R.string.next_video else R.string.next_media)) { onPage(PageDirection.NEXT) }
+    private val rewind = glyphButton(VaultGlyph.REWIND, context.getString(R.string.text_rewind_10_seconds)) { onJump(-VIDEO_JUMP_MS) }
+    private val forward = glyphButton(VaultGlyph.FORWARD, context.getString(R.string.text_forward_10_seconds)) { onJump(VIDEO_JUMP_MS) }
+    private val aspect = glyphButton(VaultGlyph.ASPECT, context.getString(R.string.text_aspect_ratio), onAspect)
+    private val repeat = glyphButton(VaultGlyph.REPEAT, context.getString(R.string.text_repeat_video), onRepeat)
+    private val orientation = glyphButton(VaultGlyph.SCREEN_LANDSCAPE, context.getString(R.string.text_switch_to_landscape), onOrientation)
     private var orientationTarget: ViewerScreen? = null
 
     private fun updateOrientationAction() {
@@ -147,12 +147,12 @@ internal class VideoViewerControls(
             orientationTarget = target
             val glyph = if (target == ViewerScreen.PORTRAIT) VaultGlyph.SCREEN_PORTRAIT else VaultGlyph.SCREEN_LANDSCAPE
             orientation.setImageDrawable(glyph.drawable(dp(20)))
-            orientation.contentDescription = target.actionLabel
-            orientation.tooltipText = target.actionLabel
+            orientation.contentDescription = context.getString(target.actionLabel)
+            orientation.tooltipText = context.getString(target.actionLabel)
         }
         orientation.visibility = if (enabled) VISIBLE else GONE
     }
-    private val options = chrome.button(R.drawable.viewer_video_options, "Video options", onOptions)
+    private val options = chrome.button(R.drawable.viewer_video_options, context.getString(R.string.copy_video_options), onOptions)
     val speedAnchor: View get() = speed
     val optionsAnchor: View get() = options
     val aspectAnchor: View get() = aspect
@@ -321,17 +321,17 @@ internal class VideoViewerControls(
         if (repeat.isSelected != video.repeating) {
             repeat.isSelected = video.repeating
             repeat.imageTintList = ColorStateList.valueOf(if (video.repeating) chrome.accent else chrome.ink)
-            androidx.core.view.ViewCompat.setStateDescription(repeat, if (video.repeating) "On" else "Off")
+            androidx.core.view.ViewCompat.setStateDescription(repeat, if (video.repeating) context.getString(R.string.text_on) else context.getString(R.string.text_off))
         }
         val pause = video.wantsPlayback && !video.ended
-        val playLabel = if (pause) "Pause" else if (video.ended) "Replay" else "Play"
+        val playLabel = if (pause) context.getString(R.string.text_pause) else if (video.ended) context.getString(R.string.text_replay) else context.getString(R.string.text_play)
         if (play.contentDescription != playLabel) {
             play.setImageResource(if (pause) R.drawable.viewer_video_pause else R.drawable.viewer_video_play)
             play.contentDescription = playLabel
             play.tooltipText = playLabel
             feedback(play, visible)
         }
-        val muteLabel = if (video.muted) "Unmute" else "Mute"
+        val muteLabel = if (video.muted) context.getString(R.string.text_unmute) else context.getString(R.string.text_mute)
         if (mute.contentDescription != muteLabel) {
             mute.setImageResource(if (video.muted) R.drawable.viewer_video_muted else R.drawable.viewer_video_volume)
             mute.contentDescription = muteLabel
@@ -341,7 +341,7 @@ internal class VideoViewerControls(
         val speedLabel = videoSpeedLabel(video.speed)
         if (speed.text.toString() != speedLabel) {
             speed.text = speedLabel
-            speed.contentDescription = "Playback speed, $speedLabel"
+            speed.contentDescription = context.getString(R.string.playback_speed_description, speedLabel)
             feedback(speed, visible)
         }
         val durationLabel = videoTime(duration)

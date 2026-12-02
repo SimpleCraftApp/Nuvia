@@ -47,7 +47,7 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
     private var active = false
     private var restoredCrop: Bundle? = null
     private var rotateMode = false
-    private var presetLabel = "Freeform"
+    private var presetLabel = getString(R.string.text_freeform)
     private val reducedMotion by lazy { NuviaVisualTheme.reducedMotion(this) }
     private lateinit var tools: LinearLayout
     private lateinit var modeLabel: TextView
@@ -64,7 +64,7 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
         super.onCreate(savedInstanceState)
         restoredCrop = savedInstanceState?.getBundle("crop")
         rotateMode = savedInstanceState?.getBoolean("rotateMode") == true
-        presetLabel = savedInstanceState?.getString("presetLabel") ?: "Freeform"
+        presetLabel = savedInstanceState?.getString("presetLabel") ?: getString(R.string.text_freeform)
         val input = intent.data
         if (input == null || GalleryBridge.mediaKind(input) != MediaKind.IMAGE) { finish(); return }
         uri = input
@@ -155,10 +155,10 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
         controls.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPaddingRelative(style.dp(9), style.dp(3), style.dp(9), style.dp(4))
-            addView(editorButton("Cancel", ::finish))
+            addView(editorButton(getString(R.string.action_cancel), ::finish))
             if (!stacked) addView(title, LinearLayout.LayoutParams(0, -2, 1f))
             else addView(View(this@PhotoEditorActivity), LinearLayout.LayoutParams(0, 1, 1f))
-            save = editorButton("Save a copy", ::saveCopy).apply {
+            save = editorButton(getString(R.string.text_save_a_copy), ::saveCopy).apply {
                 styleEditorButton(this, true)
                 isEnabled = existing != null
             }
@@ -172,7 +172,7 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
             if (edit != null) restoreState(edit)
         }
         controls.addView(crop, LinearLayout.LayoutParams(-1, 0, 1f))
-        status = style.text(if (existing == null) "Opening photo…" else "", 12f, EDITOR_MUTED).apply {
+        status = style.text(if (existing == null) getString(R.string.text_opening_photo) else "", 12f, EDITOR_MUTED).apply {
             visibility = if (existing == null) View.VISIBLE else View.GONE
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             setPaddingRelative(style.dp(16), style.dp(4), style.dp(16), style.dp(5))
@@ -199,8 +199,8 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
                 LinearLayout.LayoutParams(-1, style.dp(1)).apply { topMargin = style.dp(4); bottomMargin = style.dp(4) })
             addView(LinearLayout(this@PhotoEditorActivity).apply {
                 gravity = Gravity.CENTER
-                cropTool = editorButton("Crop", { changeTool(false) }, VaultGlyph.CROP)
-                rotateTool = editorButton("Rotate", { changeTool(true) }, VaultGlyph.ROTATE_RIGHT)
+                cropTool = editorButton(getString(R.string.text_crop), { changeTool(false) }, VaultGlyph.CROP)
+                rotateTool = editorButton(getString(R.string.text_rotate), { changeTool(true) }, VaultGlyph.ROTATE_RIGHT)
                 addView(cropTool, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = style.dp(8) })
                 addView(rotateTool)
             })
@@ -245,11 +245,11 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
     private fun updateTools() {
         tools.removeAllViews()
         if (rotateMode) {
-            tools.addView(editorButton("Left 90°", { turn(-1) }, VaultGlyph.ROTATE_LEFT))
-            tools.addView(editorButton("Right 90°", { turn(1) }, VaultGlyph.ROTATE_RIGHT))
-            tools.addView(editorButton("Reset", { turn(-crop.turns) }))
+            tools.addView(editorButton(getString(R.string.text_left_90), { turn(-1) }, VaultGlyph.ROTATE_LEFT))
+            tools.addView(editorButton(getString(R.string.text_right_90), { turn(1) }, VaultGlyph.ROTATE_RIGHT))
+            tools.addView(editorButton(getString(R.string.text_reset), { turn(-crop.turns) }))
         } else {
-            for (label in listOf("Freeform", "Original", "1:1", "4:3", "16:9", "Reset")) {
+            for (label in listOf(getString(R.string.text_freeform), getString(R.string.text_original), "1:1", "4:3", "16:9", getString(R.string.text_reset))) {
                 tools.addView(editorButton(label, { choosePreset(label) }).apply {
                     styleEditorButton(this, label == presetLabel)
                 })
@@ -257,15 +257,15 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
         }
         styleEditorButton(cropTool, !rotateMode)
         styleEditorButton(rotateTool, rotateMode)
-        modeLabel.text = if (rotateMode) "Orientation" else "Aspect ratio"
+        modeLabel.text = if (rotateMode) getString(R.string.text_orientation) else getString(R.string.text_aspect_ratio)
         updateMeasure()
     }
 
     private fun choosePreset(label: String) {
         if (preview == null || signal != null) return
-        presetLabel = if (label == "Reset") "Freeform" else label
+        presetLabel = if (label == getString(R.string.text_reset)) getString(R.string.text_freeform) else label
         crop.preset(when (label) {
-            "Original" -> crop.imageRatio()
+            getString(R.string.text_original) -> crop.imageRatio()
             "1:1" -> 1f
             "4:3" -> 4f / 3f
             "16:9" -> 16f / 9f
@@ -320,7 +320,7 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
                 crop.bitmap = preview
                 save.isEnabled = preview != null
                 updateMeasure()
-                reportStatus(if (preview != null) "" else "This photo cannot be edited.")
+                reportStatus(if (preview != null) "" else getString(R.string.text_this_photo_cannot_be_edited))
             }
         }
     }
@@ -358,7 +358,7 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
         val selection = crop.selection.source(turns)
         save.isEnabled = false
         val color = preview?.colorSpace
-        reportStatus("Saving a copy…")
+        reportStatus(getString(R.string.text_saving_a_copy))
         worker.execute {
             val result = runCatching {
                 verify(operation)
@@ -373,11 +373,11 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
                 if (output != null) {
                     NuviaHaptics.perform(window.decorView, "confirm")
                     setResult(RESULT_OK, Intent().setData(output))
-                    android.widget.Toast.makeText(this, "Copy saved in Pictures/Nuvia.", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(this, getString(R.string.text_copy_saved_in_pictures_nuvia), android.widget.Toast.LENGTH_SHORT).show()
                     finish()
                 } else {
                     NuviaHaptics.perform(window.decorView, "error")
-                    reportStatus("Could not save a copy.")
+                    reportStatus(getString(R.string.text_could_not_save_a_copy))
                     save.isEnabled = true
                 }
             }

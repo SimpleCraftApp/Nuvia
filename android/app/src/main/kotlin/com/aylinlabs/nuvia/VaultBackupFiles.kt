@@ -7,7 +7,9 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.UUID
 
-internal class BackupProblem(message: String) : IOException(message)
+internal class BackupProblem(@androidx.annotation.StringRes val messageResource: Int) : IOException()
+
+internal class BackupProgress(@androidx.annotation.StringRes val resource: Int, vararg val arguments: Any)
 
 /** The caller owns the vault's exclusive process and file locks throughout each operation. */
 internal class VaultBackupFiles(private val home: File, private val root: ByteArray, private val db: VaultCatalog,
@@ -16,12 +18,12 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
     private val journal = File(home, JOURNAL)
 
     fun create(pass: CharArray, destination: () -> OutputStream, reopen: () -> InputStream,
-               progress: (String) -> Unit): PortableBackup.Manifest =
+               progress: (BackupProgress) -> Unit): PortableBackup.Manifest =
         create(pass, destination, reopen, BackupUnlock.PASSPHRASE, progress)
 
     fun create(pass: CharArray, destination: () -> OutputStream, reopen: () -> InputStream,
                unlock: BackupUnlock,
-               progress: (String) -> Unit): PortableBackup.Manifest {
+               progress: (BackupProgress) -> Unit): PortableBackup.Manifest {
         val m = PortableBackup.Manifest(UUID.randomUUID(), System.currentTimeMillis(), db.backupRows())
         PortableBackup.validate(m)
         val expected = m.rows.asSequence().filterNot { it.album }.map { it.id.toString() }.toMutableSet()
@@ -31,12 +33,12 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
                     check()
                     if (!Files.isDirectory(path, java.nio.file.LinkOption.NOFOLLOW_LINKS) ||
                         !expected.remove(path.fileName.toString())) {
-                        throw BackupProblem("The vault contains unindexed data. Its files were kept. Backup stopped.")
+                        throw BackupProblem(R.string.ui_the_vault_contains_unindexed_data_its_files_were)
                     }
                 }
             }
         }
-        if (expected.isNotEmpty()) throw BackupProblem("Cataloged media is missing. Backup stopped.")
+        if (expected.isNotEmpty()) throw BackupProblem(R.string.ui_cataloged_media_is_missing_backup_stopped)
         var done = 0
         destination().use { raw ->
             PortableBackup.write(raw, pass, m, check, unlock) { item, out ->
@@ -56,7 +58,7 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
                                 out.write(bytes, 0, n)
                                 copied += n
                                 if (copied >= nextReport) {
-                                    progress("Writing media " + (done + 1) + " of " + m.media + " · " + (copied shr 20) + " MiB")
+                                    progress(BackupProgress(R.string.backup_writing_bytes, done + 1, m.media, copied shr 20))
                                     nextReport = copied + (1 shl 20)
                                 }
                             }
@@ -64,11 +66,11 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
                     }
                     try { require(MessageDigest.isEqual(hash, d.digest)) } finally { hash.fill(0) }
                 }
-                progress("Writing media " + (++done) + " of " + m.media)
+                progress(BackupProgress(R.string.backup_writing, ++done, m.media))
             }
         }
         check()
-        progress("Reopening and verifying the backup…")
+        progress(BackupProgress(R.string.backup_verifying))
         val saved = reopen().use { PortableBackup.read(it, pass, check) }
         require(saved == m)
         check()
@@ -79,11 +81,11 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
     fun verify(pass: CharArray, source: () -> InputStream): PortableBackup.Manifest =
         source().use { PortableBackup.read(it, pass, check) }
 
-    fun restore(pass: CharArray, source: () -> InputStream, progress: (String) -> Unit): PortableBackup.Manifest {
+    fun restore(pass: CharArray, source: () -> InputStream, progress: (BackupProgress) -> Unit): PortableBackup.Manifest {
         fun containsFiles(dir: File) = !Files.notExists(dir.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS) &&
             Files.newDirectoryStream(dir.toPath()).use { it.iterator().hasNext() }
         if (!db.empty() || containsFiles(objects) || containsFiles(File(home, "staging"))) {
-            throw BackupProblem("Restore requires an empty vault without pending transfers. Existing files were kept.")
+            throw BackupProblem(R.string.ui_restore_requires_an_empty_vault_without_pending_transfers)
         }
         var count = 0
         val m = source().use { raw ->
@@ -97,7 +99,7 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
                 directory(journal)
             }) { v, metadata, digest, input ->
                 val name = v.id.toString()
-                if (File(objects, name).exists()) throw BackupProblem("An object identity already exists. Restore stopped.")
+                if (File(objects, name).exists()) throw BackupProblem(R.string.ui_an_object_identity_already_exists_restore_stopped)
                 val dir = directory(File(journal, name))
                 val claim = ByteArray(32).also(SecureRandom()::nextBytes)
                 durableWrite(File(journal, "$name.claim"), claim)
@@ -112,7 +114,7 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
                         val n = super.read(b, off, len)
                         if (n > 0) transferred += n
                         if (transferred >= nextReport) {
-                            progress("Restoring media " + (count + 1) + " · " + (transferred shr 20) + " MiB")
+                            progress(BackupProgress(R.string.backup_restoring_bytes, count + 1, transferred shr 20))
                             nextReport = transferred + (1 shl 20)
                         }
                         return n
@@ -127,7 +129,7 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
                     VaultContainer.verify(media, cipher, aad, saved, check)
                 }
                 syncDirectory(dir)
-                progress("Restoring media " + (++count))
+                progress(BackupProgress(R.string.backup_restoring, ++count))
             }
         }
         // Only now have the manifest, every digest and the archive's mandatory final tag all passed.

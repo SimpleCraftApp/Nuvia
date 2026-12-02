@@ -115,7 +115,7 @@ class WallpaperPreviewActivity : FragmentActivity() {
             canvas.addView(preview, FrameLayout.LayoutParams(-1, -1))
         }
         gestures = View(this).apply {
-            contentDescription = if (movie) "Video wallpaper preview" else "Photo wallpaper preview"
+            contentDescription = if (movie) getString(R.string.text_video_wallpaper_preview) else getString(R.string.text_photo_wallpaper_preview)
             isFocusable = true
             val detector = ScaleGestureDetector(this@WallpaperPreviewActivity,
                 object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -139,10 +139,10 @@ class WallpaperPreviewActivity : FragmentActivity() {
             }
             setOnClickListener {}
             val actions = mapOf<String, () -> Unit>(
-                "Zoom in" to { zoom(1.25f) }, "Zoom out" to { zoom(.8f) },
-                "Pan left" to { pan(-width * .12f, 0f) }, "Pan right" to { pan(width * .12f, 0f) },
-                "Pan up" to { pan(0f, -height * .12f) }, "Pan down" to { pan(0f, height * .12f) },
-                "Reset framing" to { changeCrop(WallpaperCrop()) }
+                getString(R.string.text_zoom_in) to { zoom(1.25f) }, getString(R.string.text_zoom_out) to { zoom(.8f) },
+                getString(R.string.text_pan_left) to { pan(-width * .12f, 0f) }, getString(R.string.text_pan_right) to { pan(width * .12f, 0f) },
+                getString(R.string.text_pan_up) to { pan(0f, -height * .12f) }, getString(R.string.text_pan_down) to { pan(0f, height * .12f) },
+                getString(R.string.text_reset_framing) to { changeCrop(WallpaperCrop()) }
             )
             actions.forEach { (label, action) ->
                 ViewCompat.addAccessibilityAction(this, label) { _, _ -> action(); true }
@@ -153,11 +153,11 @@ class WallpaperPreviewActivity : FragmentActivity() {
         val header = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             val edge = chrome.touchSize
-            addView(chrome.button(R.drawable.viewer_close, "Close wallpaper preview", ::finish),
+            addView(chrome.button(R.drawable.viewer_close, getString(R.string.text_close_wallpaper_preview), ::finish),
                 LinearLayout.LayoutParams(edge, edge))
-            addView(chrome.label("Set wallpaper", 19f, true).apply { isAccessibilityHeading = true },
+            addView(chrome.label(getString(R.string.text_set_wallpaper), 19f, true).apply { isAccessibilityHeading = true },
                 LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = chrome.dp(4) })
-            addView(chrome.button(R.drawable.viewer_video_rotate, "Reset framing") { changeCrop(WallpaperCrop()) },
+            addView(chrome.button(R.drawable.viewer_video_rotate, getString(R.string.text_reset_framing)) { changeCrop(WallpaperCrop()) },
                 LinearLayout.LayoutParams(edge, edge))
         }
         toolbar = FrameLayout(this).apply {
@@ -171,17 +171,17 @@ class WallpaperPreviewActivity : FragmentActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(style.dp(14), style.dp(14), style.dp(14), style.dp(10))
         }
-        choices.addView(chrome.label(if (movie) "Live wallpaper" else "Wallpaper destination", 17f, true)
+        choices.addView(chrome.label(if (movie) getString(R.string.text_live_wallpaper) else getString(R.string.text_wallpaper_destination), 17f, true)
             .apply { isAccessibilityHeading = true })
         if (movie) {
-            choices.addView(chrome.label("Android shows the available screens before you apply the looping video.", 13f)
+            choices.addView(chrome.label(getString(R.string.text_android_shows_the_available_screens_before_you_apply), 13f)
                 .apply { setTextColor(chrome.secondary); setPadding(0, chrome.dp(6), 0, chrome.dp(6)) })
         } else {
             val rows = listOf(
-                Destination(WallpaperManager.FLAG_SYSTEM, "Home screen", "Behind your apps", VaultGlyph.PHOTOS),
-                Destination(WallpaperManager.FLAG_LOCK, "Lock screen", "When your phone is locked", VaultGlyph.LOCK),
+                Destination(WallpaperManager.FLAG_SYSTEM, getString(R.string.text_home_screen), getString(R.string.text_behind_your_apps), VaultGlyph.PHOTOS),
+                Destination(WallpaperManager.FLAG_LOCK, getString(R.string.text_lock_screen), getString(R.string.text_when_your_phone_is_locked), VaultGlyph.LOCK),
                 Destination(WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK,
-                    "Home and lock screens", "The same crop on both screens", VaultGlyph.COPY),
+                    getString(R.string.text_home_and_lock_screens), getString(R.string.text_the_same_crop_on_both_screens), VaultGlyph.COPY),
             )
             val radios = linkedMapOf<Int, RadioButton>()
             rows.forEach { option ->
@@ -211,14 +211,14 @@ class WallpaperPreviewActivity : FragmentActivity() {
                 choices.addView(radio, LinearLayout.LayoutParams(-1, -2))
             }
         }
-        status = chrome.label("Loading preview…", 13f).apply {
+        status = chrome.label(getString(R.string.text_loading_preview), 13f).apply {
             setTextColor(chrome.secondary)
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         choices.addView(status)
         val actions = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         close = style.button(getString(R.string.action_cancel)) { finish() }
-        apply = style.button(if (movie) "Continue" else "Apply wallpaper", emphasized = true, click = ::applyWallpaper)
+        apply = style.button(if (movie) getString(R.string.text_continue) else getString(R.string.text_apply_wallpaper), emphasized = true, click = ::applyWallpaper)
         apply.isEnabled = false
         actions.addView(close, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = style.dp(8) })
         actions.addView(apply, LinearLayout.LayoutParams(0, -2, 2f))
@@ -278,7 +278,7 @@ class WallpaperPreviewActivity : FragmentActivity() {
         if (pendingId != null) return
         val current = input ?: return
         val signal = CancellationSignal().also { job = it }
-        status.text = "Loading preview…"
+        status.text = getString(R.string.text_loading_preview)
         thread.execute {
             val prepared = runCatching {
                 check(current.canRead(this, signal))
@@ -296,7 +296,7 @@ class WallpaperPreviewActivity : FragmentActivity() {
                 } else if (prepared is Pair<*, *>) {
                     videoSize = (prepared.first as Int) to (prepared.second as Int)
                     updateVideo()
-                } else showFailure("The media couldn’t be opened for wallpaper.")
+                } else showFailure(getString(R.string.text_the_media_couldn_t_be_opened_for_wallpaper))
             }
         }
     }
@@ -340,7 +340,7 @@ class WallpaperPreviewActivity : FragmentActivity() {
                 player = WallpaperVideo(this, current.uri, surface, bounds.first, bounds.second, crop,
                     ready = { if (authorized && job == null && pendingId == null) shown() },
                     failed = {
-                        showFailure("This video format couldn’t play as wallpaper.")
+                        showFailure(getString(R.string.text_this_video_format_couldn_t_play_as_wallpaper))
                         videoSize = 1 to 1
                         updateVideo()
                     })
@@ -384,7 +384,7 @@ class WallpaperPreviewActivity : FragmentActivity() {
         val current = input ?: return
         if (!authorized || !gate.allowed || !ready || job != null) return
         if (!manager.isWallpaperSupported || !manager.isSetWallpaperAllowed) {
-            showFailure("Android doesn’t allow wallpaper changes here.")
+            showFailure(getString(R.string.text_android_doesn_t_allow_wallpaper_changes_here))
             return
         }
         val frame = crop
@@ -394,7 +394,7 @@ class WallpaperPreviewActivity : FragmentActivity() {
         apply.isEnabled = false
         close.isEnabled = false
         status.visibility = View.VISIBLE
-        status.text = if (current.video) "Preparing video…" else "Applying wallpaper…"
+        status.text = if (current.video) getString(R.string.text_preparing_video) else getString(R.string.text_applying_wallpaper)
         if (current.video) updateVideo()
         thread.execute {
             val outcome = runCatching {
@@ -420,15 +420,11 @@ class WallpaperPreviewActivity : FragmentActivity() {
                 close.isEnabled = true
                 if (id != null) confirmVideo(id)
                 else if (outcome.isSuccess) {
-                    Toast.makeText(this, "Wallpaper applied", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.text_wallpaper_applied), Toast.LENGTH_SHORT).show()
                     finish()
                 } else {
-                    status.text = when (outcome.exceptionOrNull()?.message) {
-                        "Choose a video under 192 MB." -> "Choose a video under 192 MB."
-                        "Free up space to save a wallpaper copy.", "Free up space to save this wallpaper." ->
-                            "Free up space to save this wallpaper."
-                        else -> "Couldn’t apply the wallpaper. Check access and available space."
-                    }
+                    val problem = outcome.exceptionOrNull() as? VideoWallpaperProblem
+                    status.text = getString(problem?.messageResource ?: R.string.text_couldn_t_apply_the_wallpaper_check_access_and)
                     apply.isEnabled = ready
                     updateVideo()
                 }
@@ -448,7 +444,7 @@ class WallpaperPreviewActivity : FragmentActivity() {
         } catch (_: RuntimeException) {
             pendingId = null
             thread.execute { assets.finish(id, false) }
-            status.text = "This device doesn’t provide a live wallpaper picker."
+            status.text = getString(R.string.text_this_device_doesn_t_provide_a_live_wallpaper)
             ready = false
             apply.isEnabled = false
         }
@@ -485,11 +481,11 @@ class WallpaperPreviewActivity : FragmentActivity() {
         if (!authorized || isFinishing) return
         result = null
         if (applied) {
-            Toast.makeText(this, "Live wallpaper applied", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.text_live_wallpaper_applied), Toast.LENGTH_SHORT).show()
             finish()
         } else {
             status.visibility = View.VISIBLE
-            status.text = "Live wallpaper wasn’t applied."
+            status.text = getString(R.string.text_live_wallpaper_wasn_t_applied)
         }
     }
 

@@ -252,7 +252,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
               setState(() => _search = value.trim());
             },
             decoration: InputDecoration(
-              hintText: 'Search files and folders',
+              hintText: context.l10n.searchFilesAndFolders,
               isDense: true,
               counterText: '',
               suffixIcon:
@@ -415,7 +415,9 @@ class _PhotosScreenState extends State<PhotosScreen> {
                                         for (final option in GallerySort.values)
                                           PopupMenuItem(
                                             value: option,
-                                            child: Text(option.label),
+                                            child: Text(
+                                              option.label(context.l10n),
+                                            ),
                                           ),
                                       ],
                                   child: SizedBox(
@@ -424,7 +426,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
                                     child: Align(
                                       alignment: AlignmentDirectional.centerEnd,
                                       child: Text(
-                                        sort.label,
+                                        sort.label(context.l10n),
                                         style: label,
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
@@ -437,7 +439,12 @@ class _PhotosScreenState extends State<PhotosScreen> {
                             ),
                           ),
                           _GallerySegments(
-                            labels: const ['Newest', 'Oldest', 'Name', 'Size'],
+                            labels: [
+                              context.l10n.newest,
+                              context.l10n.oldest,
+                              context.l10n.name,
+                              context.l10n.size,
+                            ],
                             selected: sortIndex,
                             reduced: reduced,
                             onSelect:
@@ -467,13 +474,13 @@ class _PhotosScreenState extends State<PhotosScreen> {
                           Text(context.l10n.groupBy, style: label),
                           if (!sort.isDate)
                             Text(
-                              'Available when sorting by date.',
+                              context.l10n.availableWhenSortingByDate,
                               style: label,
                             ),
                           _GallerySegments(
                             labels: [
                               for (final group in GalleryGrouping.values)
-                                group.label,
+                                group.label(context.l10n),
                             ],
                             selected:
                                 sort.isDate

@@ -447,7 +447,7 @@ internal class ViewerPager(
         if (canPage(PageDirection.PREVIOUS)) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
         picture?.let {
             info.addAction(AccessibilityNodeInfo.AccessibilityAction(
-                R.id.viewer_zoom, if (it.zoomed) "Fit photo to screen" else "Zoom photo"
+                R.id.viewer_zoom, if (it.zoomed) context.getString(R.string.ui_fit_photo_to_screen) else context.getString(R.string.ui_zoom_photo)
             ))
         }
     }

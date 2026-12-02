@@ -104,7 +104,7 @@ class _AboutSectionState extends State<AboutSection> {
                 const Divider(height: 1),
                 SettingsRow(
                   icon: Icons.chat_bubble_outline_rounded,
-                  title: 'Send feedback',
+                  title: context.l10n.sendFeedback,
                   onTap: _feedback,
                 ),
               ],
@@ -115,26 +115,26 @@ class _AboutSectionState extends State<AboutSection> {
 
   @override
   Widget build(BuildContext context) => SettingsSection(
-    title: 'About',
+    title: context.l10n.about,
     children: [
       SettingsRow(
         icon: Icons.chat_bubble_outline_rounded,
-        title: 'Send feedback',
-        subtitle: 'Write to SimpleCraft',
+        title: context.l10n.sendFeedback,
+        subtitle: context.l10n.writeToSimpleCraft,
         onTap: _feedback,
       ),
       SettingsRow(
         icon: Icons.privacy_tip_outlined,
-        title: 'Privacy information',
+        title: context.l10n.privacyInformation,
         onTap: () {
           NuviaMotion.dialog<void>(
             context: context,
             builder:
                 (context) => AlertDialog(
-                  title: const Text('Your privacy'),
-                  content: const SingleChildScrollView(
+                  title: Text(context.l10n.yourPrivacy),
+                  content: SingleChildScrollView(
                     child: Text(
-                      'Nuvia browses the photos and videos Android allows you to access. Change that access in Android Settings.\n\nPrivate Vault has its own credential. Encrypted backups are saved to a location you choose.\n\nFeedback opens your email app. You choose what to include and when to send it.',
+                      context.l10n.nuviaBrowsesThePhotosAndVideosAndroidAllows,
                     ),
                   ),
                   actions: [
@@ -153,7 +153,7 @@ class _AboutSectionState extends State<AboutSection> {
             (context, snapshot) => SettingsRow(
               icon: Icons.info_outline_rounded,
               title: context.l10n.aboutNuvia,
-              subtitle: 'Version and licenses',
+              subtitle: context.l10n.versionAndLicenses,
               value: snapshot.data?['version'] as String?,
               onOpen: _about,
             ),

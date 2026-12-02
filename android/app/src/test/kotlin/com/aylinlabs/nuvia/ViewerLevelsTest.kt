@@ -9,8 +9,8 @@ class ViewerLevelsTest {
     @Test fun orientationActionAlwaysTargetsTheOtherActualOrientation() {
         assertEquals(ViewerScreen.LANDSCAPE, ViewerScreen.opposite(Configuration.ORIENTATION_PORTRAIT))
         assertEquals(ViewerScreen.PORTRAIT, ViewerScreen.opposite(Configuration.ORIENTATION_LANDSCAPE))
-        assertEquals("Switch to portrait", ViewerScreen.PORTRAIT.actionLabel)
-        assertEquals("Switch to landscape", ViewerScreen.LANDSCAPE.actionLabel)
+        assertEquals(R.string.screen_switch_portrait, ViewerScreen.PORTRAIT.actionLabel)
+        assertEquals(R.string.screen_switch_landscape, ViewerScreen.LANDSCAPE.actionLabel)
     }
 
     @Test fun verticalGesturesLeaveSystemEdgesAndCenterDismissalFree() {

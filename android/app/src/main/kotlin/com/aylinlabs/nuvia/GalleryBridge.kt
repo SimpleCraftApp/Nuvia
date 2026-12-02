@@ -343,7 +343,8 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
                     repository.reconcileFavorites(MediaStore.getExternalVolumeNames(activity), signal)
                 }
                 when (call.method) {
-                    "albums" -> repository.albums(kinds, signal).also { scannedAlbums = it }
+                    "albums" -> repository.albums(kinds, signal, activity.getString(R.string.other_media_album))
+                        .also { scannedAlbums = it }
                     "window" -> repository.window(kinds, limit,
                         requireNotNull(after), album, signal, sort, filter).mapValues { (_, rows) ->
                         markFavorites(rows, filter.favorites)

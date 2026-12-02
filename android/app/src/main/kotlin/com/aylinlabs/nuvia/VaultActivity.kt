@@ -342,7 +342,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         val epoch = viewEpoch
         input?.clear()
         surface.checking(true)
-        surface.message("Waiting for biometrics…")
+        surface.message(getString(R.string.text_waiting_for_biometrics))
         request(operation = { beginBiometric(false, token) }) { reply ->
             val challenge = reply.challenge
             biometric.show(challenge, getString(R.string.unlock_private_vault)) { cipher, message ->
@@ -360,17 +360,17 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         if (profile.method != null && !session.isUnlocked()) return showUnlock()
         confirmation?.fill('\u0000')
         confirmation = null
-        credential(if (profile.method == null) "Set up Private Vault" else "Change credential",
-            "Choose how to unlock Private Vault.", compact = true,
+        credential(if (profile.method == null) getString(R.string.text_set_up_private_vault) else getString(R.string.text_change_credential),
+            getString(R.string.text_choose_how_to_unlock_private_vault), compact = true,
             onBack = { if (target == Target.SETTINGS) showSettings() else finish() })
             .addCredentialChoices(style) { method -> if (active && !busy) credentialInput(method) }
     }
 
     private fun credentialInput(method: VaultMethod, message: String? = null) {
         val confirming = confirmation != null
-        val title = if (confirming) "Confirm ${method.label}" else "Create ${method.label}"
-        screen(title, message ?: if (confirming) "Enter the same credential again." else
-            "Choose a credential that is unique to Nuvia.") {
+        val title = if (confirming) getString(R.string.credential_confirm, getString(method.label)) else getString(R.string.credential_create, getString(method.label))
+        credential(title, message ?: if (confirming) getString(R.string.text_enter_the_same_credential_again) else
+            getString(R.string.text_choose_a_credential_that_is_unique_to_nuvia)).actions.apply {
             addInput(method, profile.options.hideTrail) { secret ->
                 val first = confirmation
                 if (first == null) {
@@ -382,18 +382,18 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
                     confirmation = null
                     if (!match) {
                         secret.fill('\u0000')
-                        credentialInput(method, "The entries didn’t match. Start again.")
+                        credentialInput(method, getString(R.string.text_the_entries_didn_t_match_start_again))
                     } else {
                         val token = session.token()
                         progress(getString(R.string.copy_saving_credential))
                         request(secret, { setCredential(method, secret, token) }) { reply ->
                             if (reply.outcome == VaultOutcome.ACCEPTED && session.grant(token)) route()
-                            else showSettings("Credential was not changed. Verify the current credential again.")
+                            else showSettings(getString(R.string.text_credential_was_not_changed_verify_the_current_credential))
                         }
                     }
                 }
             }
-            row("Choose another method", null, ::chooseMethod)
+            row(getString(R.string.text_choose_another_method), null, ::chooseMethod)
         }
     }
 
@@ -411,40 +411,40 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         if (method != null && !session.isUnlocked()) return showUnlock()
         screen(getString(R.string.copy_private_vault), message) {
             if (method == null) {
-                addView(style.setting("Set up Private Vault", "Create your vault PIN or pattern", VaultGlyph.LOCK, ::chooseMethod))
+                addView(style.setting(getString(R.string.text_set_up_private_vault), getString(R.string.text_create_your_vault_pin_or_pattern), VaultGlyph.LOCK, ::chooseMethod))
                 return@screen
             }
-            addView(style.groupHeading("Access"))
-            addView(style.setting("Open Private Vault", null, VaultGlyph.PHOTOS) {
+            addView(style.groupHeading(getString(R.string.vault_access_heading)))
+            addView(style.setting(getString(R.string.text_open_private_vault), null, VaultGlyph.PHOTOS) {
                 target = Target.SHELL
                 showVault()
             })
-            addView(style.setting("Entrance method", profile.options.entrance.label, VaultGlyph.VAULT, ::chooseEntrance))
-            addView(style.setting("Change PIN or pattern", "Current method: ${method.label}", VaultGlyph.KEY) {
+            addView(style.setting(getString(R.string.text_entrance_method), getString(profile.options.entrance.label), VaultGlyph.VAULT, ::chooseEntrance))
+            addView(style.setting(getString(R.string.vault_change_credential_method), getString(R.string.credential_current, getString(method.label)), VaultGlyph.KEY) {
                 showUnlock(fresh = ::chooseMethod)
             })
-            addView(style.settingWithBadge("Biometric unlock & recovery",
-                profile.biometricSummary(), VaultGlyph.SHIELD,
-                    if (profile.biometrics && profile.recovery) null else "Recommended") { anchor ->
+            addView(style.settingWithBadge(getString(R.string.copy_biometric_unlock_recovery),
+                profile.biometricSummary(this@VaultActivity), VaultGlyph.SHIELD,
+                    if (profile.biometrics && profile.recovery) null else getString(R.string.text_recommended)) { anchor ->
                 biometricFlow.confirm(profile, anchor) { verified -> showUnlock(fresh = verified) }
             })
-            addView(style.groupHeading("Protection"))
-            addView(style.setting("Automatic locking", profile.options.autoLock.label, VaultGlyph.CLOCK, ::chooseLock))
-            if (method == VaultMethod.PATTERN) addView(style.setting("Pattern trail",
-                if (profile.options.hideTrail) "Hidden" else "Visible", VaultGlyph.KEY) {
+            addView(style.groupHeading(getString(R.string.vault_protection_heading)))
+            addView(style.setting(getString(R.string.copy_automatic_locking), getString(profile.options.autoLock.label), VaultGlyph.CLOCK, ::chooseLock))
+            if (method == VaultMethod.PATTERN) addView(style.setting(getString(R.string.copy_pattern_trail),
+                if (profile.options.hideTrail) getString(R.string.text_hidden) else getString(R.string.text_visible), VaultGlyph.KEY) {
                 save(profile.options.copy(hideTrail = !profile.options.hideTrail))
             })
             if (Build.VERSION.SDK_INT >= 33) {
-                addView(style.setting("Screenshot protection", if (profile.options.protectScreens) "On" else "Off", VaultGlyph.SHIELD) {
+                addView(style.setting(getString(R.string.text_screenshot_protection), if (profile.options.protectScreens) getString(R.string.text_on) else getString(R.string.text_off), VaultGlyph.SHIELD) {
                     save(profile.options.copy(protectScreens = !profile.options.protectScreens))
                 })
-            } else note("Screenshot protection is on for this Android version.")
-            addView(style.groupHeading("Important information"))
-            addView(style.infoPanel("Keep your vault credential safe",
-                "Without previously enabled biometric recovery, a forgotten PIN or pattern cannot be reset. Biometric enrollment changes may invalidate recovery. Uninstalling Nuvia, clearing app data, or losing your device may permanently erase access to private media."))
-            addView(style.groupHeading("Keep your memories protected"))
-            note("Create encrypted backups regularly to protect private media against accidental data loss or device failure.")
-            addView(style.setting("Go to Encrypted Backup", null, VaultGlyph.VAULT) {
+            } else note(getString(R.string.text_screenshot_protection_is_on_for_this_android_version))
+            addView(style.groupHeading(getString(R.string.copy_important_information)))
+            addView(style.infoPanel(getString(R.string.text_keep_your_vault_credential_safe),
+                getString(R.string.text_without_previously_enabled_biometric_recovery_a_forgotten_pin)))
+            addView(style.groupHeading(getString(R.string.text_keep_your_memories_protected)))
+            note(getString(R.string.text_create_encrypted_backups_regularly_to_protect_private_media))
+            addView(style.setting(getString(R.string.text_go_to_encrypted_backup), null, VaultGlyph.VAULT) {
                 target = Target.BACKUPS
                 backup.status()
             })
@@ -456,7 +456,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         val token = session.token()
         request(operation = { authorizeBackup(token) }) { reply ->
             val access = reply.backupAccess
-            if (access != null) next(access) else backupHome("Verify the vault credential again to continue.")
+            if (access != null) next(access) else backupHome(getString(R.string.text_verify_the_vault_credential_again_to_continue))
         }
     }
 
@@ -469,29 +469,29 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun chooseEntrance() {
         if (!session.isUnlocked()) return showUnlock()
-        screen(getString(R.string.copy_vault_entry_method), "Privacy & Security settings can also open the vault after authentication.") {
-            row("Folder", "Show the Private folder in Albums.") {
+        screen(getString(R.string.copy_vault_entry_method), getString(R.string.text_privacy_security_settings_can_also_open_the_vault)) {
+            row(getString(R.string.text_folder), getString(R.string.text_show_the_private_folder_in_albums)) {
                 save(profile.options.copy(entrance = VaultEntrance.FOLDER))
             }
-            row("Hidden gesture", "Pull down from the top of Photos. This hides the Private folder in Albums.") {
+            row(getString(R.string.text_hidden_gesture), getString(R.string.text_pull_down_from_the_top_of_photos_this)) {
                 save(profile.options.copy(entrance = VaultEntrance.HIDDEN))
             }
-            row("Both", "Use the Albums folder or pull down from the top of Photos.") {
+            row(getString(R.string.text_both), getString(R.string.text_use_the_albums_folder_or_pull_down_from)) {
                 save(profile.options.copy(entrance = VaultEntrance.BOTH))
             }
-            row("Cancel", null, ::showSettings)
+            row(getString(R.string.action_cancel), null, ::showSettings)
         }
     }
 
     private fun chooseLock() {
         if (!session.isUnlocked()) return showUnlock()
-        screen(getString(R.string.copy_automatic_locking), "Choose how long the vault stays unlocked in the background. Locking the device locks the vault immediately.") {
+        screen(getString(R.string.copy_automatic_locking), getString(R.string.text_choose_how_long_the_vault_stays_unlocked_in)) {
             for (policy in VaultAutoLock.values()) {
-                row(policy.label, if (policy == profile.options.autoLock) "Selected" else null) {
+                row(getString(policy.label), if (policy == profile.options.autoLock) getString(R.string.text_selected) else null) {
                     save(profile.options.copy(autoLock = policy))
                 }
             }
-            row("Cancel", null, ::showSettings)
+            row(getString(R.string.action_cancel), null, ::showSettings)
         }
     }
 
@@ -525,7 +525,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
                 moveTickets = emptyList()
                 moveGranted = null
                 if (granted && tickets.isNotEmpty()) ui.finishMove(tickets)
-                else ui.moveNotice("Move not completed. Originals were kept.")
+                else ui.moveNotice(getString(R.string.text_move_not_completed_originals_were_kept))
             } else if (sources.isNotEmpty()) {
                 if (moving) ui.confirmMove(sources, album, fingerprints)
                 else ui.confirmImport(sources, album, fingerprints)
@@ -536,7 +536,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     internal fun requestMoveConsent(tickets: List<VaultMoveTicket>) {
         if (Build.VERSION.SDK_INT < 30 || !active || !session.isUnlocked() ||
             !appGate.allowed || tickets.isEmpty()) {
-            gallery?.moveNotice("Move not completed. Originals were kept.")
+            gallery?.moveNotice(getString(R.string.text_move_not_completed_originals_were_kept))
             return
         }
         try {
@@ -545,7 +545,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             startIntentSenderForResult(permission.intentSender, 7402, null, 0, 0, 0)
         } catch (_: Exception) {
             moveTickets = emptyList()
-            gallery?.moveNotice("Android couldn’t grant access. Originals were kept.")
+            gallery?.moveNotice(getString(R.string.text_android_couldn_t_grant_access_originals_were_kept))
         }
     }
 
@@ -559,7 +559,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
         }, 7401) } catch (_: android.content.ActivityNotFoundException) {
             pickerOutstanding=false
-            android.widget.Toast.makeText(this,"No document picker is available.",0).show()
+            android.widget.Toast.makeText(this,getString(R.string.text_no_document_picker_is_available),0).show()
         }
     }
 
@@ -576,7 +576,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             if (resultCode == RESULT_OK) {
                 val clip = data?.clipData
                 if (clip != null && clip.itemCount > 100) {
-                    android.widget.Toast.makeText(this,"Choose at most 100 items per import.",0).show()
+                    android.widget.Toast.makeText(this,getString(R.string.text_choose_at_most_100_items_per_import),0).show()
                 } else picked = (if (clip != null) (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
                     else listOfNotNull(data?.data)).filter { it.scheme == "content" }.distinct().map { it.toString() }
             }
@@ -593,20 +593,15 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun unavailable() =
-        screen(getString(R.string.copy_private_vault_unavailable), "Nuvia couldn’t open the credential record or device key.") {
-            row("Retry", null, ::reload)
-            row("Recovery options", null) { showRecoveryGuidance(this@VaultActivity) }
-            row("Close", null, ::finish)
+        screen(getString(R.string.copy_private_vault_unavailable), getString(R.string.text_nuvia_couldn_t_open_the_credential_record_or)) {
+            row(getString(R.string.copy_retry), null, ::reload)
+            row(getString(R.string.recovery_options), null) { showRecoveryGuidance(this@VaultActivity) }
+            row(getString(R.string.action_close), null, ::finish)
         }
 
-    private fun progress(message: String = "Opening Private Vault…") = screen(getString(R.string.copy_private_vault), message) {}
+    private fun progress(message: String = getString(R.string.text_opening_private_vault)) = screen(getString(R.string.copy_private_vault), message) {}
 
     private fun screen(title: String, subtitle: String?, secure: Boolean = true, build: LinearLayout.() -> Unit) {
-        if (title == "Set up Private Vault" || title == "Change credential" ||
-            title.startsWith("Create ") || title.startsWith("Confirm ")) {
-            credential(title, subtitle).actions.build()
-            return
-        }
         input?.clear()
         input = null
         countdown?.let(main::removeCallbacks)

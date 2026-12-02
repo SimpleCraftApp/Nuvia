@@ -1,3 +1,4 @@
+import '../l10n/localization.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
@@ -172,7 +173,7 @@ class _GalleryTimelineNavigationState extends State<GalleryTimelineNavigation> {
                               height: 48,
                               child: Semantics(
                                 slider: true,
-                                label: 'Fast scroll',
+                                label: context.l10n.fastScroll,
                                 value: '${(fraction * 100).round()}%',
                                 increasedValue:
                                     '${((fraction + .1).clamp(0.0, 1.0) * 100).round()}%',
@@ -191,8 +192,8 @@ class _GalleryTimelineNavigationState extends State<GalleryTimelineNavigation> {
                                 child: Tooltip(
                                   message:
                                       widget.months.length > 1
-                                          ? 'Jump to date'
-                                          : 'Fast scroll',
+                                          ? context.l10n.jumpToDate
+                                          : context.l10n.fastScroll,
                                   triggerMode: TooltipTriggerMode.manual,
                                   child: Listener(
                                     behavior: HitTestBehavior.opaque,
@@ -303,7 +304,7 @@ class _GalleryTimelineNavigationState extends State<GalleryTimelineNavigation> {
                 if (index == 0) {
                   return ListTile(
                     title: Text(
-                      'Jump to loaded dates',
+                      context.l10n.jumpToLoadedDates,
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   );
@@ -317,7 +318,9 @@ class _GalleryTimelineNavigationState extends State<GalleryTimelineNavigation> {
                     if (showYear)
                       ListTile(
                         leading: const Icon(Icons.calendar_today_outlined),
-                        title: Text('Jump to ${strings.formatYear(month)}'),
+                        title: Text(
+                          context.l10n.jumpToYear(strings.formatYear(month)),
+                        ),
                         onTap: () => Navigator.pop(context, month),
                       ),
                     ListTile(

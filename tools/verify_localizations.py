@@ -1,5 +1,6 @@
 """Validate the Flutter/Android release locale lists and message catalogs offline."""
 
+import argparse
 import json
 from pathlib import Path
 import re
@@ -14,6 +15,16 @@ BASE_TAG = "en"
 ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
 POSITION = re.compile(r"%(\d+\$)?(?:[-+.,0-9]*)([sdf])")
 MOJIBAKE = re.compile(r"\ufffd|â€|ðŸ|ï¿½|[\u0080-\u009f]")
+PLURAL_CATEGORIES = {
+    "ar": {"zero", "one", "two", "few", "many", "other"},
+    "ru": {"one", "few", "many", "other"},
+    "es": {"one", "many", "other"},
+    "fr": {"one", "many", "other"},
+    "pt": {"one", "many", "other"},
+    "id": {"other"}, "ja": {"other"}, "ko": {"other"}, "zh": {"other"},
+}
+PLURAL_START = re.compile(r"{\s*(\w+)\s*,\s*plural\s*,")
+PLURAL_BRANCH = re.compile(r"\s*(zero|one|two|few|many|other|=\d+)\s*{")
 
 
 def read(path):
@@ -32,6 +43,29 @@ def pairs(rows):
 def placeholders(message):
     message = re.sub(r"\b(zero|one|two|few|many|other|=\d+)\s+\{", r"\1{", message)
     return set(re.findall(r"(?<![A-Za-z0-9])\{\s*([a-zA-Z]\w*)\s*[,}]", message))
+
+
+def plural_categories(tag):
+    return PLURAL_CATEGORIES.get(tag.split("-")[0], {"one", "other"})
+
+
+def icu_plurals(message):
+    for match in PLURAL_START.finditer(message):
+        cursor = match.end()
+        categories = set()
+        while branch := PLURAL_BRANCH.match(message, cursor):
+            category = branch[1]
+            if category in categories:
+                raise ValueError(f"Repeated plural category {category}")
+            categories.add(category)
+            cursor = branch.end()
+            depth = 1
+            while depth and cursor < len(message):
+                depth += (message[cursor] == "{") - (message[cursor] == "}")
+                cursor += 1
+            if depth:
+                raise ValueError("Unclosed ICU plural branch")
+        yield match[1], categories
 
 
 def catalog(path):
@@ -59,7 +93,7 @@ def android_catalog(directory):
                 raise ValueError(f"{path}: duplicate resource {key}")
             if node.tag == "plurals":
                 values = {item.get("quantity"): "".join(item.itertext()) for item in node}
-                if "other" not in values or not all(value.strip() for value in values.values()):
+                if len(values) != len(node) or "other" not in values or not all(value.strip() for value in values.values()):
                     raise ValueError(f"{path}: incomplete plural {key}")
                 result[key] = (node.tag, values)
             else:
@@ -81,6 +115,8 @@ def compare_android(base, translated, tag):
         base_kind, base_values = base[key]
         if kind != base_kind:
             raise ValueError(f"Android {tag}: mismatched resource kind for {key}")
+        if kind == "plurals" and set(values) != plural_categories(tag):
+            raise ValueError(f"Android {tag}: expected {sorted(plural_categories(tag))} in {key}, got {sorted(values)}")
         for quantity, value in values.items():
             if arguments(value) != arguments(base_values.get(quantity, base_values["other"])):
                 raise ValueError(f"Android {tag}: mismatched arguments in {key}/{quantity}")
@@ -95,9 +131,12 @@ def android_directory(tag):
     return RES / ("values-b+" + tag.replace("-", "+"))
 
 
-def check():
+def check(generated_dir):
     config = ET.parse(RES / "xml/locales_config.xml").getroot()
-    released = {locale.attrib[ANDROID_NS + "name"] for locale in config}
+    tags = [locale.attrib[ANDROID_NS + "name"] for locale in config]
+    released = set(tags)
+    if len(tags) != len(released):
+        raise ValueError("Duplicate Android system locale")
     dart = read(ARB / "localization.dart")
     kotlin = read(ANDROID / "kotlin/com/aylinlabs/nuvia/NuviaLocales.kt")
     dart_set = re.search(r"shippedLocaleTags = \{([^}]*)\}", dart).group(1)
@@ -105,12 +144,23 @@ def check():
     if released != set(re.findall(r"'([^']+)'", dart_set)) or released != set(re.findall(r'"([^"]+)"', kotlin_set)):
         raise ValueError("Flutter, Android and system Settings must expose the same locales")
 
-    catalogs = {data["@@locale"].replace("_", "-"): data for path in ARB.glob("app_*.arb") if (data := catalog(path))}
+    catalogs = {}
+    for path in ARB.glob("app_*.arb"):
+        data = catalog(path)
+        tag = data["@@locale"].replace("_", "-")
+        if tag in catalogs or path.stem != "app_" + tag.replace("-", "_"):
+            raise ValueError(f"Locale and filename mismatch or duplicate locale in {path.name}")
+        catalogs[tag] = data
     if set(catalogs) != released or BASE_TAG not in released:
         raise ValueError("Release locale metadata must match the complete ARB files")
     origin = catalogs[BASE_TAG]
     base = plain_messages(origin)
     base_android = android_catalog(RES / "values")
+    generated = ARB / "generated"
+    for key, (kind, values) in base_android.items():
+        if kind == "plurals" and set(values) != plural_categories(BASE_TAG):
+            raise ValueError(f"Android {BASE_TAG}: incomplete plural {key}")
+    getters = read(generated / "app_localizations.dart")
     for tag, resource in catalogs.items():
         messages = plain_messages(resource)
         if messages.keys() != base.keys():
@@ -119,6 +169,21 @@ def check():
             metadata = origin.get("@" + key, {}).get("placeholders", {})
             if placeholders(value) != metadata.keys():
                 raise ValueError(f"Flutter {tag}: mismatched placeholders for {key}")
+            translation_metadata = resource.get("@" + key, {}).get("placeholders", metadata)
+            types = {name: entry.get("type", "Object") for name, entry in metadata.items()}
+            if types != {name: entry.get("type", "Object") for name, entry in translation_metadata.items()}:
+                raise ValueError(f"Flutter {tag}: mismatched placeholder types for {key}")
+            if tag == BASE_TAG:
+                signature = re.search(rf"\bString (?:get {key};|{key}\(([^)]*)\);)", getters)
+                if signature is None or set(re.findall(r"(\w+)\s+(\w+)", signature[1] or "")) != {
+                    (kind, name) for name, kind in types.items()
+                }:
+                    raise ValueError(f"Generated Dart signature is stale for {key}")
+            for argument, categories in icu_plurals(value):
+                named = {category for category in categories if not category.startswith("=")}
+                required = plural_categories(tag)
+                if types.get(argument) not in {"int", "num", "double"} or named != required:
+                    raise ValueError(f"Flutter {tag}: invalid plural in {key}, expected {sorted(required)}")
         if tag != BASE_TAG:
             compare_android(base_android, android_catalog(android_directory(tag)), tag)
 
@@ -128,7 +193,25 @@ def check():
                 if MOJIBAKE.search(read(path)):
                     raise ValueError(f"Likely encoding corruption in {path.relative_to(ROOT)}")
     print(f"{len(released)} release locale(s), {len(base)} Flutter messages, {len(base_android)} Android messages.")
+    if generated_dir:
+        def accessors(directory):
+            return {
+                path.name: re.sub(
+                    r"(?m)^/// import '[^']+/app_localizations\.dart';$",
+                    "/// import '<generated-directory>/app_localizations.dart';",
+                    read(path),
+                )
+                for path in directory.glob("app_localizations*.dart")
+            }
+
+        checked_in = accessors(generated)
+        regenerated = accessors(generated_dir)
+        if checked_in != regenerated:
+            raise ValueError("Generated Flutter accessors differ from freshly generated and formatted catalogs")
+        print("Checked-in Flutter accessors match regenerated output.")
 
 
 if __name__ == "__main__":
-    check()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--generated-dir", type=Path, help="Compare with freshly generated, formatted Dart accessors")
+    check(parser.parse_args().generated_dir)

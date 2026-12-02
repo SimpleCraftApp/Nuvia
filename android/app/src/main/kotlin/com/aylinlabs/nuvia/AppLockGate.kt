@@ -86,6 +86,10 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
         if (overlay != null || !lock.allowed) setContentVisible(false)
     }
 
+    fun localeChanged() {
+        if (activityResumed && blocking && !busy) update()
+    }
+
     private fun update() {
         if (!activityResumed || activity.isFinishing) return
         if (lock.allowed) {
@@ -214,13 +218,13 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
         busy = true
         input?.clear()
         surface.checking(true)
-        surface.message("Waiting for fingerprint…")
+        surface.message(activity.getString(R.string.text_waiting_for_fingerprint))
         lock.request(owner, operation = { beginBiometric(false, it) }) { reply ->
             val challenge = reply.challenge
             biometric.show(challenge, activity.getString(R.string.unlock_nuvia)) { cipher, message ->
                 if (!activityResumed) return@show
                 if (cipher == null || challenge == null) {
-                    prompt(message ?: "Use your App Lock credential.")
+                    prompt(message ?: activity.getString(R.string.copy_use_your_app_lock_credential))
                 } else lock.request(owner, authorizeApp = true, operation = { finishBiometric(challenge, cipher, it) }) {
                     busy = false
                     if (lock.allowed) update() else prompt(activity.getString(R.string.copy_use_your_app_lock_credential))

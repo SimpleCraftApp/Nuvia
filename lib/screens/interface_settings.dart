@@ -1,3 +1,4 @@
+import '../l10n/localization.dart';
 import 'package:flutter/material.dart';
 import '../app/haptics.dart';
 
@@ -15,12 +16,13 @@ Future<void> chooseInterfaceFont(
     anchor: anchor,
     preferences: preferences,
     builder:
-        (_) => V4Picker(
-          title: 'Interface font',
+        (context) => V4Picker(
+          title: context.l10n.interfaceFont,
           child: V4Choices<InterfaceFont>(
             current: preferences.interfaceFont,
             choices: {
-              for (final font in InterfaceFont.values) font: font.label,
+              for (final font in InterfaceFont.values)
+                font: font.label(context.l10n),
             },
             labelStyle:
                 (_, font) => TextStyle(
@@ -58,15 +60,15 @@ Future<void> chooseInterfaceScale(
             }
 
             return V4Picker(
-              title: 'Interface scale',
+              title: context.l10n.interfaceScale,
               actions: [
                 TextButton(
                   onPressed: () => change(100),
-                  child: const Text('Reset'),
+                  child: Text(context.l10n.reset),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Done'),
+                  child: Text(context.l10n.done),
                 ),
               ],
               child: Column(
@@ -128,13 +130,13 @@ class _InterfacePreview extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Your gallery',
+                      context.l10n.yourGallery,
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
-                    const SettingsRow(
+                    SettingsRow(
                       icon: Icons.photo_outlined,
-                      title: 'Recent photos',
-                      subtitle: 'Tuesday, 18 August',
+                      title: context.l10n.recentPhotos,
+                      subtitle: context.l10n.tuesday18August,
                       value: '128',
                     ),
                   ],

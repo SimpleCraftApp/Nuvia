@@ -12,14 +12,19 @@ typedef GalleryWindow = ({List<MediaItem> before, List<MediaItem> after});
 typedef AlbumKey = ({String volume, String? bucket});
 
 enum GalleryMediaType {
-  all('All media'),
-  photos('Photos'),
-  videos('Videos'),
-  gif('GIFs'),
-  webp('WebP');
+  all,
+  photos,
+  videos,
+  gif,
+  webp;
 
-  const GalleryMediaType(this.label);
-  final String label;
+  String label(AppLocalizations text) => switch (this) {
+    all => text.allMedia,
+    photos => text.photos,
+    videos => text.videos,
+    gif => text.gifs,
+    webp => text.webp,
+  };
 }
 
 typedef GalleryFilter =

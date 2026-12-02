@@ -1,3 +1,4 @@
+import '../l10n/localization.dart';
 import 'package:flutter/material.dart';
 
 import '../app/interface_preferences.dart';
@@ -222,7 +223,7 @@ class GalleryLoadingState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Loading gallery',
+    label: context.l10n.loadingGallery,
     child: Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -233,7 +234,7 @@ class GalleryLoadingState extends StatelessWidget {
           ),
           const SizedBox(height: NuviaTokens.gap),
           Text(
-            'Loading your gallery',
+            context.l10n.loadingYourGallery,
             style: Theme.of(context).textTheme.bodyMedium,
           ),
         ],

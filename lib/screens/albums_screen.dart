@@ -1,3 +1,4 @@
+import '../l10n/localization.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -121,7 +122,7 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
       _openCollection(album.name, album: album.key, select: select);
 
   void _openFavorites() =>
-      _openCollection('Favorites', filter: favoriteGalleryItems);
+      _openCollection(context.l10n.favorites, filter: favoriteGalleryItems);
 
   void _openCollection(
     String title, {
@@ -167,7 +168,7 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
     bottom: false,
     child: Column(
       children: [
-        const ScreenHeader(title: 'Albums'),
+        ScreenHeader(title: context.l10n.albums),
         _collections(context),
         Expanded(child: GalleryGate(session: widget.session, child: _body())),
       ],
@@ -179,14 +180,14 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
     final entries = [
       if (widget.session.allowed && !widget.session.checking)
         _CollectionShortcut(
-          title: 'Favorites',
+          title: context.l10n.favorites,
           icon: Icons.favorite_border,
           color: colors.primaryContainer,
           onTap: _openFavorites,
         ),
       if (widget.onOpenVault != null)
         _CollectionShortcut(
-          title: 'Private',
+          title: context.l10n.private,
           icon: Icons.lock_outline,
           color: colors.surfaceContainerLow,
           onTap: widget.onOpenVault!,
@@ -235,16 +236,16 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
       if (_request != null) return const GalleryLoadingState();
       if (_failed) {
         return GalleryStatus(
-          title: 'Could not load albums',
-          message: 'Try again to refresh your albums.',
-          action: 'Retry',
+          title: context.l10n.couldNotLoadAlbums,
+          message: context.l10n.tryAgainToRefreshYourAlbums,
+          action: context.l10n.retry,
           onAction: _load,
         );
       }
-      return const GalleryEmptyState(
+      return GalleryEmptyState(
         icon: Icons.collections_outlined,
-        title: 'No albums yet',
-        message: 'Device albums will appear here automatically.',
+        title: context.l10n.noAlbumsYet,
+        message: context.l10n.deviceAlbumsWillAppearHereAutomatically,
       );
     }
     return LayoutBuilder(
@@ -275,7 +276,7 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
                 child: Semantics(
                   header: true,
                   child: Text(
-                    'Device albums',
+                    context.l10n.deviceAlbums,
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),

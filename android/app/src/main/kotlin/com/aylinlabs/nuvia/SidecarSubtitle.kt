@@ -29,10 +29,10 @@ internal data class SidecarSubtitle(val uri: Uri, val name: String, val mime: St
                 }
             }
 
-        fun read(resolver: ContentResolver, uri: Uri, signal: CancellationSignal): SidecarSubtitle? = runCatching {
+        fun read(resolver: ContentResolver, uri: Uri, signal: CancellationSignal, unnamedTrack: String): SidecarSubtitle? = runCatching {
             if (uri.scheme != "content" || uri.authority.isNullOrBlank()) return null
             val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null, signal)
-                ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "External subtitle"
+                ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: unnamedTrack
             val mime = mime(name, resolver.getType(uri)) ?: return null
             resolver.openAssetFileDescriptor(uri, "r", signal)?.use { asset ->
                 if (asset.length > MAX_BYTES) return null

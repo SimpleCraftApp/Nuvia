@@ -21,7 +21,7 @@ internal class BiometricDialog(private val activity: Activity) {
         val host = activity as FragmentActivity
         val strong = BiometricManager.Authenticators.BIOMETRIC_STRONG
         if (challenge == null || BiometricManager.from(host).canAuthenticate(strong) != BiometricManager.BIOMETRIC_SUCCESS) {
-            result(null, "Strong biometrics are unavailable. Use your Nuvia credential. After enrollment changes, disable and enable biometrics again.")
+            result(null, activity.getString(R.string.ui_strong_biometrics_are_unavailable_use_your_nuvia_credential))
             return
         }
         val id = generation
@@ -40,6 +40,6 @@ internal class BiometricDialog(private val activity: Activity) {
             val info = BiometricPrompt.PromptInfo.Builder().setTitle(title).setAllowedAuthenticators(strong)
                 .setNegativeButtonText(negative).build()
             prompt.authenticate(info, BiometricPrompt.CryptoObject(challenge.cipher))
-        } catch (_: RuntimeException) { finish(null, "Biometrics unavailable. Use your Nuvia credential.") }
+        } catch (_: RuntimeException) { finish(null, activity.getString(R.string.ui_biometrics_unavailable_use_your_nuvia_credential)) }
     }
 }

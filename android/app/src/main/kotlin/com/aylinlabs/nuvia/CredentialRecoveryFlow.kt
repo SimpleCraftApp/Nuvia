@@ -33,14 +33,14 @@ internal class CredentialRecoveryFlow(
 
     fun start(profile: VaultProfile, domain: SecurityDomain) {
         cancel()
-        val title = if (profile.method == VaultMethod.PATTERN) "Forgot pattern?" else "Forgot PIN?"
+        val title = if (profile.method == VaultMethod.PATTERN) host.getString(R.string.forgot_pattern) else host.getString(R.string.forgot_pin)
         val vault = domain == SecurityDomain.PRIVATE_VAULT
         val message = if (profile.recovery)
-            "Use your enrolled strong biometrics, then choose a new credential for this lock. You’ll verify the new credential to continue."
+            host.getString(R.string.text_use_your_enrolled_strong_biometrics_then_choose_a)
         else if (vault)
-            "Biometric recovery must be enabled with the current vault credential before it is lost. A usable encrypted backup can restore a copy of its contents to a separate empty vault."
+            host.getString(R.string.text_biometric_recovery_must_be_enabled_with_the_current)
         else
-            "Biometric recovery must be enabled with the current App Lock credential before it is lost. App Lock and Private Vault use separate credentials."
+            host.getString(R.string.text_biometric_recovery_must_be_enabled_with_the_current_2)
         page(title, message) {
             if (profile.recovery) addView(style.button(host.getString(R.string.copy_reset_using_biometrics), true) { authenticate(profile) })
             addView(style.button(host.getString(R.string.copy_back_to_unlock)) { leave() })
@@ -49,19 +49,19 @@ internal class CredentialRecoveryFlow(
 
     private fun authenticate(profile: VaultProfile) {
         val stamp = ++generation
-        page("Verify recovery", "Android verifies your enrolled biometrics.") {}
+        page(host.getString(R.string.text_verify_recovery), host.getString(R.string.text_android_verifies_your_enrolled_biometrics)) {}
         request(null, { beginRecovery(false, it) }) { response ->
             if (stamp != generation) return@request
             val challenge = response.challenge
-            dialog.show(challenge, "Authorize credential recovery", "Cancel recovery") prompt@{ cipher, _ ->
+            dialog.show(challenge, host.getString(R.string.text_authorize_credential_recovery), host.getString(R.string.copy_cancel_recovery)) prompt@{ cipher, _ ->
                 if (stamp != generation) return@prompt
                 if (cipher == null || challenge == null) {
-                    leave("Biometric recovery was unavailable or cancelled.")
+                    leave(host.getString(R.string.text_biometric_recovery_was_unavailable_or_cancelled))
                     return@prompt
                 }
                 request(null, { finishRecovery(challenge, cipher, it) }) { reply ->
                     if (stamp == generation) {
-                        if (reply.recoveryGrant == null) leave("Biometric recovery could not verify this lock.")
+                        if (reply.recoveryGrant == null) leave(host.getString(R.string.text_biometric_recovery_could_not_verify_this_lock))
                         else choose(reply.recoveryGrant, profile.options.hideTrail)
                     }
                 }
@@ -70,9 +70,9 @@ internal class CredentialRecoveryFlow(
     }
 
     private fun choose(grant: RecoveryGrant, hideTrail: Boolean) {
-        page("Choose a new credential", "Recovery replaces this lock’s PIN or pattern.") {
+        page(host.getString(R.string.text_choose_a_new_credential), host.getString(R.string.text_recovery_replaces_this_lock_s_pin_or_pattern)) {
             for (method in VaultMethod.enrollmentMethods) {
-                addView(style.setting(method.label, null, VaultGlyph.KEY) { enter(grant, method, hideTrail) })
+                addView(style.setting(host.getString(method.label), null, VaultGlyph.KEY) { enter(grant, method, hideTrail) })
             }
             addView(style.button(host.getString(R.string.copy_cancel_recovery)) { leave() })
         }
@@ -81,8 +81,8 @@ internal class CredentialRecoveryFlow(
     private fun enter(grant: RecoveryGrant, method: VaultMethod, hideTrail: Boolean, error: String? = null) {
         input?.clear()
         val confirming = first != null
-        page(if (confirming) "Confirm ${method.label}" else "Create ${method.label}",
-            error ?: if (confirming) "Enter the same credential again." else null) {
+        page(if (confirming) host.getString(R.string.credential_confirm, host.getString(method.label)) else host.getString(R.string.credential_create, host.getString(method.label)),
+            error ?: if (confirming) host.getString(R.string.text_enter_the_same_credential_again) else null) {
             val widget = appCredentialInput(host, style, method, hideTrail) submit@{ entered ->
                 input?.clear()
                 val initial = first
@@ -99,17 +99,17 @@ internal class CredentialRecoveryFlow(
                 initial.fill('\u0000')
                 if (mismatch != 0) {
                     entered.fill('\u0000')
-                    enter(grant, method, hideTrail, "The entries didn’t match. Try again.")
+                    enter(grant, method, hideTrail, host.getString(R.string.text_the_entries_didn_t_match_try_again))
                     return@submit
                 }
                 val stamp = generation
-                page("Saving your credential", null) {}
+                page(host.getString(R.string.text_saving_your_credential), null) {}
                 request(entered, { recoverCredential(grant, method, entered, it) }) {
                     if (stamp == generation) {
                         cancel()
                         done(if (it.outcome == VaultOutcome.SAVED)
-                            "Credential changed. Unlock with your new PIN or pattern."
-                        else "Recovery expired or the credential could not be saved.")
+                            host.getString(R.string.text_credential_changed_unlock_with_your_new_pin_or)
+                        else host.getString(R.string.text_recovery_expired_or_the_credential_could_not_be))
                     }
                 }
             }

@@ -4,8 +4,8 @@ import android.os.Bundle
 import java.util.Locale
 import kotlin.math.roundToLong
 
-internal enum class VideoFit(val label: String) {
-    FIT("Original / Fit"), CROP("Fill / Crop"), STRETCH("Stretch")
+internal enum class VideoFit(val label: Int) {
+    FIT(R.string.player_fit), CROP(R.string.player_crop), STRETCH(R.string.player_stretch)
 }
 
 internal val videoSpeeds = listOf(.5f, .75f, 1f, 1.25f, 1.5f, 2f)

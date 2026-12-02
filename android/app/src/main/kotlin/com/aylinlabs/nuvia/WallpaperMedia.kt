@@ -50,6 +50,8 @@ internal data class WallpaperInput(val identity: FavoriteIdentity, val video: Bo
 
 internal data class VideoWallpaperAsset(val id: String, val file: File, val crop: WallpaperCrop)
 
+internal class VideoWallpaperProblem(@androidx.annotation.StringRes val messageResource: Int) : IOException()
+
 internal class WallpaperAssets(context: Context) {
     private val app = context.applicationContext
     internal val preferences = context.getSharedPreferences("nuvia_live_wallpaper", Context.MODE_PRIVATE)
@@ -78,11 +80,13 @@ internal class WallpaperAssets(context: Context) {
                 ?: throw IOException("The video is no longer available.")
             source.use { asset ->
                 val length = asset.length
-                require(length < 0L || length in 1..MAX_BYTES) { "Choose a video under 192 MB." }
+                if (length >= 0L && length !in 1..MAX_BYTES) {
+                    throw VideoWallpaperProblem(R.string.text_choose_a_video_under_192_mb)
+                }
                 val available = StatFs(directory.path).availableBytes
                 val reserve = 16L * 1024 * 1024
-                require(available > reserve + (if (length > 0L) length else COPY_BUFFER.toLong())) {
-                    "Free up space to save a wallpaper copy."
+                if (available <= reserve + (if (length > 0L) length else COPY_BUFFER.toLong())) {
+                    throw VideoWallpaperProblem(R.string.text_free_up_space_to_save_this_wallpaper)
                 }
                 asset.createInputStream().use { stream ->
                     FileOutputStream(partial).use { output ->
@@ -93,8 +97,10 @@ internal class WallpaperAssets(context: Context) {
                             val count = stream.read(buffer)
                             if (count < 0) break
                             written += count.toLong()
-                            require(written <= MAX_BYTES) { "Choose a video under 192 MB." }
-                            require(written < available - reserve) { "Free up space to save this wallpaper." }
+                            if (written > MAX_BYTES) throw VideoWallpaperProblem(R.string.text_choose_a_video_under_192_mb)
+                            if (written >= available - reserve) {
+                                throw VideoWallpaperProblem(R.string.text_free_up_space_to_save_this_wallpaper)
+                            }
                             output.write(buffer, 0, count)
                         }
                         output.fd.sync()

@@ -85,56 +85,56 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
         clear()
         val profile = lock.profile ?: return
         settingsShown = true
-        page("App Lock", message) {
+        page(getString(R.string.text_app_lock), message) {
             val method = profile.method
             if (!profile.enabled) {
-                addView(style.infoPanel("App Lock is off", "Require a credential to open Nuvia."))
-                row("Enable App Lock") {
+                addView(style.infoPanel(getString(R.string.text_app_lock_is_off), getString(R.string.text_require_a_credential_to_open_nuvia)))
+                row(getString(R.string.text_enable_app_lock)) {
                     if (method == null) chooseMethod()
                     else verify { save { appLockEnabled(true, it) } }
                 }
             } else {
                 addView(style.groupHeading(getString(R.string.copy_access)))
-                addView(style.setting(getString(R.string.copy_change_pin_or_pattern), "Current method: ${method?.label.orEmpty()}", VaultGlyph.KEY) {
+                addView(style.setting(getString(R.string.copy_change_pin_or_pattern), getString(R.string.credential_current, method?.let { getString(it.label) }.orEmpty()), VaultGlyph.KEY) {
                     verify(next = ::chooseMethod)
                 })
                 addView(style.settingWithBadge(getString(R.string.copy_biometric_unlock_recovery),
-                    profile.biometricSummary(), VaultGlyph.SHIELD,
-                    if (profile.biometrics && profile.recovery) null else "Recommended") { anchor ->
+                    profile.biometricSummary(this@AppLockSettingsActivity), VaultGlyph.SHIELD,
+                    if (profile.biometrics && profile.recovery) null else getString(R.string.text_recommended)) { anchor ->
                     biometricFlow.confirm(profile, anchor) { verified -> verify(next = verified) }
                 })
                 addView(style.groupHeading(getString(R.string.copy_protection)))
-                addView(style.setting(getString(R.string.copy_automatic_locking), profile.options.autoLock.label, VaultGlyph.CLOCK) {
+                addView(style.setting(getString(R.string.copy_automatic_locking), getString(profile.options.autoLock.label), VaultGlyph.CLOCK) {
                     verify(next = ::chooseInterval)
                 })
                 if (method == VaultMethod.PATTERN) addView(style.setting(getString(R.string.copy_pattern_trail),
-                    if (profile.options.hideTrail) "Hidden" else "Visible", VaultGlyph.KEY) {
+                    if (profile.options.hideTrail) getString(R.string.text_hidden) else getString(R.string.text_visible), VaultGlyph.KEY) {
                     verify { save { options(profile.options.copy(hideTrail = !profile.options.hideTrail), it) } }
                 })
                 addView(style.setting(getString(R.string.copy_recent_app_preview_protection),
-                    if (profile.options.protectScreens) "On" else "Off", VaultGlyph.SHIELD) {
+                    if (profile.options.protectScreens) getString(R.string.text_on) else getString(R.string.text_off), VaultGlyph.SHIELD) {
                     verify { save { options(profile.options.copy(protectScreens = !profile.options.protectScreens), it) } }
                 })
-                row("Disable App Lock") {
+                row(getString(R.string.text_disable_app_lock)) {
                     verify {
-                        page("Turn off App Lock?", "Nuvia will stop asking for this credential when it opens.") {
-                            row("Turn off App Lock") { save { appLockEnabled(false, it) } }
-                            row("Cancel", ::settingsPage)
+                        page(getString(R.string.text_turn_off_app_lock), getString(R.string.text_nuvia_will_stop_asking_for_this_credential_when)) {
+                            row(getString(R.string.text_turn_off_app_lock_2)) { save { appLockEnabled(false, it) } }
+                            row(getString(R.string.action_cancel), ::settingsPage)
                         }
                     }
                 }
             }
             addView(style.groupHeading(getString(R.string.copy_important_information)))
-            addView(style.infoPanel("Keep your App Lock credential safe",
-                "Remember your PIN or pattern. Enable biometric recovery while you still know it to reset a forgotten credential. Without prior enrollment, a forgotten credential cannot be reset. Changes to device biometrics may invalidate recovery. App Lock and Private Vault use independent credentials."))
+            addView(style.infoPanel(getString(R.string.text_keep_your_app_lock_credential_safe),
+                getString(R.string.text_remember_your_pin_or_pattern_enable_biometric_recovery)))
         }
     }
 
     private fun chooseInterval() {
         val options = lock.profile?.options ?: return
-        page("Automatic locking", "Choose how long Nuvia can stay unlocked in the background.") {
-            for (choice in VaultAutoLock.values()) row(choice.label) { save { options(options.copy(autoLock=choice),it) } }
-            row("Cancel", ::settingsPage)
+        page(getString(R.string.copy_automatic_locking), getString(R.string.text_choose_how_long_nuvia_can_stay_unlocked_in)) {
+            for (choice in VaultAutoLock.values()) row(getString(choice.label)) { save { options(options.copy(autoLock=choice),it) } }
+            row(getString(R.string.action_cancel), ::settingsPage)
         }
     }
 
@@ -149,9 +149,9 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
         timer.removeCallbacksAndMessages(null)
         val pattern = method == VaultMethod.PATTERN
         val surface = CredentialSurface(this, style, SecurityDomain.APP_LOCK,
-            if (delay > 0) "Try again shortly" else "Verify App Lock",
-            if (delay > 0) "Too many incorrect attempts. You can try again when the timer ends."
-            else "Confirm your App Lock credential to continue.",
+            if (delay > 0) getString(R.string.copy_try_again_shortly) else getString(R.string.text_verify_app_lock),
+            if (delay > 0) getString(R.string.retry_instructions)
+            else getString(R.string.text_confirm_your_app_lock_credential_to_continue),
             ::settingsPage
         )
         backAction = ::settingsPage
@@ -176,10 +176,10 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
                         verify(wait = reply.profile.waitMillis, next = next)
                     } else {
                         surface.checking(false)
-                        surface.message(if (pattern) "That pattern didn’t match." else "That PIN didn’t match.", error = true)
+                        surface.message(if (pattern) getString(R.string.pattern_mismatch) else getString(R.string.pin_mismatch), error = true)
                     }
                     VaultOutcome.WAIT -> verify(wait = reply.profile.waitMillis, next = next)
-                    else -> settings("Couldn’t verify the credential.")
+                    else -> settings(getString(R.string.text_couldn_t_verify_the_credential))
                 }
             }
         }
@@ -190,19 +190,19 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
     private fun chooseMethod() {
         first?.fill('\u0000')
         first = null
-        enrollmentSurface("Choose App Lock credential", "Choose how to unlock Nuvia.", compact = true)
+        enrollmentSurface(getString(R.string.text_choose_app_lock_credential), getString(R.string.text_choose_how_to_unlock_nuvia), compact = true)
             .addCredentialChoices(style) { method -> if (active && gate.allowed) enter(method) }
     }
 
     private fun enter(method: VaultMethod, error: String? = null) {
         val confirming = first != null
-        val verb = if (confirming) "Confirm" else "Create"
+        val verb = if (confirming) R.string.credential_confirm else R.string.credential_create
         val instructions = when {
-            confirming -> "Enter the same credential again."
-            method == VaultMethod.PATTERN -> "Draw a pattern of at least four dots."
-            else -> "Choose a four-digit PIN."
+            confirming -> getString(R.string.text_enter_the_same_credential_again)
+            method == VaultMethod.PATTERN -> getString(R.string.text_draw_a_pattern_of_at_least_four_dots)
+            else -> getString(R.string.text_choose_a_four_digit_pin)
         }
-        val surface = enrollmentSurface("$verb ${method.label}", instructions)
+        val surface = enrollmentSurface(getString(verb, getString(method.label)), instructions)
         surface.message(error, error = error != null)
         val control = appCredentialInput(this, style, method, lock.profile?.options?.hideTrail == true) { secret ->
             if (!active || !gate.allowed || !surface.isAttachedToWindow) {
@@ -222,24 +222,24 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
                 original.fill('\u0000')
                 if (difference != 0) {
                     secret.fill('\u0000')
-                    enter(method, "The entries didn’t match. Start again.")
+                    enter(method, getString(R.string.text_the_entries_didn_t_match_start_again))
                 } else {
                     input?.clear()
                     surface.checking(true)
-                    surface.message("Saving credential…")
+                    surface.message(getString(R.string.copy_saving_credential))
                     backAction = {}
                     lock.request(owner, secret, authorizeApp = true, operation = { token ->
                         setCredential(method, secret, token)
                     }) { reply ->
-                        if (active) settings(if (reply.outcome == VaultOutcome.ACCEPTED) "Credential saved."
-                            else "Couldn’t save the credential.")
+                        if (active) settings(if (reply.outcome == VaultOutcome.ACCEPTED) getString(R.string.text_credential_saved)
+                            else getString(R.string.text_couldn_t_save_the_credential))
                     }
                 }
             }
         }
         input = control as VaultInput
         surface.addCredential(control)
-        surface.actions.row("Cancel", ::settingsPage)
+        surface.actions.row(getString(R.string.action_cancel), ::settingsPage)
     }
 
     private fun enrollmentSurface(title: String, instructions: String, compact: Boolean = false): CredentialSurface {
@@ -253,9 +253,9 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun save(update: VaultEngine.(Long) -> VaultReply) {
-        page("Saving App Lock settings…",null) {}
+        page(getString(R.string.text_saving_app_lock_settings),null) {}
         lock.request(owner,authorizeApp=true,operation=update) {
-            if (active) settings(if (it.outcome == VaultOutcome.SAVED) "Settings saved." else "Couldn’t save settings.")
+            if (active) settings(if (it.outcome == VaultOutcome.SAVED) getString(R.string.text_settings_saved) else getString(R.string.text_couldn_t_save_settings))
         }
     }
 
@@ -268,7 +268,7 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
         input?.clear()
         input = null
         timer.removeCallbacksAndMessages(null)
-        backAction = if (title == "App Lock") null else ::settingsPage
+        backAction = if (title == getString(R.string.text_app_lock)) null else ::settingsPage
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val gutter = style.dp(NuviaVisualTheme.GUTTER)

@@ -533,4 +533,953 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get openSourceLicenses => 'Open source licenses';
+
+  @override
+  String get cancelOperation => 'Cancel operation';
+
+  @override
+  String get clearSelection => 'Clear selection';
+
+  @override
+  String get shareSelected => 'Share selected';
+
+  @override
+  String get removeSelectedMedia => 'Remove selected media';
+
+  @override
+  String get organizeSelection => 'Organize selection';
+
+  @override
+  String get selectionActions => 'Selection actions';
+
+  @override
+  String get loadingGallery => 'Loading gallery';
+
+  @override
+  String get loadingYourGallery => 'Loading your gallery';
+
+  @override
+  String get galleryIsUnavailable => 'Gallery is unavailable';
+
+  @override
+  String get tryCheckingMediaAccessAgain => 'Try checking media access again.';
+
+  @override
+  String get retry => 'Retry';
+
+  @override
+  String get allowAccessToYourMedia => 'Allow access to your media';
+
+  @override
+  String get nuviaShowsThePhotosAndVideosYouAllow =>
+      'Nuvia shows the photos and videos you allow on this device.';
+
+  @override
+  String get openSettings => 'Open Settings';
+
+  @override
+  String get allowAccess => 'Allow access';
+
+  @override
+  String get limitedLibraryAccess => 'Limited library access';
+
+  @override
+  String get manageAccess => 'Manage access';
+
+  @override
+  String get finishOrCancelTheCurrentAndroidAction =>
+      'Finish or cancel the current Android action.';
+
+  @override
+  String get couldNotCancelThisAction => 'Could not cancel this action.';
+
+  @override
+  String get chooseAnEndpointWithinTheCurrentScrollWindow =>
+      'Choose an endpoint within the current scroll window.';
+
+  @override
+  String get noAccessibleItemsMatchThisSelection =>
+      'No accessible items match this selection.';
+
+  @override
+  String get couldNotFinishSelectingMediaTryAgain =>
+      'Could not finish selecting media. Try again.';
+
+  @override
+  String get mediaManagementIsUnavailable => 'Media management is unavailable.';
+
+  @override
+  String get restoreTheseItemsBeforeTheyExpire =>
+      'Restore these items before they expire.';
+
+  @override
+  String get requiresAndroid11OrLater => 'Requires Android 11 or later.';
+
+  @override
+  String get recoveryIsUnavailableAfterPermanentDeletion =>
+      'Recovery is unavailable after permanent deletion.';
+
+  @override
+  String get sharing => 'Sharing…';
+
+  @override
+  String get noChangesMade2 => 'No changes made';
+
+  @override
+  String get nothingSharedOnlySupportedJPEGPhotosCanBe =>
+      'Nothing shared. Only supported JPEG photos can be shared without location. Check access and available space';
+
+  @override
+  String get noMediaWasChanged => 'No media was changed.';
+
+  @override
+  String get couldnTShareTheSelectedItems =>
+      'Couldn’t share the selected items.';
+
+  @override
+  String get chooseUpTo2000ItemsAtA => 'Choose up to 2,000 items at a time.';
+
+  @override
+  String get favoritesAreUpToDate => 'Favorites are up to date.';
+
+  @override
+  String get couldNotUpdateFavorites => 'Could not update Favorites.';
+
+  @override
+  String get copyToPrivateVault => 'Copy to Private Vault';
+
+  @override
+  String get createVerifiedEncryptedCopiesOriginalsStayInYour =>
+      'Create verified encrypted copies. Originals stay in your gallery.';
+
+  @override
+  String get moveToPrivateVault => 'Move to Private Vault';
+
+  @override
+  String get verifyEncryptedCopiesThenRemoveOriginalsFromThe =>
+      'Verify encrypted copies, then remove originals from the gallery with Android consent.';
+
+  @override
+  String get addToFavorites => 'Add to Favorites';
+
+  @override
+  String get removeFromFavorites => 'Remove from Favorites';
+
+  @override
+  String get selectAllMatchingItems => 'Select all matching items';
+
+  @override
+  String get selectRangeInThisWindow => 'Select range in this window';
+
+  @override
+  String get androidAccessToTheOriginalWasDeniedOriginals =>
+      'Android access to the original was denied. Originals were kept.';
+
+  @override
+  String get privateVaultCouldNotOpenTryAgain =>
+      'Private Vault could not open. Try again.';
+
+  @override
+  String get selecting => 'Selecting…';
+
+  @override
+  String get tapTheLastItemInTheRange => 'Tap the last item in the range';
+
+  @override
+  String get thatMonthIsOutsideTheLoadedTimeline =>
+      'That month is outside the loaded timeline.';
+
+  @override
+  String get thisItemIsNoLongerAvailable => 'This item is no longer available.';
+
+  @override
+  String get couldNotLoadMedia => 'Could not load media';
+
+  @override
+  String get tryAgainToRefreshYourLibrary =>
+      'Try again to refresh your library.';
+
+  @override
+  String get noFavoritesYet => 'No favorites yet';
+
+  @override
+  String get tapTheHeartInTheMediaViewerTo =>
+      'Tap the heart in the media viewer to add a favorite.';
+
+  @override
+  String get noMatchingMedia => 'No matching media';
+
+  @override
+  String get tryADifferentSearchOrChangeYourFilters =>
+      'Try a different search or change your filters.';
+
+  @override
+  String get noPhotosOrVideosYet => 'No photos or videos yet';
+
+  @override
+  String get mediaYouCanAccessWillAppearHereAutomatically =>
+      'Media you can access will appear here automatically.';
+
+  @override
+  String get selectDateGroup => 'Select date group';
+
+  @override
+  String get retryLoadingMedia => 'Retry loading media';
+
+  @override
+  String get video => 'Video';
+
+  @override
+  String get photo => 'Photo';
+
+  @override
+  String get fastScroll => 'Fast scroll';
+
+  @override
+  String get jumpToDate => 'Jump to date';
+
+  @override
+  String get jumpToLoadedDates => 'Jump to loaded dates';
+
+  @override
+  String get dateTakenNewestFirst => 'Date taken · Newest first';
+
+  @override
+  String get dateTakenOldestFirst => 'Date taken · Oldest first';
+
+  @override
+  String get dateAddedNewestFirst => 'Date added · Newest first';
+
+  @override
+  String get dateAddedOldestFirst => 'Date added · Oldest first';
+
+  @override
+  String get filenameAToZ => 'Filename · A to Z';
+
+  @override
+  String get filenameZToA => 'Filename · Z to A';
+
+  @override
+  String get fileSizeLargestFirst => 'File size · Largest first';
+
+  @override
+  String get fileSizeSmallestFirst => 'File size · Smallest first';
+
+  @override
+  String get none => 'None';
+
+  @override
+  String get day => 'Day';
+
+  @override
+  String get month => 'Month';
+
+  @override
+  String get year => 'Year';
+
+  @override
+  String get unknownDate => 'Unknown date';
+
+  @override
+  String get today => 'Today';
+
+  @override
+  String get yesterday => 'Yesterday';
+
+  @override
+  String get allMedia => 'All media';
+
+  @override
+  String get videos => 'Videos';
+
+  @override
+  String get gifs => 'GIFs';
+
+  @override
+  String get webp => 'WebP';
+
+  @override
+  String get couldNotPrepareTheNextLaunchMeasurement =>
+      'Could not prepare the next launch measurement.';
+
+  @override
+  String get aProfileTestingBuildIsRequired =>
+      'A profile testing build is required.';
+
+  @override
+  String get androidMeasurementsAreUnavailable =>
+      'Android measurements are unavailable.';
+
+  @override
+  String get measuringReturnToTheGalleryToCaptureA =>
+      'Measuring. Return to the gallery to capture a scrolling session.';
+
+  @override
+  String get startASessionBrowseTheGalleryThenReturn =>
+      'Start a session, browse the gallery, then return here to stop and copy the report.';
+
+  @override
+  String get reportsContainTimingMemoryAndRequestCounts =>
+      'Reports contain timing, memory and request counts.';
+
+  @override
+  String get stop => 'Stop';
+
+  @override
+  String get start => 'Start';
+
+  @override
+  String get reset => 'Reset';
+
+  @override
+  String get done => 'Done';
+
+  @override
+  String get performanceReportCopied => 'Performance report copied';
+
+  @override
+  String get copyReport => 'Copy report';
+
+  @override
+  String get nextLaunchArmed => 'Next launch armed';
+
+  @override
+  String get recordNextLaunch => 'Record next launch';
+
+  @override
+  String get waitForNextLaunchArmedForACold =>
+      'Wait for “Next launch armed.” For a cold launch, open Android Settings → Apps → Nuvia → Force stop, then reopen Nuvia from its launcher icon. Keep app data.';
+
+  @override
+  String get launchReportCopied => 'Launch report copied';
+
+  @override
+  String get copyLaunchReport => 'Copy launch report';
+
+  @override
+  String get frameBudgetEstimatesAndAndroidWindowDeadlinesAre =>
+      'Frame-budget estimates and Android window deadlines are separate from display refresh and presented FPS.';
+
+  @override
+  String get yourGallery => 'Your gallery';
+
+  @override
+  String get recentPhotos => 'Recent photos';
+
+  @override
+  String get tuesday18August => 'Tuesday, 18 August';
+
+  @override
+  String get followSystem => 'Follow system';
+
+  @override
+  String get light => 'Light';
+
+  @override
+  String get dark => 'Dark';
+
+  @override
+  String get amoledBlack => 'AMOLED black';
+
+  @override
+  String get fullAnimations => 'Full animations';
+
+  @override
+  String get reducedMotion => 'Reduced motion';
+
+  @override
+  String get minimalAnimations => 'Minimal animations';
+
+  @override
+  String get lastUsedTab => 'Last used tab';
+
+  @override
+  String get obsidian => 'Obsidian';
+
+  @override
+  String get azure => 'Azure';
+
+  @override
+  String get orchid => 'Orchid';
+
+  @override
+  String get copper => 'Copper';
+
+  @override
+  String get rose => 'Rose';
+
+  @override
+  String get wallpaper => 'Wallpaper';
+
+  @override
+  String get selected => 'Selected';
+
+  @override
+  String get wallpaperAccent => 'Wallpaper accent';
+
+  @override
+  String get apply => 'Apply';
+
+  @override
+  String get hexColor => 'Hex color';
+
+  @override
+  String get sixDigitsFrom09AndAF => 'Six digits, from 0–9 and A–F';
+
+  @override
+  String get comfortable => 'Comfortable';
+
+  @override
+  String get compact => 'Compact';
+
+  @override
+  String get groupPhotosByDate => 'Group photos by date';
+
+  @override
+  String get appliesWhenSortedByDate => 'Applies when sorted by date';
+
+  @override
+  String get filenames => 'Filenames';
+
+  @override
+  String get videoDuration => 'Video duration';
+
+  @override
+  String get animatedMediaBadges => 'Animated media badges';
+
+  @override
+  String get dateHeadings => 'Date headings';
+
+  @override
+  String get resetGalleryPreferences => 'Reset gallery preferences?';
+
+  @override
+  String get restoreDefaultAppearanceLanguageStartupAndGalleryDisplay =>
+      'Restore default appearance, language, startup and gallery display settings. Your media, favorites, vault, backups and security settings are kept.';
+
+  @override
+  String get preferencesCouldNotBeReset => 'Preferences could not be reset.';
+
+  @override
+  String get preferenceStorageIsUnavailable =>
+      'Preference storage is unavailable.';
+
+  @override
+  String get all => 'All';
+
+  @override
+  String get favoritesOnly => 'Favorites only';
+
+  @override
+  String get dateRange => 'Date range';
+
+  @override
+  String get clearDateRange => 'Clear date range';
+
+  @override
+  String get folder => 'Folder';
+
+  @override
+  String get folderSelected => 'Folder selected';
+
+  @override
+  String get clearFolder => 'Clear folder';
+
+  @override
+  String get chooseFolder => 'Choose folder';
+
+  @override
+  String get retryLoadingFolders => 'Retry loading folders';
+
+  @override
+  String get noAccessibleFolders => 'No accessible folders';
+
+  @override
+  String get private => 'Private';
+
+  @override
+  String get couldNotLoadAlbums => 'Could not load albums';
+
+  @override
+  String get tryAgainToRefreshYourAlbums => 'Try again to refresh your albums.';
+
+  @override
+  String get noAlbumsYet => 'No albums yet';
+
+  @override
+  String get deviceAlbumsWillAppearHereAutomatically =>
+      'Device albums will appear here automatically.';
+
+  @override
+  String get deviceAlbums => 'Device albums';
+
+  @override
+  String get about => 'About';
+
+  @override
+  String get writeToSimpleCraft => 'Write to SimpleCraft';
+
+  @override
+  String get privacyInformation => 'Privacy information';
+
+  @override
+  String get yourPrivacy => 'Your privacy';
+
+  @override
+  String get nuviaBrowsesThePhotosAndVideosAndroidAllows =>
+      'Nuvia browses the photos and videos Android allows you to access. Change that access in Android Settings.\n\nPrivate Vault has its own credential. Encrypted backups are saved to a location you choose.\n\nFeedback opens your email app. You choose what to include and when to send it.';
+
+  @override
+  String get versionAndLicenses => 'Version and licenses';
+
+  @override
+  String get tinted => 'Tinted';
+
+  @override
+  String get frostedGlass => 'Frosted glass';
+
+  @override
+  String get soft => 'Soft';
+
+  @override
+  String get balanced => 'Balanced';
+
+  @override
+  String get strong => 'Strong';
+
+  @override
+  String get auto => 'Auto';
+
+  @override
+  String get disableBottomBarAutoHide => 'Disable bottom bar auto hide';
+
+  @override
+  String get keepTheNavigationBarVisibleWhileScrolling =>
+      'Keep the navigation bar visible while scrolling.';
+
+  @override
+  String get glass => 'Glass';
+
+  @override
+  String get glassStyle => 'Glass style';
+
+  @override
+  String get glassStrength => 'Glass strength';
+
+  @override
+  String get glassColor => 'Glass color';
+
+  @override
+  String get glassBlur => 'Glass blur';
+
+  @override
+  String get glassOpacity => 'Glass opacity';
+
+  @override
+  String get shapeAndPosition => 'Shape and position';
+
+  @override
+  String get roundEnds => 'Round ends';
+
+  @override
+  String get glassHeight => 'Glass height';
+
+  @override
+  String get glassWidth => 'Glass width';
+
+  @override
+  String get barPosition => 'Bar position';
+
+  @override
+  String get resetToDefaults => 'Reset to defaults';
+
+  @override
+  String get iconChoicesUnavailable => 'Icon choices unavailable';
+
+  @override
+  String get nuviaIcon => 'Nuvia Icon';
+
+  @override
+  String get iconChangeFailed => 'Icon change failed';
+
+  @override
+  String get yourLauncherMayTakeAMomentToUpdate =>
+      'Your launcher may take a moment to update.';
+
+  @override
+  String get couldnTChangeTheLauncherIconTryAgain =>
+      'Couldn’t change the launcher icon. Try again.';
+
+  @override
+  String get appIconOnYourHomeScreen => 'App icon on your Home screen';
+
+  @override
+  String get searchFilesAndFolders => 'Search files and folders';
+
+  @override
+  String get newest => 'Newest';
+
+  @override
+  String get oldest => 'Oldest';
+
+  @override
+  String get name => 'Name';
+
+  @override
+  String get size => 'Size';
+
+  @override
+  String get availableWhenSortingByDate => 'Available when sorting by date.';
+
+  @override
+  String get deviceStorage => 'Device storage';
+
+  @override
+  String get retryStorageOverview => 'Retry storage overview';
+
+  @override
+  String get readingInternalStorage => 'Reading internal storage…';
+
+  @override
+  String get freeUpSpace => 'Free up space';
+
+  @override
+  String get storageIsUnavailableCheckMediaAccessAndTry =>
+      'Storage is unavailable. Check media access and try again.';
+
+  @override
+  String get compareOriginalFiles => 'Compare original files?';
+
+  @override
+  String get nuviaReadsOriginalBytesIncludingEmbeddedLocationWhen =>
+      'Nuvia reads original bytes, including embedded location when present, to verify exact matches. Everything stays on this device.';
+
+  @override
+  String get scanFiles => 'Scan files';
+
+  @override
+  String get originalFileAccessIsRequiredForAnExact =>
+      'Original-file access is required for an exact comparison.';
+
+  @override
+  String get scanCancelled => 'Scan cancelled.';
+
+  @override
+  String get couldNotCompareTheseFilesCheckMediaAccess =>
+      'Could not compare these files. Check media access and try again.';
+
+  @override
+  String get clearRemovableCache => 'Clear removable cache?';
+
+  @override
+  String get clearsExpiredTemporaryFilesAndDecodedThumbnailCache =>
+      'Clears expired temporary files and decoded thumbnail cache. Media, backups, preferences and vault data are kept.';
+
+  @override
+  String get clearCache => 'Clear cache';
+
+  @override
+  String get couldNotClearTheCache => 'Could not clear the cache.';
+
+  @override
+  String get keepOriginal => 'Keep original';
+
+  @override
+  String get selectUpTo2000ItemsAtA => 'Select up to 2,000 items at a time.';
+
+  @override
+  String get couldNotSelectTheRecycleBinTryAgain =>
+      'Could not select the Recycle Bin. Try again.';
+
+  @override
+  String get thisItemIsUnavailableItMayHaveExpired =>
+      'This item is unavailable. It may have expired or changed.';
+
+  @override
+  String get expiryUnavailable => 'Expiry unavailable';
+
+  @override
+  String get expiringToday => 'Expiring today';
+
+  @override
+  String get cancelSelection => 'Cancel selection';
+
+  @override
+  String get manageRecycleBin => 'Manage Recycle Bin';
+
+  @override
+  String get selectItems => 'Select items';
+
+  @override
+  String get emptyRecycleBin => 'Empty Recycle Bin';
+
+  @override
+  String get recycleBinUnavailable => 'Recycle Bin unavailable';
+
+  @override
+  String get recycleBinRequiresAndroid11 => 'Recycle Bin requires Android 11';
+
+  @override
+  String get nothingToRestore => 'Nothing to restore';
+
+  @override
+  String get photosAndVideosMovedHereCanBeRestored =>
+      'Photos and videos moved here can be restored before they expire.';
+
+  @override
+  String get thisDeviceCannotShowAndroidSRecycleBin =>
+      'This device cannot show Android’s Recycle Bin in Nuvia.';
+
+  @override
+  String get showsMediaAndroidMakesAvailableToNuviaAndroid =>
+      'Shows media Android makes available to Nuvia. Android manages expiry.';
+
+  @override
+  String get loadMore => 'Load more';
+
+  @override
+  String get largeFiles => 'Large files';
+
+  @override
+  String get refresh => 'Refresh';
+
+  @override
+  String get largePhotosAndVideos => 'Large photos and videos';
+
+  @override
+  String get reviewFilesOf10MiBOrMore => 'Review files of 10 MiB or more';
+
+  @override
+  String get compareOriginalFilesOnDemand => 'Compare original files on demand';
+
+  @override
+  String get reviewMediaHeldByAndroid => 'Review media held by Android';
+
+  @override
+  String get clearApplicationCache => 'Clear application cache';
+
+  @override
+  String get checkingRemovableCache => 'Checking removable cache…';
+
+  @override
+  String get exactMatches => 'Exact matches';
+
+  @override
+  String get compareAccessiblePublicPhotosAndVideosOneOriginal =>
+      'Compare accessible public photos and videos. One original per group is always kept.';
+
+  @override
+  String get findDuplicates => 'Find duplicates';
+
+  @override
+  String get cancelScan => 'Cancel scan';
+
+  @override
+  String get noExactDuplicatesFound => 'No exact duplicates found';
+
+  @override
+  String get showing256CopiesReviewTheseThenScanAgain =>
+      'Showing 256 copies. Review these, then scan again.';
+
+  @override
+  String get recycleBinRequiresAndroid11OrLater =>
+      'Recycle Bin requires Android 11 or later.';
+
+  @override
+  String get reclaimableAfterPermanentRemoval =>
+      'Reclaimable after permanent removal.';
+
+  @override
+  String get largestFilesFirst => 'Largest files first';
+
+  @override
+  String get selectItemsToMoveToTheRecycleBin =>
+      'Select items to move to the Recycle Bin.';
+
+  @override
+  String get noAccessibleFilesHere => 'No accessible files here';
+
+  @override
+  String mediaActionLimit(int count) {
+    final intl.NumberFormat countNumberFormat = intl
+        .NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'This action supports up to $countString items. Select a smaller set.';
+  }
+
+  @override
+  String sharedItems(int count) {
+    final intl.NumberFormat countNumberFormat = intl
+        .NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Share sheet opened for $countString items';
+  }
+
+  @override
+  String trashedItems(int count) {
+    final intl.NumberFormat countNumberFormat = intl
+        .NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString moved to Recycle Bin';
+  }
+
+  @override
+  String deletedItems(int count) {
+    final intl.NumberFormat countNumberFormat = intl
+        .NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString permanently deleted';
+  }
+
+  @override
+  String unavailableItems(int count) {
+    final intl.NumberFormat countNumberFormat = intl
+        .NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString unavailable';
+  }
+
+  @override
+  String unverifiedItems(int count) {
+    final intl.NumberFormat countNumberFormat = intl
+        .NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString could not be completed or verified';
+  }
+
+  @override
+  String addedFavorites(int count) {
+    final intl.NumberFormat countNumberFormat = intl
+        .NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString added to Favorites.';
+  }
+
+  @override
+  String removedFavorites(int count) {
+    final intl.NumberFormat countNumberFormat = intl
+        .NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString removed from Favorites.';
+  }
+
+  @override
+  String favoritesWithSkipped(String result, int count) {
+    final intl.NumberFormat countNumberFormat = intl
+        .NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$result $countString unavailable.';
+  }
+
+  @override
+  String selectionScanProgress(int count) {
+    final intl.NumberFormat countNumberFormat = intl
+        .NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Selecting… $countString found';
+  }
+
+  @override
+  String favoriteMediaLabel(String name) {
+    return '$name, favorite';
+  }
+
+  @override
+  String jumpToYear(String year) {
+    return 'Jump to $year';
+  }
+
+  @override
+  String daysUntilExpiry(int count) {
+    final intl.NumberFormat countNumberFormat = intl
+        .NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString days left',
+      one: '1 day left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mediaExpiryLabel(String name, String expiry) {
+    return '$name, $expiry';
+  }
+
+  @override
+  String scanMediaProgress(int count) {
+    final intl.NumberFormat countNumberFormat = intl
+        .NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString media entries checked';
+  }
+
+  @override
+  String scanUnreadable(int count) {
+    final intl.NumberFormat countNumberFormat = intl
+        .NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString candidates could not be read.';
+  }
+
+  @override
+  String duplicateMatch(int number) {
+    final intl.NumberFormat numberNumberFormat = intl
+        .NumberFormat.decimalPattern(localeName);
+    final String numberString = numberNumberFormat.format(number);
+
+    return 'Match $numberString';
+  }
+
+  @override
+  String launchStatus(String status) {
+    return 'Launch status: $status';
+  }
+
+  @override
+  String get launchComplete => 'Complete';
+
+  @override
+  String get launchRecording => 'Recording';
+
+  @override
+  String get launchIncomplete => 'Incomplete';
+
+  @override
+  String get launchInterrupted => 'Interrupted';
+
+  @override
+  String get launchLegacy => 'Earlier report';
+
+  @override
+  String resetActiveFilters(int count) {
+    return 'Reset filters ($count active)';
+  }
+
+  @override
+  String get internalStorage => 'Internal storage';
+
+  @override
+  String folderSourceCount(String volume, int count) {
+    final intl.NumberFormat countNumberFormat = intl
+        .NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$volume · $countString';
+  }
 }

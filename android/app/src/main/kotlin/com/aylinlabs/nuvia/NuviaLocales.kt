@@ -5,18 +5,23 @@ import java.util.Locale
 /** Matches Flutter's shipped catalogs and the Android per-app language list. */
 internal object NuviaLocales {
     const val SYSTEM = "system"
-    val supportedTags = setOf("en")
+    val supportedTags = setOf("en", "hi")
 
     fun preference(tag: String?): String = tag?.takeIf(supportedTags::contains) ?: SYSTEM
 
-    fun resolve(preference: String, systemLocales: Iterable<Locale>): Locale {
-        if (preference in supportedTags) return Locale.forLanguageTag(preference)
-        val supported = supportedTags.map(Locale::forLanguageTag)
+    fun resolve(preference: String, systemLocales: Iterable<Locale>, available: Set<String> = supportedTags): Locale {
+        if (preference in available) return Locale.forLanguageTag(preference)
         for (candidate in systemLocales) {
-            supported.firstOrNull { it.toLanguageTag() == candidate.stripExtensions().toLanguageTag() }
-                ?.let { return it }
-            supported.firstOrNull { it.language == candidate.language && it.script.isEmpty() && it.country.isEmpty() }
-                ?.let { return it }
+            val exact = candidate.stripExtensions().toLanguageTag()
+            if (exact in available) return Locale.forLanguageTag(exact)
+            val language = candidate.language.let { if (it == "in") "id" else it }
+            val fallback = when (language) {
+                "zh" -> if (candidate.script == "Hant" ||
+                    (candidate.script.isEmpty() && candidate.country in setOf("TW", "HK", "MO"))) "zh-Hant" else "zh-Hans"
+                "pt" -> "pt-BR"
+                else -> language
+            }
+            if (fallback in available) return Locale.forLanguageTag(fallback)
         }
         return Locale.ENGLISH
     }

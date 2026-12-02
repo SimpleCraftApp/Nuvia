@@ -1,3 +1,4 @@
+import '../l10n/localization.dart';
 import 'package:flutter/material.dart';
 
 import '../app/interface_preferences.dart';
@@ -99,7 +100,10 @@ class GallerySelectionBar extends StatelessWidget {
               return Row(
                 children: [
                   SelectionActionButton(
-                    label: busy ? 'Cancel operation' : 'Clear selection',
+                    label:
+                        busy
+                            ? context.l10n.cancelOperation
+                            : context.l10n.clearSelection,
                     icon: Icons.close,
                     onPressed: onClose,
                   ),
@@ -126,7 +130,7 @@ class GallerySelectionBar extends StatelessWidget {
                   else if (inline) ...[
                     const SizedBox(width: 8),
                     SelectionActionButton(
-                      label: 'Share selected',
+                      label: context.l10n.shareSelected,
                       icon: Icons.share_outlined,
                       emphasized: true,
                       onPressed: onShare,
@@ -135,7 +139,7 @@ class GallerySelectionBar extends StatelessWidget {
                     Builder(
                       builder:
                           (anchor) => SelectionActionButton(
-                            label: 'Remove selected media',
+                            label: anchor.l10n.removeSelectedMedia,
                             icon: Icons.delete_outline,
                             destructive: true,
                             onPressed: () => _remove(anchor),
@@ -143,7 +147,7 @@ class GallerySelectionBar extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     SelectionActionButton(
-                      label: 'Organize selection',
+                      label: context.l10n.organizeSelection,
                       icon: Icons.more_horiz,
                       onPressed: onOrganize,
                     ),
@@ -151,7 +155,7 @@ class GallerySelectionBar extends StatelessWidget {
                     SizedBox.square(
                       dimension: touch,
                       child: PopupMenuButton<int>(
-                        tooltip: 'Selection actions',
+                        tooltip: context.l10n.selectionActions,
                         icon: const Icon(Icons.more_horiz, size: 22),
                         onSelected: (index) {
                           switch (index) {
@@ -165,22 +169,22 @@ class GallerySelectionBar extends StatelessWidget {
                         },
                         itemBuilder:
                             (context) => [
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 value: 0,
-                                child: Text('Share selected'),
+                                child: Text(context.l10n.shareSelected),
                               ),
                               PopupMenuItem(
                                 value: 1,
                                 child: Text(
-                                  'Remove selected media',
+                                  context.l10n.removeSelectedMedia,
                                   style: TextStyle(
                                     color: theme.colorScheme.error,
                                   ),
                                 ),
                               ),
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 value: 2,
-                                child: Text('Organize selection'),
+                                child: Text(context.l10n.organizeSelection),
                               ),
                             ],
                       ),

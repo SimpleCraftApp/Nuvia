@@ -113,7 +113,7 @@ internal class ViewerLevels(
         return buildList {
             add("Increase $name" to { step(side, 1) })
             add("Decrease $name" to { step(side, -1) })
-            if (side == VideoLevel.BRIGHTNESS) add("Reset brightness to system default" to {
+            if (side == VideoLevel.BRIGHTNESS) add(host.getString(R.string.ui_reset_brightness_to_system_default) to {
                 if (active()) {
                     restoreBrightness()
                     cancelInteraction()

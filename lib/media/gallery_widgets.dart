@@ -43,20 +43,19 @@ class GalleryGate extends StatelessWidget {
             session.retainingFullLibrary ? null : const GalleryLoadingState();
       } else if (session.failed) {
         status = GalleryStatus(
-          title: 'Gallery is unavailable',
-          message: 'Try checking media access again.',
-          action: 'Retry',
+          title: context.l10n.galleryIsUnavailable,
+          message: context.l10n.tryCheckingMediaAccessAgain,
+          action: context.l10n.retry,
           onAction: () => session.refresh(verify: true),
         );
       } else if (!session.allowed) {
         status = GalleryStatus(
-          title: 'Allow access to your media',
-          message:
-              'Nuvia shows the photos and videos you allow on this device.',
+          title: context.l10n.allowAccessToYourMedia,
+          message: context.l10n.nuviaShowsThePhotosAndVideosYouAllow,
           action:
               session.access?.settings == true
-                  ? 'Open Settings'
-                  : 'Allow access',
+                  ? context.l10n.openSettings
+                  : context.l10n.allowAccess,
           onAction: session.manageAccess,
         );
       } else {
@@ -77,10 +76,10 @@ class GalleryGate extends StatelessWidget {
                       child: ListTile(
                         dense: true,
                         leading: const Icon(Icons.info_outline),
-                        title: const Text('Limited library access'),
+                        title: Text(context.l10n.limitedLibraryAccess),
                         onTap: session.manageAccess,
                         trailing: const Icon(Icons.chevron_right),
-                        subtitle: const Text('Manage access'),
+                        subtitle: Text(context.l10n.manageAccess),
                       ),
                     ),
                   Expanded(
@@ -599,11 +598,11 @@ class _MediaTimelineState extends State<MediaTimeline>
     try {
       final cancelled = await widget.session.client.cancelMediaAction(request);
       if (mounted && _actionRequest == request && !cancelled) {
-        _feedback('Finish or cancel the current Android action.');
+        _feedback(context.l10n.finishOrCancelTheCurrentAndroidAction);
       }
     } on Exception {
       if (mounted && _actionRequest == request) {
-        _feedback('Could not cancel this action.');
+        _feedback(context.l10n.couldNotCancelThisAction);
       }
     }
   }
@@ -626,7 +625,7 @@ class _MediaTimelineState extends State<MediaTimeline>
     );
     FocusManager.instance.primaryFocus?.unfocus();
     if (_selectingRange && !_selection.addRange(_feed.items, item)) {
-      _feedback('Choose an endpoint within the current scroll window.');
+      _feedback(context.l10n.chooseAnEndpointWithinTheCurrentScrollWindow);
       return;
     }
     setState(() {
@@ -667,7 +666,7 @@ class _MediaTimelineState extends State<MediaTimeline>
             () => _selection.addAll(gathered.values, replace: section == null),
           );
           if (gathered.isEmpty) {
-            _feedback('No accessible items match this selection.');
+            _feedback(context.l10n.noAccessibleItemsMatchThisSelection);
           }
           return;
         }
@@ -680,7 +679,7 @@ class _MediaTimelineState extends State<MediaTimeline>
       }
     } on Exception {
       if (mounted && _collectRequest == request) {
-        _feedback('Could not finish selecting media. Try again.');
+        _feedback(context.l10n.couldNotFinishSelectingMediaTryAgain);
       }
     } finally {
       if (mounted && _collectRequest == request) {
@@ -694,7 +693,7 @@ class _MediaTimelineState extends State<MediaTimeline>
     try {
       trash = await widget.session.client.supportsTrash();
     } on Exception {
-      if (mounted) _feedback('Media management is unavailable.');
+      if (mounted) _feedback(context.l10n.mediaManagementIsUnavailable);
       return;
     }
     if (!mounted || !anchor.mounted || !_canSelect || _selection.isEmpty) {
@@ -734,10 +733,8 @@ class _MediaTimelineState extends State<MediaTimeline>
                   enabled: trash,
                   subtitle:
                       trash
-                          ? const Text(
-                            'Restore these items before they expire.',
-                          )
-                          : const Text('Requires Android 11 or later.'),
+                          ? Text(context.l10n.restoreTheseItemsBeforeTheyExpire)
+                          : Text(context.l10n.requiresAndroid11OrLater),
                   onTap:
                       trash
                           ? () => Navigator.pop(context, MediaAction.trash)
@@ -745,9 +742,9 @@ class _MediaTimelineState extends State<MediaTimeline>
                 ),
                 ListTile(
                   leading: const Icon(Icons.delete_forever_outlined),
-                  title: const Text('Delete permanently'),
-                  subtitle: const Text(
-                    'Recovery is unavailable after permanent deletion.',
+                  title: Text(context.l10n.deletePermanently),
+                  subtitle: Text(
+                    context.l10n.recoveryIsUnavailableAfterPermanentDeletion,
                   ),
                   onTap: () => Navigator.pop(context, MediaAction.delete),
                 ),
@@ -763,9 +760,7 @@ class _MediaTimelineState extends State<MediaTimeline>
   Future<void> _runAction(MediaAction action, {BuildContext? anchor}) async {
     if (!_canSelect || _selection.isEmpty) return;
     if (_selection.count > action.limit) {
-      _feedback(
-        'This action supports up to ${action.limit} items. Select a smaller set.',
-      );
+      _feedback(context.l10n.mediaActionLimit(action.limit));
       return;
     }
     final batch = _selection.batch(action.limit);
@@ -810,7 +805,7 @@ class _MediaTimelineState extends State<MediaTimeline>
           () =>
               _actionProgress =
                   action == MediaAction.share
-                      ? 'Sharing…'
+                      ? context.l10n.sharing
                       : mediaChangeProgress(context, change),
         );
       }
@@ -825,24 +820,22 @@ class _MediaTimelineState extends State<MediaTimeline>
       setState(() => _selection.removeAll(result.changed));
       final changed = result.changed.length;
       final summary = <String>[
-        if (result.status == 'shared')
-          'Share sheet opened for ${result.shared} items',
+        if (result.status == 'shared') context.l10n.sharedItems(result.shared),
         if (changed > 0)
           changed == batch.length
               ? mediaChangeCompleted(context, change)
               : trash
-              ? '$changed moved to Recycle Bin'
-              : '$changed permanently deleted',
-        if (result.status == 'cancelled') 'No changes made',
+              ? context.l10n.trashedItems(changed)
+              : context.l10n.deletedItems(changed),
+        if (result.status == 'cancelled') context.l10n.noChangesMade2,
         if (result.status == 'sanitizeFailed')
-          'Nothing shared. Only supported JPEG photos can be shared without location. Check access and available space',
-        if (result.skipped > 0) '${result.skipped} unavailable',
-        if (result.failed > 0)
-          '${result.failed} could not be completed or verified',
+          context.l10n.nothingSharedOnlySupportedJPEGPhotosCanBe,
+        if (result.skipped > 0) context.l10n.unavailableItems(result.skipped),
+        if (result.failed > 0) context.l10n.unverifiedItems(result.failed),
       ];
       _feedback(
         summary.isEmpty
-            ? 'No media was changed.'
+            ? context.l10n.noMediaWasChanged
             : '${summary.map((line) => line.replaceFirst(RegExp(r'\.$'), '')).join(' · ')}.',
       );
       if (action != MediaAction.share &&
@@ -853,7 +846,7 @@ class _MediaTimelineState extends State<MediaTimeline>
       if (mounted) {
         _feedback(
           action == MediaAction.share
-              ? 'Couldn’t share the selected items.'
+              ? context.l10n.couldnTShareTheSelectedItems
               : mediaChangeError(context, change),
         );
       }
@@ -878,7 +871,7 @@ class _MediaTimelineState extends State<MediaTimeline>
     if (_busy || _selection.isEmpty) return;
     final items = _selection.batch(2000);
     if (items.length != _selection.count) {
-      _feedback('Choose up to 2,000 items at a time.');
+      _feedback(context.l10n.chooseUpTo2000ItemsAtA);
       return;
     }
     final request = widget.session.requestId();
@@ -907,15 +900,21 @@ class _MediaTimelineState extends State<MediaTimeline>
       final skipped = items.length - result.available.length;
       final changed =
           count == 0
-              ? 'Favorites are up to date.'
-              : '$count ${favorite ? 'added to' : 'removed from'} Favorites.';
+              ? context.l10n.favoritesAreUpToDate
+              : (favorite
+                  ? context.l10n.addedFavorites(count)
+                  : context.l10n.removedFavorites(count));
       if (count > 0) NuviaHaptics.feedback(context, NuviaHaptic.confirm);
-      _feedback(skipped > 0 ? '$changed $skipped unavailable.' : changed);
+      _feedback(
+        skipped > 0
+            ? context.l10n.favoritesWithSkipped(changed, skipped)
+            : changed,
+      );
       await widget.session.refresh();
     } on Exception {
       if (mounted && _actionRequest == request) {
         NuviaHaptics.feedback(context, NuviaHaptic.error);
-        _feedback('Could not update Favorites.');
+        _feedback(context.l10n.couldNotUpdateFavorites);
       }
     } finally {
       if (mounted && _actionRequest == request) {
@@ -945,15 +944,17 @@ class _MediaTimelineState extends State<MediaTimeline>
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 6, 24, 12),
                     child: Text(
-                      'Organize selection',
+                      context.l10n.organizeSelection,
                       style: Theme.of(sheet).textTheme.titleLarge,
                     ),
                   ),
                   ListTile(
                     leading: const Icon(Icons.lock_outline),
-                    title: const Text('Copy to Private Vault'),
-                    subtitle: const Text(
-                      'Create verified encrypted copies. Originals stay in your gallery.',
+                    title: Text(context.l10n.copyToPrivateVault),
+                    subtitle: Text(
+                      context
+                          .l10n
+                          .createVerifiedEncryptedCopiesOriginalsStayInYour,
                     ),
                     enabled: _selection.count <= 100,
                     onTap:
@@ -963,9 +964,11 @@ class _MediaTimelineState extends State<MediaTimeline>
                   ),
                   ListTile(
                     leading: const Icon(Icons.drive_file_move_outline),
-                    title: const Text('Move to Private Vault'),
-                    subtitle: const Text(
-                      'Verify encrypted copies, then remove originals from the gallery with Android consent.',
+                    title: Text(context.l10n.moveToPrivateVault),
+                    subtitle: Text(
+                      context
+                          .l10n
+                          .verifyEncryptedCopiesThenRemoveOriginalsFromThe,
                     ),
                     enabled: _selection.count <= 100,
                     onTap:
@@ -975,22 +978,22 @@ class _MediaTimelineState extends State<MediaTimeline>
                   ),
                   ListTile(
                     leading: const Icon(Icons.favorite_outline),
-                    title: const Text('Add to Favorites'),
+                    title: Text(context.l10n.addToFavorites),
                     onTap: () => Navigator.pop(sheet, 'favoriteAdd'),
                   ),
                   ListTile(
                     leading: const Icon(Icons.heart_broken_outlined),
-                    title: const Text('Remove from Favorites'),
+                    title: Text(context.l10n.removeFromFavorites),
                     onTap: () => Navigator.pop(sheet, 'favoriteRemove'),
                   ),
                   ListTile(
                     leading: const Icon(Icons.select_all),
-                    title: const Text('Select all matching items'),
+                    title: Text(context.l10n.selectAllMatchingItems),
                     onTap: () => Navigator.pop(sheet, 'all'),
                   ),
                   ListTile(
                     leading: const Icon(Icons.linear_scale),
-                    title: const Text('Select range in this window'),
+                    title: Text(context.l10n.selectRangeInThisWindow),
                     enabled: canRange,
                     onTap:
                         canRange ? () => Navigator.pop(sheet, 'range') : null,
@@ -1019,7 +1022,7 @@ class _MediaTimelineState extends State<MediaTimeline>
             if (!mounted) return;
             if (authorized != true) {
               _feedback(
-                'Android access to the original was denied. Originals were kept.',
+                context.l10n.androidAccessToTheOriginalWasDeniedOriginals,
               );
               return;
             }
@@ -1038,7 +1041,7 @@ class _MediaTimelineState extends State<MediaTimeline>
               },
           ]);
         } on Exception {
-          if (mounted) _feedback('Private Vault could not open. Try again.');
+          if (mounted) _feedback(context.l10n.privateVaultCouldNotOpenTryAgain);
         }
       case 'all':
         await _collect();
@@ -1053,12 +1056,14 @@ class _MediaTimelineState extends State<MediaTimeline>
     final progress = _collectRequest != null;
     final label =
         progress
-            ? (_scanned == 0 ? 'Selecting…' : 'Selecting… $_scanned found')
+            ? (_scanned == 0
+                ? context.l10n.selecting
+                : context.l10n.selectionScanProgress(_scanned))
             : _actionRequest != null
-            ? (_actionProgress ?? '${_selection.count} selected')
+            ? (_actionProgress ?? context.l10n.selectionCount(_selection.count))
             : _selectingRange
-            ? 'Tap the last item in the range'
-            : '${_selection.count} selected';
+            ? context.l10n.tapTheLastItemInTheRange
+            : context.l10n.selectionCount(_selection.count);
     return GallerySelectionBar(
       label: label,
       busy: _busy,
@@ -1214,6 +1219,7 @@ class _MediaTimelineState extends State<MediaTimeline>
     final dataChanged = old == null || old.version != _feed.contentVersion;
     final anchor = dataChanged ? _feed.restoreTo : _feed.anchor;
     final layout = GalleryLayout(
+      text: context.l10n,
       items: _feed.items,
       width: width,
       columns: columns,
@@ -1279,7 +1285,7 @@ class _MediaTimelineState extends State<MediaTimeline>
     if (!_scroll.hasClients) return;
     final target = _layout?.monthOffsets[month];
     if (target == null) {
-      _feedback('That month is outside the loaded timeline.');
+      _feedback(context.l10n.thatMonthIsOutsideTheLoadedTimeline);
       return;
     }
     final position = _scroll.position;
@@ -1313,7 +1319,7 @@ class _MediaTimelineState extends State<MediaTimeline>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'This item is no longer available.',
+            context.l10n.thisItemIsNoLongerAvailable,
             style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
           ),
           backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
@@ -1423,30 +1429,30 @@ class _MediaTimelineState extends State<MediaTimeline>
         if (_feed.loading) return const GalleryLoadingState();
         if (_feed.failed) {
           return GalleryStatus(
-            title: 'Could not load media',
-            message: 'Try again to refresh your library.',
-            action: 'Retry',
+            title: context.l10n.couldNotLoadMedia,
+            message: context.l10n.tryAgainToRefreshYourLibrary,
+            action: context.l10n.retry,
             onAction: () => widget.session.refresh(verify: true),
           );
         }
         if (widget.filter == favoriteGalleryItems) {
-          return const GalleryEmptyState(
+          return GalleryEmptyState(
             icon: Icons.favorite_border,
-            title: 'No favorites yet',
-            message: 'Tap the heart in the media viewer to add a favorite.',
+            title: context.l10n.noFavoritesYet,
+            message: context.l10n.tapTheHeartInTheMediaViewerTo,
           );
         }
         if (widget.filter != allGalleryItems) {
-          return const GalleryEmptyState(
+          return GalleryEmptyState(
             icon: Icons.search,
-            title: 'No matching media',
-            message: 'Try a different search or change your filters.',
+            title: context.l10n.noMatchingMedia,
+            message: context.l10n.tryADifferentSearchOrChangeYourFilters,
           );
         }
-        return const GalleryEmptyState(
+        return GalleryEmptyState(
           icon: Icons.photo_library_outlined,
-          title: 'No photos or videos yet',
-          message: 'Media you can access will appear here automatically.',
+          title: context.l10n.noPhotosOrVideosYet,
+          message: context.l10n.mediaYouCanAccessWillAppearHereAutomatically,
         );
       }
       return LayoutBuilder(
@@ -1526,7 +1532,7 @@ class _MediaTimelineState extends State<MediaTimeline>
                               ),
                             if (_inSelection)
                               IconButton(
-                                tooltip: 'Select date group',
+                                tooltip: context.l10n.selectDateGroup,
                                 visualDensity: VisualDensity.compact,
                                 onPressed:
                                     _canSelect
@@ -1565,7 +1571,7 @@ class _MediaTimelineState extends State<MediaTimeline>
                 SliverToBoxAdapter(
                   child: TextButton(
                     onPressed: _feed.retry,
-                    child: const Text('Retry loading media'),
+                    child: Text(context.l10n.retryLoadingMedia),
                   ),
                 ),
               SliverToBoxAdapter(
@@ -1685,14 +1691,14 @@ class _MediaTimelineState extends State<MediaTimeline>
     final favorite =
         _favoriteOverrides[item.identity] ??
         (item.favorite || widget.filter.favorites);
-    final kind = item.video ? 'Video' : 'Photo';
+    final kind = item.video ? context.l10n.video : context.l10n.photo;
     final name = item.name.isEmpty ? kind : item.name;
     const radius = BorderRadius.all(
       Radius.circular(NuviaTokens.thumbnailRadius),
     );
     return Semantics(
       key: ValueKey(item.uri),
-      label: favorite ? '$name, favorite' : name,
+      label: favorite ? context.l10n.favoriteMediaLabel(name) : name,
       button: true,
       selected: _inSelection ? selected : null,
       onTap: () => _toggle(context, item, edge),
@@ -1828,7 +1834,7 @@ class _MediaTimelineState extends State<MediaTimeline>
                     child: Text(
                       item.video
                           ? (item.duration == null
-                              ? 'Video'
+                              ? context.l10n.video
                               : _duration(item.duration))
                           : 'GIF',
                       maxLines: 1,

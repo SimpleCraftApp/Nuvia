@@ -130,6 +130,7 @@ class _NuviaAppState extends State<NuviaApp> with WidgetsBindingObserver {
         },
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: nuviaSupportedLocales,
+        localeListResolutionCallback: resolveNuviaLocale,
         debugShowCheckedModeBanner: false,
         themeAnimationDuration: NuviaMotion.duration(
           NuviaMotion.reduced(context, preferences.reduceMotion),

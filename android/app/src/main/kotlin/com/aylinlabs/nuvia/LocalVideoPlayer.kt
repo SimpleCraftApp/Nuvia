@@ -30,8 +30,6 @@ internal fun localVideoBuffer(wallpaper: Boolean = false): androidx.media3.exopl
         .setPrioritizeTimeOverSizeThresholds(false)
         .build()
 
-internal const val VIDEO_UNAVAILABLE = "This item is unavailable or unsupported on this device."
-
 internal data class VideoUiState(
     val position: Long,
     val duration: Long,
@@ -52,7 +50,7 @@ internal data class VideoTrack(val key: String, val label: String, val group: Tr
 /** Owns a single progressive, content-only Media3 session and its rendering surface. Main thread only. */
 @UnstableApi
 internal class LocalVideoPlayer(
-    context: Context,
+    private val strings: Context,
     initial: VideoPlaybackState,
     repeat: Boolean,
     autoplay: Boolean,
@@ -61,9 +59,10 @@ internal class LocalVideoPlayer(
     private val onFailure: (String) -> Unit,
     private val onSidecarFailure: () -> Unit = {},
 ) : AutoCloseable {
+    private val unavailable get() = strings.getString(R.string.text_this_item_is_unavailable_or_unsupported_on_this)
     private val main = Handler(Looper.getMainLooper())
-    private val app = context.applicationContext
-    val view = RotatingVideoSurface(context)
+    private val app = strings.applicationContext
+    val view = RotatingVideoSurface(strings)
     private val launchPlayback = VideoAutoplay(autoplay)
     private val selector = DefaultTrackSelector(app).apply {
         setParameters(buildUponParameters()
@@ -114,14 +113,14 @@ internal class LocalVideoPlayer(
     private var subtitlesAboveControls: Boolean? = null
     private val watchdog = Runnable {
         watchdogPending = false
-        if (foreground && !closed && waitingForVideo()) fail("Playback stalled. Try again.")
+        if (foreground && !closed && waitingForVideo()) fail(strings.getString(R.string.text_playback_stalled_try_again))
     }
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             if (closed || failed) return
             if (player.playbackState == Player.STATE_READY && !player.currentTracks.isEmpty &&
                 !player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)) {
-                fail(VIDEO_UNAVAILABLE)
+                fail(unavailable)
                 return
             }
             if (events.contains(Player.EVENT_TRACKS_CHANGED)) {
@@ -164,10 +163,10 @@ internal class LocalVideoPlayer(
             }
             fail(when (error.errorCode) {
                 PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND, PlaybackException.ERROR_CODE_IO_NO_PERMISSION ->
-                    "This video is no longer accessible."
+                    strings.getString(R.string.text_this_video_is_no_longer_accessible)
                 PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, PlaybackException.ERROR_CODE_DECODING_FAILED ->
-                    "The device could not decode this video."
-                else -> VIDEO_UNAVAILABLE
+                    strings.getString(R.string.text_the_device_could_not_decode_this_video)
+                else -> unavailable
             })
         }
     }
@@ -356,7 +355,7 @@ internal class LocalVideoPlayer(
                 val number = size + 1
                 val key = if (type == C.TRACK_TYPE_AUDIO) "audio:$number" else "${group.mediaTrackGroup.id}:$index"
                 add(VideoTrack(key,
-                    if (name == null) "Track $number" else "$name · $number", group, index))
+                    if (name == null) strings.getString(R.string.playlist_track_number, number) else "$name · $number", group, index))
             }
         }
     }

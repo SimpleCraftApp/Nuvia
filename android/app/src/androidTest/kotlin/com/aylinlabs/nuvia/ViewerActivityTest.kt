@@ -1077,7 +1077,7 @@ class ViewerActivityTest {
             instrumentation.context.assets.open("nuvia-player-fixture.mkv").use { it.readBytes() })
         val malformed = insertBytes(folder, "bad-details.jpg", "image/jpeg", "invalid JPEG".toByteArray())
         try {
-            val reader = MediaDetailsReader(resolver, MediaDetailsFormat(java.util.Locale.US, java.time.ZoneOffset.UTC))
+            val reader = MediaDetailsReader(context, resolver, MediaDetailsFormat(java.util.Locale.US, java.time.ZoneOffset.UTC))
             val signal = CancellationSignal()
             val restricted = requireNotNull(reader.read(photo, false, false, null, signal))
             val photoValues = restricted.details.sections.flatMap { it.rows }.associate { it.label to it.value }
@@ -1111,7 +1111,7 @@ class ViewerActivityTest {
             assertTrue(requireNotNull(corrupt).details.sections.flatMap { it.rows }.any { it.label == "Filename" })
             val opens = mutableListOf<FileDescriptor>()
             val canceled = CancellationSignal()
-            val checkedReader = MediaDetailsReader(resolver, openPhotoAsset = { uri, request ->
+            val checkedReader = MediaDetailsReader(context, resolver, openPhotoAsset = { uri, request ->
                 requireNotNull(resolver.openAssetFileDescriptor(uri, "r", request)).also { asset ->
                     opens += asset.fileDescriptor
                     if (request === canceled) request.cancel()
