@@ -6,6 +6,7 @@ import '../app/theme.dart';
 import '../widgets/common.dart';
 import 'about_nuvia.dart';
 import 'gallery_preferences_section.dart';
+import 'media_management_preference.dart';
 import 'playback_preferences.dart';
 import 'storage_widgets.dart';
 
@@ -63,6 +64,7 @@ class SettingsScreen extends StatelessWidget {
                     onTap: onAppLockSettings,
                   ),
                 const SharePrivacyPreference(),
+                MediaManagementPreference(active: active),
               ],
             ),
             SettingsSection(

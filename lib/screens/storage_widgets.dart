@@ -538,6 +538,7 @@ class _StoragePageState extends State<_StoragePage>
       }
     });
     var changed = false;
+    var refresh = false;
     try {
       changed =
           await _channel.invokeMethod<bool>('act', {
@@ -551,6 +552,9 @@ class _StoragePageState extends State<_StoragePage>
           changed ? mediaChangeCompleted(change) : 'No changes made.',
         );
       }
+    } on PlatformException catch (error) {
+      refresh = error.code == 'incomplete';
+      if (mounted) _message(context, mediaChangeError(change));
     } on Exception {
       if (mounted) _message(context, mediaChangeError(change));
     } finally {
@@ -565,7 +569,13 @@ class _StoragePageState extends State<_StoragePage>
             _scanned = false;
           }
         });
-        if (changed) await _load();
+        if (changed ||
+            refresh ||
+            (request != _request &&
+                WidgetsBinding.instance.lifecycleState ==
+                    AppLifecycleState.resumed)) {
+          await _load();
+        }
       }
     }
   }

@@ -93,7 +93,9 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private val binMedia by lazy { StorageMedia(this) }
     private var binItem: StorageItem? = null
     private var binConsent = false
-    private var restoringBin = false
+    private data class BinRequest(val identity: FavoriteIdentity, val restore: Boolean, val access: MediaReadAccess)
+    private var pendingBinRequest: BinRequest? = null
+    private var binAccessOffer: android.app.AlertDialog? = null
     private val inBin get() = launch.bin.isNotEmpty()
 
     private fun readBinItem(uri: String, signal: CancellationSignal): StorageItem? {
@@ -402,6 +404,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private fun pauseViewer() {
         if (!viewerRunning) return
         resumed = false
+        binAccessOffer?.cancel()
         videoLevels.reset()
         overflow?.dismiss(animated = false)
         if (editingPhoto && appGate.allowed) morph.cancel()
@@ -1233,6 +1236,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             item.identity.uri != navigation.current.uri) return
         video?.pauseForDetails()
         val page = token
+        val readAccess = access.readAccess()
         favoriteJobs.run { signal ->
             val sender = runCatching {
                 require(binMedia.currentBin(item.identity, signal) == item)
@@ -1242,16 +1246,25 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 pending.intentSender
             }.getOrNull()
             main.post {
-                if (signal.isCanceled || !work.accepts(page) || !resumed || !appGate.allowed) {
-                    binConsent = false
-                    return@post
-                }
+                if (signal.isCanceled || !work.accepts(page) || !resumed || !appGate.allowed ||
+                    readAccess != access.readAccess()) return@post
                 if (sender != null && !binConsent) {
+                    val offer = if (restore) null else MediaManagementAccess.offer(this, listOf(item.identity),
+                            authorized = { work.accepts(page) && resumed && appGate.allowed && !binConsent &&
+                                item.identity.uri == navigation.current.uri && readAccess == access.readAccess() },
+                            continueAction = { runBinAction(item, restore = false) },
+                            cancelAction = {})
+                    if (offer != null) {
+                        binAccessOffer = offer
+                        offer.setOnDismissListener { if (binAccessOffer === offer) binAccessOffer = null }
+                        return@post
+                    }
                     binConsent = true
-                    restoringBin = restore
+                    pendingBinRequest = BinRequest(item.identity, restore, readAccess)
                     if (runCatching { startIntentSenderForResult(sender, 814, null, 0, 0, 0) }.isSuccess) return@post
                 }
                 binConsent = false
+                pendingBinRequest = null
                 feedback("This item changed or Android could not open its confirmation.")
             }
         }
@@ -1328,12 +1341,26 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             return
         }
         if (requestCode == 814) {
-            binConsent = false
-            if (appGate.allowed) {
-                if (resultCode == Activity.RESULT_OK) {
-                    feedback(if (restoringBin) "Restored." else "Permanently deleted.")
-                    finish()
-                } else feedback("No changes made.")
+            val request = pendingBinRequest ?: return
+            pendingBinRequest = null
+            if (resultCode != Activity.RESULT_OK) {
+                binConsent = false
+                if (appGate.allowed) feedback("No changes made.")
+                return
+            }
+            actionWorker.value.execute {
+                val verified = runCatching {
+                    verifyMediaStoreChanges(this, repository, access, request.access, listOf(request.identity),
+                        if (request.restore) false else null, CancellationSignal()).isNotEmpty()
+                }.getOrDefault(false)
+                main.post {
+                    binConsent = false
+                    if (isDestroyed || isFinishing || !appGate.allowed) return@post
+                    if (verified) {
+                        feedback(if (request.restore) "Restored." else "Permanently deleted.")
+                        if (request.identity.uri == navigation.current.uri) finish()
+                    } else feedback("Android couldn’t complete the media action.")
+                }
             }
             return
         }
