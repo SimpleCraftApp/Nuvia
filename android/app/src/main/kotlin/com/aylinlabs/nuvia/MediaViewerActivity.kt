@@ -95,7 +95,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private var binConsent = false
     private data class BinRequest(val identity: FavoriteIdentity, val restore: Boolean, val access: MediaReadAccess)
     private var pendingBinRequest: BinRequest? = null
-    private var binAccessOffer: android.app.AlertDialog? = null
+    private var binAccessOffer: AnchoredViewerMenu? = null
     private val inBin get() = launch.bin.isNotEmpty()
 
     private fun readBinItem(uri: String, signal: CancellationSignal): StorageItem? {
@@ -207,7 +207,8 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
 
             override fun handleOnBackPressed() {
                 tracking = false
-                if (appGate.consumeBack() || overflow?.dismiss() == true) return
+                if (appGate.consumeBack() || binAccessOffer?.dismiss() == true ||
+                    (management.isInitialized() && management.value.dismissAccessOffer()) || overflow?.dismiss() == true) return
                 if (::pager.isInitialized && resumed) closeViewer() else finish()
             }
         })
@@ -404,7 +405,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private fun pauseViewer() {
         if (!viewerRunning) return
         resumed = false
-        binAccessOffer?.cancel()
+        binAccessOffer?.dismiss(animated = false)
         videoLevels.reset()
         overflow?.dismiss(animated = false)
         if (editingPhoto && appGate.allowed) morph.cancel()
@@ -1228,10 +1229,10 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         }
         val message = "This item will be permanently deleted and cannot be restored from the Recycle Bin."
         showRemovalConfirmation(anchor, if (expiry == null) message else "$message\n\nExpires $expiry",
-            trash = false) { runBinAction(item, restore = false) }
+            trash = false) { runBinAction(item, restore = false, anchor = anchor) }
     }
 
-    private fun runBinAction(item: StorageItem, restore: Boolean) {
+    private fun runBinAction(item: StorageItem, restore: Boolean, anchor: View? = null) {
         if (android.os.Build.VERSION.SDK_INT < 30 || !resumed || !appGate.allowed || binConsent ||
             item.identity.uri != navigation.current.uri) return
         video?.pauseForDetails()
@@ -1253,10 +1254,9 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                             authorized = { work.accepts(page) && resumed && appGate.allowed && !binConsent &&
                                 item.identity.uri == navigation.current.uri && readAccess == access.readAccess() },
                             continueAction = { runBinAction(item, restore = false) },
-                            cancelAction = {})
+                            cancelAction = {}, anchor = anchor, onDismiss = { binAccessOffer = null })
                     if (offer != null) {
                         binAccessOffer = offer
-                        offer.setOnDismissListener { if (binAccessOffer === offer) binAccessOffer = null }
                         return@post
                     }
                     binConsent = true
@@ -1274,7 +1274,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         val copy = if (trash) "You can restore this item from the Recycle Bin before it expires."
             else "This item will be permanently deleted and cannot be restored from the Recycle Bin."
         showRemovalConfirmation(anchor, copy, trash) {
-            runMediaAction(item, if (trash) MediaAction.trash else MediaAction.delete)
+            runMediaAction(item, if (trash) MediaAction.trash else MediaAction.delete, anchor)
         }
     }
 
@@ -1294,7 +1294,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             }), NativeFluidKind.PREFERENCE, fill = VaultStyle(this).raised)
     }
 
-    private fun runMediaAction(item: FavoriteIdentity, action: MediaAction) {
+    private fun runMediaAction(item: FavoriteIdentity, action: MediaAction, anchor: View? = null) {
         if (!resumed || !appGate.allowed || item.uri != navigation.current.uri) return
         video?.pauseForDetails()
         management.value.visible = true
@@ -1320,7 +1320,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             }
 
             override fun notImplemented() = Unit
-        })
+        }, anchor)
     }
 
     private fun feedback(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()

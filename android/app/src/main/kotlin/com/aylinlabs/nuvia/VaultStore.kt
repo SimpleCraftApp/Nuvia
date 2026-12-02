@@ -49,7 +49,9 @@ internal class AndroidVaultRecords(
             return null
         }
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        val key = keyStore().getKey(alias, null) as? SecretKey ?: throw IOException("Credential key unavailable")
+        val key = VaultTiming.measure(VaultStage.CREDENTIAL_KEYSTORE) {
+            keyStore().getKey(alias, null) as? SecretKey ?: throw IOException("Credential key unavailable")
+        }
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, envelope.first))
         cipher.updateAAD(aad)
         val clear = cipher.doFinal(envelope.second)

@@ -2,7 +2,6 @@ package com.aylinlabs.nuvia
 
 import android.Manifest
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.os.Build
@@ -42,7 +41,8 @@ internal class StorageBridge(
     private data class MediaRequest(val sender: IntentSender, val items: List<FavoriteIdentity>,
         val access: MediaReadAccess, val targetTrashed: Boolean?)
     private var submitted: MediaRequest? = null
-    private var accessOffer: AlertDialog? = null
+    private var accessOffer: AnchoredViewerMenu? = null
+    fun dismissAccessOffer() = accessOffer?.dismiss() == true
     private var closed = false
     private var visible = true
 
@@ -51,7 +51,7 @@ internal class StorageBridge(
     fun start() { visible = true }
     fun stop() {
         visible = false
-        accessOffer?.cancel()
+        accessOffer?.dismiss(animated = false)
         signals.forEach { it.cancel() }
         groups = emptyList()
         if (mediaResources.isInitialized()) media.invalidate()
@@ -223,11 +223,9 @@ internal class StorageBridge(
                     val offer = if (action == "restore") null else MediaManagementAccess.offer(activity, request.items,
                             authorized = { pending === reply && allowed() && readAccess == access.readAccess() },
                             continueAction = { pending = null; action(call, reply) },
-                            cancelAction = { if (pending === reply) { pending = null; reply.success(false) } })
-                    if (offer == null) showConsent(request, reply) else {
-                        accessOffer = offer
-                        offer.setOnDismissListener { if (accessOffer === offer) accessOffer = null }
-                    }
+                            cancelAction = { if (pending === reply) { pending = null; reply.success(false) } },
+                            onDismiss = { accessOffer = null })
+                    if (offer == null) showConsent(request, reply) else accessOffer = offer
                 }
             }
         }

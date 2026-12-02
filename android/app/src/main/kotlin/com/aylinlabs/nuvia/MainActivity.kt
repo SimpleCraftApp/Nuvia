@@ -144,7 +144,10 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     @Deprecated("Native navigation while App Lock is showing")
-    override fun onBackPressed() { if (!gate.consumeBack()) super.onBackPressed() }
+    override fun onBackPressed() {
+        if (gate.consumeBack() || gallery?.dismissAccessOffer() == true || storage?.dismissAccessOffer() == true) return
+        super.onBackPressed()
+    }
 
     override fun onStop() {
         storage?.stop()

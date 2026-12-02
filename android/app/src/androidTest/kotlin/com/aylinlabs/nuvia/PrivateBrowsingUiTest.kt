@@ -140,6 +140,7 @@ class PrivateBrowsingUiTest {
                 }
                 instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
                 waitFor(scenario, "Bridge.png")
+                waitFor(scenario) { loadedImages(it).size == 3 }
                 scenario.onActivity { tap(it, "Back") }
                 waitFor(scenario, "Night walk")
                 scenario.onActivity { activity ->

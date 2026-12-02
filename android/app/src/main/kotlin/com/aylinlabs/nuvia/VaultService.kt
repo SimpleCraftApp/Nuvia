@@ -16,7 +16,7 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
-internal class VaultService private constructor(context: Context, domain: SecurityDomain) {
+internal class VaultService private constructor(context: Context, private val domain: SecurityDomain) {
     val session = VaultSession(domain)
     val storage by lazy {
         check(domain == SecurityDomain.PRIVATE_VAULT)
@@ -38,14 +38,19 @@ internal class VaultService private constructor(context: Context, domain: Securi
     }
 
     fun dispatch(secret: CharArray? = null, operation: VaultEngine.() -> VaultReply, deliver: (VaultReply) -> Unit) {
+        val timing = VaultTiming.start()
         try {
             executor.execute {
+                timing?.finish(VaultStage.AUTH_QUEUE, domain)
                 val reply = try {
                     engine.operation()
                 } finally {
                     secret?.fill('\u0000')
                 }
-                main.post { deliver(reply) }
+                main.post {
+                    timing?.finish(VaultStage.AUTH_RESULT, domain)
+                    deliver(reply)
+                }
             }
         } catch (_: RejectedExecutionException) {
             secret?.fill('\u0000')

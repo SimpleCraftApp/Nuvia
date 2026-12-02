@@ -192,8 +192,10 @@ internal class VaultSession(private val domain: SecurityDomain = SecurityDomain.
 
     @Synchronized
     fun grant(token: Long): Boolean {
+        val timing = VaultTiming.start()
         if (!accepts(token)) return false
         unlocked = true
+        timing?.finish(VaultStage.SESSION_GRANT, domain)
         return true
     }
 }
@@ -222,9 +224,9 @@ internal class VaultDerivation(private val random: SecureRandom = SecureRandom()
 
     fun matches(credential: VaultCredential, secret: CharArray): Boolean {
         if (!credential.method.accepts(secret)) return false
-        val candidate = derive(secret, credential.salt)
+        val candidate = VaultTiming.measure(VaultStage.PBKDF2) { derive(secret, credential.salt) }
         return try {
-            MessageDigest.isEqual(credential.verifier, candidate)
+            VaultTiming.measure(VaultStage.CREDENTIAL_COMPARE) { MessageDigest.isEqual(credential.verifier, candidate) }
         } finally {
             candidate.fill(0)
         }
@@ -297,18 +299,19 @@ internal class VaultEngine(
         reply(if (access == null) VaultOutcome.LOCKED else VaultOutcome.ACCEPTED, record, now).copy(backupAccess = access)
     }
 
-    fun beginBiometric(enroll: Boolean, token: Long): VaultReply {
-        val state = status()
-        if (state.outcome != VaultOutcome.STATE || !session.accepts(token)) return state
-        val keys = biometrics ?: return state
-        val record = try { records.read() } catch (_: Exception) { return status() } ?: return state
+    fun beginBiometric(enroll: Boolean, token: Long): VaultReply = protected {
+        val now = clock()
+        val record = current(now)
+        val state = reply(VaultOutcome.STATE, record, now)
+        if (record == null || !session.accepts(token)) return@protected state
+        val keys = biometrics ?: return@protected state
         pending = null
         cancelRecovery()
-        if (!record.enabled || state.profile.waitMillis > 0) return state
-        if (enroll && (!fresh(token) || !session.authorized(token) || record.biometric != null)) return state
-        if (!enroll && record.biometric == null) return state
-        return try {
-            val challenge = keys.prepare(record, enroll, token)
+        if (!record.enabled || state.profile.waitMillis > 0) return@protected state
+        if (enroll && (!fresh(token) || !session.authorized(token) || record.biometric != null)) return@protected state
+        if (!enroll && record.biometric == null) return@protected state
+        try {
+            val challenge = VaultTiming.measure(VaultStage.BIOMETRIC_PREPARE) { keys.prepare(record, enroll, token) }
             pending = java.lang.ref.WeakReference(challenge)
             state.copy(challenge = challenge)
         } catch (_: Exception) { state }
@@ -326,7 +329,9 @@ internal class VaultEngine(
             return@protected reply(VaultOutcome.LOCKED, record, now)
         }
         val updated = try {
-            requireNotNull(biometrics).complete(record, challenge)
+            VaultTiming.measure(VaultStage.BIOMETRIC_COMPLETE) {
+                requireNotNull(biometrics).complete(record, challenge)
+            }
         } catch (_: Exception) { return@protected reply(VaultOutcome.LOCKED, record, now) }
         if (!session.accepts(token)) return@protected reply(VaultOutcome.LOCKED, record, now)
         if (challenge.enroll) {
@@ -511,11 +516,13 @@ internal class VaultEngine(
         pending = null
         cancelRecovery()
         verifiedToken = null
-        val matches = derive.matches(record.credential, secret)
+        val matches = VaultTiming.measure(VaultStage.PIN_OR_PATTERN) { derive.matches(record.credential, secret) }
         val checkedAt = clock()
         val updated = record.copy(retries = if (matches) VaultRetries() else record.retries.recordFailure(checkedAt))
-        // An attempt that finishes after backgrounding still updates the throttle.
-        records.write(updated)
+        // Incorrect attempts and a real retry reset remain durable, even after backgrounding.
+        if (!matches || updated.retries != record.retries) {
+            VaultTiming.measure(VaultStage.RETRY_WRITE) { records.write(updated) }
+        }
         if (matches && session.accepts(token)) { verifiedToken = token; freshAt = checkedAt.elapsed }
         reply(if (matches) VaultOutcome.ACCEPTED else VaultOutcome.WRONG, updated, checkedAt)
     }
@@ -566,7 +573,7 @@ internal class VaultEngine(
     }
 
     private fun current(now: VaultClock): VaultRecord? {
-        val original = records.read() ?: return null
+        val original = VaultTiming.measure(VaultStage.CREDENTIAL_READ) { records.read() } ?: return null
         val retries = original.retries.current(now)
         if (retries == original.retries) return original
         return original.copy(retries = retries).also(records::write)

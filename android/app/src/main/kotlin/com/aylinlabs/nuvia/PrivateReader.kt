@@ -161,10 +161,19 @@ internal object PrivateDecoder {
                 decoder.setTargetSize(target.width, target.height)
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             }
+            var openFailure: Exception? = null
             try {
-                decode(ImageDecoder.createSource(Callable { descriptor(context, open, { signal.isCanceled }) }))
+                decode(ImageDecoder.createSource(Callable {
+                    try {
+                        descriptor(context, open, { signal.isCanceled })
+                    } catch (failure: Exception) {
+                        openFailure = failure
+                        throw failure
+                    }
+                }))
             } catch (error: ImageDecoder.DecodeException) {
                 signal.throwIfCanceled()
+                openFailure?.let { throw it }
                 if (error.error != ImageDecoder.DecodeException.SOURCE_EXCEPTION) throw error
                 // Some codecs cannot seek on an Android proxy descriptor. Retry small inputs in memory only.
                 open().use { reader ->

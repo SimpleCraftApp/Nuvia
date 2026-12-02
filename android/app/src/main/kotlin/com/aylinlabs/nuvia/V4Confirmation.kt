@@ -17,6 +17,7 @@ internal fun v4Confirmation(
     destructive: Boolean = false,
     preview: Bitmap? = null,
     alternative: Pair<String, () -> Unit>? = null,
+    cancelLabel: String? = "Cancel",
     cancel: () -> Unit,
     confirm: () -> Unit,
 ): ScrollView {
@@ -44,7 +45,7 @@ internal fun v4Confirmation(
             bottomMargin = style.dp(8)
         })
         alternative?.let { (label, run) -> addView(style.button(label, click = run)) }
-        addView(style.button("Cancel", click = cancel))
+        if (cancelLabel != null) addView(style.button(cancelLabel, click = cancel))
         addView(style.button(action, emphasized = !destructive, click = confirm).apply {
             if (destructive) setTextColor(style.error)
         })

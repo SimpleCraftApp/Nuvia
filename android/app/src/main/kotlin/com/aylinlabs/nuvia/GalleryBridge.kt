@@ -92,6 +92,8 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         if (refresh) libraryChanged()
     }
 
+    fun dismissAccessOffer() = management.dismissAccessOffer()
+
     fun start() {
         if (!authorized()) return
         management.visible = true

@@ -52,6 +52,26 @@ internal enum class ThumbnailOutcome {
 internal class ThumbnailFailure(val outcome: ThumbnailOutcome, cause: Throwable? = null) :
     java.io.IOException(outcome.name, cause)
 
+internal enum class VaultStage {
+    AUTH_QUEUE, AUTH_RESULT, CREDENTIAL_READ, CREDENTIAL_KEYSTORE, PBKDF2, CREDENTIAL_COMPARE,
+    RETRY_WRITE, PIN_OR_PATTERN, BIOMETRIC_PREPARE, BIOMETRIC_COMPLETE, SESSION_GRANT,
+    COLLECTION_KEYSTORE, CATALOG_OPEN, CATALOG_RECOVERY, FIRST_PAGE, FIRST_GALLERY_FRAME, FIRST_THUMBNAIL
+}
+
+internal class VaultTiming private constructor(private val run: PerformanceSample) {
+    private val start = System.nanoTime()
+    fun finish(stage: VaultStage, domain: SecurityDomain? = null) = run.vault(stage, domain, System.nanoTime() - start)
+
+    companion object {
+        fun start(): VaultTiming? = ThumbnailTelemetry.active?.let(::VaultTiming)
+
+        inline fun <T> measure(stage: VaultStage, action: () -> T): T {
+            val timing = start()
+            return try { action() } finally { timing?.finish(stage) }
+        }
+    }
+}
+
 internal object ThumbnailTelemetry {
     @Volatile var active: PerformanceSample? = null
 
@@ -68,6 +88,11 @@ internal object ThumbnailTelemetry {
         fun start(concurrency: Int) = run.update(privateMedia) {
             queueWait.add(System.nanoTime() - queuedAt)
             decodePeak = maxOf(decodePeak, concurrency)
+        }
+        fun decode(nanos: Long) = run.update(privateMedia) { decodeTime.add(nanos) }
+        fun retry(outcome: ThumbnailOutcome) = run.update(privateMedia) { retryReasons[outcome.ordinal]++ }
+        fun retryResult(attempts: Int, success: Boolean) {
+            if (attempts > 0) run.update(privateMedia) { if (success) recovered++ else exhausted++ }
         }
         private val finished = java.util.concurrent.atomic.AtomicBoolean()
         fun finish(outcome: ThumbnailOutcome) {
@@ -122,18 +147,28 @@ internal class PerformanceSample {
         var decodePeak = 0
         val latency = TimingWindow()
         val queueWait = TimingWindow()
+        val decodeTime = TimingWindow()
+        val retryReasons = IntArray(ThumbnailOutcome.entries.size)
+        var recovered = 0
+        var exhausted = 0
         fun report() = mapOf(
             "cacheHits" to hits, "decodeMisses" to misses, "joinedRequests" to joined,
             "cacheHitPercent" to (hits + misses + joined).takeIf { it > 0 }?.let { 100.0 * hits / it },
             "completed" to completed, "failed" to failed, "cancelled" to cancelled,
             "outcomes" to ThumbnailOutcome.entries.associate { it.name to outcomes[it.ordinal] },
             "peakQueued" to queuePeak, "peakConcurrent" to decodePeak,
-            "requestToNativeResult" to latency.summary(), "queueWait" to queueWait.summary()
+            "requestToNativeResult" to latency.summary(), "queueWait" to queueWait.summary(),
+            "decodeWork" to decodeTime.summary(), "automaticRetries" to
+                ThumbnailOutcome.entries.filter { retryReasons[it.ordinal] > 0 }.associate { it.name to retryReasons[it.ordinal] },
+            "recoveredAfterRetry" to recovered, "unresolvedAfterRetry" to exhausted
         )
     }
 
     private val publicGallery = Thumbnails()
     private val privateGallery = Thumbnails()
+    private val vaultStages = linkedMapOf<String, TimingWindow>()
+    private val privateBindings = IntArray(PrivateThumbnailState.entries.size)
+    private var privateDemand = 0
     private val frames = TimingWindow()
     private var deadlineSamples = 0
     private var overDeadline = 0
@@ -145,6 +180,16 @@ internal class PerformanceSample {
     @Synchronized fun update(privateMedia: Boolean, record: Thumbnails.() -> Unit) {
         if (collecting) record(if (privateMedia) privateGallery else publicGallery)
     }
+
+    @Synchronized fun vault(stage: VaultStage, domain: SecurityDomain?, nanos: Long) {
+        if (collecting) vaultStages.getOrPut(if (domain == null) stage.name else "${domain.name}.${stage.name}") {
+            TimingWindow(256)
+        }.add(nanos)
+    }
+
+    @Synchronized fun privateThumbnailDemand() { if (collecting) privateDemand++ }
+
+    @Synchronized fun privateThumbnailBinding(state: PrivateThumbnailState) { if (collecting) privateBindings[state.ordinal]++ }
 
     @Synchronized fun frame(total: Long, deadline: Long, dropped: Int) {
         if (!collecting) return
@@ -172,7 +217,12 @@ internal class PerformanceSample {
             "framesOverDeadline" to overDeadline,
             "overDeadlinePercent" to deadlineSamples.takeIf { it > 0 }?.let { 100.0 * overDeadline / it },
             "droppedMetricsCallbacks" to droppedCallbacks,
-            "publicThumbnail" to publicGallery.report(), "privateThumbnail" to privateGallery.report()
+            "publicThumbnail" to publicGallery.report(), "privateThumbnail" to privateGallery.report(),
+            "vaultTiming" to vaultStages.mapValues { it.value.summary() },
+            "privateThumbnailBindings" to mapOf("requested" to privateDemand,
+                "completedPercent" to privateDemand.takeIf { it > 0 }?.let {
+                    100.0 * privateBindings[PrivateThumbnailState.READY.ordinal] / it
+                }, "outcomes" to PrivateThumbnailState.entries.associate { it.name to privateBindings[it.ordinal] })
         )
     }
 }

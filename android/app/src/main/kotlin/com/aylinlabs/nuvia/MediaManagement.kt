@@ -1,7 +1,6 @@
 package com.aylinlabs.nuvia
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.app.RecoverableSecurityException
 import android.content.ClipData
 import android.content.Intent
@@ -48,10 +47,11 @@ internal class MediaManagement(
     private val viewerOptions = PublicViewerOptions(activity)
 
     private var active: Operation? = null
-    private var accessOffer: AlertDialog? = null
+    private var accessOffer: AnchoredViewerMenu? = null
+    fun dismissAccessOffer() = accessOffer?.dismiss() == true
     var visible = false
 
-    fun run(request: Int, action: MediaAction, items: List<FavoriteIdentity>, result: MethodChannel.Result) {
+    fun run(request: Int, action: MediaAction, items: List<FavoriteIdentity>, result: MethodChannel.Result, anchor: android.view.View? = null) {
         if (active != null) {
             result.error("busy", "A media action is already running", null)
             return
@@ -78,11 +78,9 @@ internal class MediaManagement(
                     val offer = MediaManagementAccess.offer(activity, available,
                             authorized = { active === op && canProceed(op) },
                             continueAction = { requestModernConsent(op) },
-                            cancelAction = { if (active === op) finish(op, "cancelled") })
-                    if (offer == null) requestModernConsent(op) else {
-                        accessOffer = offer
-                        offer.setOnDismissListener { if (accessOffer === offer) accessOffer = null }
-                    }
+                            cancelAction = { if (active === op) finish(op, "cancelled") },
+                            anchor = anchor, onDismiss = { accessOffer = null })
+                    if (offer == null) requestModernConsent(op) else accessOffer = offer
                 }
                 else -> legacyDelete(op)
             }
@@ -93,18 +91,19 @@ internal class MediaManagement(
         val op = active ?: return false
         if (op.request != request || op.consent || op.verifying) return false
         op.signal.cancel()
-        accessOffer?.cancel()
+        accessOffer?.dismiss(animated = false)
         return true
     }
 
     fun stop() {
         visible = false
-        accessOffer?.cancel()
+        accessOffer?.dismiss(animated = false)
         active?.let { if (!it.consent && !it.verifying && !it.approved) it.signal.cancel() }
     }
 
     fun close() {
-        accessOffer?.cancel()
+        visible = false
+        accessOffer?.dismiss(animated = false)
         val op = active ?: return
         op.signal.cancel()
         finish(op, "cancelled")
