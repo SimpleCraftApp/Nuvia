@@ -5,7 +5,7 @@ import java.util.Locale
 import kotlin.math.roundToLong
 
 internal enum class VideoFit(val label: String) {
-    FIT("Fit to screen"), CROP("Crop to fill")
+    FIT("Original / Fit"), CROP("Fill / Crop"), STRETCH("Stretch")
 }
 
 internal val videoSpeeds = listOf(.5f, .75f, 1f, 1.25f, 1.5f, 2f)
@@ -17,7 +17,9 @@ internal data class VideoPlaybackState(
     val fit: VideoFit = VideoFit.FIT,
     val audio: String? = null,
     val subtitles: String? = null,
-    val rotation: VideoRotation = VideoRotation.ORIGINAL
+    val rotation: VideoRotation = VideoRotation.ORIGINAL,
+    val ratio: VideoRatio? = null,
+    val repeating: Boolean? = null,
 ) {
     fun bundle() = Bundle().apply {
         putLong("position", position)
@@ -27,6 +29,8 @@ internal data class VideoPlaybackState(
         putString("audio", audio)
         putString("subtitles", subtitles)
         putString("rotation", rotation.name)
+        ratio?.let { putDouble("ratioWidth", it.width); putDouble("ratioHeight", it.height) }
+        repeating?.let { putBoolean("repeating", it) }
     }
 
     companion object {
@@ -40,7 +44,9 @@ internal data class VideoPlaybackState(
                 audio = bundle.getString("audio"),
                 subtitles = bundle.getString("subtitles"),
                 rotation = VideoRotation.entries.firstOrNull { it.name == bundle.getString("rotation") }
-                    ?: VideoRotation.ORIGINAL
+                    ?: VideoRotation.ORIGINAL,
+                ratio = VideoRatio.valid(bundle.getDouble("ratioWidth"), bundle.getDouble("ratioHeight")),
+                repeating = if (bundle.containsKey("repeating")) bundle.getBoolean("repeating") else null,
             )
         }
     }

@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kProfileMode;
 
 import '../app/fluid_motion.dart';
 import '../app/preferences.dart';
+import '../app/performance_diagnostics.dart';
 import '../app/theme.dart';
 import '../media/gallery_client.dart';
 import '../media/gallery_session.dart';
@@ -41,13 +43,11 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
   int _permissionsRevision = 0;
   int? _request;
   bool _failed = false;
-  Timer? _warmup;
 
   @override
   void initState() {
     super.initState();
     widget.session.addListener(_sync);
-    widget.session.firstThumbnailReady.addListener(_sync);
     _sync();
   }
 
@@ -58,8 +58,6 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
   }
 
   void _cancel() {
-    _warmup?.cancel();
-    _warmup = null;
     final request = _request;
     _request = null;
     if (request != null) {
@@ -82,23 +80,7 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
       if (!session.allowed || session.checking) return;
     }
     if (_revision == session.revision) return;
-    if (widget.active) {
-      unawaited(_load());
-    } else if (_revision < 0 &&
-        session.access?.mode == AccessMode.full &&
-        session.firstThumbnailReady.value &&
-        _warmup == null) {
-      // Let the visible Photos frame finish before enumerating device folders.
-      _warmup = Timer(const Duration(milliseconds: 280), () {
-        _warmup = null;
-        if (mounted &&
-            !session.checking &&
-            session.access?.mode == AccessMode.full &&
-            _revision != session.revision) {
-          unawaited(_load());
-        }
-      });
-    }
+    if (widget.active) unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -131,7 +113,6 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
   @override
   void dispose() {
     widget.session.removeListener(_sync);
-    widget.session.firstThumbnailReady.removeListener(_sync);
     _cancel();
     super.dispose();
   }
@@ -247,6 +228,9 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
   }
 
   Widget _body() {
+    if (kProfileMode && widget.active && _albums.isNotEmpty) {
+      PerformanceDiagnostics.instance.noteLaunchAfterFrame('galleryContent');
+    }
     if (_albums.isEmpty) {
       if (_request != null) return const GalleryLoadingState();
       if (_failed) {

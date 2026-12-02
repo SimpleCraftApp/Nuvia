@@ -1,6 +1,11 @@
 package com.aylinlabs.nuvia
 
+import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import androidx.core.view.ViewCompat
 import android.view.MotionEvent
 import android.widget.GridView
 import kotlin.math.abs
@@ -32,7 +37,158 @@ internal class PrivateMediaGrid(context: Context) : GridView(context) {
     var pinching = false
         private set
 
+    var showFastScroll = true
+        set(value) {
+            if (field == value) return
+            field = value
+            if (!value) finishRail(cancelled = true)
+            invalidate()
+        }
+    private val chrome = ViewerChrome(context)
+    private val reduced = NuviaVisualTheme.reducedMotion(context)
+    private val railPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val railBounds = RectF()
+    private val railTouch = chrome.touchSize.toFloat()
+    private var railDragging = false
+    private var railOwnsGesture = false
+    private var railFraction = 0f
+    private var railExpansion = 0f
+    private var railTarget = -1
+    private var railAnimation: ValueAnimator? = null
+    private val applyRail = Runnable {
+        val target = railTarget
+        railTarget = -1
+        if (target >= 0 && showFastScroll && isAttachedToWindow && target < count &&
+            target != firstVisiblePosition) setSelectionFromTop(target, paddingTop)
+    }
+    private val railAvailable get() = showFastScroll && count > 0 && height > railTouch * 2 &&
+        (canScrollVertically(1) || canScrollVertically(-1) || railDragging)
+    private val railX get() = if (layoutDirection == LAYOUT_DIRECTION_RTL)
+        railTouch / 2 + chrome.dp(7) else width - railTouch / 2 - chrome.dp(7)
+    private val railTop get() = paddingTop + railTouch / 2
+    private val railTravel get() = (height - paddingBottom - railTop - railTouch / 2).coerceAtLeast(1f)
+
+    init {
+        ViewCompat.addAccessibilityAction(this, "Jump forward in this page") { _, _ -> jumpPage(1) }
+        ViewCompat.addAccessibilityAction(this, "Jump back in this page") { _, _ -> jumpPage(-1) }
+    }
+
+    private fun jumpPage(direction: Int): Boolean {
+        if (!railAvailable) return false
+        railTarget = (firstVisiblePosition + direction * maxOf(numColumns, childCount - numColumns))
+            .coerceIn(0, count - 1)
+        applyRail.run()
+        return true
+    }
+
+    private fun activeRail(active: Boolean) {
+        railAnimation?.cancel()
+        val target = if (active) 1f else 0f
+        if (reduced) {
+            railExpansion = target
+            invalidate()
+        } else {
+            railAnimation = ValueAnimator.ofFloat(railExpansion, target).apply {
+                duration = ViewerMotion.CONTROLS
+                addUpdateListener { railExpansion = it.animatedValue as Float; invalidate() }
+                start()
+            }
+        }
+    }
+
+    private fun finishRail(cancelled: Boolean) {
+        if (!railDragging) return
+        railDragging = false
+        if (cancelled) {
+            removeCallbacks(applyRail)
+            railTarget = -1
+        }
+        activeRail(false)
+        parent?.requestDisallowInterceptTouchEvent(false)
+    }
+
+    private fun scrollRail(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                railOwnsGesture = false
+                if (railAvailable && abs(event.x - railX) <= railTouch / 2 &&
+                    abs(event.y - (railTop + scrollFraction() * railTravel)) <= railTouch / 2) {
+                    railOwnsGesture = true
+                    railDragging = true
+                    railFraction = scrollFraction()
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    activeRail(true)
+                }
+            }
+            MotionEvent.ACTION_MOVE -> if (railDragging) {
+                railFraction = ((event.y - railTop) / railTravel).coerceIn(0f, 1f)
+                val last = (count - 1).coerceAtLeast(0)
+                val target = (last * railFraction).toInt() / numColumns * numColumns
+                if (target != railTarget && target != firstVisiblePosition) {
+                    removeCallbacks(applyRail)
+                    railTarget = target
+                    postOnAnimation(applyRail)
+                }
+                invalidate()
+            }
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> finishRail(cancelled = true)
+            MotionEvent.ACTION_UP -> finishRail(cancelled = false)
+        }
+        return railOwnsGesture
+    }
+
+    private fun scrollFraction(): Float {
+        val lastStart = (count - maxOf(childCount - numColumns, numColumns)).coerceAtLeast(1)
+        return (firstVisiblePosition / lastStart.toFloat()).coerceIn(0f, 1f)
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        if (!railAvailable) return
+        val center = railTop + (if (railDragging) railFraction else scrollFraction()) * railTravel
+        val x = railX
+        if (railExpansion > .02f) {
+            railPaint.color = 0xe72b3040.toInt()
+            railBounds.set(x - chrome.dp(8), railTop, x + chrome.dp(8), railTop + railTravel)
+            canvas.drawRoundRect(railBounds, chrome.dp(8).toFloat(), chrome.dp(8).toFloat(), railPaint)
+        }
+        val halfWidth = chrome.dp(3) + chrome.dp(10) * railExpansion
+        val halfHeight = chrome.dp(13) + chrome.dp(10) * railExpansion
+        railPaint.color = if (railExpansion > .5f) chrome.accent else chrome.secondary
+        railBounds.set(x - halfWidth, center - halfHeight, x + halfWidth, center + halfHeight)
+        canvas.drawRoundRect(railBounds, halfWidth, halfWidth, railPaint)
+        if (railDragging) {
+            val d = chrome.dp(4).toFloat()
+            railPaint.color = 0xff1b2028.toInt()
+            railPaint.strokeWidth = chrome.dp(2).toFloat()
+            canvas.drawLine(x - d, center - d, x, center - 2 * d, railPaint)
+            canvas.drawLine(x, center - 2 * d, x + d, center - d, railPaint)
+            canvas.drawLine(x - d, center + d, x, center + 2 * d, railPaint)
+            canvas.drawLine(x, center + 2 * d, x + d, center + d, railPaint)
+            val text = "${(railFraction * 100).toInt()}% of page"
+            val chipCenter = x + (if (layoutDirection == LAYOUT_DIRECTION_RTL) 1 else -1) * chrome.dp(64)
+            railBounds.set(chipCenter - chrome.dp(44), center - chrome.dp(14),
+                chipCenter + chrome.dp(44), center + chrome.dp(14))
+            railPaint.color = 0xef2b3040.toInt()
+            canvas.drawRoundRect(railBounds, chrome.dp(12).toFloat(), chrome.dp(12).toFloat(), railPaint)
+            railPaint.color = chrome.ink
+            railPaint.textSize = chrome.dp(12).toFloat()
+            railPaint.textAlign = Paint.Align.CENTER
+            canvas.drawText(text, chipCenter, center - (railPaint.ascent() + railPaint.descent()) / 2, railPaint)
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(applyRail)
+        finishRail(cancelled = true)
+        railAnimation?.cancel()
+        railExpansion = 0f
+        railOwnsGesture = false
+        super.onDetachedFromWindow()
+    }
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (scrollRail(event)) return true
         if (!pinchEnabled && !pinching) return super.dispatchTouchEvent(event)
         if (!pinching && event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
             pinching = true

@@ -20,7 +20,7 @@ internal class PublicShareCopies(private val context: Context) {
     }
 
     fun scheduleCleanup() {
-        // A process restart also prunes on the next gallery initialization.
+        // After a process restart the gallery schedules a foreground cleanup.
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
             Thread({ prune() }, "nuvia-share-cleanup").start()
         }, LIFETIME + 1_000)

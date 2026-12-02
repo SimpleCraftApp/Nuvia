@@ -409,9 +409,8 @@ class ViewerActivityTest {
                 chooseDialogItem("English · 1")
                 await(scenario, "embedded subtitle selection") { playerView(it)?.player?.currentTracks?.isTypeSelected(C.TRACK_TYPE_TEXT) == true }
 
-                clickVideoOptions(scenario)
-                chooseDialogItem("Aspect ratio")
-                chooseDialogItem("Crop to fill")
+                scenario.onActivity { assertTrue(requireNotNull(videoControl(it, "Aspect ratio")).performClick()) }
+                chooseDialogItem("Fill / Crop")
                 await(scenario, "crop resize mode") {
                     it.hasWindowFocus() && playerView(it)?.resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                 }
@@ -644,29 +643,60 @@ class ViewerActivityTest {
                 awaitReadiness(scenario, "forward seek") { playerView(it)?.player?.currentPosition?.let { n -> n >= 9_000 } == true }
                 val seekMs = SystemClock.uptimeMillis() - seekStarted
                 scenario.onActivity { activity ->
-                    val position = player.currentPosition
-                    assertTrue(requireNotNull(videoControl(activity, "Rotate video")).performClick())
-                    val rotating = descendants(activity.window.decorView).filterIsInstance<RotatingVideoSurface>().single()
-                    assertEquals(VideoRotation.RIGHT, rotating.orientation)
-                    assertSame(player, playerView(activity)?.player)
-                    assertEquals(position, player.currentPosition)
-                    assertFalse(player.playWhenReady)
-                    repeat(3) { requireNotNull(videoControl(activity, "Rotate video")).performClick() }
-                    assertEquals(VideoRotation.ORIGINAL, rotating.orientation)
-                    assertSame(player, playerView(activity)?.player)
+                    if (activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+                        assertTrue(requireNotNull(videoControl(activity, "Switch to portrait")).performClick())
+                    }
                 }
-                scenario.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+                await(scenario, "initial portrait layout") {
+                    it.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+                }
+                var positionBeforeRotate = 0L
+                scenario.onActivity { positionBeforeRotate = player.currentPosition }
+                clickVideoOptions(scenario)
+                chooseDialogItem("Rotate picture 90°")
+                await(scenario, "picture rotated without changing player") { activity ->
+                    descendants(activity.window.decorView).filterIsInstance<RotatingVideoSurface>()
+                        .singleOrNull()?.orientation == VideoRotation.RIGHT && playerView(activity)?.player === player
+                }
+                clickVideoOptions(scenario)
+                chooseDialogItem("Reset picture rotation")
+                await(scenario) { activity ->
+                    descendants(activity.window.decorView).filterIsInstance<RotatingVideoSurface>()
+                        .singleOrNull()?.orientation == VideoRotation.ORIGINAL
+                }
+                scenario.onActivity {
+                    assertSame(surface, playerView(it))
+                    assertEquals(positionBeforeRotate, player.currentPosition)
+                    assertFalse(player.playWhenReady)
+                    assertTrue(requireNotNull(videoControl(it, "Switch to landscape")).performClick())
+                }
                 await(scenario, "landscape layout with the same player") {
                     (pager(it)?.width ?: 0) > (pager(it)?.height ?: Int.MAX_VALUE) && it.hasWindowFocus()
                 }
                 scenario.onActivity {
                     assertTrue(playerView(it) === surface && surface.player === player)
-                    assertTrue(player.currentPosition >= 9_000)
+                    assertEquals(positionBeforeRotate, player.currentPosition)
                     assertTrue(videoControl(it, "Seek video")!!.isShown)
+                    assertTrue(requireNotNull(videoControl(it, "Play")).performClick())
                 }
+                await(scenario, "playing in landscape") { playerView(it)?.player?.isPlaying == true }
+                scenario.onActivity {
+                    if (videoControl(it, "Switch to portrait")?.isShown != true) pager(it)!!.performClick()
+                    assertTrue(requireNotNull(videoControl(it, "Switch to portrait")).performClick())
+                }
+                await(scenario, "portrait while staying in active playback") {
+                    (pager(it)?.height ?: 0) > (pager(it)?.width ?: Int.MAX_VALUE) &&
+                        playerView(it)?.player === player && player.playWhenReady
+                }
+                scenario.onActivity {
+                    if (videoControl(it, "Switch to landscape")?.isShown != true) pager(it)!!.performClick()
+                    assertTrue(requireNotNull(videoControl(it, "Switch to landscape")).performClick())
+                }
+                await(scenario, "landscape restored for capture") { (pager(it)?.width ?: 0) > (pager(it)?.height ?: Int.MAX_VALUE) }
                 captureViewer("landscape-video")
                 android.util.Log.i("NuviaViewerPerf", "seekPositionObservedMs=$seekMs retainedSurfaceOnRotation=true")
-                scenario.onActivity { videoControl(it, "Fullscreen")!!.performClick() }
+                clickVideoOptions(scenario)
+                chooseDialogItem("Hide controls")
                 await(scenario) { videoControl(it, "Seek video")?.isShown == false }
                 scenario.onActivity { pager(it)!!.performClick() }
                 await(scenario) { videoControl(it, "Seek video")?.isShown == true }
@@ -678,6 +708,95 @@ class ViewerActivityTest {
             for (key in listOf("autoplay", "muted", "speed")) options.set(key, defaults[key])
             listOf(photo, clip).forEach { resolver.delete(it, null, null) }
         }
+    }
+
+    @Test
+    fun sideGesturesRespectPlaybackLockAndRestoreWindowBrightnessOnPause() {
+        grantAccess()
+        val clip = insertBytes("DCIM/NuviaVideoLevels/", "test-levels.mkv", "video/x-matroska",
+            instrumentation.context.assets.open("nuvia-player-fixture.mkv").use { it.readBytes() })
+        val audio = context.getSystemService(android.media.AudioManager::class.java)
+        val stream = android.media.AudioManager.STREAM_MUSIC
+        val oldVolume = audio.getStreamVolume(stream)
+        val oldMuted = audio.isStreamMute(stream)
+        val systemBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        val options = PublicViewerOptions(context)
+        val defaults = options.values()
+        try {
+            options.set("autoplay", false)
+            val sort = GallerySort.nameAscending
+            val item = requireNotNull(ViewerMedia.parse(clip.toString(), "test-levels.mkv", sort))
+            ActivityScenario.launch<MediaViewerActivity>(ViewerLaunch(sort, null, item).intent(context)).use { scenario ->
+                await(scenario, "ready video") {
+                    it.hasWindowFocus() && playerView(it)?.player?.playbackState == Player.STATE_READY
+                }
+                scenario.onActivity { activity ->
+                    val surface = requireNotNull(pager(activity))
+                    val overlay = requireNotNull(surface.videoLevels)
+                    assertEquals(systemBrightness, activity.window.attributes.screenBrightness, .001f)
+                    dragLevel(surface, .25f, up = true)
+                    assertTrue(overlay.isShown)
+                    assertTrue(activity.window.attributes.screenBrightness > 0f)
+                    assertEquals(oldVolume, audio.getStreamVolume(stream))
+                    assertEquals(0f, surface.dismissOffset, .001f)
+                    if (!audio.isVolumeFixed) {
+                        val brightness = activity.window.attributes.screenBrightness
+                        dragLevel(surface, .75f, up = false)
+                        assertTrue(overlay.isShown)
+                        assertTrue(audio.getStreamVolume(stream) <= oldVolume)
+                        assertEquals(brightness, activity.window.attributes.screenBrightness, .001f)
+                    }
+                }
+                if (!audio.isVolumeFixed) {
+                    scenario.onActivity { requireNotNull(pager(it)).cancelInteraction() }
+                    val beforeKey = audio.getStreamVolume(stream)
+                    instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_VOLUME_UP)
+                    await(scenario, "volume feedback after the Android hardware key") {
+                        pager(it)?.videoLevels?.isShown == true
+                    }
+                    assertTrue(audio.getStreamVolume(stream) >= beforeKey)
+                }
+                clickVideoOptions(scenario)
+                chooseDialogItem("Brightness")
+                chooseDialogItem("Reset brightness to system default")
+                await(scenario) { it.window.attributes.screenBrightness == systemBrightness }
+                scenario.onActivity {
+                    assertTrue(requireNotNull(videoControl(it, "Lock playback controls")).performClick())
+                    dragLevel(requireNotNull(pager(it)), .25f, up = true)
+                    assertEquals(systemBrightness, it.window.attributes.screenBrightness, .001f)
+                    assertFalse(requireNotNull(pager(it)?.videoLevels).isShown)
+                }
+                scenario.moveToState(Lifecycle.State.CREATED)
+                scenario.moveToState(Lifecycle.State.RESUMED)
+                await(scenario) { it.hasWindowFocus() && playerView(it)?.player?.playbackState == Player.STATE_READY }
+                scenario.onActivity {
+                    dragLevel(requireNotNull(pager(it)), .25f, up = true)
+                    assertTrue(it.window.attributes.screenBrightness >= 0f)
+                }
+                scenario.moveToState(Lifecycle.State.STARTED)
+                scenario.onActivity {
+                    assertEquals(systemBrightness, it.window.attributes.screenBrightness, .001f)
+                    assertFalse(requireNotNull(pager(it)?.videoLevels).isShown)
+                }
+            }
+        } finally {
+            options.set("autoplay", defaults["autoplay"])
+            if (!audio.isVolumeFixed) {
+                audio.setStreamVolume(stream, oldVolume, 0)
+                if (oldMuted && !audio.isStreamMute(stream)) audio.adjustStreamVolume(stream, android.media.AudioManager.ADJUST_MUTE, 0)
+            }
+            resolver.delete(clip, null, null)
+        }
+    }
+
+    private fun dragLevel(pager: ViewerPager, xFraction: Float, up: Boolean) {
+        val now = SystemClock.uptimeMillis()
+        val x = pager.width * xFraction
+        val from = pager.height * if (up) .66f else .33f
+        val to = pager.height * if (up) .33f else .66f
+        event(pager, now - 200, now - 200, MotionEvent.ACTION_DOWN, x, from)
+        event(pager, now - 200, now - 70, MotionEvent.ACTION_MOVE, x, to)
+        event(pager, now - 200, now, MotionEvent.ACTION_UP, x, to)
     }
 
     private fun photoReady(activity: MediaViewerActivity) =

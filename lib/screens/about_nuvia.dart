@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../app/theme.dart';
 import 'package:flutter/services.dart';
 import '../widgets/common.dart';
+import '../widgets/v4_picker.dart';
 
 class AboutSection extends StatefulWidget {
   const AboutSection({super.key});
@@ -50,19 +51,58 @@ class _AboutSectionState extends State<AboutSection> {
     );
   }
 
-  Future<void> _about() async {
+  Future<void> _about(BuildContext anchor) async {
     final details = await info;
-    if (!mounted) return;
+    if (!anchor.mounted) return;
     final icon = details['icon'];
     final version = details['version'];
     final build = details['build'];
-    showAboutDialog(
-      context: context,
-      applicationName: 'Nuvia',
-      applicationVersion: version == null ? null : '$version · Build $build',
-      applicationIcon:
-          icon is Uint8List ? Image.memory(icon, width: 48, height: 48) : null,
-      children: const [Text('Made with ❤️ by SimpleCraft.')],
+    await showV4Picker<void>(
+      anchor: anchor,
+      builder:
+          (context) => V4Picker(
+            title: 'About Nuvia',
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 10),
+                if (icon is Uint8List)
+                  Image.memory(
+                    icon,
+                    width: 62,
+                    height: 62,
+                    semanticLabel: 'Nuvia logo',
+                  ),
+                const SizedBox(height: 7),
+                Text('Nuvia', style: Theme.of(context).textTheme.headlineSmall),
+                if (version != null) Text('Version $version · Build $build'),
+                const SizedBox(height: 9),
+                const Text('Made with ❤️ by SimpleCraft.'),
+                const SizedBox(height: 14),
+                const Divider(height: 1),
+                SettingsRow(
+                  icon: Icons.description_outlined,
+                  title: 'Open source licenses',
+                  onTap:
+                      () => showLicensePage(
+                        context: context,
+                        applicationName: 'Nuvia',
+                        applicationVersion: version as String?,
+                        applicationIcon:
+                            icon is Uint8List
+                                ? Image.memory(icon, width: 48, height: 48)
+                                : null,
+                      ),
+                ),
+                const Divider(height: 1),
+                SettingsRow(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  title: 'Send feedback',
+                  onTap: _feedback,
+                ),
+              ],
+            ),
+          ),
     );
   }
 
@@ -108,7 +148,7 @@ class _AboutSectionState extends State<AboutSection> {
               title: 'About Nuvia',
               subtitle: 'Version and licenses',
               value: snapshot.data?['version'] as String?,
-              onTap: _about,
+              onOpen: _about,
             ),
       ),
     ],

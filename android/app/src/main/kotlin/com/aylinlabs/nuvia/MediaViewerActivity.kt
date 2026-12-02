@@ -42,12 +42,27 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 @UnstableApi
-class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
+open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
+    protected open val externallyOpened = false
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (!externallyOpened) return
+        deactivateViewer()
+        if (::viewerRoot.isInitialized) viewerRoot.visibility = View.INVISIBLE
+        setIntent(intent)
+        recreate()
+    }
     override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(GalleryPreferences.localized(base))
 
     private val main = Handler(Looper.getMainLooper())
     private val mediaJobs = LatestJob()
+    private val externalTypeJobs = LatestJob()
+    private var resolvedExternalType: String? = null
+    private var resolvingExternalType = false
     private val neighborJobs = LatestJob()
+    private val videoNeighborJobs = LatestJob()
+    private var viewerScreen = ViewerScreen.AUTOMATIC
     private val previewJobs = LatestJob()
     private val favoriteJobs = LatestJob()
     private val detailJobs = LatestJob()
@@ -78,6 +93,9 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private val binMedia by lazy { StorageMedia(this) }
     private var binItem: StorageItem? = null
     private var binConsent = false
+    private data class BinRequest(val identity: FavoriteIdentity, val restore: Boolean, val access: MediaReadAccess)
+    private var pendingBinRequest: BinRequest? = null
+    private var binAccessOffer: AnchoredViewerMenu? = null
     private val inBin get() = launch.bin.isNotEmpty()
 
     private fun readBinItem(uri: String, signal: CancellationSignal): StorageItem? {
@@ -102,14 +120,24 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private val showFilenames by lazy { getSharedPreferences("nuvia_preferences", MODE_PRIVATE)
         .getBoolean("showFilenames", false) }
     private var currentName: String? = null
+    private var playbackLocked = false
+    private var showPlaybackUnlock = false
     private var currentPosition: String? = null
     private lateinit var videoControls: VideoViewerControls
+    private lateinit var videoLevels: ViewerLevels
     private lateinit var favoriteButton: ImageButton
     private lateinit var detailsButton: ImageButton
     private var favoriteIdentity: FavoriteIdentity? = null
     private var favoriteMarked = false
     private var savingFavorite = false
     private var video: LocalVideoPlayer? = null
+    private val subtitleJobs = LatestJob()
+    private var subtitleFor: String? = null
+    private var subtitle: SidecarSubtitle? = null
+    private var subtitleRequestFor: String? = null
+    private var selectedSubtitleUri: Uri? = null
+    private var subtitlePickerReturned = false
+    private var resumeAfterSubtitlePicker = false
     private val viewerOptions by lazy { PublicViewerOptions(this) }
     private var freshVideo = true
     private var videoState = VideoPlaybackState()
@@ -179,7 +207,8 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
 
             override fun handleOnBackPressed() {
                 tracking = false
-                if (appGate.consumeBack() || overflow?.dismiss() == true) return
+                if (appGate.consumeBack() || binAccessOffer?.dismiss() == true ||
+                    (management.isInitialized() && management.value.dismissAccessOffer()) || overflow?.dismiss() == true) return
                 if (::pager.isInitialized && resumed) closeViewer() else finish()
             }
         })
@@ -187,15 +216,21 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun createViewer(savedInstanceState: Bundle?) {
-        val open = ViewerLaunch.read(intent)
+        val open = if (externallyOpened) ExternalMediaRequest.launch(this, intent, intent.type ?: resolvedExternalType) else ViewerLaunch.read(intent)
         if (open == null) {
             finish()
             return
         }
         launch = open
-        val current = ViewerMedia.restore(savedInstanceState?.getBundle("media"), open.sort) ?: open.initial
+        val current = if (externallyOpened) open.initial else
+            ViewerMedia.restore(savedInstanceState?.getBundle("media"), open.sort) ?: open.initial
         navigation = ViewerNavigation(current)
+        subtitleRequestFor = savedInstanceState?.getString("subtitleRequestFor")?.takeIf { it == current.uri }
+        resumeAfterSubtitlePicker = subtitleRequestFor != null && savedInstanceState?.getBoolean("subtitlePickerPlaying") == true
+        subtitlePickerReturned = subtitleRequestFor != null && savedInstanceState?.getBoolean("subtitlePickerReturned") == true
+        selectedSubtitleUri = savedInstanceState?.getString("subtitleCandidate")?.let(Uri::parse)
         val savedVideo = savedInstanceState?.getBundle("video")
+            ?.takeIf { !externallyOpened || savedInstanceState.getString("externalUri") == current.uri }
         freshVideo = savedVideo == null
         videoState = if (savedVideo == null) viewerOptions.defaults() else VideoPlaybackState.restore(savedVideo)
         if (savedInstanceState != null) {
@@ -203,21 +238,29 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 PhotoPoint(savedInstanceState.getDouble("photoCenterX", .5), savedInstanceState.getDouble("photoCenterY", .5)))
         }
         controlsVisible = savedInstanceState?.getBoolean("controls") ?: current.key.video
-        val suppliedPreview = ViewerLaunchPreview.take(intent)
+        if (current.key.video) {
+            viewerScreen = ViewerScreen.entries.firstOrNull { it.name == savedInstanceState?.getString("viewerScreen") }
+                ?: ViewerScreen.AUTOMATIC
+            viewerScreen.applyTo(this)
+        }
+        val suppliedPreview = if (externallyOpened) null else ViewerLaunchPreview.take(intent)
         if (savedInstanceState == null && current == open.initial) launchPreview = suppliedPreview
         reducedMotion = NuviaVisualTheme.reducedMotion(this)
-        val suppliedOrigin = ViewerOrigin.take(intent)
+        val suppliedOrigin = if (externallyOpened) null else ViewerOrigin.take(intent)
         if (!reducedMotion && savedInstanceState == null && launchPreview != null) origin = suppliedOrigin
         systemBars.configureClose(this, reducedMotion)
         pager = ViewerPager(this, reducedMotion, { detailsSheet == null && navigation.neighbor(it) != null }, ::move) {
-            setControlsVisible(!controlsVisible)
+            if (playbackLocked) {
+                showPlaybackUnlock = !showPlaybackUnlock
+                updatePlaybackControls()
+            } else setControlsVisible(!controlsVisible)
         }
         pager.onVideoDoubleTap = ::seekOnDoubleTap
         viewerRoot = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         viewerRoot.addView(pager, FrameLayout.LayoutParams(-1, -1))
         morph = ViewerMorph(viewerRoot)
         pager.canDismiss = {
-            resumed && appGate.allowed && !closingWithMotion && !morph.playing &&
+            resumed && appGate.allowed && !playbackLocked && !closingWithMotion && !morph.playing &&
                 detailsSheet == null && videoDialog == null && overflow?.showing != true && !videoControls.scrubbing
         }
         pager.onTouchStart = {
@@ -234,9 +277,14 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             if (::videoControls.isInitialized) videoControls.alpha = 1f - progress
         }
         overflow = AnchoredViewerMenu(this, viewerRoot, reducedMotion) { updatePlaybackControls(resetHide = true) }
+        videoLevels = ViewerLevels(this, reducedMotion, ::canAdjustVideoLevels,
+            isPlayerMuted = { video?.muted == true },
+            unmutePlayer = { video?.toggleMute(); updatePlaybackControls(resetHide = true) })
+        pager.videoLevels = videoLevels
+        viewerRoot.addView(videoLevels, FrameLayout.LayoutParams(-1, -1))
         videoControls = createVideoControls()
         viewerRoot.addView(videoControls, FrameLayout.LayoutParams(-1, -1))
-        systemBars.configure(viewerRoot, videoControls)
+        systemBars.configure(viewerRoot, videoControls, videoLevels)
         setContentView(viewerRoot)
         viewerRoot.requestApplyInsets()
     }
@@ -255,6 +303,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun closeViewer() {
         if (!resumed || !appGate.allowed || closingWithMotion) return
+        videoLevels.reset()
         val source = origin
         val bitmap = (pager.picture?.drawable as? BitmapDrawable)?.bitmap ?: returnCover
         if (source != null && bitmap != null && navigation.current == launch.initial &&
@@ -294,6 +343,10 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private fun activateViewer() {
         if (!appGate.allowed || isFinishing) return
         if (!::pager.isInitialized) {
+            if (externallyOpened && intent.type == null && resolvedExternalType == null) {
+                resolveExternalType()
+                return
+            }
             createViewer(pendingState)
             pendingState = null
         }
@@ -301,10 +354,28 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         if (!viewerRunning) {
             viewerRunning = true
             work.start()
-            registerObserver()
+            if (!externallyOpened) registerObserver()
             renderCurrent()
         }
         resumeViewer()
+    }
+
+    private fun resolveExternalType() {
+        if (resolvingExternalType) return
+        resolvingExternalType = true
+        val request = intent
+        externalTypeJobs.run { signal ->
+            val type = ExternalMediaRequest.resolveType(this, request)
+            main.post {
+                resolvingExternalType = false
+                if (signal.isCanceled || !appGate.allowed || isFinishing || request !== intent) return@post
+                if (type == null) finish()
+                else {
+                    resolvedExternalType = type
+                    activateViewer()
+                }
+            }
+        }
     }
 
     private fun resumeViewer() {
@@ -316,6 +387,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         pager.picture?.let(::queuePhotoDetail)
         schedulePreviews()
         updatePlaybackControls()
+        applySelectedSubtitle()
     }
 
     override fun onResume() {
@@ -333,6 +405,8 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private fun pauseViewer() {
         if (!viewerRunning) return
         resumed = false
+        binAccessOffer?.dismiss(animated = false)
+        videoLevels.reset()
         overflow?.dismiss(animated = false)
         if (editingPhoto && appGate.allowed) morph.cancel()
         else if (!closingWithMotion || !isFinishing || !appGate.allowed) cancelMorph()
@@ -366,6 +440,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         if (observing) contentResolver.unregisterContentObserver(observer)
         observing = false
         neighborJobs.cancel()
+        subtitleJobs.cancel()
         favoriteJobs.cancel()
         if (::pager.isInitialized) {
             releaseCurrent()
@@ -380,11 +455,15 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        if (externallyOpened && ::navigation.isInitialized) {
+            outState.putString("externalUri", navigation.current.uri)
+        }
         if (::navigation.isInitialized) {
             rememberVideo()
             outState.putBundle("media", navigation.current.bundle())
             outState.putBundle("video", videoState.bundle())
             outState.putBoolean("controls", controlsVisible)
+            outState.putString("viewerScreen", viewerScreen.name)
             rememberZoom()
             outState.putDouble("photoZoom", savedZoom.scale)
             outState.putDouble("photoCenterX", savedZoom.center.x)
@@ -399,6 +478,9 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         if (::pager.isInitialized) releaseCurrent()
         mediaJobs.close()
         neighborJobs.close()
+        videoNeighborJobs.close()
+        subtitleJobs.close()
+        externalTypeJobs.close()
         previewJobs.close()
         favoriteJobs.close()
         metadataJobs.close()
@@ -411,11 +493,54 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun move(direction: PageDirection) {
         val keepCurrent = !launch.filter.favorites || favoriteMarked
-        if (!resumed || detailsSheet != null || !navigation.move(direction, rememberCurrent = keepCurrent)) return
+        if (!resumed || detailsSheet != null) return
         rememberVideo()
+        if (!navigation.move(direction, rememberCurrent = keepCurrent)) return
+        refreshMovedPage()
+    }
+
+    private fun moveVideo(direction: PageDirection) {
+        if (!resumed || !appGate.allowed || playbackLocked || externallyOpened || detailsSheet != null) return
+        val current = navigation.current
+        val pageToken = token
+        val media = if (inBin) launch.bin else null
+        val reverse = direction == PageDirection.PREVIOUS
+        videoNeighborJobs.run { signal ->
+            val target = runCatching {
+                if (media != null) {
+                    val at = media.indexOfFirst { it.uri == current.uri }
+                    val adjacent = if (reverse) at - 1 downTo 0 else at + 1 until media.size
+                    adjacent.firstNotNullOfOrNull { index ->
+                        val item = media.getOrNull(index)?.takeIf { it.video } ?: return@firstNotNullOfOrNull null
+                        if (readBinItem(item.uri, signal) == null) null
+                        else ViewerMedia.parse(item.uri, item.added ?: 0L, launch.sort)
+                    }
+                } else repository.page(access.kinds().filter { it.video }, 1, current.key,
+                    launch.album, signal, launch.sort, reverse, filter = launch.filter).firstOrNull()?.let {
+                    ViewerMedia.parse(it["uri"] as? String ?: return@let null, it["orderValue"], launch.sort)
+                }
+            }.getOrNull()
+            main.post {
+                if (!resumed || !appGate.allowed || playbackLocked || signal.isCanceled ||
+                    !work.accepts(pageToken) || current != navigation.current) return@post
+                if (target == null) feedback(if (reverse) "No previous video." else "No next video.")
+                else {
+                    rememberVideo()
+                    navigation.select(target)
+                    refreshMovedPage()
+                }
+            }
+        }
+    }
+
+    private fun refreshMovedPage() {
         freshVideo = true
         videoState = viewerOptions.defaults()
         savedZoom = PhotoZoom()
+        if (!navigation.current.key.video && viewerScreen != ViewerScreen.AUTOMATIC) {
+            viewerScreen = ViewerScreen.AUTOMATIC
+            viewerScreen.applyTo(this)
+        }
         if (navigation.current.key.video) {
             controlsVisible = true
             systemBars.showControls(true)
@@ -424,12 +549,27 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun renderCurrent() {
+        videoNeighborJobs.cancel()
+        playbackLocked = false
+        showPlaybackUnlock = false
+        pager.playbackLocked = false
         detailsSnapshot = null
         clearFavoriteState()
         releaseCurrent()
         token = work.newPage()
         val pageToken = token
         val current = navigation.current
+        if (subtitleFor != current.uri) {
+            subtitleFor = null
+            subtitle = null
+        }
+        if (subtitleRequestFor != current.uri) {
+            subtitleRequestFor = null
+            selectedSubtitleUri = null
+            subtitlePickerReturned = false
+            resumeAfterSubtitlePicker = false
+        }
+        subtitleJobs.cancel()
         if (current != launch.initial) cancelMorph()
         val uri = Uri.parse(current.uri)
         val kind = if (current.key.video) MediaKind.VIDEO else MediaKind.IMAGE
@@ -440,7 +580,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         updatePreviews()
         val initialCover = launchPreview.takeIf { current == launch.initial }
         launchPreview = null
-        if (kind !in access.kinds()) {
+        if (!externallyOpened && kind !in access.kinds()) {
             loadNeighbors()
             unavailable()
             return
@@ -456,8 +596,8 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         cached?.let { showCover(it.bitmap) }
         updateLoading(true)
 
-        val readPosition = !inBin && kind.video && freshVideo && viewerOptions.rememberPositions
-        if (kind.video && !inBin && !readPosition && !showVideo(uri, pageToken)) {
+        val readPosition = !externallyOpened && !inBin && kind.video && freshVideo && viewerOptions.rememberPositions
+        if (!externallyOpened && kind.video && !inBin && !readPosition && !showVideo(uri, pageToken)) {
             loadNeighbors()
             return
         }
@@ -468,6 +608,13 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         val baseEdge = if (constrained) 1600 else 2048
         val basePixels = if (constrained) 1_100_000 else 2_200_000
         mediaJobs.run { signal ->
+            if (externallyOpened &&
+                (!ExternalMediaRequest.readable(this, uri, intent.type ?: resolvedExternalType) || !canRead(uri, signal))) {
+                main.post {
+                    if (work.accepts(pageToken) && !signal.isCanceled) unavailable()
+                }
+                return@run
+            }
             val trashed = if (inBin) readBinItem(current.uri, signal) else null
             if (inBin && trashed == null) {
                 main.post { if (work.accepts(pageToken) && !signal.isCanceled) unavailable("This item is no longer in the Recycle Bin.") }
@@ -476,7 +623,10 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             if (cached == null && initialCover != null) {
                 photos.launchPreview(initialCover, signal)?.let { bitmap ->
                     main.post {
-                        if (!work.accepts(pageToken) || signal.isCanceled) return@post
+                        if (!work.accepts(pageToken) || signal.isCanceled) {
+                            bitmap.recycle()
+                            return@post
+                        }
                         if (!presentationReady) showCover(bitmap)
                         val source = origin
                         if (source != null && navigation.current == launch.initial) returnCover = bitmap
@@ -501,7 +651,10 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 }
                 val photo = reusable ?: photos.frame(uri, viewport, baseEdge, basePixels, signal)
                 main.post {
-                    if (!work.accepts(pageToken) || signal.isCanceled) return@post
+                    if (!work.accepts(pageToken) || signal.isCanceled) {
+                        if (reusable == null) photo?.bitmap?.recycle()
+                        return@post
+                    }
                     if (photo == null) {
                         unavailable()
                     } else {
@@ -515,11 +668,16 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 if (photo == null) return@run
             }
             if (signal.isCanceled) return@run
-            val favorite = if (inBin) null else readFavorite(uri, signal)
-            val filename = if (showFilenames || inBin) trashed?.name ?: readFilename(uri, signal) else null
+            val info = if (inBin || externallyOpened) null else readViewerIdentity(uri, signal, includeName = kind.video || showFilenames)
+            val favorite = info?.first
+            val externalName = if (externallyOpened && kind.video) runCatching {
+                contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null,
+                    null, null, signal)?.use { if (it.moveToFirst()) it.getString(0)?.take(120) else null }
+            }.getOrNull() else null
+            val filename = externalName ?: trashed?.name ?: info?.second
             main.post {
                 if (work.accepts(pageToken) && !signal.isCanceled && !savingFavorite) {
-                    if (inBin && kind.video && !showVideo(uri, pageToken)) return@post
+                    if ((inBin || externallyOpened) && kind.video && !showVideo(uri, pageToken)) return@post
                     binItem = trashed
                     if (readPosition) {
                         videoState = videoState.copy(position = viewerOptions.position(favorite?.first))
@@ -563,17 +721,12 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         schedulePreviews()
     }
 
-    private fun readFilename(uri: Uri, signal: CancellationSignal): String? = try {
-        contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, signal)
-            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-    } catch (_: RuntimeException) {
-        null
-    }
-
-    private fun readFavorite(uri: Uri, signal: CancellationSignal): Pair<FavoriteIdentity, Boolean>? = try {
-        repository.favoriteIdentity(uri, signal)?.let { it to favorites.contains(it) }
-    } catch (_: Exception) {
-        null
+    private fun readViewerIdentity(uri: Uri, signal: CancellationSignal, includeName: Boolean): Pair<Pair<FavoriteIdentity, Boolean>?, String?>? {
+        val identity = try { repository.viewerIdentity(uri, signal, withName = includeName) }
+            catch (_: Exception) { null } ?: return null
+        val favorite = try { identity.first to favorites.contains(identity.first) }
+            catch (_: Exception) { null }
+        return favorite to identity.second
     }
 
     private fun clearFavoriteState() {
@@ -743,12 +896,21 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                         rememberVideo()
                         unavailable(message, retry = true)
                     }
+                },
+                onSidecarFailure = {
+                    if (current()) {
+                        subtitle = null
+                        if (resumed) feedback("The subtitle couldn’t be read. Video resumed without it.")
+                    }
                 })
             session = player
             video = player
+            previews.trimToSize(minOf(previews.maxSize(), 3 * 1024 * 1024))
+            updatePreviews()
             pager.page.addView(player.view, 0, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
             player.setForeground(resumed && appGate.allowed)
-            player.open(uri)
+            player.open(uri, externallyOpened, subtitle)
+            applySelectedSubtitle()
             freshVideo = false
             updatePlaybackControls()
             return true
@@ -790,6 +952,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun releaseCurrent(closeDetails: Boolean = true) {
+        videoLevels.reset()
         overflow?.dismiss(animated = false)
         if (closeDetails) dismissMediaDetails()
         cancelPreviews()
@@ -852,6 +1015,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun loadNeighbors(revalidate: Boolean = false) {
+        if (externallyOpened) return
         val pivot = navigation.current
         val pageToken = token
         val allowed = access.kinds()
@@ -872,7 +1036,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             val neighbors = try {
                 fun read(reverse: Boolean): List<ViewerMedia> =
                     repository.page(
-                        allowed, ViewerNavigation.RADIUS, pivot.key, launch.album, signal,
+                        allowed, ViewerNavigation.RADIUS + 1, pivot.key, launch.album, signal,
                         launch.sort, reverse, filter = launch.filter
                     )
                         .mapNotNull { row ->
@@ -881,7 +1045,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                         }
                 if (inBin) {
                     val at = launch.bin.indexOfFirst { it.uri == pivot.uri }
-                    fun candidates(rows: List<FavoriteIdentity>) = rows.take(ViewerNavigation.RADIUS).mapNotNull { row ->
+                    fun candidates(rows: List<FavoriteIdentity>) = rows.take(ViewerNavigation.RADIUS + 1).mapNotNull { row ->
                         if (readBinItem(row.uri, signal) == null) null
                         else ViewerMedia.parse(row.uri, row.added ?: 0L, launch.sort)
                     }
@@ -896,7 +1060,8 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                     else navigation.replaceNeighbors(pivot, neighbors.first, neighbors.second)
                     currentPosition = neighbors?.let { (before, after) ->
                         val count = before.size + after.size + 1
-                        if (count > 1) "${before.size + 1} of $count nearby" else null
+                        if (count > 1 && before.size <= ViewerNavigation.RADIUS && after.size <= ViewerNavigation.RADIUS)
+                            "${before.size + 1} / $count" else null
                     }
                     updatePlaybackControls()
                     updatePreviews()
@@ -920,7 +1085,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         val pageToken = token
         if (!resumed || !presentationReady || trimmed || detailsSheet != null || !work.accepts(pageToken)) return
         val items = listOfNotNull(navigation.neighbor(PageDirection.NEXT), navigation.neighbor(PageDirection.PREVIOUS))
-            .filter { previews.get(it.uri) == null }
+            .filter { previews.get(it.uri) == null && (!it.key.video || video == null) }
         if (items.isEmpty()) return
         previewJobs.run { signal ->
             for (item in items) {
@@ -928,11 +1093,11 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 val uri = Uri.parse(item.uri)
                 val preview = if (item.key.video) photos.thumbnail(uri, signal)
                     else photos.preview(uri, signal) ?: photos.thumbnail(uri, signal)
-                if (preview != null && !signal.isCanceled) main.post {
+                if (preview != null) main.post {
                     if (work.accepts(pageToken) && !signal.isCanceled && previews.get(item.uri) == null) {
                         previews.put(item.uri, preview)
                         updatePreviews()
-                    }
+                    } else preview.bitmap.recycle()
                 }
             }
         }
@@ -969,14 +1134,25 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         }
         return VideoViewerControls(this, favoriteButton, detailsButton, more, reducedMotion,
             onClose = ::closeViewer,
-            onFullscreen = { setControlsVisible(false) },
             onPlay = { video?.togglePlay(); updatePlaybackControls(resetHide = true) },
-            onMute = { video?.toggleMute(); updatePlaybackControls(resetHide = true) },
+            onMute = {
+                video?.toggleMute()
+                videoLevels.onPlayerMuteChanged()
+                updatePlaybackControls(resetHide = true)
+            },
             onSpeed = ::showSpeed,
             onOptions = ::showVideoOptions,
-            onRotate = { video?.rotate(); updatePlaybackControls(resetHide = true) },
+            onOrientation = { changeViewerOrientation(ViewerScreen.opposite(resources.configuration.orientation)) },
+            onAspect = ::showAspect,
+            onRepeat = { video?.toggleRepeat(); updatePlaybackControls(resetHide = true) },
+            onJump = { delta -> video?.jump(delta); updatePlaybackControls(resetHide = true) },
+            pageKind = "video",
             onSeek = { video?.seek(it); updatePlaybackControls(resetHide = true) },
-            onScrubbing = { updatePlaybackControls(resetHide = true) }
+            onScrubbing = { updatePlaybackControls(resetHide = true) },
+            onPage = ::moveVideo,
+            onLock = ::setPlaybackLocked,
+            onAudio = { video?.let { showTracks(it, C.TRACK_TYPE_AUDIO) } },
+            onSubtitles = { video?.let { showTracks(it, C.TRACK_TYPE_TEXT) } },
         )
     }
 
@@ -987,9 +1163,9 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             val item = binItem ?: return
             if (binConsent || item.identity.uri != navigation.current.uri) return
             overflow?.show(anchor, listOf(
-                ViewerMenuAction("Restore", VaultGlyph.UPLOAD) { confirmBinAction(item, restore = true) },
+                ViewerMenuAction("Restore", VaultGlyph.UPLOAD) { runBinAction(item, restore = true) },
                 ViewerMenuAction("Delete permanently", VaultGlyph.DELETE, destructive = true) {
-                    confirmBinAction(item, restore = false)
+                    confirmBinDeletion(anchor, item)
                 }
             ))
             return
@@ -1000,9 +1176,9 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         val destructive = if (trash) "Move to Recycle Bin" else "Delete permanently"
         overflow?.show(anchor, buildList {
             add(ViewerMenuAction("Share", VaultGlyph.SHARE) { runMediaAction(item, MediaAction.share) })
+            add(ViewerMenuAction("Set wallpaper", VaultGlyph.PHOTOS) { openWallpaper(item) })
             if (!item.video) {
                 add(ViewerMenuAction("Google Lens via sharing", VaultGlyph.SEARCH) { shareForLens(item) })
-                add(ViewerMenuAction("Set as wallpaper", VaultGlyph.PHOTOS) { openWallpaper(item) })
                 val mime = runCatching { contentResolver.getType(Uri.parse(item.uri)) }.getOrNull()
                 if (mime == "image/jpeg" || mime == "image/png") {
                     add(ViewerMenuAction("Edit photo", VaultGlyph.EDIT) {
@@ -1014,7 +1190,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 }
             }
             add(ViewerMenuAction(destructive, VaultGlyph.DELETE, destructive = true) {
-                confirmMediaRemoval(item, destructive, trash)
+                confirmMediaRemoval(anchor, item, trash)
             })
         })
     }
@@ -1034,37 +1210,34 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun openWallpaper(item: FavoriteIdentity) {
-        if (!mayOpenPublicPhoto(item)) return
+        if (externallyOpened || inBin || !resumed || !appGate.allowed ||
+            favoriteIdentity != item || item.uri != navigation.current.uri) return
         try {
-            val uri = Uri.parse(item.uri)
-            val manager = android.app.WallpaperManager.getInstance(this)
-            check(manager.isWallpaperSupported && manager.isSetWallpaperAllowed)
-            val request = manager.getCropAndSetWallpaperIntent(uri).apply {
-                clipData = android.content.ClipData.newRawUri("Wallpaper image", uri)
-                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            startActivity(request)
+            // Release the current decoder before the wallpaper preview opens its own surface.
+            if (video != null) deactivateViewer()
+            WallpaperPreviewActivity.open(this, item)
         } catch (_: RuntimeException) {
-            feedback("No wallpaper picker is available for this photo.")
+            if (appGate.allowed) activateViewer()
+            feedback("The wallpaper preview couldn’t open.")
         }
     }
 
-    private fun confirmBinAction(item: StorageItem, restore: Boolean) {
+    private fun confirmBinDeletion(anchor: View, item: StorageItem) {
         if (!resumed || !appGate.allowed || item.identity.uri != navigation.current.uri) return
-        val label = if (item.identity.video) "video" else "photo"
-        val action = if (restore) "Restore" else "Delete permanently"
-        val message = if (restore) "Return this $label to your gallery."
-            else "Permanently delete this $label? This cannot be undone."
-        showViewerDialog(viewerDialog().setTitle("$action?").setMessage(message)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton(action) { _, _ -> runBinAction(item, restore) }.create())
+        val expiry = item.expires?.takeIf { it > 0 }?.let {
+            android.text.format.DateFormat.getMediumDateFormat(this).format(java.util.Date(it * 1000))
+        }
+        val message = "This item will be permanently deleted and cannot be restored from the Recycle Bin."
+        showRemovalConfirmation(anchor, if (expiry == null) message else "$message\n\nExpires $expiry",
+            trash = false) { runBinAction(item, restore = false, anchor = anchor) }
     }
 
-    private fun runBinAction(item: StorageItem, restore: Boolean) {
+    private fun runBinAction(item: StorageItem, restore: Boolean, anchor: View? = null) {
         if (android.os.Build.VERSION.SDK_INT < 30 || !resumed || !appGate.allowed || binConsent ||
             item.identity.uri != navigation.current.uri) return
         video?.pauseForDetails()
         val page = token
+        val readAccess = access.readAccess()
         favoriteJobs.run { signal ->
             val sender = runCatching {
                 require(binMedia.currentBin(item.identity, signal) == item)
@@ -1074,31 +1247,54 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 pending.intentSender
             }.getOrNull()
             main.post {
-                if (signal.isCanceled || !work.accepts(page) || !resumed || !appGate.allowed) {
-                    binConsent = false
-                    return@post
-                }
+                if (signal.isCanceled || !work.accepts(page) || !resumed || !appGate.allowed ||
+                    readAccess != access.readAccess()) return@post
                 if (sender != null && !binConsent) {
+                    val offer = if (restore) null else MediaManagementAccess.offer(this, listOf(item.identity),
+                            authorized = { work.accepts(page) && resumed && appGate.allowed && !binConsent &&
+                                item.identity.uri == navigation.current.uri && readAccess == access.readAccess() },
+                            continueAction = { runBinAction(item, restore = false) },
+                            cancelAction = {}, anchor = anchor, onDismiss = { binAccessOffer = null })
+                    if (offer != null) {
+                        binAccessOffer = offer
+                        return@post
+                    }
                     binConsent = true
+                    pendingBinRequest = BinRequest(item.identity, restore, readAccess)
                     if (runCatching { startIntentSenderForResult(sender, 814, null, 0, 0, 0) }.isSuccess) return@post
                 }
                 binConsent = false
+                pendingBinRequest = null
                 feedback("This item changed or Android could not open its confirmation.")
             }
         }
     }
 
-    private fun confirmMediaRemoval(item: FavoriteIdentity, title: String, trash: Boolean) {
-        val copy = if (trash) "Android manages this item's retention in the Recycle Bin."
-            else "Android 10 cannot put this item in the Recycle Bin. Deleting it cannot be undone."
-        val confirm = viewerDialog().setTitle(title).setMessage(copy)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton(title) { _, _ -> runMediaAction(item, if (trash) MediaAction.trash else MediaAction.delete) }
-            .create()
-        showViewerDialog(confirm)
+    private fun confirmMediaRemoval(anchor: View, item: FavoriteIdentity, trash: Boolean) {
+        val copy = if (trash) "You can restore this item from the Recycle Bin before it expires."
+            else "This item will be permanently deleted and cannot be restored from the Recycle Bin."
+        showRemovalConfirmation(anchor, copy, trash) {
+            runMediaAction(item, if (trash) MediaAction.trash else MediaAction.delete, anchor)
+        }
     }
 
-    private fun runMediaAction(item: FavoriteIdentity, action: MediaAction) {
+    private fun showRemovalConfirmation(anchor: View, copy: String, trash: Boolean, confirm: () -> Unit) {
+        if (!resumed || !appGate.allowed) return
+        val menu = overflow ?: return
+        val preview = (cover?.drawable as? BitmapDrawable)?.bitmap
+            ?: (pager.picture?.drawable as? BitmapDrawable)?.bitmap
+        val title = if (trash) "Move to Recycle Bin?" else "Delete permanently?"
+        val action = if (trash) "Move to bin" else "Delete permanently"
+        menu.showPanel(anchor, v4Confirmation(this, title, copy, VaultGlyph.DELETE, action,
+            destructive = !trash, preview = preview, cancel = { menu.dismiss() }, confirm = {
+                if (menu.showing && resumed && appGate.allowed) {
+                    menu.dismiss(animated = false)
+                    confirm()
+                }
+            }), NativeFluidKind.PREFERENCE, fill = VaultStyle(this).raised)
+    }
+
+    private fun runMediaAction(item: FavoriteIdentity, action: MediaAction, anchor: View? = null) {
         if (!resumed || !appGate.allowed || item.uri != navigation.current.uri) return
         video?.pauseForDetails()
         management.value.visible = true
@@ -1107,10 +1303,12 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 if (!appGate.allowed || isFinishing) return
                 val outcome = result as? Map<*, *> ?: return
                 if ((outcome["changed"] as? List<*>)?.contains(item.uri) == true && navigation.current.uri == item.uri) {
+                    feedback(if (action == MediaAction.trash) "Moved to Recycle Bin." else "Permanently deleted.")
                     finish()
                 } else if (resumed) {
                     when (outcome["status"]) {
-                        "shared", "cancelled" -> Unit
+                        "shared" -> Unit
+                        "cancelled" -> feedback("No changes made.")
                         "sanitizeFailed" -> feedback("This file could not be shared without location. Only supported JPEG photos can be cleaned.")
                         else -> feedback("Android couldn’t complete the media action.")
                     }
@@ -1122,7 +1320,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             }
 
             override fun notImplemented() = Unit
-        })
+        }, anchor)
     }
 
     private fun feedback(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
@@ -1130,16 +1328,52 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     @Deprecated("Receives the existing Android media consent result")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == SUBTITLE_REQUEST) {
+            if (subtitleRequestFor != null) {
+                selectedSubtitleUri = if (resultCode == Activity.RESULT_OK) data?.data else null
+                subtitlePickerReturned = true
+                applySelectedSubtitle()
+            }
+            return
+        }
         if (requestCode == PHOTO_EDIT_REQUEST) {
             editingPhoto = false
             return
         }
         if (requestCode == 814) {
-            binConsent = false
-            if (resultCode == Activity.RESULT_OK) finish()
+            val request = pendingBinRequest ?: return
+            pendingBinRequest = null
+            if (resultCode != Activity.RESULT_OK) {
+                binConsent = false
+                if (appGate.allowed) feedback("No changes made.")
+                return
+            }
+            actionWorker.value.execute {
+                val verified = runCatching {
+                    verifyMediaStoreChanges(this, repository, access, request.access, listOf(request.identity),
+                        if (request.restore) false else null, CancellationSignal()).isNotEmpty()
+                }.getOrDefault(false)
+                main.post {
+                    binConsent = false
+                    if (isDestroyed || isFinishing || !appGate.allowed) return@post
+                    if (verified) {
+                        feedback(if (request.restore) "Restored." else "Permanently deleted.")
+                        if (request.identity.uri == navigation.current.uri) finish()
+                    } else feedback("Android couldn’t complete the media action.")
+                }
+            }
             return
         }
         if (management.isInitialized()) management.value.activityResult(requestCode, resultCode)
+    }
+
+    private fun setPlaybackLocked(locked: Boolean) {
+        if (!resumed || !appGate.allowed || video == null) return
+        playbackLocked = locked
+        showPlaybackUnlock = false
+        pager.playbackLocked = locked
+        setControlsVisible(!locked)
+        if (locked) pager.announceForAccessibility("Playback controls locked. Tap the video to reveal unlock.")
     }
 
     private fun setControlsVisible(visible: Boolean) {
@@ -1150,7 +1384,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun mayHideControls(playing: Boolean = video?.ui()?.playing == true): Boolean =
         resumed && controlsVisible && !videoControls.scrubbing && videoDialog == null && detailsSheet == null &&
-        overflow?.showing != true && playing &&
+        overflow?.showing != true && playing && !videoControls.hasFocus() &&
         !getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled
 
     private fun updatePlaybackControls(resetHide: Boolean = false) {
@@ -1159,10 +1393,14 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         val player = video
         val state = player?.ui()
         val hasFavorite = favoriteIdentity != null
-        videoControls.caption(currentName, currentPosition)
-        videoControls.render(state, controlsVisible && !morph.playing, resumed, hasFavorite, hasFavorite || binItem != null)
+        val decoder = player?.decoderName?.takeIf { resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE }
+        videoControls.caption(currentName, listOfNotNull(currentPosition, decoder).joinToString(" · ").ifEmpty { null })
+        videoControls.render(state, controlsVisible && !morph.playing, resumed, hasFavorite, hasFavorite || binItem != null,
+            locked = playbackLocked, showUnlock = showPlaybackUnlock,
+            hasPrevious = navigation.neighbor(PageDirection.PREVIOUS) != null,
+            hasNext = navigation.neighbor(PageDirection.NEXT) != null, hasDetails = !externallyOpened)
         if (!morph.playing && gestureProgress > 0f) videoControls.alpha = 1f - gestureProgress
-        player?.placeSubtitles(controlsVisible)
+        player?.placeSubtitles(controlsVisible && !playbackLocked)
         favoriteButton.isEnabled = resumed && hasFavorite && !savingFavorite
         if (favoriteButton.isSelected != favoriteMarked) {
             favoriteButton.isSelected = favoriteMarked
@@ -1183,23 +1421,54 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             videoSpeeds.indexOf(player.ui().speed)) { player.speed(videoSpeeds[it]) }
     }
 
+    private fun canAdjustVideoLevels() =
+        resumed && appGate.allowed && !playbackLocked && !closingWithMotion && video != null
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val handled = super.dispatchKeyEvent(event)
+        if (::videoLevels.isInitialized && detailsSheet == null && videoDialog == null && overflow?.showing != true) {
+            videoLevels.onHardwareKey(event)
+        }
+        return handled
+    }
+
+    private fun changeViewerOrientation(mode: ViewerScreen) {
+        if (!canAdjustVideoLevels() || isInMultiWindowMode) return
+        viewerScreen = mode
+        mode.applyTo(this)
+    }
+
+    private fun showLevelOptions(player: LocalVideoPlayer, side: VideoLevel) {
+        val choices = videoLevels.alternatives(side)
+        showVideoDialog(player, if (side == VideoLevel.BRIGHTNESS) "Brightness" else "Media volume",
+            choices.map { it.first }.toTypedArray()) { choices[it].second() }
+    }
+
+    private fun showAspect() {
+        val player = video ?: return
+        val menu = overflow ?: return
+        showVideoPresentation(this, menu, videoControls.aspectAnchor, player.view.presentation,
+            appGate.blocking || (window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE) != 0,
+            active = { resumed && appGate.allowed && video === player && !playbackLocked },
+            registerDialog = ::showViewerDialog) { player.resize(it) }
+    }
+
     private fun showVideoOptions() {
         val player = video ?: return
+        pager.cancelInteraction()
         val items = buildList<Pair<String, () -> Unit>> {
-            add("Aspect ratio" to {
-                val modes = VideoFit.entries
-                showVideoDialog(player, "Aspect ratio", modes.map { it.label }.toTypedArray(),
-                    modes.indexOf(player.snapshot().fit)) { player.resize(modes[it]) }
-            })
-            add("Audio tracks" to { showTracks(player, C.TRACK_TYPE_AUDIO) })
-            add("Subtitles" to { showTracks(player, C.TRACK_TYPE_TEXT) })
+            add("Brightness" to { showLevelOptions(player, VideoLevel.BRIGHTNESS) })
+            add("Media volume" to { showLevelOptions(player, VideoLevel.VOLUME) })
+            if (!isInMultiWindowMode) add("Automatic orientation" to { changeViewerOrientation(ViewerScreen.AUTOMATIC) })
+            if (!videoControls.directTracks) {
+                add("Audio tracks" to { showTracks(player, C.TRACK_TYPE_AUDIO) })
+                add("Subtitles" to { showTracks(player, C.TRACK_TYPE_TEXT) })
+            }
+            add("Rotate picture 90°" to { player.rotate() })
             if (player.view.orientation != VideoRotation.ORIGINAL) {
-                add("Original orientation" to { player.rotate(VideoRotation.ORIGINAL) })
+                add("Reset picture rotation" to { player.rotate(VideoRotation.ORIGINAL) })
             }
-            if (videoControls.compact) {
-                add("Playback speed" to ::showSpeed)
-                add("Fullscreen" to { setControlsVisible(false) })
-            }
+            add("Hide controls" to { setControlsVisible(false) })
         }
         showVideoDialog(player, "Video options", items.map { it.first }.toTypedArray()) { option ->
             items[option].second()
@@ -1210,15 +1479,78 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         val audio = type == C.TRACK_TYPE_AUDIO
         val title = if (audio) "Audio tracks" else "Subtitles"
         val tracks = player.tracks(type)
-        if (tracks.isEmpty()) {
+        if (audio && tracks.isEmpty()) {
             showVideoDialog(player, title, emptyArray())
             return
         }
         val saved = player.snapshot()
         val selected = if (audio) saved.audio else saved.subtitles
-        val choices = (listOf(if (audio) "Automatic" else "Off") + tracks.map { it.label }).toTypedArray()
-        showVideoDialog(player, title, choices, tracks.indexOfFirst { it.key == selected } + 1) {
-            player.selectTrack(type, tracks.getOrNull(it - 1)?.key)
+        val choices = buildList {
+            add(if (audio) "Automatic" else "Off")
+            addAll(tracks.map { it.label })
+            if (!audio) {
+                add("Add subtitle file")
+                if (player.sidecar != null) add("Remove external subtitle")
+            }
+        }
+        showVideoDialog(player, title, choices.toTypedArray(), tracks.indexOfFirst { it.key == selected } + 1) {
+            when {
+                it <= tracks.size -> player.selectTrack(type, tracks.getOrNull(it - 1)?.key)
+                it == tracks.size + 1 -> pickSubtitle(player)
+                else -> {
+                    subtitle = null
+                    player.changeSidecar(null)
+                }
+            }
+        }
+    }
+
+    private fun pickSubtitle(player: LocalVideoPlayer) {
+        if (!resumed || !appGate.allowed || video !== player) return
+        subtitleJobs.cancel()
+        subtitleRequestFor = navigation.current.uri
+        subtitlePickerReturned = false
+        resumeAfterSubtitlePicker = player.ui().wantsPlayback
+        try {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }, SUBTITLE_REQUEST)
+        } catch (_: android.content.ActivityNotFoundException) {
+            subtitleRequestFor = null
+            resumeAfterSubtitlePicker = false
+            feedback("No file picker is available.")
+        }
+    }
+
+    private fun applySelectedSubtitle() {
+        val player = video ?: return
+        val item = subtitleRequestFor ?: return
+        if (!subtitlePickerReturned || !resumed || !appGate.allowed || navigation.current.uri != item) return
+        val candidate = selectedSubtitleUri
+        selectedSubtitleUri = null
+        val resume = resumeAfterSubtitlePicker
+        subtitleRequestFor = null
+        subtitlePickerReturned = false
+        resumeAfterSubtitlePicker = false
+        if (candidate == null) {
+            if (resume) player.resumeWhenReady()
+            return
+        }
+        subtitleJobs.run { signal ->
+            val validated = SidecarSubtitle.read(contentResolver, candidate, signal)
+            main.post {
+                if (signal.isCanceled || !resumed || !appGate.allowed || video !== player || navigation.current.uri != item) return@post
+                if (validated != null) {
+                    subtitleFor = item
+                    subtitle = validated
+                    player.changeSidecar(validated, resume || player.ui().wantsPlayback)
+                } else {
+                    if (resume) player.resumeWhenReady()
+                    feedback("Choose a readable SRT, VTT, ASS, SSA or TTML subtitle up to 4 MB.")
+                }
+            }
         }
     }
 
@@ -1227,6 +1559,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         title: String,
         options: Array<String>,
         checked: Int = -1,
+        anchor: View? = null,
         choose: (Int) -> Unit = {}
     ) {
         if (!resumed || video !== player) return
@@ -1259,7 +1592,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             }
         }
         menu.showPanel(
-            if (title == "Playback speed") videoControls.speedAnchor else videoControls.optionsAnchor,
+            anchor ?: if (title == "Playback speed") videoControls.speedAnchor else videoControls.optionsAnchor,
             android.widget.ScrollView(this).apply { addView(panel) },
             NativeFluidKind.BUBBLE,
             fill = theme.raised
@@ -1321,7 +1654,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun canReadDetails(item: ViewerMedia): Boolean =
-        (if (item.key.video) MediaKind.VIDEO else MediaKind.IMAGE) in access.kinds()
+        !externallyOpened && (if (item.key.video) MediaKind.VIDEO else MediaKind.IMAGE) in access.kinds()
 
     private fun hasPhotoLocation(): Boolean =
         checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -1388,6 +1721,7 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private companion object {
+        const val SUBTITLE_REQUEST = 815
         const val PHOTO_LOCATION_REQUEST = 810
         const val PHOTO_EDIT_REQUEST = 815
     }
@@ -1396,7 +1730,9 @@ class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
 
     /** One pending job per worker, with stale results discarded even if decoding is already running. */
     private class LatestJob {
-        private val executor = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, ArrayBlockingQueue(1))
+        private val executor = ThreadPoolExecutor(1, 1, 15L, TimeUnit.SECONDS, ArrayBlockingQueue(1)).apply {
+            allowCoreThreadTimeOut(true)
+        }
         private var signal: CancellationSignal? = null
         private var task: Future<*>? = null
 

@@ -771,18 +771,24 @@ void main() {
     );
     await tester.pumpAndSettle();
     final dateButton = find.byTooltip('Jump to date');
-    expect(
-      find.descendant(of: dateButton, matching: find.text('September 2025')),
-      findsOneWidget,
+    final timeline = tester.widget<CustomScrollView>(
+      find.byKey(const PageStorageKey('media-timeline')),
     );
+    expect(timeline.controller!.offset, 0);
     expect(dateButton, findsOneWidget);
+    expect(
+      find.descendant(of: dateButton, matching: find.byType(Text)),
+      findsNothing,
+    );
+
     await tester.tap(dateButton);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Jump to 2024'));
     await tester.pumpAndSettle();
+    expect(timeline.controller!.offset, greaterThan(0));
     expect(
-      find.descendant(of: dateButton, matching: find.text('April 2024')),
-      findsOneWidget,
+      find.descendant(of: dateButton, matching: find.byType(Text)),
+      findsNothing,
     );
     expect(gallery.pageCalls, 1);
   });
@@ -837,6 +843,7 @@ class FakeGallery extends GalleryClient {
   int? lastAfter;
   GallerySort? lastSort;
   int pageCalls = 0;
+  int albumCalls = 0;
   Future<List<MediaItem>>? delayedPage;
   MediaItem? windowAnchor;
   bool deleteWindowAnchor = false;
@@ -859,7 +866,11 @@ class FakeGallery extends GalleryClient {
   @override
   Future<void> cancelThumbnail(int request) async {}
   @override
-  Future<List<DeviceAlbum>> albums(int request) async => deviceAlbums;
+  Future<List<DeviceAlbum>> albums(int request) async {
+    albumCalls++;
+    return deviceAlbums;
+  }
+
   @override
   Future<Uint8List?> thumbnail(
     int request,

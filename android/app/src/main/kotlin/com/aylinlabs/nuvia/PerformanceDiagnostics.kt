@@ -7,11 +7,70 @@ import android.os.Bundle
 import android.os.Debug
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Process
+import android.os.SystemClock
 import android.view.FrameMetrics
 import android.view.Window
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import kotlin.math.ceil
+
+internal enum class ThumbnailOutcome {
+    COMPLETED, DECODE_FAILED, NO_PREVIEW, UNAVAILABLE, UNSUPPORTED, MEMORY_PRESSURE,
+    SUPERSEDED, SESSION_ENDED, QUEUE_FULL, CANCELLED,
+    SOURCE_IO, INVALID_IMAGE, TRUNCATED_IMAGE, AUTHENTICATION, READER_BUSY, VIDEO_OPEN, VIDEO_FRAME;
+
+    val cancellation get() = this in setOf(SUPERSEDED, SESSION_ENDED, QUEUE_FULL, CANCELLED)
+
+    companion object {
+        fun from(error: Exception): ThumbnailOutcome = when (error) {
+            is android.os.OperationCanceledException -> CANCELLED
+            is SecurityException, is java.io.FileNotFoundException -> UNAVAILABLE
+            is ThumbnailFailure -> error.outcome
+            is android.graphics.ImageDecoder.DecodeException -> when (error.error) {
+                android.graphics.ImageDecoder.DecodeException.SOURCE_EXCEPTION -> SOURCE_IO
+                android.graphics.ImageDecoder.DecodeException.SOURCE_INCOMPLETE -> TRUNCATED_IMAGE
+                android.graphics.ImageDecoder.DecodeException.SOURCE_MALFORMED_DATA -> INVALID_IMAGE
+                else -> DECODE_FAILED
+            }
+            is VaultFailure -> when (error.fault) {
+                VaultFault.LOCKED -> SESSION_ENDED
+                VaultFault.CANCELLED -> CANCELLED
+                VaultFault.MISSING, VaultFault.KEY_UNAVAILABLE, VaultFault.ACCESS_DENIED -> UNAVAILABLE
+                VaultFault.UNSUPPORTED -> UNSUPPORTED
+                VaultFault.CORRUPT -> AUTHENTICATION
+                VaultFault.BUSY -> READER_BUSY
+                VaultFault.IO -> SOURCE_IO
+                else -> DECODE_FAILED
+            }
+            is java.io.IOException -> SOURCE_IO
+            else -> DECODE_FAILED
+        }
+    }
+}
+
+internal class ThumbnailFailure(val outcome: ThumbnailOutcome, cause: Throwable? = null) :
+    java.io.IOException(outcome.name, cause)
+
+internal enum class VaultStage {
+    AUTH_QUEUE, AUTH_RESULT, CREDENTIAL_READ, CREDENTIAL_KEYSTORE, PBKDF2, CREDENTIAL_COMPARE,
+    RETRY_WRITE, PIN_OR_PATTERN, BIOMETRIC_PREPARE, BIOMETRIC_COMPLETE, SESSION_GRANT,
+    COLLECTION_KEYSTORE, CATALOG_OPEN, CATALOG_RECOVERY, FIRST_PAGE, FIRST_GALLERY_FRAME, FIRST_THUMBNAIL
+}
+
+internal class VaultTiming private constructor(private val run: PerformanceSample) {
+    private val start = System.nanoTime()
+    fun finish(stage: VaultStage, domain: SecurityDomain? = null) = run.vault(stage, domain, System.nanoTime() - start)
+
+    companion object {
+        fun start(): VaultTiming? = ThumbnailTelemetry.active?.let(::VaultTiming)
+
+        inline fun <T> measure(stage: VaultStage, action: () -> T): T {
+            val timing = start()
+            return try { action() } finally { timing?.finish(stage) }
+        }
+    }
+}
 
 internal object ThumbnailTelemetry {
     @Volatile var active: PerformanceSample? = null
@@ -30,13 +89,27 @@ internal object ThumbnailTelemetry {
             queueWait.add(System.nanoTime() - queuedAt)
             decodePeak = maxOf(decodePeak, concurrency)
         }
-        fun finish(success: Boolean) = run.update(privateMedia) {
-            if (success) {
-                completed++
-                latency.add(System.nanoTime() - queuedAt)
-            } else failed++
+        fun decode(nanos: Long) = run.update(privateMedia) { decodeTime.add(nanos) }
+        fun retry(outcome: ThumbnailOutcome) = run.update(privateMedia) { retryReasons[outcome.ordinal]++ }
+        fun retryResult(attempts: Int, success: Boolean) {
+            if (attempts > 0) run.update(privateMedia) { if (success) recovered++ else exhausted++ }
         }
-        fun cancel() = run.update(privateMedia) { cancelled++ }
+        private val finished = java.util.concurrent.atomic.AtomicBoolean()
+        fun finish(outcome: ThumbnailOutcome) {
+            if (!finished.compareAndSet(false, true)) return
+            run.update(privateMedia) {
+                outcomes[outcome.ordinal]++
+                when {
+                    outcome == ThumbnailOutcome.COMPLETED -> {
+                        completed++
+                        latency.add(System.nanoTime() - queuedAt)
+                    }
+                    outcome.cancellation -> cancelled++
+                    else -> failed++
+                }
+            }
+        }
+        fun cancel(outcome: ThumbnailOutcome = ThumbnailOutcome.CANCELLED) = finish(outcome)
     }
 }
 
@@ -69,21 +142,33 @@ internal class PerformanceSample {
         var completed = 0
         var failed = 0
         var cancelled = 0
+        val outcomes = IntArray(ThumbnailOutcome.entries.size)
         var queuePeak = 0
         var decodePeak = 0
         val latency = TimingWindow()
         val queueWait = TimingWindow()
+        val decodeTime = TimingWindow()
+        val retryReasons = IntArray(ThumbnailOutcome.entries.size)
+        var recovered = 0
+        var exhausted = 0
         fun report() = mapOf(
             "cacheHits" to hits, "decodeMisses" to misses, "joinedRequests" to joined,
             "cacheHitPercent" to (hits + misses + joined).takeIf { it > 0 }?.let { 100.0 * hits / it },
             "completed" to completed, "failed" to failed, "cancelled" to cancelled,
+            "outcomes" to ThumbnailOutcome.entries.associate { it.name to outcomes[it.ordinal] },
             "peakQueued" to queuePeak, "peakConcurrent" to decodePeak,
-            "requestToNativeResult" to latency.summary(), "queueWait" to queueWait.summary()
+            "requestToNativeResult" to latency.summary(), "queueWait" to queueWait.summary(),
+            "decodeWork" to decodeTime.summary(), "automaticRetries" to
+                ThumbnailOutcome.entries.filter { retryReasons[it.ordinal] > 0 }.associate { it.name to retryReasons[it.ordinal] },
+            "recoveredAfterRetry" to recovered, "unresolvedAfterRetry" to exhausted
         )
     }
 
     private val publicGallery = Thumbnails()
     private val privateGallery = Thumbnails()
+    private val vaultStages = linkedMapOf<String, TimingWindow>()
+    private val privateBindings = IntArray(PrivateThumbnailState.entries.size)
+    private var privateDemand = 0
     private val frames = TimingWindow()
     private var deadlineSamples = 0
     private var overDeadline = 0
@@ -95,6 +180,16 @@ internal class PerformanceSample {
     @Synchronized fun update(privateMedia: Boolean, record: Thumbnails.() -> Unit) {
         if (collecting) record(if (privateMedia) privateGallery else publicGallery)
     }
+
+    @Synchronized fun vault(stage: VaultStage, domain: SecurityDomain?, nanos: Long) {
+        if (collecting) vaultStages.getOrPut(if (domain == null) stage.name else "${domain.name}.${stage.name}") {
+            TimingWindow(256)
+        }.add(nanos)
+    }
+
+    @Synchronized fun privateThumbnailDemand() { if (collecting) privateDemand++ }
+
+    @Synchronized fun privateThumbnailBinding(state: PrivateThumbnailState) { if (collecting) privateBindings[state.ordinal]++ }
 
     @Synchronized fun frame(total: Long, deadline: Long, dropped: Int) {
         if (!collecting) return
@@ -122,18 +217,41 @@ internal class PerformanceSample {
             "framesOverDeadline" to overDeadline,
             "overDeadlinePercent" to deadlineSamples.takeIf { it > 0 }?.let { 100.0 * overDeadline / it },
             "droppedMetricsCallbacks" to droppedCallbacks,
-            "publicThumbnail" to publicGallery.report(), "privateThumbnail" to privateGallery.report()
+            "publicThumbnail" to publicGallery.report(), "privateThumbnail" to privateGallery.report(),
+            "vaultTiming" to vaultStages.mapValues { it.value.summary() },
+            "privateThumbnailBindings" to mapOf("requested" to privateDemand,
+                "completedPercent" to privateDemand.takeIf { it > 0 }?.let {
+                    100.0 * privateBindings[PrivateThumbnailState.READY.ordinal] / it
+                }, "outcomes" to PrivateThumbnailState.entries.associate { it.name to privateBindings[it.ordinal] })
         )
     }
 }
 
-internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenger) :
+internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenger, private val startup: StartupRecorder) :
     Application.ActivityLifecycleCallbacks {
     private val activity = owner
     private val channel = MethodChannel(messenger, "com.aylinlabs.nuvia/performance")
-    private val main = Handler(owner.mainLooper)
+    private var resources: ProcessResourceSamples? = null
+    @Volatile private var resourceHandler: Handler? = null
+    @Volatile private var visible = true
+    private val sampleResources = object : Runnable {
+        override fun run() {
+            val handler = resourceHandler ?: return
+            val window = resources ?: return
+            val markedVisible = visible
+            val now = SystemClock.elapsedRealtime()
+            val cpu = Process.getElapsedCpuTime()
+            val pss = Debug.getPss()
+            val runtime = Runtime.getRuntime()
+            if (resourceHandler === handler && visible == markedVisible) {
+                window.add(now, cpu, pss, runtime.totalMemory() - runtime.freeMemory(), markedVisible)
+                handler.postDelayed(this, 2000)
+            } else if (resourceHandler === handler) handler.postDelayed(this, 2000)
+        }
+    }
     private var sample: PerformanceSample? = null
     private var worker: HandlerThread? = null
+    private var samplingWorker: HandlerThread? = null
     private var window: Window? = null
     private var metrics: Window.OnFrameMetricsAvailableListener? = null
 
@@ -141,16 +259,20 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "start" -> { start(); result.success(null) }
-                "stop" -> {
-                    val report = stop()
-                    if (report == null) result.success(null)
-                    else Thread({
-                        val memory = mapOf("processPssKiB" to Debug.getPss(),
-                            "managedHeapBytes" to (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()))
-                        main.post { result.success(report + memory) }
-                    }, "Nuvia performance snapshot").start()
+                "stop" -> result.success(stop())
+                "reset" -> { stop(); startup.reset(); result.success(null) }
+                "armLaunch" -> startup.arm { written ->
+                    if (written) result.success(startup.state())
+                    else result.error("arm_failed", "Could not persist launch recording", null)
                 }
-                "reset" -> { stop(); result.success(null) }
+                "launchState" -> result.success(startup.state())
+                "markLaunch" -> {
+                    val name = call.argument<String>("name")
+                    val accepted = name in LaunchTiming.flutterMilestones &&
+                        (name == "flutterFirstFrame" || (activity as? MainActivity)?.allowsGalleryForDiagnostics == true) &&
+                        startup.mark(requireNotNull(name), call.argument<String>("sessionId"))
+                    result.success(accepted)
+                }
                 else -> result.notImplemented()
             }
         }
@@ -161,7 +283,13 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
         val run = PerformanceSample()
         sample = run
         ThumbnailTelemetry.active = run
-        worker = HandlerThread("Nuvia window metrics").apply { start() }
+        val thread = HandlerThread("Nuvia window metrics").apply { start() }
+        worker = thread
+        visible = true
+        resources = ProcessResourceSamples()
+        val sampler = HandlerThread("Nuvia process samples", Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
+        samplingWorker = sampler
+        resourceHandler = Handler(sampler.looper).also { it.post(sampleResources) }
         activity.application.registerActivityLifecycleCallbacks(this)
         attach(activity, run)
     }
@@ -199,9 +327,16 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
         if (ThumbnailTelemetry.active === previous) ThumbnailTelemetry.active = null
         activity.application.unregisterActivityLifecycleCallbacks(this)
         detach()
+        val handler = resourceHandler
+        resourceHandler = null
+        handler?.removeCallbacks(sampleResources)
+        val usage = resources?.report()
+        resources = null
         worker?.quitSafely()
         worker = null
-        return previous.finish()
+        samplingWorker?.quitSafely()
+        samplingWorker = null
+        return previous.finish() + mapOf("processResources" to usage, "startup" to startup.report())
     }
 
     fun close() {
@@ -209,11 +344,22 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
         channel.setMethodCallHandler(null)
     }
 
-    override fun onActivityResumed(activity: Activity) { sample?.let { attach(activity, it) } }
-    override fun onActivityPaused(activity: Activity) { if (window === activity.window) detach() }
+    override fun onActivityResumed(activity: Activity) {
+        if (!visible) resources?.boundary()
+        visible = true
+        sample?.let { attach(activity, it) }
+    }
+    override fun onActivityPaused(activity: Activity) {
+        if (window === activity.window) {
+            visible = false
+            resources?.boundary()
+            detach()
+        }
+    }
     override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
     override fun onActivityStarted(activity: Activity) = Unit
     override fun onActivityStopped(activity: Activity) = Unit
     override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
     override fun onActivityDestroyed(activity: Activity) = Unit
+
 }

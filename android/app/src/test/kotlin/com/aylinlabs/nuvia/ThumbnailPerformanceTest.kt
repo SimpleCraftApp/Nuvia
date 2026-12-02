@@ -38,6 +38,24 @@ class ThumbnailPerformanceTest {
         assertNull(ThumbnailMediaIdentity.fromPath("other", listOf("external", "file", "42")))
     }
 
+    @Test fun aThumbnailTicketRecordsOnlyItsFirstTerminalOutcome() {
+        val sample = PerformanceSample()
+        val stale = ThumbnailTelemetry.Ticket(sample, privateMedia = true)
+        stale.cancel(ThumbnailOutcome.SUPERSEDED)
+        stale.finish(ThumbnailOutcome.COMPLETED)
+        val missing = ThumbnailTelemetry.Ticket(sample, privateMedia = true)
+        missing.finish(ThumbnailOutcome.from(VaultFailure(VaultFault.MISSING)))
+        missing.cancel(ThumbnailOutcome.SESSION_ENDED)
+        val report = sample.finish()["privateThumbnail"] as Map<*, *>
+        assertEquals(0, report["completed"])
+        assertEquals(1, report["failed"])
+        assertEquals(1, report["cancelled"])
+        val outcomes = report["outcomes"] as Map<*, *>
+        assertEquals(1, outcomes["SUPERSEDED"])
+        assertEquals(1, outcomes["UNAVAILABLE"])
+        assertEquals(0, outcomes["SESSION_ENDED"])
+    }
+
     @Test fun aggregateDiagnosticsExcludeUnsupportedDeadlinesAndLateResults() {
         val sample = PerformanceSample()
         sample.frame(9_000_000, -1, 2)

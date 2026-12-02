@@ -2,24 +2,42 @@ package com.aylinlabs.nuvia
 
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.renderer.FlutterRenderer
+import io.flutter.embedding.engine.renderer.FlutterUiDisplayListener
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
-    private val gate by lazy { AppLockGate(this, { gallery?.unlock(); storage?.start() }, { gallery?.stop(); storage?.stop() }) }
+    private val gate by lazy {
+        AppLockGate(this, { startup?.mark("galleryAuthorized"); gallery?.unlock(); storage?.start() },
+            { gallery?.stop(); storage?.stop() })
+    }
     private var storage: StorageBridge? = null
     private var gallery: GalleryBridge? = null
     private var privacy: PrivacyBridge? = null
     private var performance: PerformanceDiagnostics? = null
+    private var startup: StartupRecorder? = null
+    private var iconPicker: LauncherIconPicker? = null
+    private var launchRenderer: FlutterRenderer? = null
+    private val startupUi = object : FlutterUiDisplayListener {
+        override fun onFlutterUiDisplayed() { startup?.mark("flutterFirstFrame") }
+        override fun onFlutterUiNoLongerDisplayed() = Unit
+    }
+    internal val allowsGalleryForDiagnostics get() = gate.allowed
 
-    override fun attachBaseContext(base: android.content.Context) =
+    override fun attachBaseContext(base: android.content.Context) {
+        GalleryPreferences.warmStore(base)
         super.attachBaseContext(GalleryPreferences.localized(base))
+    }
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        if (BuildConfig.BUILD_TYPE == "profile") startup = StartupRecorder(this, SystemClock.uptimeMillis())
         setIntent(launcherIntent())
         super.onCreate(savedInstanceState)
         gate.create()
+        window.decorView.postDelayed({ LauncherIcons.reconcile(applicationContext) }, 600L)
     }
 
     // This exported component supports launcher entry only. Engine configuration is app-owned.
@@ -34,8 +52,12 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        if (BuildConfig.BUILD_TYPE == "profile") {
-            performance = PerformanceDiagnostics(this, flutterEngine.dartExecutor.binaryMessenger)
+        startup?.let {
+            performance?.close()
+            performance = PerformanceDiagnostics(this, flutterEngine.dartExecutor.binaryMessenger, it)
+            launchRenderer?.removeIsDisplayingFlutterUiListener(startupUi)
+            launchRenderer = flutterEngine.renderer
+            launchRenderer?.addIsDisplayingFlutterUiListener(startupUi)
         }
         gallery = GalleryBridge(this, flutterEngine.dartExecutor.binaryMessenger) { gate.allowed }
         storage = StorageBridge(this, flutterEngine.dartExecutor.binaryMessenger, { gate.allowed },
@@ -48,6 +70,30 @@ class MainActivity : FlutterFragmentActivity() {
                     "androidApiLevel" -> result.success(Build.VERSION.SDK_INT)
                     "aboutNuvia" -> result.success(AboutNuvia.info(this))
                     "composeFeedback" -> result.success(gate.allowed && AboutNuvia.composeFeedback(this))
+                    "openLauncherIconPicker" -> {
+                        if (gate.allowed && !isFinishing) {
+                            iconPicker?.dismiss()
+                            iconPicker = LauncherIconPicker(this).also { it.show() }
+                            result.success(true)
+                        } else result.success(false)
+                    }
+                    "launcherIconChoices" -> {
+                        if (!gate.allowed || isFinishing) result.success(null)
+                        else result.success(mapOf(
+                            "selected" to LauncherIcons.selected(this).name,
+                            "choices" to LauncherIcon.entries.map { icon ->
+                                mapOf("id" to icon.name, "title" to icon.title,
+                                    "art" to AboutNuvia.iconBytes(requireNotNull(getDrawable(icon.icon))))
+                            }
+                        ))
+                    }
+                    "setLauncherIcon" -> {
+                        val value = call.argument<String>("id")
+                        val icon = LauncherIcon.entries.firstOrNull { it.name == value }
+                        if (!gate.allowed || isFinishing || icon == null) result.success(false)
+                        else if (LauncherIcons.selected(this) == icon) result.success(true)
+                        else LauncherIcons.select(this, icon) { result.success(it) }
+                    }
                     "loadPreferences" -> result.success(GalleryPreferences.load(this))
                     "hapticFeedback" -> {
                         if (gate.allowed) call.argument<String>("event")?.let {
@@ -70,18 +116,38 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onStart() {
+        startup?.start()
         super.onStart()
         gate.start()
         if (gate.allowed) gallery?.start()
         if (gate.allowed) storage?.start()
     }
 
-    override fun onResume() { super.onResume(); gate.resume() }
-    override fun onPause() { gate.pause(); super.onPause() }
-    override fun onDestroy() { gate.destroy(); super.onDestroy() }
+    override fun onResume() {
+        startup?.mark("activityResumed")
+        super.onResume()
+        gate.resume()
+        if (gate.allowed) startup?.mark("galleryAuthorized")
+    }
+    override fun onPause() {
+        iconPicker?.dismiss()
+        iconPicker = null
+        gate.pause()
+        super.onPause()
+    }
+    override fun onDestroy() {
+        launchRenderer?.removeIsDisplayingFlutterUiListener(startupUi)
+        launchRenderer = null
+        performance?.close()
+        gate.destroy()
+        super.onDestroy()
+    }
 
     @Deprecated("Native navigation while App Lock is showing")
-    override fun onBackPressed() { if (!gate.consumeBack()) super.onBackPressed() }
+    override fun onBackPressed() {
+        if (gate.consumeBack() || gallery?.dismissAccessOffer() == true || storage?.dismissAccessOffer() == true) return
+        super.onBackPressed()
+    }
 
     override fun onStop() {
         storage?.stop()
@@ -90,8 +156,17 @@ class MainActivity : FlutterFragmentActivity() {
         super.onStop()
     }
 
+    @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        when {
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> gallery?.trimForBackground()
+            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> gallery?.trim()
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
         gallery?.trim()
     }
 

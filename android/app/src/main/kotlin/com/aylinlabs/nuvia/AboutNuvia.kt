@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import java.io.ByteArrayOutputStream
 
@@ -15,8 +16,13 @@ internal object AboutNuvia {
         @Suppress("DEPRECATION")
         val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
         val icon = activity.packageManager.getApplicationIcon(activity.applicationInfo)
+        return mapOf("version" to info.versionName.orEmpty(), "build" to info.longVersionCode,
+            "icon" to iconBytes(icon), "support" to SUPPORT)
+    }
+
+    fun iconBytes(icon: Drawable): ByteArray {
         val image = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
-        val png = try {
+        return try {
             icon.setBounds(0, 0, image.width, image.height)
             icon.draw(Canvas(image))
             ByteArrayOutputStream().use { bytes ->
@@ -26,8 +32,6 @@ internal object AboutNuvia {
         } finally {
             image.recycle()
         }
-        return mapOf("version" to info.versionName.orEmpty(), "build" to info.longVersionCode,
-            "icon" to png, "support" to SUPPORT)
     }
 
     fun composeFeedback(activity: Activity): Boolean {

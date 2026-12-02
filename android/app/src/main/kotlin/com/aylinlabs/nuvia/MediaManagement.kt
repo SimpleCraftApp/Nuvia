@@ -5,6 +5,7 @@ import android.app.RecoverableSecurityException
 import android.content.ClipData
 import android.content.Intent
 import android.content.IntentSender
+import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.os.CancellationSignal
@@ -38,18 +39,19 @@ internal class MediaManagement(
         var skipped = 0
         var failed = 0
         var kinds = emptyList<MediaKind>()
-        var permissionMode: Any? = null
+        var readAccess: MediaReadAccess? = null
         val updated = mutableListOf<String>()
     }
 
-    private val shareCopies = PublicShareCopies(activity.applicationContext)
+    private val shareCopies by lazy { PublicShareCopies(activity.applicationContext) }
     private val viewerOptions = PublicViewerOptions(activity)
-    init { workers.execute(shareCopies::prune) }
 
     private var active: Operation? = null
+    private var accessOffer: AnchoredViewerMenu? = null
+    fun dismissAccessOffer() = accessOffer?.dismiss() == true
     var visible = false
 
-    fun run(request: Int, action: MediaAction, items: List<FavoriteIdentity>, result: MethodChannel.Result) {
+    fun run(request: Int, action: MediaAction, items: List<FavoriteIdentity>, result: MethodChannel.Result, anchor: android.view.View? = null) {
         if (active != null) {
             result.error("busy", "A media action is already running", null)
             return
@@ -61,7 +63,7 @@ internal class MediaManagement(
         val op = Operation(request, action, items, result)
         active = op
         op.kinds = access.kinds()
-        op.permissionMode = access.status()["mode"]
+        op.readAccess = access.readAccess()
         work(op, {
             val rows = repository.batchStatus(op.kinds, items, op.signal)
             items.filter { rows[it] == false && (action != MediaAction.share || canRead(it, op.signal)) }
@@ -72,7 +74,14 @@ internal class MediaManagement(
                 !canProceed(op) -> finish(op, "cancelled")
                 op.available.isEmpty() -> finish(op)
                 action == MediaAction.share -> share(op)
-                Build.VERSION.SDK_INT >= 30 -> requestModernConsent(op)
+                Build.VERSION.SDK_INT >= 30 -> {
+                    val offer = MediaManagementAccess.offer(activity, available,
+                            authorized = { active === op && canProceed(op) },
+                            continueAction = { requestModernConsent(op) },
+                            cancelAction = { if (active === op) finish(op, "cancelled") },
+                            anchor = anchor, onDismiss = { accessOffer = null })
+                    if (offer == null) requestModernConsent(op) else accessOffer = offer
+                }
                 else -> legacyDelete(op)
             }
         }
@@ -82,15 +91,19 @@ internal class MediaManagement(
         val op = active ?: return false
         if (op.request != request || op.consent || op.verifying) return false
         op.signal.cancel()
+        accessOffer?.dismiss(animated = false)
         return true
     }
 
     fun stop() {
         visible = false
+        accessOffer?.dismiss(animated = false)
         active?.let { if (!it.consent && !it.verifying && !it.approved) it.signal.cancel() }
     }
 
     fun close() {
+        visible = false
+        accessOffer?.dismiss(animated = false)
         val op = active ?: return
         op.signal.cancel()
         finish(op, "cancelled")
@@ -112,7 +125,7 @@ internal class MediaManagement(
 
     private fun canProceed(op: Operation): Boolean =
         (visible || op.approved) && !op.signal.isCanceled &&
-            op.kinds == access.kinds() && op.permissionMode == access.status()["mode"]
+            op.kinds == access.kinds() && op.readAccess == access.readAccess()
 
     private fun canRead(item: FavoriteIdentity, signal: CancellationSignal): Boolean = try {
         signal.throwIfCanceled()
@@ -175,6 +188,7 @@ internal class MediaManagement(
     private fun requestModernConsent(op: Operation) {
         work(op, {
             val uris = op.available.map { Uri.parse(it.uri) }
+            // MediaProvider decides whether the current grants allow a prompt-free request.
             if (op.action == MediaAction.trash) {
                 MediaStore.createTrashRequest(activity.contentResolver, uris, true)
             } else {
@@ -199,11 +213,9 @@ internal class MediaManagement(
     private fun verifyModernResult(op: Operation) {
         op.verifying = true
         work(op, {
-            val rows = repository.batchStatus(op.kinds, op.available, op.signal, includeTrashed = true)
-            rows to MediaStore.getExternalVolumeNames(activity)
-        }) { (rows, mounted) ->
-            val sameAccess = op.kinds == access.kinds() && op.permissionMode == access.status()["mode"]
-            val updated = confirmedChanges(op.action, op.available, rows, sameAccess, mounted)
+            verifyMediaStoreChanges(activity, repository, access, op.readAccess, op.available,
+                if (op.action == MediaAction.trash) true else null, op.signal)
+        }) { updated ->
             op.updated += updated.map { it.uri }
             op.failed += op.available.size - updated.size
             finish(op, refresh = true)
@@ -288,6 +300,17 @@ internal class MediaManagement(
     companion object {
         private const val CONSENT = 732
     }
+}
+
+internal fun verifyMediaStoreChanges(
+    context: Context, repository: MediaRepository, access: MediaAccess, originalAccess: MediaReadAccess?,
+    items: List<FavoriteIdentity>, targetTrashed: Boolean?, signal: CancellationSignal
+): List<FavoriteIdentity> {
+    val sameAccessBeforeQuery = originalAccess == access.readAccess()
+    val rows = repository.batchStatus(access.kinds(), items, signal, includeTrashed = true)
+    if (targetTrashed != null) return items.filter { rows[it] == targetTrashed }
+    return confirmedChanges(MediaAction.delete, items, rows, sameAccessBeforeQuery && originalAccess == access.readAccess(),
+        MediaStore.getExternalVolumeNames(context))
 }
 
 internal fun confirmedChanges(

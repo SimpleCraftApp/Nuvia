@@ -57,6 +57,7 @@ class GallerySelectionBar extends StatelessWidget {
     required this.onClose,
     required this.onShare,
     required this.onDelete,
+    this.onDeleteFrom,
     required this.onOrganize,
   });
 
@@ -65,7 +66,17 @@ class GallerySelectionBar extends StatelessWidget {
   final VoidCallback onClose;
   final VoidCallback onShare;
   final VoidCallback onDelete;
+  final ValueChanged<BuildContext>? onDeleteFrom;
   final VoidCallback onOrganize;
+
+  void _remove(BuildContext anchor) {
+    final anchored = onDeleteFrom;
+    if (anchored == null) {
+      onDelete();
+    } else {
+      anchored(anchor);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -121,11 +132,14 @@ class GallerySelectionBar extends StatelessWidget {
                       onPressed: onShare,
                     ),
                     const SizedBox(width: 8),
-                    SelectionActionButton(
-                      label: 'Remove selected media',
-                      icon: Icons.delete_outline,
-                      destructive: true,
-                      onPressed: onDelete,
+                    Builder(
+                      builder:
+                          (anchor) => SelectionActionButton(
+                            label: 'Remove selected media',
+                            icon: Icons.delete_outline,
+                            destructive: true,
+                            onPressed: () => _remove(anchor),
+                          ),
                     ),
                     const SizedBox(width: 8),
                     SelectionActionButton(
@@ -139,8 +153,16 @@ class GallerySelectionBar extends StatelessWidget {
                       child: PopupMenuButton<int>(
                         tooltip: 'Selection actions',
                         icon: const Icon(Icons.more_horiz, size: 22),
-                        onSelected:
-                            (index) => [onShare, onDelete, onOrganize][index](),
+                        onSelected: (index) {
+                          switch (index) {
+                            case 0:
+                              onShare();
+                            case 1:
+                              _remove(context);
+                            case 2:
+                              onOrganize();
+                          }
+                        },
                         itemBuilder:
                             (context) => [
                               const PopupMenuItem(

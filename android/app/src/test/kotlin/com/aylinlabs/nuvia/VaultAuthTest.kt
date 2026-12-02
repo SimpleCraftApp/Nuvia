@@ -164,7 +164,30 @@ class VaultAuthTest {
 
     private class MemoryRecords : VaultRecords {
         var record: VaultRecord? = null
+        var writes = 0
         override fun read() = record
-        override fun write(record: VaultRecord) { this.record = record }
+        override fun write(record: VaultRecord) { this.record = record; writes++ }
+    }
+
+    @Test fun successfulChecksWriteOnlyWhenTheyClearRetries() {
+        for (domain in SecurityDomain.entries) {
+            val now = VaultClock(1, 12_000)
+            val records = MemoryRecords()
+            val session = VaultSession(domain)
+            session.resume(now.elapsed, false)
+            val token = session.token()
+            val engine = VaultEngine(records, { now }, session)
+            val secret = "1236".toCharArray()
+            val wrong = "1025".toCharArray()
+            val method = if (domain == SecurityDomain.APP_LOCK) VaultMethod.PIN4 else VaultMethod.PATTERN
+            assertEquals(VaultOutcome.ACCEPTED, engine.setCredential(method, secret, token).outcome)
+            assertEquals(VaultOutcome.ACCEPTED, engine.verify(secret, token).outcome)
+            assertEquals(1, records.writes)
+            assertEquals(VaultOutcome.WRONG, engine.verify(wrong, token).outcome)
+            assertEquals(2, records.writes)
+            assertEquals(VaultOutcome.ACCEPTED, engine.verify(secret, token).outcome)
+            assertEquals(3, records.writes)
+            assertEquals(VaultRetries(), records.record?.retries)
+        }
     }
 }

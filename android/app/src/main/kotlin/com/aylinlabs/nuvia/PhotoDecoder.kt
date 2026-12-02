@@ -46,7 +46,10 @@ internal class PhotoDecoder(private val resolver: ContentResolver, private val r
                 original = size
                 mime = info.mimeType
             }
-            signal.throwIfCanceled()
+            if (signal.isCanceled) {
+                (drawable as? BitmapDrawable)?.bitmap?.recycle()
+                signal.throwIfCanceled()
+            }
             PhotoFrame(drawable, requireNotNull(original), mime)
         }
         if (frame != null || !allowRawPreview || signal.isCanceled) return frame
@@ -82,7 +85,10 @@ internal class PhotoDecoder(private val resolver: ContentResolver, private val r
             mime = info.mimeType
             animated = info.isAnimated
         }
-        signal.throwIfCanceled()
+        if (signal.isCanceled) {
+            bitmap.recycle()
+            signal.throwIfCanceled()
+        }
         // Animated containers must reach decodeDrawable even when the cached first frame is full-size.
         val still = if (!animated && mime == "image/jpeg") {
             PhotoFrame(BitmapDrawable(resources, bitmap), requireNotNull(size), mime)

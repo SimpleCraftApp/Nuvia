@@ -4,7 +4,15 @@ import 'package:flutter/material.dart';
 import 'haptics.dart';
 import 'package:flutter/rendering.dart';
 
-enum FluidPanelKind { bubble, controls, galleryOptions, detail, confirmation }
+enum FluidPanelKind {
+  bubble,
+  controls,
+  galleryOptions,
+  detail,
+  confirmation,
+  picker,
+  mediaConfirmation,
+}
 
 /// One route owns the barrier, focus and reversed geometry for Nuvia surfaces.
 abstract final class NuviaFluidMotion {
@@ -49,6 +57,7 @@ abstract final class NuviaFluidMotion {
     BuildContext? anchor,
     bool reduced = false,
     bool drawSurface = true,
+    bool minimal = false,
     VoidCallback? onClosed,
   }) {
     NuviaHaptics.feedback(context);
@@ -80,6 +89,17 @@ abstract final class NuviaFluidMotion {
       themes: InheritedTheme.capture(from: context, to: navigator.context),
       reduced: reduced || MediaQuery.disableAnimationsOf(context),
       drawSurface: drawSurface,
+      minimal: minimal && !MediaQuery.accessibleNavigationOf(context),
+      liveAnchor:
+          anchor == null
+              ? null
+              : () {
+                if (!anchor.mounted) return null;
+                final render = anchor.findRenderObject();
+                return render is RenderBox && render.attached && render.hasSize
+                    ? render.localToGlobal(Offset.zero) & render.size
+                    : null;
+              },
       builder: builder,
     );
     final result = navigator.push<T>(route);
@@ -124,6 +144,13 @@ Offset fluidPanelPosition(
     return available.center - Offset(panel.width / 2, panel.height / 2);
   }
   final x = rtl ? anchor.left : anchor.right - panel.width;
+  if (kind == FluidPanelKind.picker ||
+      kind == FluidPanelKind.mediaConfirmation) {
+    return Offset(
+      clamp(x, available.left, available.right - panel.width),
+      clamp(anchor.top - 6, available.top, available.bottom - panel.height),
+    );
+  }
   final below = anchor.bottom + 8;
   final fitsBelow = below + panel.height <= available.bottom;
   final fitsAbove = anchor.top - 8 - panel.height >= available.top;
@@ -149,6 +176,8 @@ class _FluidRoute<T> extends PopupRoute<T> {
     required this.label,
     required this.reduced,
     required this.drawSurface,
+    required this.minimal,
+    required this.liveAnchor,
     required this.themes,
     required this.builder,
   }) : super(traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop);
@@ -158,6 +187,10 @@ class _FluidRoute<T> extends PopupRoute<T> {
   final String label;
   final bool reduced;
   final bool drawSurface;
+  final bool minimal;
+  final Rect? Function()? liveAnchor;
+  bool get v4 =>
+      kind == FluidPanelKind.picker || kind == FluidPanelKind.mediaConfirmation;
   final CapturedThemes themes;
   final WidgetBuilder builder;
 
@@ -172,15 +205,23 @@ class _FluidRoute<T> extends PopupRoute<T> {
           : const Color(0x78000000);
   @override
   Duration get transitionDuration =>
-      reduced
+      reduced && !minimal
           ? Duration.zero
+          : minimal
+          ? const Duration(milliseconds: 110)
+          : v4
+          ? const Duration(milliseconds: 380)
           : kind == FluidPanelKind.galleryOptions
           ? const Duration(milliseconds: 288)
           : NuviaFluidMotion.open;
   @override
   Duration get reverseTransitionDuration =>
-      reduced
+      reduced && !minimal
           ? Duration.zero
+          : minimal
+          ? const Duration(milliseconds: 85)
+          : v4
+          ? const Duration(milliseconds: 260)
           : kind == FluidPanelKind.galleryOptions
           ? const Duration(milliseconds: 208)
           : NuviaFluidMotion.close;
@@ -190,8 +231,11 @@ class _FluidRoute<T> extends PopupRoute<T> {
   CurvedAnimation _track(Animation<double> animation) =>
       _geometry ??= CurvedAnimation(
         parent: animation,
-        curve: NuviaFluidMotion.spring,
-        reverseCurve: const FlippedCurve(NuviaFluidMotion.retreat),
+        curve: v4 ? const Cubic(.2, .9, .2, 1) : NuviaFluidMotion.spring,
+        reverseCurve:
+            v4
+                ? const FlippedCurve(Cubic(.5, 0, .15, 1))
+                : const FlippedCurve(NuviaFluidMotion.retreat),
       );
 
   @override
@@ -262,13 +306,21 @@ class _FluidRoute<T> extends PopupRoute<T> {
           child: content,
         );
         final clipper =
-            reduced ? null : _FluidClipper(location, _track(animation));
+            reduced
+                ? null
+                : _FluidClipper(
+                  location,
+                  _track(animation),
+                  v4 ? liveAnchor : null,
+                );
         return themes.wrap(
           CustomSingleChildLayout(
             delegate: location,
             child:
                 reduced
-                    ? content
+                    ? (minimal
+                        ? FadeTransition(opacity: animation, child: content)
+                        : content)
                     : CustomPaint(
                       painter:
                           drawSurface
@@ -314,7 +366,11 @@ class _FluidLayout extends SingleChildLayoutDelegate {
   final Rect? anchor;
   final FluidPanelKind kind;
   final bool rtl;
-  double get radius => kind == FluidPanelKind.galleryOptions ? 22 : 20;
+  double get radius => switch (kind) {
+    FluidPanelKind.picker || FluidPanelKind.mediaConfirmation => 24,
+    FluidPanelKind.galleryOptions => 22,
+    _ => 20,
+  };
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
@@ -324,6 +380,8 @@ class _FluidLayout extends SingleChildLayoutDelegate {
       FluidPanelKind.controls => 420.0,
       FluidPanelKind.detail => 540.0,
       FluidPanelKind.confirmation => 440.0,
+      FluidPanelKind.picker => 344.0,
+      FluidPanelKind.mediaConfirmation => 338.0,
     };
     final width = math.min(preferred, math.max(1.0, available.width));
     return BoxConstraints(
@@ -331,7 +389,8 @@ class _FluidLayout extends SingleChildLayoutDelegate {
       maxWidth: width,
       maxHeight: math.max(
         1.0,
-        available.height * (kind == FluidPanelKind.detail ? .94 : .84),
+        available.height *
+            (radius == 24 || kind == FluidPanelKind.detail ? .94 : .84),
       ),
     );
   }
@@ -348,16 +407,22 @@ class _FluidLayout extends SingleChildLayoutDelegate {
 }
 
 class _FluidClipper extends CustomClipper<RRect> {
-  _FluidClipper(this.layout, this.animation) : super(reclip: animation);
+  _FluidClipper(this.layout, this.animation, this.liveAnchor)
+    : super(reclip: animation);
   final _FluidLayout layout;
   final Animation<double> animation;
+  final Rect? Function()? liveAnchor;
+  Rect? _returnOrigin;
 
   @override
   RRect getClip(Size size) {
     final offset = layout.getPositionForChild(Size.zero, size);
     final target = Offset.zero & size;
+    if (animation.status == AnimationStatus.reverse && _returnOrigin == null) {
+      _returnOrigin = liveAnchor?.call() ?? layout.anchor;
+    }
     final origin =
-        layout.anchor?.shift(-offset) ??
+        (_returnOrigin ?? layout.anchor)?.shift(-offset) ??
         Rect.fromCenter(
           center: target.center,
           width: size.width * .84,
@@ -367,6 +432,8 @@ class _FluidClipper extends CustomClipper<RRect> {
     final startRadius =
         layout.kind == FluidPanelKind.galleryOptions
             ? 13.0
+            : layout.kind == FluidPanelKind.picker
+            ? 0.0
             : (origin.shortestSide / 2).clamp(12.0, 28.0);
     return RRect.fromRectAndRadius(
       Rect.lerp(origin, target, t)!,

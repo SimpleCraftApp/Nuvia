@@ -35,6 +35,8 @@ internal class ViewerPager(
     private val next = preview()
     val page = FrameLayout(context)
     var picture: ZoomPicture? = null
+    var videoLevels: ViewerLevels? = null
+    private var adjustingLevel = false
     var onVideoDoubleTap: ((Float) -> Boolean)? = null
     var onTouchStart: (() -> Boolean)? = null
     var canDismiss: () -> Boolean = { false }
@@ -118,6 +120,8 @@ internal class ViewerPager(
     }
 
     fun cancelInteraction() {
+        adjustingLevel = false
+        videoLevels?.cancelInteraction()
         finishSettle(commit = false)
         dismissSettle?.cancel()
         dismissSettle = null
@@ -158,6 +162,37 @@ internal class ViewerPager(
         super.onDetachedFromWindow()
     }
 
+    var playbackLocked = false
+        set(value) {
+            if (field == value) return
+            cancelInteraction()
+            field = value
+            lockedTap = false
+        }
+    private var lockedTap = false
+    private var lockedX = 0f
+    private var lockedY = 0f
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (!playbackLocked) return super.dispatchTouchEvent(event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                lockedX = event.x
+                lockedY = event.y
+                lockedTap = true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (abs(event.x - lockedX) > slop || abs(event.y - lockedY) > slop) lockedTap = false
+            }
+            MotionEvent.ACTION_UP -> {
+                if (lockedTap) performClick()
+                lockedTap = false
+            }
+            MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> lockedTap = false
+        }
+        return true
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             skipTouch = onTouchStart?.invoke() == true
@@ -195,6 +230,8 @@ internal class ViewerPager(
                 taps.onTouchEvent(event)
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
+                if (adjustingLevel) videoLevels?.cancelInteraction()
+                adjustingLevel = false
                 pinched = true
                 dismissing = false
                 placeDismiss(0f)
@@ -221,6 +258,9 @@ internal class ViewerPager(
                 val vy = velocity?.getYVelocity(event.getPointerId(0)) ?: 0f
                 velocity?.recycle()
                 velocity = null
+                val wasAdjustingLevel = adjustingLevel
+                adjustingLevel = false
+                if (wasAdjustingLevel) videoLevels?.finishDrag()
                 val active = direction
                 if (dismissing) {
                     dismissing = false
@@ -238,7 +278,7 @@ internal class ViewerPager(
                 } else if (panning && !pinched && !reducedMotion) {
                     picture?.fling(vx, vy)
                 }
-                if (!pinched) {
+                if (!pinched && !wasAdjustingLevel) {
                     taps.onTouchEvent(event)
                     if (doubleTapped && !moved && abs(event.x - downX) < slop && abs(event.y - downY) < slop) {
                         val image = picture
@@ -260,9 +300,27 @@ internal class ViewerPager(
         val dy = y - downY
         moved = moved || abs(dx) >= slop || abs(dy) >= slop
         val gesture = swipe ?: return
+        if (adjustingLevel) {
+            videoLevels?.dragBy(-dy)
+            return
+        }
         if (!routed && moved) {
-            routed = true
             val reserved = 24f * density
+            val levels = videoLevels
+            if (levels != null && picture == null && !pinched && !doubleTapped &&
+                accessibility?.isTouchExplorationEnabled != true && canDismiss()) {
+                val side = videoLevelForDrag(downX, width, dx, dy, slop, reserved)
+                if (side != null && levels.beginDrag(side, height)) {
+                    routed = true
+                    adjustingLevel = true
+                    cancelTaps()
+                    levels.dragBy(-dy)
+                    return
+                }
+                // Wait out a diagonal lead-in instead of assigning two competing gestures.
+                if (side == null && abs(dy) <= abs(dx) * 1.25f && abs(dx) <= abs(dy) * 1.25f) return
+            }
+            routed = true
             dismissing = !pinched && !doubleTapped && !gesture.zoomed &&
                 dy > slop && dy > abs(dx) * 1.25f &&
                 downX >= reserved && downX <= width - reserved &&
@@ -383,6 +441,7 @@ internal class ViewerPager(
 
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
+        if (playbackLocked) return
         info.isScrollable = canPage(PageDirection.NEXT) || canPage(PageDirection.PREVIOUS)
         if (canPage(PageDirection.NEXT)) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
         if (canPage(PageDirection.PREVIOUS)) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
@@ -394,6 +453,7 @@ internal class ViewerPager(
     }
 
     override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
+        if (playbackLocked) return super.performAccessibilityAction(action, arguments)
         if (action == R.id.viewer_zoom) {
             val image = picture ?: return false
             if (settling != null) return false

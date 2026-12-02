@@ -192,24 +192,34 @@ internal class VaultStorage(
     /** Sweep only recognizable unpublished bundles. Unknown or damaged committed data is preserved. */
     fun recover(access: VaultSession.StorageAccess, cancel: CancellationSignal = CancellationSignal()) =
         run(access, cancel) { op ->
-            if (staging.isDirectory) withRoot(op, false) {
-                Files.newDirectoryStream(staging.toPath()).use { dirs ->
-                    for (path in dirs) {
-                        op.check()
-                        val name = path.fileName.toString()
-                        if (runCatching { UUID.fromString(name).toString() }.getOrNull() == name &&
-                            Files.isDirectory(path, NOFOLLOW_LINKS)) discard(path.toFile())
-                    }
-                }
-                syncDirectory(staging)
-            }
+            if (staging.isDirectory) withRoot(op, false) { sweepStaging(op) }
         }
 
-    fun recoverImports(access: VaultSession.StorageAccess) {
-        recover(access)
+    private fun sweepStaging(op: Operation) {
+        Files.newDirectoryStream(staging.toPath()).use { dirs ->
+            for (path in dirs) {
+                op.check()
+                val name = path.fileName.toString()
+                if (runCatching { UUID.fromString(name).toString() }.getOrNull() == name &&
+                    Files.isDirectory(path, NOFOLLOW_LINKS)) discard(path.toFile())
+            }
+        }
+        syncDirectory(staging)
+    }
+
+    fun recoverImports(access: VaultSession.StorageAccess) = openCollection(access) { }
+
+    /** Recover pending entries and read the first page with one authenticated catalog open. */
+    fun <T> openCollection(access: VaultSession.StorageAccess, action: (VaultCatalog) -> T): T =
         run(access, CancellationSignal()) { op ->
+            val rootTiming = VaultTiming.start()
             withRoot(op, true) { master ->
+                rootTiming?.finish(VaultStage.COLLECTION_KEYSTORE)
+                val catalogTiming = VaultTiming.start()
                 VaultCatalog.open(home, master, op::check) { commit -> op.publish(commit) }.use { db ->
+                    catalogTiming?.finish(VaultStage.CATALOG_OPEN)
+                    val recoveryTiming = VaultTiming.start()
+                    if (staging.isDirectory) sweepStaging(op)
                     while (true) {
                         op.check()
                         val row = db.outstanding() ?: break
@@ -227,10 +237,15 @@ internal class VaultStorage(
                             db.mark(row.id, "pending", "ready")
                         }
                     }
+                    recoveryTiming?.finish(VaultStage.CATALOG_RECOVERY)
+                    val pageTiming = VaultTiming.start()
+                    val result = action(db)
+                    op.check()
+                    pageTiming?.finish(VaultStage.FIRST_PAGE)
+                    result
                 }
             }
         }
-    }
 
     private fun <T> withRegularSource(source: File, action: (FileInputStream) -> T): T {
         // A stale path could become a FIFO. Nonblocking open allows fstat to reject it safely.
@@ -268,7 +283,7 @@ internal class VaultStorage(
         }
     }
 
-    fun reader(access: VaultSession.StorageAccess, id: UUID): PrivateReader = run(access, CancellationSignal()) { op ->
+    fun reader(access: VaultSession.StorageAccess, id: UUID, cancel: CancellationSignal = CancellationSignal()): PrivateReader = run(access, cancel) { op ->
         withDescriptor(op, id) { master, item, d ->
             val media = File(item, "media")
             val cipher = VaultContainer.stream(master, id)

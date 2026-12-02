@@ -9,7 +9,9 @@ import android.util.LruCache
 import android.util.Size
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /** Request, result and cache bookkeeping stay on main. Only admitted decoding reaches the workers. */
 internal class ThumbnailLoader(private val resolver: ContentResolver, private val main: Handler, lowRam: Boolean) {
@@ -22,7 +24,10 @@ internal class ThumbnailLoader(private val resolver: ContentResolver, private va
     }
 
     private val slots = if (lowRam || Runtime.getRuntime().availableProcessors() <= 4) 1 else 2
-    private val workers = Executors.newFixedThreadPool(slots)
+    private val workers = ThreadPoolExecutor(slots, slots, 15L, TimeUnit.SECONDS, LinkedBlockingQueue()).apply {
+        allowCoreThreadTimeOut(true)
+    }
+    private var dispatchEnabled = true
     private val requests = mutableMapOf<Int, Key>()
     private val pending = mutableMapOf<Key, Work>()
     private val queued = linkedMapOf<Key, Work>()
@@ -68,15 +73,20 @@ internal class ThumbnailLoader(private val resolver: ContentResolver, private va
         dispatch()
     }
 
+    fun setForeground(visible: Boolean) {
+        dispatchEnabled = visible
+        if (visible) dispatch()
+    }
+
     private fun dispatch() {
-        if (closed || running.size >= slots || queued.isEmpty()) return
+        if (!dispatchEnabled || closed || running.size >= slots || queued.isEmpty()) return
         while (running.size < slots && queued.isNotEmpty()) {
             val key = ThumbnailAdmission.next(queued.mapValues { it.value.demand() }, running.values, slots) ?: break
             val work = queued.remove(key) ?: break
             running[work] = work.demand()
             work.telemetry?.start(running.size)
             workers.execute {
-                var memoryPressure = false
+                var outcome = ThumbnailOutcome.NO_PREVIEW
                 val bytes = try {
                     work.signal.throwIfCanceled()
                     val bitmap = resolver.loadThumbnail(key.uri, Size(key.edge, key.edge), work.signal)
@@ -89,25 +99,26 @@ internal class ThumbnailLoader(private val resolver: ContentResolver, private va
                         bitmap.recycle()
                     }
                 } catch (_: OutOfMemoryError) {
-                    memoryPressure = true
+                    outcome = ThumbnailOutcome.MEMORY_PRESSURE
                     null
-                } catch (_: Exception) {
+                } catch (error: Exception) {
+                    outcome = ThumbnailOutcome.from(error)
                     null
                 }
                 main.post {
                     running.remove(work)
-                    if (memoryPressure) trim()
-                    if (pending[key] === work) complete(key, work, bytes)
+                    if (outcome == ThumbnailOutcome.MEMORY_PRESSURE) trim()
+                    if (pending[key] === work) complete(key, work, bytes, outcome)
                     dispatch()
                 }
             }
         }
     }
 
-    private fun complete(key: Key, work: Work, bytes: ByteArray?) {
+    private fun complete(key: Key, work: Work, bytes: ByteArray?, outcome: ThumbnailOutcome) {
         pending.remove(key)
         if (bytes != null) cache.put(key, bytes)
-        work.telemetry?.finish(bytes != null)
+        work.telemetry?.finish(if (bytes == null) outcome else ThumbnailOutcome.COMPLETED)
         work.clients.forEach { (id, client) ->
             requests.remove(id)
             client.result.success(bytes)
@@ -134,11 +145,20 @@ internal class ThumbnailLoader(private val resolver: ContentResolver, private va
         work.clients.clear()
     }
 
-    fun invalidate(uri: Uri?) {
-        val identity = uri?.let { ThumbnailMediaIdentity.fromPath(it.authority, it.pathSegments) }
-        if (identity == null) { clear(); return }
-        fun matches(key: Key) = ThumbnailMediaIdentity.fromPath(key.uri.authority, key.uri.pathSegments)
-            ?.let(identity::matches) == true
+    fun invalidate(uri: Uri?) = invalidate(listOf(uri))
+
+    fun invalidate(uris: Collection<Uri?>) {
+        if (uris.isEmpty()) return
+        val identities = uris.map { uri ->
+            uri?.let { ThumbnailMediaIdentity.fromPath(it.authority, it.pathSegments) } ?: run {
+                clear()
+                return
+            }
+        }.groupBy(ThumbnailMediaIdentity::id)
+        fun matches(key: Key): Boolean {
+            val identity = ThumbnailMediaIdentity.fromPath(key.uri.authority, key.uri.pathSegments) ?: return false
+            return identities[identity.id]?.any(identity::matches) == true
+        }
         pending.keys.filter(::matches).forEach(::discard)
         cache.snapshot().keys.filter(::matches).forEach(cache::remove)
         dispatch()
@@ -152,6 +172,9 @@ internal class ThumbnailLoader(private val resolver: ContentResolver, private va
     }
 
     fun trim() = cache.evictAll()
+
+    // Keep the most recent entries through a short foreground return.
+    fun trimForBackground() = cache.trimToSize(cache.maxSize() / 2)
 
     fun cachedBytes() = cache.size()
 

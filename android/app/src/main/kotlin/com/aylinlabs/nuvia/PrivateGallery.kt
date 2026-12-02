@@ -1,6 +1,5 @@
 package com.aylinlabs.nuvia
 
-import android.app.AlertDialog
 import android.app.Dialog
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
@@ -29,6 +28,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import java.lang.ref.WeakReference
 import androidx.core.view.doOnNextLayout
+import androidx.core.view.doOnPreDraw
 import java.util.UUID
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
@@ -41,7 +41,9 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private val store = service.storage
     private val transfers = PrivateTransfers(host,store,service.session)
     private val main = Handler(Looper.getMainLooper())
-    private val worker = ThreadPoolExecutor(1,1,10,TimeUnit.SECONDS,ArrayBlockingQueue(80))
+    private val worker = ThreadPoolExecutor(1, 1, 10L, TimeUnit.SECONDS, ArrayBlockingQueue(80)).apply {
+        allowCoreThreadTimeOut(true)
+    }
     private val selected = linkedSetOf<UUID>()
     private val selectionBadge = Any()
     private data class Thumbnail(val id: UUID, val viewport: PhotoSize)
@@ -50,22 +52,29 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     }
     private class ThumbnailFlight(val ticket: ThumbnailTelemetry.Ticket?) {
         val cancel = CancellationSignal()
-        val targets = mutableListOf<ThumbnailBinding>()
+        val targets = linkedSetOf<ThumbnailBinding>()
+        val retry = PrivateThumbnailRetry()
+        var scheduled: Runnable? = null
         var future: java.util.concurrent.Future<*>? = null
+        var video: Boolean? = null
     }
     private val pendingThumbnails = mutableMapOf<Thumbnail, ThumbnailFlight>()
     private val thumbnailSlots =
         if (host.getSystemService(android.app.ActivityManager::class.java).isLowRamDevice) 1 else 2
     private val thumbnailWorker = ThreadPoolExecutor(
         thumbnailSlots, thumbnailSlots, 10, TimeUnit.SECONDS, ArrayBlockingQueue(32)
-    )
+    ).apply { allowCoreThreadTimeOut(true) }
     private val activeThumbnailWorkers = java.util.concurrent.atomic.AtomicInteger()
     private class ThumbnailBinding(val id: UUID, image: ImageView) {
         val image = WeakReference(image)
         var key: Thumbnail? = null
+        var state = PrivateThumbnailState.AWAITING_LAYOUT
+        var sample: PerformanceSample? = null
         var attach: View.OnAttachStateChangeListener? = null
         var layout: View.OnLayoutChangeListener? = null
     }
+    private var firstGallerySample: VaultTiming? = null
+    private var firstThumbnailSample: VaultTiming? = null
     private var viewerBrowsePage: BrowsePage? = null
     private var closePrivateViewer: (() -> Unit)? = null
     @Volatile private var closed = false
@@ -76,7 +85,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private var sort = PrivateSort.NEWEST
     private var search = ""
     private var favoritesOnly = false
-    private var grid: GridView? = null
+    private var grid: PrivateMediaGrid? = null
     private data class GridAnchor(
         val id: UUID, val position: Int, val top: Int, val offset: Int,
         val parent: UUID?, val query: String, val favorites: Boolean, val sort: PrivateSort
@@ -95,12 +104,15 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private var gallerySurface: FrameLayout? = null
     private var galleryMenu: AnchoredViewerMenu? = null
     private val menuProtection = Any()
+    private val trackPanelProtection = Any()
     private val searchProtection = Any()
     private var searchField: VaultSearchField? = null
     private var queuedSearch: Runnable? = null
     private var searchTask: java.util.concurrent.Future<*>? = null
     private var searchSignal: CancellationSignal? = null
-    private val searchWorker = ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, ArrayBlockingQueue(1))
+    private val searchWorker = ThreadPoolExecutor(1, 1, 10L, TimeUnit.SECONDS, ArrayBlockingQueue(1)).apply {
+        allowCoreThreadTimeOut(true)
+    }
     private data class BrowsePage(val rows: List<PrivateItem>, val counts: Map<UUID, Int>, val offset: Int)
     private var searchBase: BrowsePage? = null
     private var searchBaseQuery = ""
@@ -108,11 +120,20 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private var privateDetails: MediaDetailsSheet? = null
     private var player: ExoPlayer? = null
     private var playerView: RotatingVideoSurface? = null
+    private var originalViewerOrientation: Int? = null
     private var viewerOverflow: AnchoredViewerMenu? = null
     private var animated: Animatable? = null
     private var viewing: PrivateItem? = null
     private var immersiveRoot: FrameLayout? = null
     private var immersiveWindow: ViewerWindow? = null
+    private var viewerLevels: ViewerLevels? = null
+
+    fun onViewerKey(event: android.view.KeyEvent) {
+        if (dialog?.isShowing != true && privateDetails == null && viewerOverflow?.showing != true) {
+            viewerLevels?.onHardwareKey(event)
+        }
+    }
+
     private var cancelViewerCallbacks: (() -> Unit)? = null
     private var detailSignal: CancellationSignal? = null
     private var detailRequest: Runnable? = null
@@ -150,6 +171,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         viewerMorph = null
         cancelViewerCallbacks?.invoke()
         cancelViewerCallbacks = null
+        viewerLevels?.reset()
+        viewerLevels = null
         immersiveRoot?.removeAllViews()
         immersiveRoot = null
         immersiveWindow?.let { it.restore(); style.applySystemBars(host.window) }
@@ -158,17 +181,24 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         detailSignal?.cancel(); detailSignal=null
         version++
         worker.queue.clear()
-        pendingThumbnails.keys.toList().forEach(::cancelThumbnail)
+        val outcome = if (valid()) ThumbnailOutcome.SUPERSEDED else ThumbnailOutcome.SESSION_ENDED
+        pendingThumbnails.keys.toList().forEach { cancelThumbnail(it, outcome) }
         closePrivateViewer = null
         dialog?.dismiss(); dialog = null
         privateDetails?.dismiss(); privateDetails = null
         animated?.stop(); animated = null
         playerView?.player = null; playerView = null
         player?.release(); player = null
+        originalViewerOrientation?.let { requested ->
+            runCatching { if (!host.isInMultiWindowMode) host.requestedOrientation = requested }
+        }
+        originalViewerOrientation = null
         viewing = null
     }
     fun close() {
         closed = true; signal?.cancel(); reset(); worker.shutdownNow(); cache.evictAll()
+        firstGallerySample = null
+        firstThumbnailSample = null
         gridAnchors.clear()
         rootPages.clear()
         searchWorker.shutdownNow()
@@ -345,19 +375,6 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             isHorizontalScrollBarEnabled = false
             addView(strip)
             root.addView(this)
-        }
-    }
-    private fun show(builder: AlertDialog.Builder) {
-        dialog?.dismiss()
-        dialog = builder.create().apply {
-            window?.let { w ->
-                w.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-                w.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-                w.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
-            }
-            show()
-            window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-            window?.decorView?.let { NuviaVisualTheme.applyDialogTypography(it) }
         }
     }
     private data class SheetRow(val title: String, val detail: String?, val icon: VaultGlyph,
@@ -622,12 +639,14 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         busy = true; work({ store.catalog(access,update) }, { busy=false; selected.clear(); load() })
     }
     fun start(after: () -> Unit) {
-        layout("Private Vault"); status.text = host.getString(R.string.vault_opening_collection); busy = true
-        work({ transfers.recover(access) }, { busy=false; load(after = after) }, {
-            error(it); buttons("Retry" to { start(after) }, "Close" to { host.finish() })
-        })
+        val sample = VaultTiming.start()
+        firstGallerySample = sample
+        firstThumbnailSample = sample
+        load(opening = true, after = after)
     }
-    private fun load(keepGallery: Boolean = false, returning: Boolean = false, after: () -> Unit = {}) {
+
+    private fun load(keepGallery: Boolean = false, returning: Boolean = false, opening: Boolean = false,
+                     after: () -> Unit = {}) {
         rootPages.clear()
         reset()
         if (!keepGallery || gallerySurface == null) {
@@ -636,11 +655,15 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         }
         val album = parent?.id
         busy = true
-        work({ store.catalog(access) { catalog ->
-            val page = catalog.page(album, albums, sort, offset, !albums && album == null, search, favoritesOnly,
-                includeChildAlbums = album != null)
-            page to catalog.albumCounts(page.filter(PrivateItem::album).map(PrivateItem::id))
-        } }, { (page, counts) ->
+        if (opening) status.text = host.getString(R.string.vault_opening_collection)
+        work({
+            val query: (VaultCatalog) -> Pair<List<PrivateItem>, Map<UUID, Int>> = { catalog ->
+                val page = catalog.page(album, albums, sort, offset, !albums && album == null, search, favoritesOnly,
+                    includeChildAlbums = album != null)
+                page to catalog.albumCounts(page.filter(PrivateItem::album).map(PrivateItem::id))
+            }
+            if (opening) store.openCollection(access, query) else store.catalog(access, query)
+        }, { (page, counts) ->
             busy = false
             rows = page
             albumCounts = counts
@@ -652,7 +675,18 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 root.animate().translationX(0f).alpha(1f).setDuration(if (returning) 245L else 300L)
                     .setInterpolator(android.view.animation.PathInterpolator(.23f, .86f, .36f, 1f)).start()
             }
+            firstGallerySample?.let { sample ->
+                firstGallerySample = null
+                root.doOnPreDraw { view ->
+                    if (valid()) view.viewTreeObserver.registerFrameCommitCallback {
+                        if (valid()) sample.finish(VaultStage.FIRST_GALLERY_FRAME)
+                    }
+                }
+            }
             after()
+        }, { failure ->
+            error(failure)
+            if (opening) buttons("Retry" to { start(after) }, "Close" to { host.finish() })
         })
     }
     private fun rememberGrid() {
@@ -677,12 +711,13 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             return
         }
         reset()
+        val changed = rows !== page.rows || albumCounts !== page.counts || offset != page.offset
         rows = page.rows
         albumCounts = page.counts
         offset = page.offset
         host.setContentView(surface)
         root.requestApplyInsets()
-        (grid?.adapter as? BaseAdapter)?.notifyDataSetChanged()
+        if (changed) (grid?.adapter as? BaseAdapter)?.notifyDataSetChanged()
         gridAnchors[albums to parent?.id]?.let { anchor ->
             grid?.setSelectionFromTop(anchor.position.coerceIn(0, rows.lastIndex.coerceAtLeast(0)), anchor.top)
         }
@@ -1006,6 +1041,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     }
 
     private fun updateSelection() {
+        grid?.showFastScroll = selected.isEmpty()
         val selecting = selected.isNotEmpty()
         showDock()
         browseHeader?.visibility = if (selecting) View.GONE else View.VISIBLE
@@ -1087,129 +1123,218 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         })
     }
 
-    private fun disconnectThumbnail(binding: ThumbnailBinding) {
-        val key = binding.key ?: return
-        binding.key = null
-        val flight = pendingThumbnails[key] ?: return
-        flight.targets.remove(binding)
-        if (flight.targets.isEmpty()) cancelThumbnail(key)
+    private fun resolveThumbnail(binding: ThumbnailBinding, state: PrivateThumbnailState) {
+        binding.state = state
+        binding.sample?.privateThumbnailBinding(state)
+        binding.sample = null
     }
 
-    private fun releaseThumbnail(image: ImageView, keepImage: Boolean = false) {
+    private fun disconnectThumbnail(binding: ThumbnailBinding) {
+        val key = binding.key
+        binding.key = null
+        resolveThumbnail(binding, if (valid()) PrivateThumbnailState.SUPERSEDED else PrivateThumbnailState.REVOKED)
+        if (key == null) return
+        val flight = pendingThumbnails[key] ?: return
+        flight.targets.remove(binding)
+        if (flight.targets.isEmpty()) cancelThumbnail(key, ThumbnailOutcome.SUPERSEDED)
+    }
+
+    private fun releaseThumbnail(image: ImageView) {
         val binding = image.tag as? ThumbnailBinding
         image.tag = null
-        if (!keepImage) image.setImageDrawable(null)
+        image.setImageDrawable(null)
         binding ?: return
         binding.attach?.let(image::removeOnAttachStateChangeListener)
         binding.layout?.let(image::removeOnLayoutChangeListener)
         disconnectThumbnail(binding)
     }
 
-    private fun cancelThumbnail(key: Thumbnail) {
+    private fun cancelThumbnail(key: Thumbnail, outcome: ThumbnailOutcome) {
         val flight = pendingThumbnails.remove(key) ?: return
+        flight.scheduled?.let(main::removeCallbacks)
         flight.cancel.cancel()
-        flight.ticket?.cancel()
+        flight.ticket?.cancel(outcome)
         flight.future?.cancel(false)
         (flight.future as? Runnable)?.let(thumbnailWorker::remove)
+        flight.targets.forEach { target ->
+            target.key = null
+            resolveThumbnail(target, if (outcome == ThumbnailOutcome.SESSION_ENDED)
+                PrivateThumbnailState.REVOKED else PrivateThumbnailState.SUPERSEDED)
+        }
     }
 
-    private fun loadThumbnail(id: UUID, image: ImageView, video: Boolean? = null, retry: Boolean = true) {
+    private fun loadThumbnail(id: UUID, image: ImageView, video: Boolean? = null) {
         val previous = image.tag as? ThumbnailBinding
-        if (previous?.id == id && valid() && previous.key != null) return
-        releaseThumbnail(image, keepImage = valid() && previous?.id == id)
+        if (previous?.id == id && valid()) return
+        releaseThumbnail(image)
         val binding = ThumbnailBinding(id, image)
         image.tag = binding
         fun request() {
-            if (image.tag !== binding || !valid() || !image.isAttachedToWindow ||
+            if (image.tag !== binding || !valid() || !image.isAttachedToWindow || !image.isShown ||
                 image.width <= 0 || image.height <= 0) return
             val key = Thumbnail(id, PrivatePhotoSampling.viewport(image.width, image.height))
             if (key == binding.key) return
             disconnectThumbnail(binding)
             binding.key = key
+            binding.sample = ThumbnailTelemetry.active
+            binding.sample?.privateThumbnailDemand()
             cache.get(key)?.let {
                 ThumbnailTelemetry.hit(privateMedia = true)
-                image.setImageBitmap(it)
+                showThumbnail(image, binding, it)
                 return
             }
             if (image.drawable == null) previousGridViewport?.let { viewport ->
                 cache.get(Thumbnail(id, viewport))?.let(image::setImageBitmap)
             }
-            enqueueThumbnail(key, binding, video, retry)
+            enqueueThumbnail(key, binding, video)
         }
         binding.layout = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> request() }
             .also(image::addOnLayoutChangeListener)
         binding.attach = object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) { v.post { if (!v.isLayoutRequested) request() } }
+            override fun onViewAttachedToWindow(v: View) { v.post { request() } }
             override fun onViewDetachedFromWindow(v: View) {
                 if (v.tag === binding) {
                     disconnectThumbnail(binding)
+                    binding.state = PrivateThumbnailState.AWAITING_LAYOUT
                     image.setImageDrawable(null)
                 }
             }
         }.also(image::addOnAttachStateChangeListener)
-        image.post { if (!image.isLayoutRequested) request() }
+        if (!image.isLayoutRequested) request()
+        else image.post { request() }
     }
 
-    private fun enqueueThumbnail(key: Thumbnail, binding: ThumbnailBinding, video: Boolean?, retry: Boolean) {
+    private fun thumbnailTarget(key: Thumbnail, binding: ThumbnailBinding): ImageView? =
+        binding.image.get()?.takeIf { image ->
+            image.tag === binding && image.isAttachedToWindow && image.isShown && binding.key == key &&
+                image.width > 0 && image.height > 0 &&
+                key.viewport == PrivatePhotoSampling.viewport(image.width, image.height)
+        }
+
+    private fun showThumbnail(image: ImageView, binding: ThumbnailBinding, bitmap: Bitmap) {
+        image.setImageBitmap(bitmap)
+        resolveThumbnail(binding, PrivateThumbnailState.READY)
+        val sample = firstThumbnailSample ?: return
+        firstThumbnailSample = null
+        image.doOnPreDraw { view ->
+            if (valid() && image.tag === binding && binding.state == PrivateThumbnailState.READY) {
+                view.viewTreeObserver.registerFrameCommitCallback {
+                    if (valid()) sample.finish(VaultStage.FIRST_THUMBNAIL)
+                }
+            } else if (valid() && firstThumbnailSample == null) {
+                firstThumbnailSample = sample
+            }
+        }
+    }
+
+    private fun enqueueThumbnail(key: Thumbnail, binding: ThumbnailBinding, video: Boolean?) {
+        binding.state = PrivateThumbnailState.REQUESTED
         val existing = pendingThumbnails[key]
-        val flight = existing ?: ThumbnailFlight(ThumbnailTelemetry.miss(privateMedia = true))
-            .also { pendingThumbnails[key] = it }
-        flight.targets.add(binding)
         if (existing != null) {
+            existing.targets.add(binding)
+            if (existing.video == null) existing.video = video
             ThumbnailTelemetry.coalesced(privateMedia = true)
             return
         }
-        val stamp = version
+        val flight = ThumbnailFlight(ThumbnailTelemetry.miss(privateMedia = true))
+        flight.targets.add(binding)
+        flight.video = video
+        pendingThumbnails[key] = flight
+        submitThumbnail(key, flight)
+    }
+
+    private fun submitThumbnail(key: Thumbnail, flight: ThumbnailFlight) {
+        if (pendingThumbnails[key] !== flight || !valid()) return
+        val video = flight.video
         try {
             flight.ticket?.queue(thumbnailWorker.queue.size + 1)
             flight.future = thumbnailWorker.submit {
                 flight.ticket?.let { it.start(activeThumbnailWorkers.incrementAndGet()) }
+                val start = if (flight.ticket != null) System.nanoTime() else 0L
+                var outcome = ThumbnailOutcome.NO_PREVIEW
                 val bitmap = try {
                     flight.cancel.throwIfCanceled()
                     val isVideo = video ?: store.catalog(access) { it.item(key.id)?.mime?.startsWith("video/") }
-                    if (isVideo == null) null else PrivateDecoder.thumbnail(host, isVideo, key.viewport) {
-                        flight.cancel.throwIfCanceled()
-                        store.reader(access, key.id)
+                    if (isVideo == null) {
+                        outcome = ThumbnailOutcome.UNAVAILABLE
+                        null
+                    } else PrivateDecoder.thumbnail(host, isVideo, key.viewport, flight.cancel) {
+                        store.reader(access, key.id, flight.cancel)
                     }
                 } catch (_: OutOfMemoryError) {
-                    main.post { if (valid()) trim() }
+                    outcome = ThumbnailOutcome.MEMORY_PRESSURE
                     null
-                } catch (_: Exception) {
+                } catch (error: Exception) {
+                    outcome = ThumbnailOutcome.from(error)
                     null
                 } finally {
-                    if (flight.ticket != null) activeThumbnailWorkers.decrementAndGet()
+                    if (flight.ticket != null) {
+                        activeThumbnailWorkers.decrementAndGet()
+                        flight.ticket.decode(System.nanoTime() - start)
+                    }
                 }
                 main.post {
-                    val current = pendingThumbnails[key] === flight
-                    if (current) pendingThumbnails.remove(key)
-                    if (!current || stamp != version || flight.cancel.isCanceled || !valid()) {
+                    if (pendingThumbnails[key] !== flight || flight.cancel.isCanceled || !valid()) {
+                        if (pendingThumbnails[key] === flight) cancelThumbnail(key, ThumbnailOutcome.SESSION_ENDED)
                         bitmap?.recycle()
+                    } else if (bitmap == null) {
+                        if (outcome == ThumbnailOutcome.MEMORY_PRESSURE) trim()
+                        retryThumbnail(key, flight, outcome)
                     } else {
-                        flight.ticket?.finish(bitmap != null)
-                        if (bitmap != null) {
-                            cache.put(key, bitmap)
-                            flight.targets.forEach { target ->
-                                val image = target.image.get()
-                                if (image != null && image.tag === target && image.isAttachedToWindow &&
-                                    key == target.key && key.viewport == PrivatePhotoSampling.viewport(image.width, image.height)) {
-                                    image.setImageBitmap(bitmap)
-                                }
-                            }
+                        pendingThumbnails.remove(key)
+                        flight.ticket?.finish(ThumbnailOutcome.COMPLETED)
+                        flight.ticket?.retryResult(flight.retry.attempts, success = true)
+                        cache.put(key, bitmap)
+                        for (target in flight.targets) {
+                            val image = thumbnailTarget(key, target)
+                            if (image != null) showThumbnail(image, target, bitmap)
+                            else abandonThumbnailTarget(target)
                         }
                     }
                 }
             }
         } catch (_: java.util.concurrent.RejectedExecutionException) {
-            cancelThumbnail(key)
-            if (retry) main.postDelayed({
-                val image = binding.image.get()
-                if (valid() && stamp == version && image?.tag === binding && image.isAttachedToWindow &&
-                    binding.key == key) {
-                    binding.key = null
-                    loadThumbnail(key.id, image, video, retry = false)
-                }
-            }, 90)
+            retryThumbnail(key, flight, ThumbnailOutcome.QUEUE_FULL)
         }
+    }
+
+    private fun abandonThumbnailTarget(target: ThumbnailBinding) {
+        target.key = null
+        resolveThumbnail(target, PrivateThumbnailState.SUPERSEDED)
+    }
+
+    private fun retryThumbnail(key: Thumbnail, flight: ThumbnailFlight, outcome: ThumbnailOutcome) {
+        flight.future = null
+        val delay = flight.retry.nextDelay(outcome)
+        if (delay != null) {
+            flight.ticket?.retry(outcome)
+            val task = Runnable {
+                flight.scheduled = null
+                if (pendingThumbnails[key] !== flight) return@Runnable
+                if (!valid()) {
+                    cancelThumbnail(key, ThumbnailOutcome.SESSION_ENDED)
+                    return@Runnable
+                }
+                flight.targets.removeAll {
+                    if (thumbnailTarget(key, it) != null) false
+                    else { abandonThumbnailTarget(it); true }
+                }
+                if (flight.targets.isEmpty()) cancelThumbnail(key, ThumbnailOutcome.SUPERSEDED)
+                else submitThumbnail(key, flight)
+            }
+            flight.scheduled = task
+            main.postDelayed(task, delay)
+            return
+        }
+        pendingThumbnails.remove(key)
+        flight.ticket?.finish(outcome)
+        flight.ticket?.retryResult(flight.retry.attempts, success = false)
+        val state = when (outcome) {
+            ThumbnailOutcome.SESSION_ENDED -> PrivateThumbnailState.REVOKED
+            ThumbnailOutcome.CANCELLED, ThumbnailOutcome.SUPERSEDED -> PrivateThumbnailState.SUPERSEDED
+            else -> PrivateThumbnailState.FAILED
+        }
+        for (target in flight.targets) resolveThumbnail(target, state)
     }
 
     private fun preview(id: UUID): Bitmap? = cache.snapshot().entries
@@ -1547,6 +1672,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         val chrome = ViewerChrome(host)
         val viewerWindow = ViewerWindow(host.window).also { immersiveWindow = it }
         var visible = isVideo
+        var playbackLocked = false
+        var revealUnlock = false
         var marked = item.favorite
         var favoritePending = false
         var closing = false
@@ -1588,7 +1715,12 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         val pager = ViewerPager(host, reduced, { direction ->
             active() && !closing && privateDetails == null && (adjacent(direction) != null ||
                 if (direction == PageDirection.NEXT) rows.size == 48 else offset > 0)
-        }, ::move, { visibility(!visible) }).apply {
+        }, ::move, {
+            if (playbackLocked) {
+                revealUnlock = !revealUnlock
+                update()
+            } else visibility(!visible)
+        }).apply {
             contentDescription = if (isVideo) "Private video viewer" else "Private photo viewer"
         }
         val canvas = FrameLayout(host).apply { setBackgroundColor(Color.BLACK) }
@@ -1598,6 +1730,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         val morph = ViewerMorph(canvas).also { viewerMorph = it }
         fun dismiss() {
             if (!active() || closing) return
+            viewerLevels?.reset()
             if (origin != null && transitionCover != null && pager.picture?.zoomed != true &&
                 morph.start(origin, transitionCover, closing = true, active = ::active,
                     shiftY = pager.dismissOffset, scale = pager.dismissScale, onEnd = ::returnToGrid)) {
@@ -1607,7 +1740,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             } else returnToGrid()
         }
         closePrivateViewer = ::dismiss
-        pager.canDismiss = { active() && !closing && !morph.playing && privateDetails == null &&
+        pager.canDismiss = { active() && !closing && !playbackLocked && !morph.playing && privateDetails == null &&
             dialog?.isShowing != true && !menu.showing && !controls.scrubbing }
         var cancelEntrance = false
         pager.onTouchStart = {
@@ -1628,6 +1761,19 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             adjacent(direction)?.let { neighbor -> pager.setPreview(direction, preview(neighbor.id)) }
         }
         canvas.addView(pager, FrameLayout.LayoutParams(-1, -1))
+        val levels = if (isVideo) ViewerLevels(host, reduced,
+            active = { active() && !closing && !playbackLocked && player != null },
+            isPlayerMuted = { player?.volume == 0f },
+            unmutePlayer = { player?.volume = 1f; update() }).also {
+                pager.videoLevels = it
+                viewerLevels = it
+                canvas.addView(it, FrameLayout.LayoutParams(-1, -1))
+            } else null
+        fun changeOrientation(mode: ViewerScreen) {
+            if (!active() || closing || playbackLocked || player == null || host.isInMultiWindowMode) return
+            if (originalViewerOrientation == null) originalViewerOrientation = host.requestedOrientation
+            mode.applyTo(host)
+        }
         status = chrome.label(if (isVideo || cover != null) "" else host.getString(R.string.vault_opening_image), 14f).apply {
             gravity = Gravity.CENTER
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -1707,14 +1853,19 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         }
         controls = VideoViewerControls(host, favorite, details, more, reducedMotion = reduced,
             onClose = ::dismiss,
-            onFullscreen = { visibility(false) },
             onPlay = {
                 if (active()) player?.let {
                     if (it.playWhenReady && it.playbackState != Player.STATE_ENDED) it.pause()
                     else { if (it.playbackState == Player.STATE_ENDED) it.seekTo(0L); it.play() }
                 }
             },
-            onMute = { if (active()) player?.let { it.volume = if (it.volume == 0f) 1f else 0f; update() } },
+            onMute = {
+                if (active()) player?.let {
+                    it.volume = if (it.volume == 0f) 1f else 0f
+                    levels?.onPlayerMuteChanged()
+                    update()
+                }
+            },
             onSpeed = {
                 if (active()) {
                     actionAnchor = WeakReference(controls.speedAnchor)
@@ -1726,27 +1877,55 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             onOptions = {
                 if (active()) {
                     actionAnchor = WeakReference(controls.optionsAnchor)
+                    pager.cancelInteraction()
                     options("Video options", buildList {
-                    add("Aspect ratio" to ::privateAspect)
-                    add("Audio tracks" to { privateTracks(C.TRACK_TYPE_AUDIO) })
-                    add("Subtitles" to { privateTracks(C.TRACK_TYPE_TEXT) })
-                    if (playerView?.orientation != VideoRotation.ORIGINAL) {
-                        add("Original orientation" to { playerView?.rotate(VideoRotation.ORIGINAL); update() })
-                    }
-                    if (controls.compact) {
-                        add("Playback speed" to {
-                            options("Playback speed", videoSpeeds.map { speed ->
-                                videoSpeedLabel(speed) to { player?.setPlaybackSpeed(speed); update() }
-                            })
-                        })
-                        add("Fullscreen" to { visibility(false) })
-                    }
+                        if (levels != null) {
+                            add("Brightness" to { options("Brightness", levels.alternatives(VideoLevel.BRIGHTNESS)) })
+                            add("Media volume" to { options("Media volume", levels.alternatives(VideoLevel.VOLUME)) })
+                        }
+                        if (!host.isInMultiWindowMode) {
+                            add("Automatic orientation" to { changeOrientation(ViewerScreen.AUTOMATIC) })
+                        }
+                        if (!controls.directTracks) {
+                            add("Audio tracks" to { privateTracks(C.TRACK_TYPE_AUDIO) })
+                            add("Subtitles" to { privateTracks(C.TRACK_TYPE_TEXT) })
+                        }
+                        add("Rotate picture 90°" to { playerView?.let { it.rotate(it.orientation.next()); update() } })
+                        if (playerView?.orientation != VideoRotation.ORIGINAL) {
+                            add("Reset picture rotation" to { playerView?.rotate(VideoRotation.ORIGINAL); update() })
+                        }
+                        add("Hide controls" to { visibility(false) })
                     })
                 }
             },
-            onRotate = { if (active()) playerView?.let { it.rotate(it.orientation.next()); update() } },
+            onOrientation = { changeOrientation(ViewerScreen.opposite(host.resources.configuration.orientation)) },
+            onAspect = {
+                val surface = playerView
+                if (active() && surface != null) showVideoPresentation(host, menu, controls.aspectAnchor, surface.presentation,
+                    protectScreen = true, active = ::active,
+                    registerDialog = { alert -> dialog?.dismiss(); dialog = alert }) { surface.resize(it) }
+            },
+            onRepeat = {
+                if (active()) player?.let {
+                    it.repeatMode = if (it.repeatMode == Player.REPEAT_MODE_ONE) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE
+                    update()
+                }
+            },
+            onJump = { delta -> player?.let { seekTo(it.currentPosition + delta) }; update() },
             onSeek = { seekTo(it); update() },
-            onScrubbing = { update() }
+            onScrubbing = { update() },
+            onPage = { if (!playbackLocked) move(it) },
+            onLock = { locked ->
+                if (active() && player != null) {
+                    playbackLocked = locked
+                    revealUnlock = false
+                    pager.playbackLocked = locked
+                    visibility(!locked)
+                    if (locked) pager.announceForAccessibility("Playback controls locked. Tap the video to reveal unlock.")
+                }
+            },
+            onAudio = { if (active()) { actionAnchor = WeakReference(controls.optionsAnchor); privateTracks(C.TRACK_TYPE_AUDIO) } },
+            onSubtitles = { if (active()) { actionAnchor = WeakReference(controls.optionsAnchor); privateTracks(C.TRACK_TYPE_TEXT) } },
         )
         var subtitleInset: Boolean? = null
         val tick = Runnable { update() }
@@ -1762,9 +1941,13 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     VideoUiState(it.currentPosition, it.duration, it.isPlaying, it.playWhenReady,
                         it.playbackState == Player.STATE_ENDED, it.playbackState == Player.STATE_BUFFERING,
                         it.isCurrentMediaItemSeekable, it.currentTracks.isTypeSupported(C.TRACK_TYPE_AUDIO),
-                        it.volume == 0f, it.playbackParameters.speed, playerView?.orientation ?: VideoRotation.ORIGINAL)
+                        it.volume == 0f, it.playbackParameters.speed, playerView?.orientation ?: VideoRotation.ORIGINAL,
+                        it.repeatMode == Player.REPEAT_MODE_ONE)
                 }
-                controls.render(state, visible && !morph.playing, true, true)
+                controls.render(state, visible && !morph.playing, true, true,
+                    locked = playbackLocked, showUnlock = revealUnlock,
+                    hasPrevious = adjacent(PageDirection.PREVIOUS) != null || offset > 0,
+                    hasNext = adjacent(PageDirection.NEXT) != null || rows.size == 48)
                 if (dragging > 0f) controls.alpha = 1f - dragging
                 favorite.isEnabled = !favoritePending
                 if (favorite.isSelected != marked) {
@@ -1781,7 +1964,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 if (visible && state?.playing == true) {
                     main.postDelayed(tick, 200L)
                     if (!controls.scrubbing && dialog?.isShowing != true && privateDetails == null &&
-                        !menu.showing && !main.hasCallbacks(hide) &&
+                        !menu.showing && !controls.hasFocus() && !main.hasCallbacks(hide) &&
                         !host.getSystemService(android.view.accessibility.AccessibilityManager::class.java).isTouchExplorationEnabled) {
                         main.postDelayed(hide, 3_200L)
                     }
@@ -1790,7 +1973,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         }
         controls.caption(item.name, null)
         canvas.addView(controls, FrameLayout.LayoutParams(-1, -1))
-        viewerWindow.configure(canvas, controls)
+        viewerWindow.configure(canvas, controls, levels)
         host.setContentView(canvas)
         canvas.requestApplyInsets()
         visibility(visible)
@@ -1824,7 +2007,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         if (isVideo) {
             val factory = DataSource.Factory { PrivateDataSource({ store.reader(access, item.id) }, item.id) }
             val source = ProgressiveMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri("nuvia-private:/${item.id}"))
-            val video = ExoPlayer.Builder(host).build()
+            val video = ExoPlayer.Builder(host).setLoadControl(localVideoBuffer()).build()
             player = video
             val surface = RotatingVideoSurface(host).apply {
                 transparentShutter(preview != null)
@@ -1885,10 +2068,6 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         }
     }
 
-    private fun privateAspect() {
-        options("Aspect ratio", VideoFit.entries.map { mode -> mode.label to { playerView?.resize(mode) } })
-    }
-
     private fun privateTracks(type: Int) {
         val video = player ?: return
         val audio = type == C.TRACK_TYPE_AUDIO
@@ -1902,8 +2081,19 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         }
         val title = if (audio) "Audio tracks" else "Subtitles"
         if (tracks.isEmpty()) {
-            show(AlertDialog.Builder(host).setTitle(title).setMessage("No supported tracks available.")
-                .setPositiveButton("OK", null))
+            val menu = viewerOverflow ?: return
+            host.protectPrivatePanel(trackPanelProtection, true)
+            val shown = menu.showPanel(actionAnchor?.get(), ScrollView(host).apply {
+                addView(LinearLayout(host).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(style.dp(16), style.dp(12), style.dp(16), style.dp(12))
+                    addView(style.text(title, 19f, strong = true).apply { isAccessibilityHeading = true })
+                    addView(style.text("No supported tracks available.", 14f, style.secondary))
+                    addView(style.button("Close", emphasized = true) { menu.dismiss() })
+                })
+            }, NativeFluidKind.PREFERENCE, fill = style.raised,
+                onDismiss = { host.protectPrivatePanel(trackPanelProtection, false) })
+            if (!shown) host.protectPrivatePanel(trackPanelProtection, false)
             return
         }
         fun select(track: TrackSelectionOverride?) {

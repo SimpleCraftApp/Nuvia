@@ -37,6 +37,11 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     private var confirmation: CharArray? = null
     private val backup by lazy { VaultBackupScreen(this, service, style) }
     private val biometric = BiometricDialog(this)
+    private val biometricFlow by lazy {
+        CombinedBiometricFlow(this, biometric, { active && session.isUnlocked() },
+            { operation, done -> request(operation = { operation(session.token()) }, accept = done) },
+            ::showSettings)
+    }
     private val recovery = lazy {
         CredentialRecoveryFlow(this, style, biometric, { title, note, content -> credential(title, note).actions.content() },
             { secret, operation, result ->
@@ -98,7 +103,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         if (NuviaVisualTheme.reducedMotion(this)) window.setWindowAnimations(0)
         style.applySystemBars(window)
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(
-            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { if (!appGate.consumeBack() && gallery?.back() != true) finish() }
+            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { if (!appGate.consumeBack() && !biometricFlow.dismiss() && gallery?.back() != true) finish() }
         val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screen, filter, Context.RECEIVER_NOT_EXPORTED)
         else registerReceiver(screen, filter)
@@ -137,6 +142,12 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         clearGallery()
         abandonInput()
         progress()
+    }
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val handled = super.dispatchKeyEvent(event)
+        if (active && appAuthorized) gallery?.onViewerKey(event)
+        return handled
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -180,6 +191,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun abandonInput() {
         backup.pause()
+        biometricFlow.clear()
         biometric.cancel()
         if (recovery.isInitialized()) recovery.value.cancel()
         viewEpoch++
@@ -315,7 +327,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         }
         input = pad as VaultInput
         surface.addCredential(pad)
-        surface.addFooter(if (fresh == null && profile.biometrics) ({ vaultBiometric(false, surface = surface) }) else null, {
+        surface.addFooter(if (fresh == null && profile.biometrics) ({ vaultBiometric(surface) }) else null, {
             if (!busy && active) {
                 biometric.cancel()
                 session.lock()
@@ -324,34 +336,21 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         }, pattern)
     }
 
-    private fun vaultBiometric(enroll: Boolean, forRecovery: Boolean = false, surface: CredentialSurface? = null) {
+    private fun vaultBiometric(surface: CredentialSurface) {
         if (!active || busy) return
         val token = session.token()
         val epoch = viewEpoch
-        if (surface == null) progress()
-        else {
-            input?.clear()
-            surface.checking(true)
-            surface.message("Waiting for fingerprint…")
-        }
-        request(operation = { if (forRecovery) beginRecovery(enroll, token) else beginBiometric(enroll, token) }) { reply ->
+        input?.clear()
+        surface.checking(true)
+        surface.message("Waiting for biometrics…")
+        request(operation = { beginBiometric(false, token) }) { reply ->
             val challenge = reply.challenge
-            biometric.show(challenge, when {
-                forRecovery -> "Enable Private Vault recovery"
-                enroll -> "Enable Private Vault biometrics"
-                else -> "Unlock Private Vault"
-            }) { cipher, message ->
+            biometric.show(challenge, "Unlock Private Vault") { cipher, message ->
                 if (!active || !session.accepts(token) || epoch != viewEpoch) return@show
-                if (cipher == null || challenge == null) {
-                    if (enroll) biometricSettings(message ?: "Enrollment cancelled.") else showUnlock(message)
-                } else request(operation = {
-                    if (forRecovery) finishRecovery(challenge, cipher, token) else finishBiometric(challenge, cipher, token)
-                }) { result ->
-                    when (result.outcome) {
-                        VaultOutcome.ACCEPTED -> if (session.grant(token)) route()
-                        VaultOutcome.SAVED -> biometricSettings(if (forRecovery) "Recovery enabled." else "Biometric unlock enabled.")
-                        else -> if (enroll) biometricSettings("Couldn’t enable biometrics.") else showUnlock("Use your vault credential.")
-                    }
+                if (cipher == null || challenge == null) showUnlock(message)
+                else request(operation = { finishBiometric(challenge, cipher, token) }) { result ->
+                    if (result.outcome == VaultOutcome.ACCEPTED && session.grant(token)) route()
+                    else showUnlock("Use your vault credential.")
                 }
             }
         }
@@ -424,9 +423,10 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             addView(style.setting("Change PIN or pattern", "Current method: ${method.label}", VaultGlyph.KEY) {
                 showUnlock(fresh = ::chooseMethod)
             })
-            addView(style.setting("Biometric unlock & recovery",
-                if (profile.recovery) "Credential recovery enabled" else "Manage biometric access", VaultGlyph.SHIELD) {
-                biometricSettings()
+            addView(style.settingWithBadge("Biometric unlock & recovery",
+                profile.biometricSummary(), VaultGlyph.SHIELD,
+                    if (profile.biometrics && profile.recovery) null else "Recommended") { anchor ->
+                biometricFlow.confirm(profile, anchor) { verified -> showUnlock(fresh = verified) }
             })
             addView(style.groupHeading("Protection"))
             addView(style.setting("Automatic locking", profile.options.autoLock.label, VaultGlyph.CLOCK, ::chooseLock))
@@ -448,26 +448,6 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
                 target = Target.BACKUPS
                 backup.status()
             })
-        }
-    }
-
-    private fun biometricSettings(message: String? = null) {
-        if (!session.isUnlocked()) return showUnlock()
-        screen("Biometric unlock & recovery", message) {
-            addView(style.setting("Biometric unlock", if (profile.biometrics) "On" else "Off", VaultGlyph.LOCK) {
-                showUnlock(fresh = {
-                    if (!profile.biometrics) vaultBiometric(true)
-                    else request(operation = { disableBiometric(session.token()) }) { biometricSettings() }
-                })
-            })
-            addView(style.setting("Credential recovery", if (profile.recovery) "On" else "Off", VaultGlyph.SHIELD) {
-                showUnlock(fresh = {
-                    if (!profile.recovery) vaultBiometric(true, forRecovery = true)
-                    else request(operation = { disableRecovery(session.token()) }) { biometricSettings() }
-                })
-            })
-            note("Unlock opens this vault. Credential recovery can replace a forgotten PIN or pattern after a separate strong biometric check.")
-            row("Back to Private Vault settings", null, ::showSettings)
         }
     }
 
@@ -604,7 +584,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     @Deprecated("Native vault navigation")
-    override fun onBackPressed() { if (!appGate.consumeBack() && gallery?.back() != true) super.onBackPressed() }
+    override fun onBackPressed() { if (!appGate.consumeBack() && !biometricFlow.dismiss() && gallery?.back() != true) super.onBackPressed() }
     override fun onTrimMemory(level: Int) { super.onTrimMemory(level); gallery?.trim() }
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)

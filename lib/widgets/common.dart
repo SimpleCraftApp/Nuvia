@@ -111,6 +111,7 @@ class SettingsRow extends StatelessWidget {
     this.value,
     this.trailing,
     this.onTap,
+    this.onOpen,
   });
   final IconData icon;
   final String title;
@@ -118,6 +119,7 @@ class SettingsRow extends StatelessWidget {
   final String? value;
   final Widget? trailing;
   final VoidCallback? onTap;
+  final ValueChanged<BuildContext>? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -128,7 +130,7 @@ class SettingsRow extends StatelessWidget {
     final narrow = MediaQuery.sizeOf(context).width < 360;
     final stacked = value != null && (scaled || narrow || value!.length > 14);
     return InkWell(
-      onTap: onTap,
+      onTap: onOpen == null ? onTap : () => onOpen!(context),
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: (56 * factor).clamp(48.0, 68.0)),
         child: Padding(
@@ -176,7 +178,7 @@ class SettingsRow extends StatelessWidget {
               ],
               if (trailing != null)
                 trailing!
-              else if (onTap != null)
+              else if (onTap != null || onOpen != null)
                 Icon(
                   Icons.chevron_right_rounded,
                   size: 15,

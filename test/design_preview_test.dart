@@ -11,6 +11,7 @@ import 'package:nuvia/app/theme.dart';
 import 'package:nuvia/media/gallery_client.dart';
 import 'package:nuvia/media/gallery_options.dart';
 import 'package:nuvia/widgets/navigation_dock.dart';
+import 'package:nuvia/widgets/v4_picker.dart';
 
 import 'widget_test.dart' show FakeGallery, FakePrivacy, mediaRow;
 
@@ -108,37 +109,33 @@ void main() {
     tester,
   ) async {
     var selected = 0;
-    if (_capture) {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.runAsync(() async {
-        final font = FontLoader(NuviaTokens.fontFamily)
-          ..addFont(rootBundle.load('assets/fonts/Manrope.ttf'));
-        final icons = FontLoader('MaterialIcons')
-          ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
-        final googleSans = FontLoader('Google Sans')
-          ..addFont(rootBundle.load('assets/fonts/GoogleSans.ttf'));
-        const systemPreview = String.fromEnvironment(
-          'NUVIA_PREVIEW_SYSTEM_FONT',
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.runAsync(() async {
+      final font = FontLoader(NuviaTokens.fontFamily)
+        ..addFont(rootBundle.load('assets/fonts/Manrope.ttf'));
+      final icons = FontLoader('MaterialIcons')
+        ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+      final googleSans = FontLoader('Google Sans')
+        ..addFont(rootBundle.load('assets/fonts/GoogleSans.ttf'));
+      const systemPreview = String.fromEnvironment('NUVIA_PREVIEW_SYSTEM_FONT');
+      Future<void>? system;
+      if (systemPreview.isNotEmpty) {
+        // The Windows widget renderer has no Android system font registry.
+        final loader = FontLoader('sans-serif')..addFont(
+          File(systemPreview).readAsBytes().then(ByteData.sublistView),
         );
-        Future<void>? system;
-        if (systemPreview.isNotEmpty) {
-          // The Windows widget renderer has no Android system font registry.
-          final loader = FontLoader('sans-serif')..addFont(
-            File(systemPreview).readAsBytes().then(ByteData.sublistView),
-          );
-          system = loader.load();
-        }
-        await Future.wait([
-          font.load(),
-          icons.load(),
-          googleSans.load(),
-          if (system != null) system,
-        ]);
-      });
-    }
+        system = loader.load();
+      }
+      await Future.wait([
+        font.load(),
+        icons.load(),
+        googleSans.load(),
+        if (system != null) system,
+      ]);
+    });
     final boundary = GlobalKey();
     Future<void> frame(String name) async {
       if (!_capture) return;
@@ -340,17 +337,22 @@ void main() {
         await capture('${theme.name}-settings');
         await tester.tap(find.text('Interface font'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Google Sans'));
         await capture('${theme.name}-interface-font');
-        await tester.binding.handlePopRoute();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(V4Picker),
+            matching: find.text('Google Sans'),
+          ),
+        );
         await tester.pumpAndSettle();
         await tester.tap(find.text('Interface scale'));
         await tester.pumpAndSettle();
         tester.widget<Slider>(find.byType(Slider)).onChanged!(120);
         await capture('${theme.name}-interface-scale');
-        await tester.binding.handlePopRoute();
+        await tester.tap(find.text('Reset'));
         await tester.pumpAndSettle();
-        await prefs.setInterfaceScale(100);
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
         await openTab('Photos');
         await capture('${theme.name}-photos', photos: true);
         await tester.tap(find.byTooltip('Gallery options'));

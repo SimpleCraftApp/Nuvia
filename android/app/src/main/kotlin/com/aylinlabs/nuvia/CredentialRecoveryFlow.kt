@@ -42,7 +42,7 @@ internal class CredentialRecoveryFlow(
         else
             "Biometric recovery must be enabled with the current App Lock credential before it is lost. App Lock and Private Vault use separate credentials."
         page(title, message) {
-            if (profile.recovery) addView(style.button("Authenticate with biometrics", true) { authenticate(profile) })
+            if (profile.recovery) addView(style.button("Reset using biometrics", true) { authenticate(profile) })
             addView(style.button("Back to unlock") { leave() })
         }
     }

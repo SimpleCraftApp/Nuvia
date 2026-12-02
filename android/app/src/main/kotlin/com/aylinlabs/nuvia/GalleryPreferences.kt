@@ -42,6 +42,12 @@ internal object GalleryPreferences {
     fun hapticsEnabled(context: Context): Boolean =
         context.getSharedPreferences(STORE, Context.MODE_PRIVATE).getBoolean("hapticFeedback", true)
 
+    fun warmStore(context: Context) {
+        // Android begins loading the store asynchronously. Reading values
+        // still waits for the real persisted preferences before Flutter renders.
+        context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
+    }
+
     fun load(context: Context): Map<String, Any?> {
         val prefs = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
         val result = mutableMapOf<String, Any?>()

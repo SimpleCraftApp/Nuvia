@@ -86,13 +86,15 @@ internal class PrivateDataSource(private val openReader: () -> PrivateReader, pr
 
 internal object PrivateDecoder {
     private val handler by lazy { Handler(HandlerThread("Vault image I/O").apply { start() }.looper) }
-    private fun descriptor(context: Context, open: () -> PrivateReader): AssetFileDescriptor {
+    private fun descriptor(context: Context, open: () -> PrivateReader,
+                           cancelled: () -> Boolean = { false }): AssetFileDescriptor {
         val r = open()
         try {
             val fd = context.getSystemService(StorageManager::class.java).openProxyFileDescriptor(
                 ParcelFileDescriptor.MODE_READ_ONLY, object : ProxyFileDescriptorCallback() {
                     override fun onGetSize() = r.size
                     override fun onRead(offset: Long, size: Int, data: ByteArray): Int {
+                        if (cancelled()) throw android.system.ErrnoException("read", android.system.OsConstants.ECANCELED)
                         if (offset < 0 || size !in 0..data.size) throw android.system.ErrnoException("read", android.system.OsConstants.EINVAL)
                         var copied = 0
                         try {
@@ -147,29 +149,79 @@ internal object PrivateDecoder {
         }
     }
 
-    fun thumbnail(context: Context, video: Boolean, viewport: PhotoSize, open: () -> PrivateReader): Bitmap? {
-        val bitmap = if (!video) {
-            ImageDecoder.decodeBitmap(source(context, open)) { decoder, info, _ ->
+    fun thumbnail(context: Context, video: Boolean, viewport: PhotoSize,
+                  signal: android.os.CancellationSignal = android.os.CancellationSignal(), open: () -> PrivateReader): Bitmap? {
+        signal.throwIfCanceled()
+        val bitmap = if (video) videoThumbnail(viewport, signal, open) else {
+            fun decode(source: ImageDecoder.Source) = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                signal.throwIfCanceled()
                 val size = PhotoSize(info.size.width, info.size.height)
-                require(maxOf(size.width, size.height) <= 200_000)
+                if (maxOf(size.width, size.height) > 200_000) throw ThumbnailFailure(ThumbnailOutcome.UNSUPPORTED)
                 val target = PrivatePhotoSampling.thumbnail(size, viewport)
                 decoder.setTargetSize(target.width, target.height)
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             }
-        } else open().use { reader ->
-            val retriever = MediaMetadataRetriever()
+            var openFailure: Exception? = null
             try {
-                retriever.setDataSource(reader)
-                fun number(key: Int) = retriever.extractMetadata(key)?.toIntOrNull() ?: 0
-                val width = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
-                val height = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
-                val rotated = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) in listOf(90, 270)
-                val target = if (width > 0 && height > 0)
-                    PrivatePhotoSampling.thumbnail(if (rotated) PhotoSize(height, width) else PhotoSize(width, height), viewport)
-                    else viewport
-                retriever.getScaledFrameAtTime(-1, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, target.width, target.height)
-            } finally { retriever.release() }
+                decode(ImageDecoder.createSource(Callable {
+                    try {
+                        descriptor(context, open, { signal.isCanceled })
+                    } catch (failure: Exception) {
+                        openFailure = failure
+                        throw failure
+                    }
+                }))
+            } catch (error: ImageDecoder.DecodeException) {
+                signal.throwIfCanceled()
+                openFailure?.let { throw it }
+                if (error.error != ImageDecoder.DecodeException.SOURCE_EXCEPTION) throw error
+                // Some codecs cannot seek on an Android proxy descriptor. Retry small inputs in memory only.
+                open().use { reader ->
+                    if (reader.length !in 1L..MAX_THUMBNAIL_FALLBACK_BYTES) throw error
+                    val bytes = ByteArray(reader.length.toInt())
+                    try {
+                        var copied = 0
+                        while (copied < bytes.size) {
+                            signal.throwIfCanceled()
+                            val count = reader.readAt(copied.toLong(), bytes, copied, bytes.size - copied)
+                            if (count <= 0) throw ThumbnailFailure(ThumbnailOutcome.TRUNCATED_IMAGE)
+                            copied += count
+                        }
+                        decode(ImageDecoder.createSource(ByteBuffer.wrap(bytes)))
+                    } finally { bytes.fill(0) }
+                }
+            }
         }
         return bitmap?.apply { density = Bitmap.DENSITY_NONE }
     }
+
+    private fun videoThumbnail(viewport: PhotoSize, signal: android.os.CancellationSignal,
+                               open: () -> PrivateReader): Bitmap? = open().use { reader ->
+        val retriever = MediaMetadataRetriever()
+        try {
+            try {
+                retriever.setDataSource(reader)
+            } catch (e: RuntimeException) {
+                signal.throwIfCanceled()
+                throw ThumbnailFailure(ThumbnailOutcome.VIDEO_OPEN, e)
+            }
+            fun number(key: Int) = retriever.extractMetadata(key)?.toIntOrNull() ?: 0
+            val width = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+            val height = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+            val rotated = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) in listOf(90, 270)
+            val target = if (width > 0 && height > 0)
+                PrivatePhotoSampling.thumbnail(if (rotated) PhotoSize(height, width) else PhotoSize(width, height), viewport)
+                else viewport
+            signal.throwIfCanceled()
+            try {
+                retriever.getScaledFrameAtTime(-1, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, target.width, target.height)
+                    ?: retriever.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, target.width, target.height)
+            } catch (e: RuntimeException) {
+                signal.throwIfCanceled()
+                throw ThumbnailFailure(ThumbnailOutcome.VIDEO_FRAME, e)
+            }
+        } finally { retriever.release() }
+    }
+
+    private const val MAX_THUMBNAIL_FALLBACK_BYTES = 8L * 1024 * 1024
 }

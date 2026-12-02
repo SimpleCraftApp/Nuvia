@@ -142,6 +142,42 @@ void main() {
   );
 
   testWidgets(
+    'Photos startup leaves Albums and Settings idle and reuses themes',
+    (tester) async {
+      final prefs = PreferencesController(channel: channel);
+      await prefs.load();
+      final gallery = FakeGallery();
+      addTearDown(gallery.events.close);
+      await tester.pumpWidget(
+        NuviaApp(preferences: prefs, gallery: gallery, privacy: FakePrivacy()),
+      );
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(gallery.pageCalls, 1);
+      expect(gallery.albumCalls, 0);
+      expect(find.text('Preferences'), findsNothing);
+      final material = find.byType(MaterialApp);
+      final oldTheme = tester.widget<MaterialApp>(material).theme;
+      prefs.setGalleryColumns(4);
+      await tester.pumpAndSettle();
+      expect(
+        identical(tester.widget<MaterialApp>(material).theme, oldTheme),
+        isTrue,
+      );
+      prefs.setAccent(0x654321);
+      await tester.pumpAndSettle();
+      expect(
+        identical(tester.widget<MaterialApp>(material).theme, oldTheme),
+        isFalse,
+      );
+      await tester.tap(find.byKey(const ValueKey('dock-Albums')));
+      await tester.pumpAndSettle();
+      expect(gallery.albumCalls, 1);
+      expect(gallery.pageCalls, 1);
+    },
+  );
+
+  testWidgets(
     'launches the saved album tab and skips Settings in tab history',
     (tester) async {
       stored['startup'] = 'albums';
@@ -154,6 +190,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('No albums yet'), findsOneWidget);
+      expect(gallery.albumCalls, 1);
+      expect(gallery.pageCalls, 0);
       final dock = find.byType(NuviaNavigationDock);
       await tester.tap(
         find.descendant(

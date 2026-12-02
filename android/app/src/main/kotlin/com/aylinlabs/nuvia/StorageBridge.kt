@@ -24,16 +24,25 @@ internal class StorageBridge(
     private val channel = MethodChannel(messenger, "com.aylinlabs.nuvia/storage")
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
-    private val media = StorageMedia(activity)
-    private val cache = RemovableCache(activity.cacheDir)
-    private val scratch = File(activity.cacheDir, "duplicate-review")
-    private val detector = DuplicateScan(media::scanBySize, activity.contentResolver, scratch)
+    private val mediaResources = lazy { StorageMedia(activity) }
+    private val media by mediaResources
+    private val access = MediaAccess(activity)
+    private val repository by lazy { MediaRepository(activity.contentResolver) }
+    private val cache by lazy { RemovableCache(activity.cacheDir) }
+    private val detector by lazy {
+        DuplicateScan(media::scanBySize, activity.contentResolver, File(activity.cacheDir, "duplicate-review"))
+    }
     private val signals = mutableSetOf<CancellationSignal>()
     private var scan: CancellationSignal? = null
     @Volatile private var checked = 0
     private var groups = emptyList<List<StorageItem>>()
     private var permission: MethodChannel.Result? = null
     private var pending: MethodChannel.Result? = null
+    private data class MediaRequest(val sender: IntentSender, val items: List<FavoriteIdentity>,
+        val access: MediaReadAccess, val targetTrashed: Boolean?)
+    private var submitted: MediaRequest? = null
+    private var accessOffer: AnchoredViewerMenu? = null
+    fun dismissAccessOffer() = accessOffer?.dismiss() == true
     private var closed = false
     private var visible = true
 
@@ -42,9 +51,10 @@ internal class StorageBridge(
     fun start() { visible = true }
     fun stop() {
         visible = false
+        accessOffer?.dismiss(animated = false)
         signals.forEach { it.cancel() }
         groups = emptyList()
-        media.invalidate()
+        if (mediaResources.isInitialized()) media.invalidate()
     }
     fun close() {
         closed = true
@@ -52,6 +62,7 @@ internal class StorageBridge(
         channel.setMethodCallHandler(null)
         pending?.error("closed", "Storage tools closed", null)
         pending = null
+        submitted = null
         permission?.success(false)
         permission = null
         worker.shutdownNow()
@@ -100,6 +111,8 @@ internal class StorageBridge(
                 "progress" -> reply.success(checked)
                 "cancel" -> { scan?.cancel(); groups = emptyList(); reply.success(null) }
                 "act" -> action(call, reply)
+                "mediaManagementAccess" -> reply.success(MediaManagementAccess.status(activity))
+                "openMediaManagementSettings" -> reply.success(MediaManagementAccess.openSettings(activity))
                 else -> reply.notImplemented()
             }
         } catch (_: Exception) { reply.error("invalid", "This storage action is unavailable.", null) }
@@ -174,6 +187,7 @@ internal class StorageBridge(
         val selected = rows.map(StorageItem::fromWire).distinctBy { it.identity.uri }
         require(action == "empty" || selected.isNotEmpty())
         val verifiedGroups = groups
+        val readAccess = access.readAccess()
         val signal = CancellationSignal()
         signals += signal
         pending = reply
@@ -191,32 +205,65 @@ internal class StorageBridge(
                     }
                 }
                 val uris = items.map(StorageItem::uri)
-                when (action) {
+                val request = when (action) {
                     "delete", "empty" -> MediaStore.createDeleteRequest(activity.contentResolver, uris)
                     else -> MediaStore.createTrashRequest(activity.contentResolver, uris, action != "restore")
-                }.intentSender
+                }
+                val targetTrashed = when (action) { "delete", "empty" -> null; "restore" -> false; else -> true }
+                MediaRequest(request.intentSender, items.map(StorageItem::identity), readAccess, targetTrashed)
             }
             main.post {
                 signals.remove(signal)
                 if (closed || pending !== reply) return@post
-                if (signal.isCanceled || !allowed() || outcome.isFailure) {
+                if (signal.isCanceled || !allowed() || outcome.isFailure || readAccess != access.readAccess()) {
                     pending = null
                     reply.error("changed", "Media changed or is inaccessible. Refresh and review again.", null)
-                } else showConsent(outcome.getOrThrow(), reply)
+                } else {
+                    val request = outcome.getOrThrow()
+                    val offer = if (action == "restore") null else MediaManagementAccess.offer(activity, request.items,
+                            authorized = { pending === reply && allowed() && readAccess == access.readAccess() },
+                            continueAction = { pending = null; action(call, reply) },
+                            cancelAction = { if (pending === reply) { pending = null; reply.success(false) } },
+                            onDismiss = { accessOffer = null })
+                    if (offer == null) showConsent(request, reply) else accessOffer = offer
+                }
             }
         }
     }
 
-    private fun showConsent(sender: IntentSender, reply: MethodChannel.Result) {
-        try { activity.startIntentSenderForResult(sender, CONSENT, null, 0, 0, 0) }
-        catch (_: Exception) { pending = null; reply.error("unavailable", "Android could not open its confirmation.", null) }
+    private fun showConsent(request: MediaRequest, reply: MethodChannel.Result) {
+        submitted = request
+        try { activity.startIntentSenderForResult(request.sender, CONSENT, null, 0, 0, 0) }
+        catch (_: Exception) {
+            submitted = null
+            pending = null
+            reply.error("unavailable", "Android could not open its confirmation.", null)
+        }
     }
 
     fun activityResult(code: Int, result: Int) {
         if (code != CONSENT) return
+        val request = submitted ?: return
+        val reply = pending ?: return
+        submitted = null
         media.invalidate()
-        pending?.success(result == Activity.RESULT_OK)
-        pending = null
+        if (result != Activity.RESULT_OK) {
+            pending = null
+            reply.success(false)
+            return
+        }
+        worker.execute {
+            val verified = runCatching {
+                verifyMediaStoreChanges(activity, repository, access, request.access, request.items,
+                    request.targetTrashed, CancellationSignal()).size == request.items.size
+            }.getOrDefault(false)
+            main.post {
+                if (closed || pending !== reply) return@post
+                pending = null
+                if (verified) reply.success(true)
+                else reply.error("incomplete", "Android could not verify every change.", null)
+            }
+        }
     }
 
     companion object {

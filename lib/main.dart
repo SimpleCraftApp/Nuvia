@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app/performance_diagnostics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'app/app.dart';
@@ -6,6 +7,7 @@ import 'app/preferences.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (kProfileMode) PerformanceDiagnostics.instance.initializeLaunchRecording();
   LicenseRegistry.addLicense(() async* {
     const notices = {
       'assets/fonts/OFL.txt': ['Manrope'],

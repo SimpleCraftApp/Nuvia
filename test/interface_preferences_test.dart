@@ -111,19 +111,18 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Google Sans'));
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.text('Apply'));
-        await tester.tap(find.text('Apply'));
-        await tester.pumpAndSettle();
+        expect(find.text('Interface font'), findsNothing);
         expect(prefs.interfaceFont, InterfaceFont.googleSans);
 
         await tester.tap(find.text('Scale'));
         await tester.pumpAndSettle();
         tester.widget<Slider>(find.byType(Slider)).onChanged!(120);
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.text('Apply'));
-        await tester.tap(find.text('Apply'));
-        await tester.pumpAndSettle();
         expect(prefs.interfaceScale, 120);
+        await tester.ensureVisible(find.text('Done'));
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
+        expect(find.text('Interface scale'), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );

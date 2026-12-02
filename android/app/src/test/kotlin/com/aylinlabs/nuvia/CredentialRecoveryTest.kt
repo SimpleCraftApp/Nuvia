@@ -67,6 +67,47 @@ class CredentialRecoveryTest {
         }
     }
 
+    @Test fun combinedEnrollmentCommitsBothBindingsOnlyAfterBothPrompts() {
+        val fixture = Fixture(SecurityDomain.PRIVATE_VAULT)
+        val engine = fixture.engine
+        val token = fixture.token
+        assertNull(engine.beginCombinedBiometrics(token).challenge)
+        assertEquals(VaultOutcome.ACCEPTED, engine.verify(fixture.pin, token).outcome)
+        val unlock = requireNotNull(engine.beginCombinedBiometrics(token).challenge)
+        val recovery = requireNotNull(engine.finishCombinedBiometrics(unlock, unlock.cipher, token).challenge)
+        assertFalse(engine.status().profile.biometrics)
+        assertFalse(engine.status().profile.recovery)
+        assertEquals(VaultOutcome.SAVED, engine.finishCombinedBiometrics(recovery, recovery.cipher, token).outcome)
+        assertTrue(engine.status().profile.biometrics)
+        assertTrue(engine.status().profile.recovery)
+        assertEquals(VaultOutcome.LOCKED, engine.disableBiometric(token).outcome)
+        engine.verify(fixture.pin, token)
+        assertEquals(VaultOutcome.SAVED, engine.disableBiometric(token).outcome)
+        assertFalse(engine.status().profile.biometrics)
+        assertFalse(engine.status().profile.recovery)
+        assertEquals(VaultOutcome.ACCEPTED, engine.verify(fixture.pin, token).outcome)
+    }
+
+    @Test fun legacyUnlockBindingSurvivesCancelledRecoveryEnrollment() {
+        val fixture = Fixture(SecurityDomain.APP_LOCK)
+        val engine = fixture.engine
+        val token = fixture.token
+        engine.verify(fixture.pin, token)
+        val unlock = requireNotNull(engine.beginBiometric(true, token).challenge)
+        engine.finishBiometric(unlock, unlock.cipher, token)
+        val before = fixture.record?.biometric?.copyOf()
+        engine.verify(fixture.pin, token)
+        val recovery = requireNotNull(engine.beginCombinedBiometrics(token).challenge)
+        assertEquals(VaultOutcome.LOCKED, engine.finishCombinedBiometrics(recovery, null, token).outcome)
+        assertArrayEquals(before, fixture.record?.biometric)
+        assertFalse(engine.status().profile.recovery)
+        engine.verify(fixture.pin, token)
+        val retry = requireNotNull(engine.beginCombinedBiometrics(token).challenge)
+        assertEquals(VaultOutcome.SAVED, engine.finishCombinedBiometrics(retry, retry.cipher, token).outcome)
+        assertArrayEquals(before, fixture.record?.biometric)
+        assertNotNull(fixture.grant())
+    }
+
     @Test fun existingBiometricUnlockRequiresSeparateOptInAndReplacementsAreOneUse() {
         val f = Fixture(SecurityDomain.PRIVATE_VAULT)
         f.engine.verify(f.pin, f.token)
