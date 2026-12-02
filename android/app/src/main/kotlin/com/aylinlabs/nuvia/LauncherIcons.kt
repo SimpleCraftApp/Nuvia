@@ -98,7 +98,7 @@ internal class LauncherIconPicker(private val owner: Activity) {
             background = style.panel(radius = 24)
             setPadding(style.dp(20), style.dp(18), style.dp(20), style.dp(10))
         }
-        root.addView(style.text("Nuvia Icon Pack", 20f, strong = true).apply { isAccessibilityHeading = true })
+        root.addView(style.text("Nuvia Icon", 20f, strong = true).apply { isAccessibilityHeading = true })
         root.addView(message, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = style.dp(12) })
         val screen = owner.resources.configuration
         val count = if (screen.screenWidthDp < 330 || screen.fontScale * style.factor > 1.35f) 2 else 3
@@ -132,7 +132,6 @@ internal class LauncherIconPicker(private val owner: Activity) {
         }
         root.addView(ScrollView(owner).apply { addView(grid) },
             LinearLayout.LayoutParams(-1, -2, 1f))
-        root.addView(style.button("Done") { dialog.dismiss() })
         redraw()
         dialog.setOnDismissListener { cells.clear() }
         dialog.setContentView(root)
@@ -151,13 +150,17 @@ internal class LauncherIconPicker(private val owner: Activity) {
     fun dismiss() = dialog.dismiss()
 
     private fun choose(icon: LauncherIcon) {
-        if (applying || icon == current) return
+        if (applying) return
+        if (icon == current) { dialog.dismiss(); return }
         applying = true
         message.text = "Switching to " + icon.title + "…"
         LauncherIcons.select(owner, icon) { success ->
             applying = false
             if (!dialog.isShowing) return@select
-            if (success) current = icon
+            if (success) {
+                current = icon
+                dialog.dismiss()
+            }
             redraw()
             message.text = if (success) "Your launcher may take a moment to update."
                 else "The icon change couldn’t finish. Try again."

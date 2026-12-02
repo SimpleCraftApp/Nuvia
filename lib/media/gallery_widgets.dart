@@ -1,3 +1,4 @@
+import 'media_confirmation.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -486,6 +487,7 @@ class _MediaTimelineState extends State<MediaTimeline>
   final _selection = GallerySelection();
   int? _collectRequest;
   int? _actionRequest;
+  String? _actionProgress;
   int? _favoriteRequest;
   int? _favoriteRevision;
   final _favoriteOverrides = <MediaIdentity, bool>{};
@@ -686,7 +688,7 @@ class _MediaTimelineState extends State<MediaTimeline>
     }
   }
 
-  Future<void> _manage() async {
+  Future<void> _manage(BuildContext anchor) async {
     final bool trash;
     try {
       trash = await widget.session.client.supportsTrash();
@@ -694,10 +696,14 @@ class _MediaTimelineState extends State<MediaTimeline>
       if (mounted) _feedback('Media management is unavailable.');
       return;
     }
-    if (!mounted || !_canSelect || _selection.isEmpty) return;
+    if (!mounted || !anchor.mounted || !_canSelect || _selection.isEmpty) {
+      return;
+    }
     final items = _selection.batch(_selection.count.clamp(1, 2000));
     final action = await NuviaFluidMotion.show<MediaAction>(
-      context: context,
+      context: anchor,
+      anchor: anchor,
+      kind: FluidPanelKind.picker,
       reduced: NuviaMotion.reduced(context, widget.reducedMotion),
       builder:
           (context) => SafeArea(
@@ -741,10 +747,12 @@ class _MediaTimelineState extends State<MediaTimeline>
             ),
           ),
     );
-    if (mounted && action != null) await _runAction(action);
+    if (mounted && anchor.mounted && action != null) {
+      await _runAction(action, anchor: anchor);
+    }
   }
 
-  Future<void> _runAction(MediaAction action) async {
+  Future<void> _runAction(MediaAction action, {BuildContext? anchor}) async {
     if (!_canSelect || _selection.isEmpty) return;
     if (_selection.count > action.limit) {
       _feedback(
@@ -754,32 +762,24 @@ class _MediaTimelineState extends State<MediaTimeline>
     }
     final batch = _selection.batch(action.limit);
     final trash = action == MediaAction.trash;
+    final change = trash ? PublicMediaChange.trash : PublicMediaChange.delete;
     if (action != MediaAction.share) {
-      final confirmed = await NuviaMotion.dialog<bool>(
-        context: context,
-        builder:
-            (context) => AlertDialog(
-              title: Text(
-                trash ? 'Move to Recycle Bin?' : 'Delete permanently?',
-              ),
-              content: Text(
-                trash
-                    ? 'Move ${selectedMediaLabel(batch.map((item) => item.uri.contains("/video/")))} to the Recycle Bin. You can restore them before they expire.'
-                    : 'Permanently delete ${selectedMediaLabel(batch.map((item) => item.uri.contains("/video/")))}? This cannot be undone.',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: const Text('Cancel'),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  child: Text(
-                    trash ? 'Move to Recycle Bin' : 'Delete permanently',
-                  ),
-                ),
-              ],
+      final identities = batch.toSet();
+      final previews = _feed.items
+          .where((item) => identities.contains(item.identity))
+          .take(4);
+      final confirmed = await confirmPublicMedia(
+        anchor ?? context,
+        change: change,
+        count: batch.length,
+        reduced: NuviaMotion.reduced(context, widget.reducedMotion),
+        previews: [
+          for (final item in previews)
+            mediaConfirmationTile(
+              MediaThumbnail(session: widget.session, item: item, edge: 128),
+              video: item.video,
             ),
+        ],
       );
       if (!mounted ||
           confirmed != true ||
@@ -794,6 +794,19 @@ class _MediaTimelineState extends State<MediaTimeline>
       _actionRequest = request;
       _selectingRange = false;
     });
+    final progress = Timer(const Duration(milliseconds: 420), () {
+      if (mounted &&
+          _actionRequest == request &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        setState(
+          () =>
+              _actionProgress =
+                  action == MediaAction.share
+                      ? 'Sharing…'
+                      : mediaChangeProgress(change),
+        );
+      }
+    });
     try {
       final result = await widget.session.client.manageMedia(
         request,
@@ -807,8 +820,12 @@ class _MediaTimelineState extends State<MediaTimeline>
         if (result.status == 'shared')
           'Share sheet opened for ${result.shared} items',
         if (changed > 0)
-          trash ? '$changed moved to Recycle Bin' : '$changed deleted',
-        if (result.status == 'cancelled') 'Action cancelled',
+          changed == batch.length
+              ? mediaChangeCompleted(change)
+              : trash
+              ? '$changed moved to Recycle Bin'
+              : '$changed permanently deleted',
+        if (result.status == 'cancelled') 'No changes made',
         if (result.status == 'sanitizeFailed')
           'Nothing shared. Only supported JPEG photos can be shared without location. Check access and available space',
         if (result.skipped > 0) '${result.skipped} unavailable',
@@ -818,16 +835,28 @@ class _MediaTimelineState extends State<MediaTimeline>
       _feedback(
         summary.isEmpty
             ? 'No media was changed.'
-            : '${summary.join(' Ã‚Â· ')}.',
+            : '${summary.map((line) => line.replaceFirst(RegExp(r'\.$'), '')).join(' · ')}.',
       );
       if (action != MediaAction.share &&
           (changed > 0 || result.failed > 0 || result.skipped > 0)) {
         unawaited(widget.session.refresh(verify: true));
       }
     } on Exception {
-      if (mounted) _feedback('Could not complete this media action.');
+      if (mounted) {
+        _feedback(
+          action == MediaAction.share
+              ? 'Couldn’t share the selected items.'
+              : mediaChangeError(change),
+        );
+      }
     } finally {
-      if (mounted) setState(() => _actionRequest = null);
+      progress.cancel();
+      if (mounted) {
+        setState(() {
+          _actionRequest = null;
+          _actionProgress = null;
+        });
+      }
     }
   }
 
@@ -1016,11 +1045,9 @@ class _MediaTimelineState extends State<MediaTimeline>
     final progress = _collectRequest != null;
     final label =
         progress
-            ? (_scanned == 0
-                ? 'SelectingÃ¢â‚¬Â¦'
-                : 'SelectingÃ¢â‚¬Â¦ $_scanned found')
+            ? (_scanned == 0 ? 'Selecting…' : 'Selecting… $_scanned found')
             : _actionRequest != null
-            ? 'Preparing media actionÃ¢â‚¬Â¦'
+            ? (_actionProgress ?? '${_selection.count} selected')
             : _selectingRange
             ? 'Tap the last item in the range'
             : '${_selection.count} selected';
@@ -1035,7 +1062,8 @@ class _MediaTimelineState extends State<MediaTimeline>
               }
               : _clearSelection,
       onShare: () => _runAction(MediaAction.share),
-      onDelete: _manage,
+      onDelete: () => _manage(context),
+      onDeleteFrom: _manage,
       onOrganize: _organize,
     );
   }

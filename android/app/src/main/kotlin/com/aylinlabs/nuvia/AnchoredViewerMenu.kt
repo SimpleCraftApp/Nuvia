@@ -37,7 +37,7 @@ internal fun viewerMenuPosition(anchorLeft: Int, anchorTop: Int, anchorRight: In
 }
 
 internal enum class NativeFluidKind(val width: Int, val fraction: Float) {
-    BUBBLE(276, .72f), VAULT(248, .76f), PANEL(416, .82f), DETAILS(530, .88f), CONFIRM(420, .84f)
+    BUBBLE(276, .72f), VAULT(248, .76f), PANEL(416, .82f), DETAILS(530, .88f), CONFIRM(420, .84f), PREFERENCE(344, .94f)
 }
 
 /** Draws the measured control-to-panel shape in the same window as its source. */
@@ -118,7 +118,7 @@ internal class AnchoredViewerMenu(private val host: Activity, private val root: 
         val position = when {
             origin == null || kind == NativeFluidKind.CONFIRM ->
                 ViewerMenuPosition(left + (right - left - width) / 2, top + (bottom - top - height) / 2, false)
-            kind == NativeFluidKind.VAULT -> ViewerMenuPosition(
+            kind == NativeFluidKind.VAULT || kind == NativeFluidKind.PREFERENCE -> ViewerMenuPosition(
                 (if (rtl) origin.left.toInt() else origin.right.toInt() - width).coerceIn(left, right - width),
                 origin.top.toInt().coerceIn(top, maxOf(top, bottom - height)), false)
             else -> viewerMenuPosition(origin.left.toInt(), origin.top.toInt(), origin.right.toInt(), origin.bottom.toInt(),
@@ -128,7 +128,7 @@ internal class AnchoredViewerMenu(private val host: Activity, private val root: 
             (position.left + width).toFloat(), (position.top + height).toFloat())
         val start = origin ?: RectF(target).apply { inset(width * .08f, height * .06f) }
         val layer = FluidLayer(host, start, target, fill,
-            chrome.dp(if (kind == NativeFluidKind.VAULT) 22 else 20).toFloat(),
+            chrome.dp(if (kind == NativeFluidKind.PREFERENCE) 24 else if (kind == NativeFluidKind.VAULT) 22 else 20).toFloat(),
             kind, animateContents).apply {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             setOnClickListener { dismiss() }
@@ -176,9 +176,15 @@ internal class AnchoredViewerMenu(private val host: Activity, private val root: 
         animator?.removeAllListeners()
         animator?.cancel()
         animator = ValueAnimator.ofFloat(layer.progress, end).apply {
-            duration = if (close) (NativeFluidMotion.CLOSE * layer.progress.coerceIn(.35f, 1f)).toLong()
-                else if (layer.kind == NativeFluidKind.VAULT) NativeFluidMotion.VAULT_MENU else NativeFluidMotion.OPEN
-            interpolator = if (close) NativeFluidMotion.closing() else NativeFluidMotion.opening()
+            val v4 = layer.kind == NativeFluidKind.PREFERENCE
+            duration = if (close) ((if (v4) 260L else NativeFluidMotion.CLOSE) * layer.progress.coerceIn(.35f, 1f)).toLong()
+                else if (v4) 380L else if (layer.kind == NativeFluidKind.VAULT) NativeFluidMotion.VAULT_MENU else NativeFluidMotion.OPEN
+            interpolator = when {
+                v4 && close -> PathInterpolator(.5f, 0f, .15f, 1f)
+                v4 -> PathInterpolator(.2f, .9f, .2f, 1f)
+                close -> NativeFluidMotion.closing()
+                else -> NativeFluidMotion.opening()
+            }
             addUpdateListener { layer.progress = it.animatedValue as Float }
             if (close) addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) = remove(layer)

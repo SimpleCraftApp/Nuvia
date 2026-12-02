@@ -3,12 +3,14 @@ package com.aylinlabs.nuvia
 import android.app.Activity
 import android.app.AlertDialog
 import android.view.WindowManager
+import android.view.View
+import android.widget.FrameLayout
 
 internal fun VaultProfile.biometricSummary() = when {
     biometrics && recovery -> "Unlock and reset your PIN or pattern using biometrics."
     biometrics -> "Unlock is on. Set up biometric recovery."
     recovery -> "Recovery is on. Set up biometric unlock."
-    else -> "Unlock or reset a forgotten PIN or pattern."
+    else -> "Unlock faster and securely reset your PIN or pattern if forgotten."
 }
 
 internal class CombinedBiometricFlow(
@@ -20,16 +22,38 @@ internal class CombinedBiometricFlow(
 ) {
     private var dialog: AlertDialog? = null
     private var generation = 0
+    private var panel: AnchoredViewerMenu? = null
 
-    fun confirm(profile: VaultProfile, verify: (() -> Unit) -> Unit) {
+    fun confirm(profile: VaultProfile, anchor: View, verify: (() -> Unit) -> Unit) {
         if (!active()) return
         val enabled = profile.biometrics && profile.recovery
         val incomplete = profile.biometrics != profile.recovery
         dialog?.dismiss()
+        panel?.dismiss(animated = false)
+        val title = if (enabled) "Disable biometric unlock & recovery?" else "Enable biometric unlock & recovery?"
+        val body = if (enabled) "Turn off biometric unlock and recovery for this lock. Your PIN or pattern will still work."
+            else "Use your enrolled biometrics to unlock and securely reset your PIN or pattern if you forget it."
+        val action = if (enabled) "Disable biometrics" else "Enable biometrics"
+        val secure = host.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
+        val frame = host.findViewById<FrameLayout>(android.R.id.content)
+        if (secure && frame != null) {
+            val menu = AnchoredViewerMenu(host, frame, NuviaVisualTheme.reducedMotion(host)) {}
+            panel = menu
+            fun choose(enable: Boolean) {
+                if (panel !== menu || !menu.showing || !active()) return
+                menu.dismiss(animated = false)
+                changeAfterVerification(verify, enable)
+            }
+            val alternative: Pair<String, () -> Unit>? = if (incomplete) "Disable biometrics" to { choose(false) } else null
+            if (menu.showPanel(anchor, v4Confirmation(host, title, body, VaultGlyph.SHIELD, action,
+                    alternative = alternative, cancel = { menu.dismiss() }, confirm = { choose(!enabled) }),
+                    NativeFluidKind.PREFERENCE, fill = VaultStyle(host).raised,
+                    onDismiss = { if (panel === menu) panel = null })) return
+            panel = null
+        }
         val builder = AlertDialog.Builder(host)
-            .setTitle("Biometric unlock & recovery")
-            .setMessage(if (enabled) "Turn off biometric unlock and recovery for this lock. Your PIN or pattern will still work."
-                else "Use your enrolled biometrics to unlock and securely reset your PIN or pattern if you forget it.")
+            .setTitle(title)
+            .setMessage(body)
             .setNegativeButton("Cancel", null)
             .setPositiveButton(if (enabled) "Disable biometrics" else "Enable biometrics") { _, _ ->
                 changeAfterVerification(verify, enable = !enabled)
@@ -77,8 +101,12 @@ internal class CombinedBiometricFlow(
         }
     }
 
+    fun dismiss() = panel?.dismiss() == true
+
     fun clear() {
         generation++
+        panel?.dismiss(animated = false)
+        panel = null
         dialog?.dismiss()
         dialog = null
     }

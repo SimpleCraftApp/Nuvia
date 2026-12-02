@@ -93,6 +93,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private val binMedia by lazy { StorageMedia(this) }
     private var binItem: StorageItem? = null
     private var binConsent = false
+    private var restoringBin = false
     private val inBin get() = launch.bin.isNotEmpty()
 
     private fun readBinItem(uri: String, signal: CancellationSignal): StorageItem? {
@@ -1158,9 +1159,9 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             val item = binItem ?: return
             if (binConsent || item.identity.uri != navigation.current.uri) return
             overflow?.show(anchor, listOf(
-                ViewerMenuAction("Restore", VaultGlyph.UPLOAD) { confirmBinAction(item, restore = true) },
+                ViewerMenuAction("Restore", VaultGlyph.UPLOAD) { runBinAction(item, restore = true) },
                 ViewerMenuAction("Delete permanently", VaultGlyph.DELETE, destructive = true) {
-                    confirmBinAction(item, restore = false)
+                    confirmBinDeletion(anchor, item)
                 }
             ))
             return
@@ -1185,7 +1186,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 }
             }
             add(ViewerMenuAction(destructive, VaultGlyph.DELETE, destructive = true) {
-                confirmMediaRemoval(item, destructive, trash)
+                confirmMediaRemoval(anchor, item, trash)
             })
         })
     }
@@ -1217,15 +1218,14 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 
-    private fun confirmBinAction(item: StorageItem, restore: Boolean) {
+    private fun confirmBinDeletion(anchor: View, item: StorageItem) {
         if (!resumed || !appGate.allowed || item.identity.uri != navigation.current.uri) return
-        val label = if (item.identity.video) "video" else "photo"
-        val action = if (restore) "Restore" else "Delete permanently"
-        val message = if (restore) "Return this $label to your gallery."
-            else "Permanently delete this $label? This cannot be undone."
-        showViewerDialog(viewerDialog().setTitle("$action?").setMessage(message)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton(action) { _, _ -> runBinAction(item, restore) }.create())
+        val expiry = item.expires?.takeIf { it > 0 }?.let {
+            android.text.format.DateFormat.getMediumDateFormat(this).format(java.util.Date(it * 1000))
+        }
+        val message = "This item will be permanently deleted and cannot be restored from the Recycle Bin."
+        showRemovalConfirmation(anchor, if (expiry == null) message else "$message\n\nExpires $expiry",
+            trash = false) { runBinAction(item, restore = false) }
     }
 
     private fun runBinAction(item: StorageItem, restore: Boolean) {
@@ -1248,6 +1248,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 }
                 if (sender != null && !binConsent) {
                     binConsent = true
+                    restoringBin = restore
                     if (runCatching { startIntentSenderForResult(sender, 814, null, 0, 0, 0) }.isSuccess) return@post
                 }
                 binConsent = false
@@ -1256,14 +1257,28 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 
-    private fun confirmMediaRemoval(item: FavoriteIdentity, title: String, trash: Boolean) {
-        val copy = if (trash) "Android manages this item's retention in the Recycle Bin."
-            else "Android 10 cannot put this item in the Recycle Bin. Deleting it cannot be undone."
-        val confirm = viewerDialog().setTitle(title).setMessage(copy)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton(title) { _, _ -> runMediaAction(item, if (trash) MediaAction.trash else MediaAction.delete) }
-            .create()
-        showViewerDialog(confirm)
+    private fun confirmMediaRemoval(anchor: View, item: FavoriteIdentity, trash: Boolean) {
+        val copy = if (trash) "You can restore this item from the Recycle Bin before it expires."
+            else "This item will be permanently deleted and cannot be restored from the Recycle Bin."
+        showRemovalConfirmation(anchor, copy, trash) {
+            runMediaAction(item, if (trash) MediaAction.trash else MediaAction.delete)
+        }
+    }
+
+    private fun showRemovalConfirmation(anchor: View, copy: String, trash: Boolean, confirm: () -> Unit) {
+        if (!resumed || !appGate.allowed) return
+        val menu = overflow ?: return
+        val preview = (cover?.drawable as? BitmapDrawable)?.bitmap
+            ?: (pager.picture?.drawable as? BitmapDrawable)?.bitmap
+        val title = if (trash) "Move to Recycle Bin?" else "Delete permanently?"
+        val action = if (trash) "Move to bin" else "Delete permanently"
+        menu.showPanel(anchor, v4Confirmation(this, title, copy, VaultGlyph.DELETE, action,
+            destructive = !trash, preview = preview, cancel = { menu.dismiss() }, confirm = {
+                if (menu.showing && resumed && appGate.allowed) {
+                    menu.dismiss(animated = false)
+                    confirm()
+                }
+            }), NativeFluidKind.PREFERENCE, fill = VaultStyle(this).raised)
     }
 
     private fun runMediaAction(item: FavoriteIdentity, action: MediaAction) {
@@ -1275,10 +1290,12 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 if (!appGate.allowed || isFinishing) return
                 val outcome = result as? Map<*, *> ?: return
                 if ((outcome["changed"] as? List<*>)?.contains(item.uri) == true && navigation.current.uri == item.uri) {
+                    feedback(if (action == MediaAction.trash) "Moved to Recycle Bin." else "Permanently deleted.")
                     finish()
                 } else if (resumed) {
                     when (outcome["status"]) {
-                        "shared", "cancelled" -> Unit
+                        "shared" -> Unit
+                        "cancelled" -> feedback("No changes made.")
                         "sanitizeFailed" -> feedback("This file could not be shared without location. Only supported JPEG photos can be cleaned.")
                         else -> feedback("Android couldn’t complete the media action.")
                     }
@@ -1312,7 +1329,12 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         }
         if (requestCode == 814) {
             binConsent = false
-            if (resultCode == Activity.RESULT_OK) finish()
+            if (appGate.allowed) {
+                if (resultCode == Activity.RESULT_OK) {
+                    feedback(if (restoringBin) "Restored." else "Permanently deleted.")
+                    finish()
+                } else feedback("No changes made.")
+            }
             return
         }
         if (management.isInitialized()) management.value.activityResult(requestCode, resultCode)

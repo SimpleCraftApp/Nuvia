@@ -67,7 +67,11 @@ internal class VaultStyle(private val context: Context) {
         addView(text(description, 13f, secondary).apply { setPadding(0, dp(4), 0, 0) })
     }
 
-    fun setting(title: String, description: String?, icon: VaultGlyph, click: () -> Unit) = LinearLayout(context).apply {
+    fun setting(title: String, description: String?, icon: VaultGlyph, click: () -> Unit) =
+        settingWithBadge(title, description, icon, null) { click() }
+
+    fun settingWithBadge(title: String, description: String?, icon: VaultGlyph, badge: String?,
+                         click: (android.view.View) -> Unit) = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = maxOf(touch, uiDp(56))
         background = flatRipple(surface, 8)
@@ -78,13 +82,17 @@ internal class VaultStyle(private val context: Context) {
             setPaddingRelative(dp(12), 0, dp(5), 0)
             addView(text(title, 15f, strong = true))
             if (description != null) addView(text(description, 12f, secondary))
+            if (badge != null) addView(text(badge, 11f, secondary, strong = true).apply {
+                setPadding(dp(6), dp(3), dp(6), dp(3))
+                background = panel(recessed, 6)
+            }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4) })
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         }, LinearLayout.LayoutParams(0, -2, 1f))
         addView(VaultGlyph.CHEVRON.view(context, secondary, 16), LinearLayout.LayoutParams(dp(20), dp(28)))
         layoutParams = LinearLayout.LayoutParams(-1, -2)
-        contentDescription = listOfNotNull(title, description).joinToString(". ")
+        contentDescription = listOfNotNull(title, description, badge).joinToString(". ")
         isFocusable = true
-        setOnClickListener { click() }
+        setOnClickListener(click)
     }
     fun applySystemBars(window: android.view.Window) = theme.applySystemBars(window)
     private val medium = NuviaVisualTheme.typeface(context, 500)

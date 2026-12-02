@@ -5,6 +5,7 @@ import '../app/preferences.dart';
 import '../app/theme.dart';
 import '../widgets/common.dart';
 import '../widgets/navigation_dock.dart';
+import '../widgets/v4_picker.dart';
 
 class NavigationSettings extends StatefulWidget {
   const NavigationSettings(this.preferences, {super.key});
@@ -72,40 +73,28 @@ class _NavigationSettingsState extends State<NavigationSettings> {
   }
 
   Future<void> _options(
+    BuildContext anchor,
     String key,
     String title,
     Map<String, String> options,
   ) async {
-    final result = await NuviaMotion.dialog<String>(
-      context: context,
+    await showV4Picker<String>(
+      anchor: anchor,
+      preferences: widget.preferences,
       builder:
-          (context) => SimpleDialog(
-            title: Text(title),
-            children: [
-              for (final entry in options.entries)
-                RadioListTile<String>(
-                  value: entry.key,
-                  groupValue: _value.toMap()[key] as String,
-                  title: Text(entry.value),
-                  onChanged: (value) => Navigator.pop(context, value),
-                ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Cancel'),
-                  ),
-                ),
-              ),
-            ],
+          (_) => V4Picker(
+            title: title,
+            child: V4Choices<String>(
+              current: _value.toMap()[key] as String,
+              choices: options,
+              onChoose: (value) => _apply(_value.change(key, value)),
+            ),
           ),
     );
-    if (mounted && result != null) _apply(_value.change(key, result));
   }
 
   Future<void> _slider(
+    BuildContext anchor,
     String key,
     String title,
     int min,
@@ -114,46 +103,14 @@ class _NavigationSettingsState extends State<NavigationSettings> {
   ) async {
     var amount = _value.toMap()[key] as int;
     var selected = _tab;
-    final changed = await NuviaMotion.dialog<int>(
-      context: context,
+    final changed = await showV4Picker<int>(
+      anchor: anchor,
+      preferences: widget.preferences,
       builder:
-          (context) => StatefulBuilder(
+          (_) => StatefulBuilder(
             builder:
-                (context, update) => AlertDialog(
-                  scrollable: true,
-                  title: Text(title),
-                  content: SizedBox(
-                    width: 325,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _preview(
-                          _value.change(key, amount),
-                          selected,
-                          (index) => update(() => selected = index),
-                        ),
-                        const SizedBox(height: 14),
-                        Text(
-                          '$amount$unit',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        Slider(
-                          value: amount.toDouble(),
-                          min: min.toDouble(),
-                          max: max.toDouble(),
-                          divisions: max - min,
-                          semanticFormatterCallback:
-                              (value) => '${value.round()}$unit',
-                          onChanged:
-                              (value) => update(() => amount = value.round()),
-                        ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [Text('$min$unit'), Text('$max$unit')],
-                        ),
-                      ],
-                    ),
-                  ),
+                (context, update) => V4Picker(
+                  title: title,
                   actions: [
                     TextButton(
                       onPressed:
@@ -174,6 +131,23 @@ class _NavigationSettingsState extends State<NavigationSettings> {
                       child: const Text('Apply'),
                     ),
                   ],
+                  child: Column(
+                    children: [
+                      V4Range(
+                        value: amount,
+                        min: min,
+                        max: max,
+                        divisions: max - min,
+                        unit: unit,
+                        onChanged: (value) => update(() => amount = value),
+                      ),
+                      _preview(
+                        _value.change(key, amount),
+                        selected,
+                        (index) => update(() => selected = index),
+                      ),
+                    ],
+                  ),
                 ),
           ),
     );
@@ -189,11 +163,12 @@ class _NavigationSettingsState extends State<NavigationSettings> {
       'strong': 'Strong',
     };
     const colors = {'auto': 'Auto', 'light': 'Light', 'dark': 'Dark'};
-    return Scaffold(
-      appBar: AppBar(title: const Text('Navigation Bar')),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 16),
+    return Material(
+      type: MaterialType.transparency,
+      child: V4Picker(
+        title: 'Navigation Bar',
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
@@ -220,32 +195,51 @@ class _NavigationSettingsState extends State<NavigationSettings> {
                   icon: Icons.layers_outlined,
                   title: 'Glass style',
                   value: styles[_value.style.name],
-                  onTap: () => _options('style', 'Glass style', styles),
+                  onOpen:
+                      (anchor) =>
+                          _options(anchor, 'style', 'Glass style', styles),
                 ),
                 SettingsRow(
                   icon: Icons.opacity_outlined,
                   title: 'Glass strength',
                   value: strengths[_value.strength.name],
-                  onTap:
-                      () => _options('strength', 'Glass strength', strengths),
+                  onOpen:
+                      (anchor) => _options(
+                        anchor,
+                        'strength',
+                        'Glass strength',
+                        strengths,
+                      ),
                 ),
                 SettingsRow(
                   icon: Icons.palette_outlined,
                   title: 'Glass color',
                   value: colors[_value.color.name],
-                  onTap: () => _options('color', 'Glass color', colors),
+                  onOpen:
+                      (anchor) =>
+                          _options(anchor, 'color', 'Glass color', colors),
                 ),
                 SettingsRow(
                   icon: Icons.blur_on,
                   title: 'Glass blur',
                   value: '${_value.blur}',
-                  onTap: () => _slider('blur', 'Glass blur', 0, 100, ''),
+                  onOpen:
+                      (anchor) =>
+                          _slider(anchor, 'blur', 'Glass blur', 0, 100, ''),
                 ),
                 SettingsRow(
                   icon: Icons.contrast,
                   title: 'Glass opacity',
                   value: '${_value.opacity}%',
-                  onTap: () => _slider('opacity', 'Glass opacity', 0, 100, '%'),
+                  onOpen:
+                      (anchor) => _slider(
+                        anchor,
+                        'opacity',
+                        'Glass opacity',
+                        0,
+                        100,
+                        '%',
+                      ),
                 ),
               ],
             ),
@@ -265,20 +259,37 @@ class _NavigationSettingsState extends State<NavigationSettings> {
                   icon: Icons.height,
                   title: 'Glass height',
                   value: '${_value.height}%',
-                  onTap: () => _slider('height', 'Glass height', 70, 150, '%'),
+                  onOpen:
+                      (anchor) => _slider(
+                        anchor,
+                        'height',
+                        'Glass height',
+                        70,
+                        150,
+                        '%',
+                      ),
                 ),
                 SettingsRow(
                   icon: Icons.width_normal,
                   title: 'Glass width',
                   value: '${_value.width}%',
-                  onTap: () => _slider('width', 'Glass width', 50, 100, '%'),
+                  onOpen:
+                      (anchor) =>
+                          _slider(anchor, 'width', 'Glass width', 50, 100, '%'),
                 ),
                 SettingsRow(
                   icon: Icons.vertical_align_bottom,
                   title: 'Bar position',
                   value: '${_value.position} dp',
-                  onTap:
-                      () => _slider('position', 'Bar position', 0, 32, ' dp'),
+                  onOpen:
+                      (anchor) => _slider(
+                        anchor,
+                        'position',
+                        'Bar position',
+                        0,
+                        32,
+                        ' dp',
+                      ),
                 ),
                 SettingsRow(
                   icon: Icons.restart_alt,

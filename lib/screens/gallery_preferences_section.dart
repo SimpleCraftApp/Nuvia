@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app/preferences.dart';
-import '../app/fluid_motion.dart';
+import 'launcher_icon_settings.dart';
+import '../widgets/v4_picker.dart';
 import '../app/theme.dart';
 import '../media/gallery_layout.dart';
 import '../media/gallery_options.dart';
@@ -36,127 +37,126 @@ const _accents = {
 };
 
 Future<T?> _choose<T>(
-  BuildContext context,
+  BuildContext anchor,
   PreferencesController prefs,
   String title,
   T current,
   Map<T, String> choices, {
   Widget Function(T)? preview,
-}) => NuviaFluidMotion.show<T>(
-  context: context,
-  reduced: NuviaMotion.reduced(context, prefs.reduceMotion),
+  bool grid = false,
+  ValueChanged<T>? onChoose,
+}) => showV4Picker<T>(
+  anchor: anchor,
+  preferences: prefs,
   builder:
-      (sheet) => SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    style: Theme.of(sheet).textTheme.titleLarge,
-                  ),
-                ),
-              ),
-              for (final entry in choices.entries)
-                Semantics(
-                  selected: entry.key == current,
-                  child: ListTile(
-                    leading: preview?.call(entry.key),
-                    title: Text(entry.value),
-                    trailing:
-                        entry.key == current
-                            ? Icon(
-                              Icons.check_rounded,
-                              color: Theme.of(sheet).colorScheme.primary,
-                            )
-                            : null,
-                    onTap: () => Navigator.pop(sheet, entry.key),
-                  ),
-                ),
-            ],
-          ),
+      (_) => V4Picker(
+        title: title,
+        child: V4Choices<T>(
+          current: current,
+          choices: choices,
+          grid: grid,
+          tile: preview == null ? null : (_, value) => preview(value),
+          onChoose: onChoose,
         ),
       ),
 );
 
 Future<void> _select<T>(
-  BuildContext context,
+  BuildContext anchor,
   PreferencesController prefs,
   String title,
   T current,
   Map<T, String> choices,
   ValueChanged<T> apply, {
   Widget Function(T)? preview,
+  bool grid = false,
 }) async {
-  final value = await _choose(
-    context,
+  await _choose(
+    anchor,
     prefs,
     title,
     current,
     choices,
     preview: preview,
+    grid: grid,
+    onChoose: apply,
   );
-  if (value != null && context.mounted) apply(value);
 }
 
 class GeneralPreferencesSection extends StatelessWidget {
   const GeneralPreferencesSection({super.key, required this.preferences});
   final PreferencesController preferences;
 
-  Future<void> _pickAccent(BuildContext context) async {
+  Future<void> _pickAccent(BuildContext anchor) async {
     const wallpaper = -2;
-    const custom = -3;
     final p = preferences;
-    final current =
-        p.dynamicColor
-            ? wallpaper
-            : _accents.containsKey(p.accentRgb)
-            ? p.accentRgb
-            : custom;
-    final choice = await _choose(
-      context,
-      p,
-      'Accent color',
-      current,
-      {
-        ..._accents,
-        if (p.systemAccent != null) wallpaper: 'Wallpaper accent',
-        custom: 'Custom color',
-      },
-      preview:
-          (rgb) => _swatch(
-            context,
-            rgb == wallpaper
-                ? p.systemAccent
-                : rgb == custom
-                ? p.accent
-                : rgb < 0
-                ? null
-                : 0xff000000 | rgb,
+    final current = p.dynamicColor ? wallpaper : p.accentRgb;
+    await showV4Picker<int>(
+      anchor: anchor,
+      preferences: p,
+      builder:
+          (picker) => V4Picker(
+            title: 'Accent color',
+            child: Column(
+              children: [
+                V4Choices<int>(
+                  current: current,
+                  choices: {
+                    ..._accents,
+                    if (p.systemAccent != null) wallpaper: 'Wallpaper',
+                  },
+                  grid: true,
+                  columns:
+                      MediaQuery.textScalerOf(picker).scale(14) > 19 ? 2 : 3,
+                  tile:
+                      (context, rgb) => Center(
+                        child: _swatch(
+                          context,
+                          rgb == wallpaper
+                              ? p.systemAccent
+                              : rgb < 0
+                              ? null
+                              : 0xff000000 | rgb,
+                        ),
+                      ),
+                  onChoose: (rgb) {
+                    if (rgb == wallpaper) {
+                      p.setDynamicColor(true);
+                    } else {
+                      p.setAccent(rgb);
+                    }
+                  },
+                ),
+                const SizedBox(height: 6),
+                const Divider(height: 1),
+                SettingsRow(
+                  icon: Icons.colorize_outlined,
+                  title: 'Custom color',
+                  value:
+                      !p.dynamicColor && !_accents.containsKey(current)
+                          ? 'Selected'
+                          : null,
+                  onOpen: (customAnchor) async {
+                    final color = await showV4Picker<int>(
+                      anchor: customAnchor,
+                      preferences: p,
+                      builder:
+                          (_) => _CustomAccent(
+                            initial: p.accentRgb < 0 ? 0x9298a4 : p.accentRgb,
+                          ),
+                    );
+                    if (color != null &&
+                        picker.mounted &&
+                        ModalRoute.of(picker)?.isCurrent == true) {
+                      p.setAccent(color);
+                      Navigator.pop(picker);
+                    }
+                  },
+                ),
+              ],
+            ),
           ),
     );
-    if (choice == null || !context.mounted) return;
-    if (choice == wallpaper) {
-      p.setDynamicColor(true);
-    } else if (choice == custom) {
-      final rgb = await NuviaMotion.dialog<int>(
-        context: context,
-        builder:
-            (_) => _CustomAccent(
-              initial: p.accentRgb < 0 ? 0x9298a4 : p.accentRgb,
-            ),
-      );
-      if (rgb != null && context.mounted) p.setAccent(rgb);
-    } else {
-      p.setAccent(choice);
-    }
   }
 
   Widget _swatch(BuildContext context, int? value) => Container(
@@ -180,28 +180,24 @@ class GeneralPreferencesSection extends StatelessWidget {
           icon: Icons.font_download_outlined,
           title: 'Interface font',
           value: p.interfaceFont.label,
-          onTap: () => chooseInterfaceFont(context, p),
+          onOpen: (anchor) => chooseInterfaceFont(anchor, p),
         ),
         SettingsRow(
           icon: Icons.format_size,
           title: 'Interface scale',
           subtitle: 'Adjust the size of interface elements.',
           value: '${p.interfaceScale}%',
-          onTap: () => chooseInterfaceScale(context, p),
+          onOpen: (anchor) => chooseInterfaceScale(anchor, p),
         ),
         SettingsRow(
           icon: Icons.space_dashboard_outlined,
           title: 'Navigation Bar',
           subtitle: 'Glass, size and position',
-          onTap:
-              () => Navigator.of(context).push<void>(
-                NuviaFluidMotion.page(
-                  (_) => NavigationSettings(preferences),
-                  reduced: NuviaMotion.reduced(
-                    context,
-                    preferences.reduceMotion,
-                  ),
-                ),
+          onOpen:
+              (anchor) => showV4Picker<void>(
+                anchor: anchor,
+                preferences: p,
+                builder: (_) => NavigationSettings(p),
               ),
         ),
         SettingsRow(
@@ -209,9 +205,9 @@ class GeneralPreferencesSection extends StatelessWidget {
           title: 'Language',
           subtitle: 'App display language',
           value: p.english ? 'English' : 'System',
-          onTap:
-              () => _select(context, p, 'Language', p.english, {
-                false: 'Follow system',
+          onOpen:
+              (anchor) => _select(anchor, p, 'Language', p.english, {
+                false: 'System default',
                 true: 'English',
               }, p.setEnglish),
         ),
@@ -220,80 +216,19 @@ class GeneralPreferencesSection extends StatelessWidget {
           title: 'Theme',
           subtitle: 'Gallery appearance',
           value: _themes[p.appearance],
-          onTap:
-              () => _select(
-                context,
+          onOpen:
+              (anchor) => _select(
+                anchor,
                 p,
-                'Choose a theme',
+                'Theme',
                 p.appearance,
                 _themes,
                 p.setAppearance,
-                preview: (mode) {
-                  final dark =
-                      mode == Appearance.system
-                          ? MediaQuery.platformBrightnessOf(context) ==
-                              Brightness.dark
-                          : mode != Appearance.light;
-                  final scheme =
-                      NuviaTheme.build(
-                        dark ? Brightness.dark : Brightness.light,
-                        amoled: mode == Appearance.amoled,
-                        accent: p.accent,
-                      ).colorScheme;
-                  return Container(
-                    width: 40,
-                    height: 30,
-                    padding: const EdgeInsets.all(5),
-                    decoration: BoxDecoration(
-                      color: scheme.surface,
-                      border: Border.all(color: scheme.outline),
-                      borderRadius: BorderRadius.circular(7),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(width: 12, height: 3, color: scheme.primary),
-                        const SizedBox(height: 3),
-                        Expanded(
-                          child: ColoredBox(
-                            color: scheme.surfaceContainerHigh,
-                            child: const SizedBox.expand(),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
+                grid: true,
+                preview: (mode) => _ThemeMiniature(mode: mode, preferences: p),
               ),
         ),
-        SettingsRow(
-          icon: Icons.apps_rounded,
-          title: 'Nuvia Icon Pack',
-          subtitle: 'App icon on your Home screen',
-          onTap: () async {
-            try {
-              await const MethodChannel(
-                'com.aylinlabs.nuvia/platform',
-              ).invokeMethod<bool>('openLauncherIconPicker');
-            } on PlatformException {
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Couldn’t open the icon picker'),
-                  ),
-                );
-              }
-            } on MissingPluginException {
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Icon selection is available on Android'),
-                  ),
-                );
-              }
-            }
-          },
-        ),
+        LauncherIconPreference(preferences: p),
         SettingsRow(
           icon: Icons.color_lens_outlined,
           title: 'Accent color',
@@ -302,16 +237,16 @@ class GeneralPreferencesSection extends StatelessWidget {
                   ? 'Wallpaper accent'
                   : _accents[p.accentRgb] ?? 'Custom color',
           trailing: _swatch(context, p.accent),
-          onTap: () => _pickAccent(context),
+          onOpen: _pickAccent,
         ),
         SettingsRow(
           icon: Icons.bolt_outlined,
           title: 'Animations',
           subtitle: 'Interface motion',
           value: _motions[p.motion],
-          onTap:
-              () => _select(
-                context,
+          onOpen:
+              (anchor) => _select(
+                anchor,
                 p,
                 'Animations',
                 p.motion,
@@ -329,6 +264,82 @@ class GeneralPreferencesSection extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ThemeMiniature extends StatelessWidget {
+  const _ThemeMiniature({required this.mode, required this.preferences});
+  final Appearance mode;
+  final PreferencesController preferences;
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness =
+        mode == Appearance.system
+            ? MediaQuery.platformBrightnessOf(context)
+            : mode == Appearance.light
+            ? Brightness.light
+            : Brightness.dark;
+    final palette =
+        NuviaTheme.build(
+          brightness,
+          accent: preferences.accent,
+          amoled: mode == Appearance.amoled,
+        ).colorScheme;
+    return Container(
+      height: 66,
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        border: Border.all(color: palette.outlineVariant),
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Nuvia',
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(
+              color: palette.onSurface,
+              fontWeight: FontWeight.w800,
+              fontSize: 9,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Expanded(
+            child: Row(
+              children: [
+                for (var i = 0; i < 3; i++)
+                  Expanded(
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 1),
+                      decoration: BoxDecoration(
+                        color:
+                            i == 1
+                                ? palette.primaryContainer
+                                : palette.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 4),
+          Center(
+            child: Container(
+              width: 48,
+              height: 5,
+              decoration: BoxDecoration(
+                color: palette.primary,
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -354,9 +365,19 @@ class _CustomAccentState extends State<_CustomAccent> {
   Widget build(BuildContext context) {
     final valid = RegExp(r'^[a-fA-F0-9]{6}$').hasMatch(_input.text);
     final color = valid ? int.parse(_input.text, radix: 16) : null;
-    return AlertDialog(
-      title: const Text('Custom accent'),
-      content: TextField(
+    return V4Picker(
+      title: 'Custom color',
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: color == null ? null : () => Navigator.pop(context, color),
+          child: const Text('Apply'),
+        ),
+      ],
+      child: TextField(
         controller: _input,
         decoration: const InputDecoration(
           labelText: 'Hex color',
@@ -370,16 +391,6 @@ class _CustomAccentState extends State<_CustomAccent> {
         ],
         onChanged: (_) => setState(() {}),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: color == null ? null : () => Navigator.pop(context, color),
-          child: const Text('Apply'),
-        ),
-      ],
     );
   }
 }
@@ -433,9 +444,9 @@ class GalleryPreferencesSection extends StatelessWidget {
           title: 'Photo grid',
           subtitle: 'Columns per row',
           value: '${p.galleryColumns.clamp(2, maxColumns)}',
-          onTap:
-              () => _select(
-                context,
+          onOpen:
+              (anchor) => _select(
+                anchor,
                 p,
                 'Photo grid',
                 p.galleryColumns.clamp(2, maxColumns),
@@ -449,9 +460,9 @@ class GalleryPreferencesSection extends StatelessWidget {
           title: 'Album grid',
           subtitle: 'Album cover size',
           value: densities[p.density],
-          onTap:
-              () => _select(
-                context,
+          onOpen:
+              (anchor) => _select(
+                anchor,
                 p,
                 'Album grid',
                 p.density,
@@ -466,9 +477,9 @@ class GalleryPreferencesSection extends StatelessWidget {
           title: 'Default tab',
           subtitle: 'Opens on launch',
           value: _startup[p.startup],
-          onTap:
-              () => _select(
-                context,
+          onOpen:
+              (anchor) => _select(
+                anchor,
                 p,
                 'Default tab',
                 p.startup,
@@ -480,8 +491,8 @@ class GalleryPreferencesSection extends StatelessWidget {
           icon: Icons.sort_rounded,
           title: 'Default sorting',
           subtitle: p.gallerySort.label,
-          onTap:
-              () => _select(context, p, 'Default sorting', p.gallerySort, {
+          onOpen:
+              (anchor) => _select(anchor, p, 'Default sorting', p.gallerySort, {
                 for (final s in GallerySort.values) s: s.label,
               }, p.setGallerySort),
         ),
@@ -493,9 +504,9 @@ class GalleryPreferencesSection extends StatelessWidget {
                   ? 'Group photos by date'
                   : 'Applies when sorted by date',
           value: p.galleryGrouping.label,
-          onTap:
-              () => _select(
-                context,
+          onOpen:
+              (anchor) => _select(
+                anchor,
                 p,
                 'Timeline grouping',
                 p.galleryGrouping,
@@ -507,39 +518,35 @@ class GalleryPreferencesSection extends StatelessWidget {
           icon: Icons.label_outline,
           title: 'Gallery labels',
           subtitle: 'Filenames, badges and date headings',
-          onTap:
-              () => NuviaFluidMotion.show<void>(
-                context: context,
-                reduced: NuviaMotion.reduced(context, p.reduceMotion),
+          onOpen:
+              (anchor) => showV4Picker<void>(
+                anchor: anchor,
+                preferences: p,
                 builder:
-                    (sheet) => SafeArea(
-                      top: false,
-                      child: SingleChildScrollView(
-                        child: ListenableBuilder(
-                          listenable: p,
-                          builder:
-                              (context, _) => Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  for (final entry
-                                      in const {
-                                        GalleryLabel.filenames: 'Filenames',
-                                        GalleryLabel.durations:
-                                            'Video duration',
-                                        GalleryLabel.animatedBadges:
-                                            'Animated media badges',
-                                        GalleryLabel.headings: 'Date headings',
-                                      }.entries)
-                                    SwitchListTile(
-                                      title: Text(entry.value),
-                                      value: p.labels.contains(entry.key),
-                                      onChanged:
-                                          (value) =>
-                                              p.setLabel(entry.key, value),
-                                    ),
-                                ],
-                              ),
-                        ),
+                    (_) => V4Picker(
+                      title: 'Gallery labels',
+                      child: ListenableBuilder(
+                        listenable: p,
+                        builder:
+                            (context, _) => Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                for (final entry
+                                    in const {
+                                      GalleryLabel.filenames: 'Filenames',
+                                      GalleryLabel.durations: 'Video duration',
+                                      GalleryLabel.animatedBadges:
+                                          'Animated media badges',
+                                      GalleryLabel.headings: 'Date headings',
+                                    }.entries)
+                                  SwitchListTile(
+                                    title: Text(entry.value),
+                                    value: p.labels.contains(entry.key),
+                                    onChanged:
+                                        (value) => p.setLabel(entry.key, value),
+                                  ),
+                              ],
+                            ),
                       ),
                     ),
               ),

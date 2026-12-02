@@ -77,6 +77,23 @@ class MainActivity : FlutterFragmentActivity() {
                             result.success(true)
                         } else result.success(false)
                     }
+                    "launcherIconChoices" -> {
+                        if (!gate.allowed || isFinishing) result.success(null)
+                        else result.success(mapOf(
+                            "selected" to LauncherIcons.selected(this).name,
+                            "choices" to LauncherIcon.entries.map { icon ->
+                                mapOf("id" to icon.name, "title" to icon.title,
+                                    "art" to AboutNuvia.iconBytes(requireNotNull(getDrawable(icon.icon))))
+                            }
+                        ))
+                    }
+                    "setLauncherIcon" -> {
+                        val value = call.argument<String>("id")
+                        val icon = LauncherIcon.entries.firstOrNull { it.name == value }
+                        if (!gate.allowed || isFinishing || icon == null) result.success(false)
+                        else if (LauncherIcons.selected(this) == icon) result.success(true)
+                        else LauncherIcons.select(this, icon) { result.success(it) }
+                    }
                     "loadPreferences" -> result.success(GalleryPreferences.load(this))
                     "hapticFeedback" -> {
                         if (gate.allowed) call.argument<String>("event")?.let {

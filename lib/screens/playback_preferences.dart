@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../app/fluid_motion.dart';
-import '../app/theme.dart';
+import '../widgets/v4_picker.dart';
 
 import '../widgets/common.dart';
 
@@ -72,26 +71,19 @@ class _ViewerOptionsState extends State<_ViewerOptions> {
   String _speedLabel(double speed) =>
       '${speed.toString().replaceFirst(RegExp(r'\.0$'), '')}×';
 
-  Future<void> _chooseSpeed(double current) async {
-    final choice = await NuviaFluidMotion.show<double>(
-      context: context,
-      reduced: NuviaMotion.reduced(context, false),
+  Future<void> _chooseSpeed(BuildContext anchor, double current) async {
+    await showV4Picker<double>(
+      anchor: anchor,
       builder:
-          (sheet) => ListView(
-            shrinkWrap: true,
-            children: [
-              const ListTile(title: Text('Default playback speed')),
-              for (final speed in _speeds)
-                RadioListTile<double>(
-                  title: Text(_speedLabel(speed)),
-                  value: speed,
-                  groupValue: current,
-                  onChanged: (value) => Navigator.pop(sheet, value),
-                ),
-            ],
+          (_) => V4Picker(
+            title: 'Playback speed',
+            child: V4Choices<double>(
+              current: current,
+              choices: {for (final speed in _speeds) speed: _speedLabel(speed)},
+              onChoose: (value) => _update('speed', value),
+            ),
           ),
     );
-    if (choice != null && mounted) await _update('speed', choice);
   }
 
   Widget _toggle(String key, IconData icon, String title, String subtitle) {
@@ -159,7 +151,7 @@ class _ViewerOptionsState extends State<_ViewerOptions> {
           icon: Icons.speed,
           title: 'Playback speed',
           value: _speedLabel(speed),
-          onTap: _busy ? null : () => _chooseSpeed(speed),
+          onOpen: _busy ? null : (anchor) => _chooseSpeed(anchor, speed),
         ),
         const Divider(height: 1, indent: 64),
         _toggle(

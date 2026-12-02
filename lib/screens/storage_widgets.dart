@@ -7,6 +7,7 @@ import '../app/theme.dart';
 import '../media/viewer_origin.dart';
 import '../media/gallery_client.dart';
 import '../media/gallery_widgets.dart';
+import '../media/media_confirmation.dart';
 import '../widgets/selection_bar.dart';
 
 const _channel = MethodChannel('com.aylinlabs.nuvia/storage');
@@ -274,6 +275,7 @@ class _StoragePageState extends State<_StoragePage>
   final _groups = <List<_Row>>[];
   final _selected = <String>{};
   bool _busy = false;
+  String? _mediaProgress;
   bool _choosing = false;
   bool _openingBinItem = false;
   bool _loading = false;
@@ -488,78 +490,93 @@ class _StoragePageState extends State<_StoragePage>
           ? _groups.expand((group) => group.skip(1))
           : _rows;
 
-  Future<void> _act(String action) async {
+  Future<void> _act(String action, {BuildContext? anchor}) async {
+    if (_busy) return;
     final request = _request;
     final empty = action == 'empty';
-    final deleting = action == 'delete' || empty;
-    final items = _items.where((r) => _selected.contains(r['uri'])).toList();
-    final label = selectedMediaLabel(items.map((row) => row['video'] == true));
-    final title =
-        empty
-            ? 'Empty Recycle Bin?'
-            : deleting
-            ? (items.length == 1
-                ? 'Delete permanently?'
-                : 'Delete ${items.length} items permanently?')
-            : action == 'restore'
-            ? 'Restore $label?'
-            : 'Move to Recycle Bin?';
-    final body =
-        empty
-            ? 'Android will ask to permanently delete accessible trashed media, up to 2,000 items per confirmation. This cannot be undone.'
-            : deleting
-            ? (items.length == 1
-                ? 'This item will be permanently deleted and cannot be recovered.'
-                : 'These items will be permanently deleted and cannot be recovered.')
-            : action == 'restore'
-            ? 'Android will return the selected media to your gallery.'
-            : 'Move $label to the Recycle Bin. You can restore them before they expire.';
-    if (!await _confirm(
-          context,
-          title,
-          body,
-          deleting
-              ? 'Delete permanently'
-              : action == 'restore'
-              ? 'Restore'
-              : 'Move to Recycle Bin',
-        ) ||
-        !mounted ||
-        request != _request) {
-      return;
+    final change = switch (action) {
+      'delete' || 'empty' => PublicMediaChange.delete,
+      'restore' => PublicMediaChange.restore,
+      _ => PublicMediaChange.trash,
+    };
+    final items =
+        _items.where((row) => _selected.contains(row['uri'])).toList();
+    if (!empty && items.isEmpty) return;
+    final source = anchor ?? context;
+    if (change != PublicMediaChange.restore) {
+      final expires =
+          items.length == 1 ? items.single['expires'] as int? : null;
+      final expiry =
+          expires == null || expires <= 0
+              ? null
+              : MaterialLocalizations.of(source).formatMediumDate(
+                DateTime.fromMillisecondsSinceEpoch(expires * 1000),
+              );
+      final confirmed = await confirmPublicMedia(
+        source,
+        change: change,
+        count: items.length,
+        emptyBin: empty,
+        expiry: expiry == null ? null : 'Expires $expiry',
+        previews: [
+          for (final row in items.take(4))
+            mediaConfirmationTile(
+              MediaThumbnail.recycleBin(item: _mediaItem(row), edge: 128),
+              video: row['video'] == true,
+            ),
+        ],
+      );
+      if (!confirmed || !mounted || request != _request) return;
     }
     setState(() => _busy = true);
+    final progress = Timer(const Duration(milliseconds: 420), () {
+      if (mounted &&
+          _busy &&
+          request == _request &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        setState(() => _mediaProgress = mediaChangeProgress(change));
+      }
+    });
+    var changed = false;
     try {
-      final done = await _channel.invokeMethod<bool>('act', {
-        'action': action,
-        'items': items,
-      });
+      changed =
+          await _channel.invokeMethod<bool>('act', {
+            'action': action,
+            'items': items,
+          }) ==
+          true;
       if (mounted) {
         _message(
           context,
-          done == true
-              ? 'Android approved the change. Review the refreshed collection.'
-              : 'Cancelled.',
+          changed ? mediaChangeCompleted(change) : 'No changes made.',
         );
       }
     } on Exception {
-      if (mounted) {
-        _message(
-          context,
-          'Media changed or access expired. Review the current files.',
-        );
-      }
+      if (mounted) _message(context, mediaChangeError(change));
     } finally {
+      progress.cancel();
       if (mounted) {
         setState(() {
           _busy = false;
-          _selected.clear();
-          _groups.clear();
-          _scanned = false;
+          _mediaProgress = null;
+          if (changed) {
+            _selected.clear();
+            _groups.clear();
+            _scanned = false;
+          }
         });
-        await _load();
+        if (changed) await _load();
       }
     }
+  }
+
+  MediaItem _mediaItem(_Row row) {
+    final uri = row['uri'] as String;
+    return MediaItem.fromMap({
+      ...row,
+      'id': int.tryParse(Uri.parse(uri).pathSegments.lastOrNull ?? '') ?? 0,
+      'video': row['video'] == true,
+    });
   }
 
   Widget _file(_Row row, {bool keep = false}) {
@@ -697,11 +714,7 @@ class _StoragePageState extends State<_StoragePage>
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final uri = row['uri'] as String;
-    final item = MediaItem.fromMap({
-      ...row,
-      'id': int.tryParse(Uri.parse(uri).pathSegments.last) ?? 0,
-      'video': row['video'] == true,
-    });
+    final item = _mediaItem(row);
     final selected = _selected.contains(uri);
     final expiry = _retention(row['expires'] as int?);
     final duration = Duration(milliseconds: item.duration ?? 0);
@@ -826,7 +839,8 @@ class _StoragePageState extends State<_StoragePage>
       child: Scaffold(
         appBar: AppBar(
           title: Text(
-            _choosing ? '${_selected.length} selected' : 'Recycle Bin',
+            _mediaProgress ??
+                (_choosing ? '${_selected.length} selected' : 'Recycle Bin'),
           ),
           leading:
               _choosing
@@ -996,11 +1010,18 @@ class _StoragePageState extends State<_StoragePage>
                           spacing: 10,
                           overflowSpacing: 8,
                           children: [
-                            SelectionActionButton(
-                              label: 'Delete permanently',
-                              icon: Icons.delete_forever_outlined,
-                              destructive: true,
-                              onPressed: _busy ? null : () => _act('delete'),
+                            Builder(
+                              builder:
+                                  (anchor) => SelectionActionButton(
+                                    label: 'Delete permanently',
+                                    icon: Icons.delete_forever_outlined,
+                                    destructive: true,
+                                    onPressed:
+                                        _busy
+                                            ? null
+                                            : () =>
+                                                _act('delete', anchor: anchor),
+                                  ),
                             ),
                             FilledButton.icon(
                               style: FilledButton.styleFrom(

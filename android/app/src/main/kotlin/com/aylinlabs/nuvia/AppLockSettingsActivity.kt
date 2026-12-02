@@ -68,7 +68,7 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
     override fun onBackPressed() = back()
 
     private fun back() {
-        if (!gate.consumeBack()) (backAction ?: ::finish).invoke()
+        if (!gate.consumeBack() && !biometricFlow.dismiss()) (backAction ?: ::finish).invoke()
     }
 
     private fun clear() {
@@ -98,9 +98,10 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
                 addView(style.setting("Change PIN or pattern", "Current method: ${method?.label.orEmpty()}", VaultGlyph.KEY) {
                     verify(next = ::chooseMethod)
                 })
-                addView(style.setting("Biometric unlock & recovery",
-                    profile.biometricSummary(), VaultGlyph.SHIELD) {
-                    biometricFlow.confirm(profile) { verified -> verify(next = verified) }
+                addView(style.settingWithBadge("Biometric unlock & recovery",
+                    profile.biometricSummary(), VaultGlyph.SHIELD,
+                    if (profile.biometrics && profile.recovery) null else "Recommended") { anchor ->
+                    biometricFlow.confirm(profile, anchor) { verified -> verify(next = verified) }
                 })
                 addView(style.groupHeading("Protection"))
                 addView(style.setting("Automatic locking", profile.options.autoLock.label, VaultGlyph.CLOCK) {
