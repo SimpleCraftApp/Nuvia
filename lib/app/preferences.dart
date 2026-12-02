@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../l10n/localization.dart';
 import '../media/gallery_options.dart';
 import 'interface_preferences.dart';
 import 'navigation_preferences.dart';
@@ -29,7 +30,9 @@ class PreferencesController extends ChangeNotifier {
   AppMotion motion = AppMotion.system;
   StartupTab startup = StartupTab.photos;
   int lastTab = 0;
-  bool english = false;
+  String language = systemLanguageTag;
+  int _languageRevision = 0;
+  bool _savingLanguage = false;
   int accentRgb = -1;
   Set<GalleryLabel> labels = {
     GalleryLabel.durations,
@@ -107,7 +110,7 @@ class PreferencesController extends ChangeNotifier {
         AppMotion.values.where((v) => v.name == values['motion']).firstOrNull ??
         (reduceMotion ? AppMotion.reduced : AppMotion.system);
     reduceMotion = motion == AppMotion.reduced || motion == AppMotion.minimal;
-    english = values['language'] == 'en';
+    language = _supportedLanguage(values['language']);
     startup =
         StartupTab.values
             .where((v) => v.name == values['startup'])
@@ -195,10 +198,48 @@ class PreferencesController extends ChangeNotifier {
     _save('motion', value.name);
   }
 
-  void setEnglish(bool value) {
-    english = value;
+  String _supportedLanguage(Object? value) =>
+      value is String && nuviaLocale(value) != null ? value : systemLanguageTag;
+
+  Future<void> refreshLanguage() async {
+    if (_savingLanguage) return;
+    final request = ++_languageRevision;
+    try {
+      final tag = await _channel.invokeMethod<String>('languagePreference');
+      if (tag == null || request != _languageRevision) return;
+      final supported = _supportedLanguage(tag);
+      if (language == supported) return;
+      language = supported;
+      notifyListeners();
+    } on PlatformException {
+      // Keep the current language when Android cannot read the preference.
+    } on MissingPluginException {
+      // Local previews have no Android preference store.
+    }
+  }
+
+  Future<void> setLanguage(String value) async {
+    if (value == language ||
+        (value != systemLanguageTag && nuviaLocale(value) == null)) {
+      return;
+    }
+    final request = ++_languageRevision;
+    _savingLanguage = true;
+    try {
+      await _channel.invokeMethod<void>('savePreference', {
+        'key': 'language',
+        'value': value,
+      });
+    } on PlatformException {
+      return;
+    } on MissingPluginException {
+      // The preview can still apply an in-memory selection.
+    } finally {
+      if (request == _languageRevision) _savingLanguage = false;
+    }
+    if (request != _languageRevision) return;
+    language = value;
     notifyListeners();
-    _save('language', value ? 'en' : 'system');
   }
 
   void setAccent(int rgb) {

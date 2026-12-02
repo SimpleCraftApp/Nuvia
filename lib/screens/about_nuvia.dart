@@ -1,3 +1,4 @@
+import '../l10n/localization.dart';
 import 'package:flutter/material.dart';
 import '../app/theme.dart';
 import 'package:flutter/services.dart';
@@ -34,17 +35,17 @@ class _AboutSectionState extends State<AboutSection> {
       context: context,
       builder:
           (context) => AlertDialog(
-            title: const Text('Send feedback'),
+            title: Text(context.l10n.sendFeedback),
             content:
                 address == null
-                    ? const Text('Email is unavailable on this device.')
+                    ? Text(context.l10n.emailIsUnavailableOnThisDevice)
                     : SelectableText(
-                      'Open your email app and write to $address.',
+                      context.l10n.feedbackInstructions(address),
                     ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Close'),
+                child: Text(context.l10n.close),
               ),
             ],
           ),
@@ -61,7 +62,7 @@ class _AboutSectionState extends State<AboutSection> {
       anchor: anchor,
       builder:
           (context) => V4Picker(
-            title: 'About Nuvia',
+            title: context.l10n.aboutNuvia,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -71,18 +72,24 @@ class _AboutSectionState extends State<AboutSection> {
                     icon,
                     width: 62,
                     height: 62,
-                    semanticLabel: 'Nuvia logo',
+                    semanticLabel: context.l10n.nuviaLogo,
                   ),
                 const SizedBox(height: 7),
                 Text('Nuvia', style: Theme.of(context).textTheme.headlineSmall),
-                if (version != null) Text('Version $version · Build $build'),
+                if (version != null)
+                  Text(
+                    context.l10n.aboutVersion(
+                      version.toString(),
+                      build.toString(),
+                    ),
+                  ),
                 const SizedBox(height: 9),
-                const Text('Made with ❤️ by SimpleCraft.'),
+                Text(context.l10n.madeWithBySimpleCraft),
                 const SizedBox(height: 14),
                 const Divider(height: 1),
                 SettingsRow(
                   icon: Icons.description_outlined,
-                  title: 'Open source licenses',
+                  title: context.l10n.openSourceLicenses,
                   onTap:
                       () => showLicensePage(
                         context: context,
@@ -133,7 +140,7 @@ class _AboutSectionState extends State<AboutSection> {
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('Close'),
+                      child: Text(context.l10n.close),
                     ),
                   ],
                 ),
@@ -145,7 +152,7 @@ class _AboutSectionState extends State<AboutSection> {
         builder:
             (context, snapshot) => SettingsRow(
               icon: Icons.info_outline_rounded,
-              title: 'About Nuvia',
+              title: context.l10n.aboutNuvia,
               subtitle: 'Version and licenses',
               value: snapshot.data?['version'] as String?,
               onOpen: _about,

@@ -1,3 +1,4 @@
+import '../l10n/localization.dart';
 import 'interface_settings.dart';
 import 'navigation_settings.dart';
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../app/preferences.dart';
 import 'launcher_icon_settings.dart';
+import 'language_settings.dart';
 import '../widgets/v4_picker.dart';
 import '../app/theme.dart';
 import '../media/gallery_layout.dart';
@@ -96,7 +98,7 @@ class GeneralPreferencesSection extends StatelessWidget {
       preferences: p,
       builder:
           (picker) => V4Picker(
-            title: 'Accent color',
+            title: picker.l10n.accentColor,
             child: Column(
               children: [
                 V4Choices<int>(
@@ -131,7 +133,7 @@ class GeneralPreferencesSection extends StatelessWidget {
                 const Divider(height: 1),
                 SettingsRow(
                   icon: Icons.colorize_outlined,
-                  title: 'Custom color',
+                  title: picker.l10n.customColor,
                   value:
                       !p.dynamicColor && !_accents.containsKey(current)
                           ? 'Selected'
@@ -174,25 +176,25 @@ class GeneralPreferencesSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = preferences;
     return SettingsSection(
-      title: 'General',
+      title: context.l10n.general,
       children: [
         SettingsRow(
           icon: Icons.font_download_outlined,
-          title: 'Interface font',
+          title: context.l10n.interfaceFont,
           value: p.interfaceFont.label,
           onOpen: (anchor) => chooseInterfaceFont(anchor, p),
         ),
         SettingsRow(
           icon: Icons.format_size,
-          title: 'Interface scale',
-          subtitle: 'Adjust the size of interface elements.',
+          title: context.l10n.interfaceScale,
+          subtitle: context.l10n.adjustTheSizeOfInterfaceElements,
           value: '${p.interfaceScale}%',
           onOpen: (anchor) => chooseInterfaceScale(anchor, p),
         ),
         SettingsRow(
           icon: Icons.space_dashboard_outlined,
-          title: 'Navigation Bar',
-          subtitle: 'Glass, size and position',
+          title: context.l10n.navigationBar,
+          subtitle: context.l10n.glassSizeAndPosition,
           onOpen:
               (anchor) => showV4Picker<void>(
                 anchor: anchor,
@@ -200,21 +202,11 @@ class GeneralPreferencesSection extends StatelessWidget {
                 builder: (_) => NavigationSettings(p),
               ),
         ),
-        SettingsRow(
-          icon: Icons.language_outlined,
-          title: 'Language',
-          subtitle: 'App display language',
-          value: p.english ? 'English' : 'System',
-          onOpen:
-              (anchor) => _select(anchor, p, 'Language', p.english, {
-                false: 'System default',
-                true: 'English',
-              }, p.setEnglish),
-        ),
+        LanguagePreference(preferences: p),
         SettingsRow(
           icon: Icons.contrast_rounded,
-          title: 'Theme',
-          subtitle: 'Gallery appearance',
+          title: context.l10n.theme,
+          subtitle: context.l10n.galleryAppearance,
           value: _themes[p.appearance],
           onOpen:
               (anchor) => _select(
@@ -231,7 +223,7 @@ class GeneralPreferencesSection extends StatelessWidget {
         LauncherIconPreference(preferences: p),
         SettingsRow(
           icon: Icons.color_lens_outlined,
-          title: 'Accent color',
+          title: context.l10n.accentColor,
           subtitle:
               p.dynamicColor
                   ? 'Wallpaper accent'
@@ -241,8 +233,8 @@ class GeneralPreferencesSection extends StatelessWidget {
         ),
         SettingsRow(
           icon: Icons.bolt_outlined,
-          title: 'Animations',
-          subtitle: 'Interface motion',
+          title: context.l10n.animations,
+          subtitle: context.l10n.interfaceMotion,
           value: _motions[p.motion],
           onOpen:
               (anchor) => _select(
@@ -256,8 +248,8 @@ class GeneralPreferencesSection extends StatelessWidget {
         ),
         SettingsRow(
           icon: Icons.vibration_outlined,
-          title: 'Haptic feedback',
-          subtitle: 'Feel subtle vibrations during interactions.',
+          title: context.l10n.hapticFeedback,
+          subtitle: context.l10n.feelSubtleVibrationsDuringInteractions,
           trailing: Switch(
             value: p.hapticFeedback,
             onChanged: p.setHapticFeedback,
@@ -366,7 +358,7 @@ class _CustomAccentState extends State<_CustomAccent> {
     final valid = RegExp(r'^[a-fA-F0-9]{6}$').hasMatch(_input.text);
     final color = valid ? int.parse(_input.text, radix: 16) : null;
     return V4Picker(
-      title: 'Custom color',
+      title: context.l10n.customColor,
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
@@ -437,12 +429,12 @@ class GalleryPreferencesSection extends StatelessWidget {
       GalleryDensity.compact: 'Compact',
     };
     return SettingsSection(
-      title: 'Gallery',
+      title: context.l10n.gallery,
       children: [
         SettingsRow(
           icon: Icons.grid_on_outlined,
-          title: 'Photo grid',
-          subtitle: 'Columns per row',
+          title: context.l10n.photoGrid,
+          subtitle: context.l10n.columnsPerRow,
           value: '${p.galleryColumns.clamp(2, maxColumns)}',
           onOpen:
               (anchor) => _select(
@@ -457,8 +449,8 @@ class GalleryPreferencesSection extends StatelessWidget {
         ),
         SettingsRow(
           icon: Icons.grid_view_outlined,
-          title: 'Album grid',
-          subtitle: 'Album cover size',
+          title: context.l10n.albumGrid,
+          subtitle: context.l10n.albumCoverSize,
           value: densities[p.density],
           onOpen:
               (anchor) => _select(
@@ -474,8 +466,8 @@ class GalleryPreferencesSection extends StatelessWidget {
         ),
         SettingsRow(
           icon: Icons.home_outlined,
-          title: 'Default tab',
-          subtitle: 'Opens on launch',
+          title: context.l10n.defaultTab,
+          subtitle: context.l10n.opensOnLaunch,
           value: _startup[p.startup],
           onOpen:
               (anchor) => _select(
@@ -489,7 +481,7 @@ class GalleryPreferencesSection extends StatelessWidget {
         ),
         SettingsRow(
           icon: Icons.sort_rounded,
-          title: 'Default sorting',
+          title: context.l10n.defaultSorting,
           subtitle: p.gallerySort.label,
           onOpen:
               (anchor) => _select(anchor, p, 'Default sorting', p.gallerySort, {
@@ -498,7 +490,7 @@ class GalleryPreferencesSection extends StatelessWidget {
         ),
         SettingsRow(
           icon: Icons.calendar_view_month_outlined,
-          title: 'Timeline grouping',
+          title: context.l10n.timelineGrouping,
           subtitle:
               p.gallerySort.isDate
                   ? 'Group photos by date'
@@ -516,15 +508,15 @@ class GalleryPreferencesSection extends StatelessWidget {
         ),
         SettingsRow(
           icon: Icons.label_outline,
-          title: 'Gallery labels',
-          subtitle: 'Filenames, badges and date headings',
+          title: context.l10n.galleryLabels,
+          subtitle: context.l10n.filenamesBadgesAndDateHeadings,
           onOpen:
               (anchor) => showV4Picker<void>(
                 anchor: anchor,
                 preferences: p,
                 builder:
                     (_) => V4Picker(
-                      title: 'Gallery labels',
+                      title: context.l10n.galleryLabels,
                       child: ListenableBuilder(
                         listenable: p,
                         builder:

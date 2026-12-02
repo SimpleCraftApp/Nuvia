@@ -1,3 +1,4 @@
+import '../l10n/localization.dart';
 import 'package:flutter/material.dart';
 
 import '../app/fluid_motion.dart';
@@ -5,23 +6,26 @@ import '../widgets/v4_picker.dart';
 
 enum PublicMediaChange { trash, delete, restore }
 
-String mediaChangeProgress(PublicMediaChange change) => switch (change) {
-  PublicMediaChange.trash => 'Moving to bin…',
-  PublicMediaChange.delete => 'Deleting…',
-  PublicMediaChange.restore => 'Restoring…',
-};
+String mediaChangeProgress(BuildContext context, PublicMediaChange change) =>
+    switch (change) {
+      PublicMediaChange.trash => context.l10n.movingToBin,
+      PublicMediaChange.delete => context.l10n.deleting,
+      PublicMediaChange.restore => context.l10n.restoring,
+    };
 
-String mediaChangeCompleted(PublicMediaChange change) => switch (change) {
-  PublicMediaChange.trash => 'Moved to Recycle Bin.',
-  PublicMediaChange.delete => 'Permanently deleted.',
-  PublicMediaChange.restore => 'Restored.',
-};
+String mediaChangeCompleted(BuildContext context, PublicMediaChange change) =>
+    switch (change) {
+      PublicMediaChange.trash => context.l10n.movedToBin,
+      PublicMediaChange.delete => context.l10n.permanentlyDeleted,
+      PublicMediaChange.restore => context.l10n.restored,
+    };
 
-String mediaChangeError(PublicMediaChange change) => switch (change) {
-  PublicMediaChange.trash => 'Couldn’t move the selected items to the bin.',
-  PublicMediaChange.delete => 'Couldn’t delete the selected items.',
-  PublicMediaChange.restore => 'Couldn’t restore the selected items.',
-};
+String mediaChangeError(BuildContext context, PublicMediaChange change) =>
+    switch (change) {
+      PublicMediaChange.trash => context.l10n.trashFailed,
+      PublicMediaChange.delete => context.l10n.deleteFailed,
+      PublicMediaChange.restore => context.l10n.restoreFailed,
+    };
 
 Future<bool> confirmPublicMedia(
   BuildContext anchor, {
@@ -32,23 +36,20 @@ Future<bool> confirmPublicMedia(
   bool emptyBin = false,
   bool reduced = false,
 }) async {
+  final strings = anchor.l10n;
   final deleting = change == PublicMediaChange.delete;
   final title =
       emptyBin
-          ? 'Empty Recycle Bin?'
+          ? strings.confirmEmptyBin
           : deleting
-          ? 'Delete permanently?'
-          : 'Move to Recycle Bin?';
+          ? strings.confirmDeletePermanently
+          : strings.confirmMoveToBin;
   final body =
       emptyBin
-          ? 'Permanently delete accessible trashed media, up to 2,000 items per confirmation. These items cannot be restored.'
+          ? strings.emptyBinDescription(2000)
           : deleting
-          ? count == 1
-              ? 'This item will be permanently deleted and cannot be restored from the Recycle Bin.'
-              : 'These items will be permanently deleted and cannot be restored from the Recycle Bin.'
-          : count == 1
-          ? 'You can restore this item from the Recycle Bin before it expires.'
-          : 'You can restore these items from the Recycle Bin before they expire.';
+          ? strings.deleteMediaDescription(count)
+          : strings.trashMediaDescription(count);
   return await NuviaFluidMotion.show<bool>(
         context: anchor,
         anchor: anchor,
@@ -61,7 +62,7 @@ Future<bool> confirmPublicMedia(
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
+                child: Text(strings.cancel),
               ),
               FilledButton(
                 style:
@@ -72,7 +73,9 @@ Future<bool> confirmPublicMedia(
                         )
                         : null,
                 onPressed: () => Navigator.pop(context, true),
-                child: Text(deleting ? 'Delete permanently' : 'Move to bin'),
+                child: Text(
+                  deleting ? strings.deletePermanently : strings.moveToBin,
+                ),
               ),
             ],
             child: Column(

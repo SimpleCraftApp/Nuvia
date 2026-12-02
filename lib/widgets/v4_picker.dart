@@ -8,10 +8,12 @@ Future<T?> showV4Picker<T>({
   required BuildContext anchor,
   required WidgetBuilder builder,
   PreferencesController? preferences,
+  bool waitForClose = false,
 }) => NuviaFluidMotion.show<T>(
   context: anchor,
   anchor: anchor,
   kind: FluidPanelKind.picker,
+  waitForClose: waitForClose,
   reduced: NuviaMotion.reduced(anchor, preferences?.reduceMotion ?? false),
   minimal:
       preferences?.motion == AppMotion.minimal &&
@@ -213,7 +215,7 @@ class _V4ChoicesState<T> extends State<V4Choices<T>> {
     return Stack(
       key: _layout,
       children: [
-        if (marker != null)
+        if (marker != null && widget.choices.containsKey(_selected))
           AnimatedPositioned.fromRect(
             rect: marker,
             duration:

@@ -1,3 +1,4 @@
+import '../l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -72,9 +73,7 @@ class _MediaManagementPreferenceState extends State<MediaManagementPreference>
     }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Android media management settings are unavailable.'),
-      ),
+      SnackBar(content: Text(context.l10n.mediaManagementUnavailable)),
     );
     await _refresh();
   }
@@ -87,18 +86,16 @@ class _MediaManagementPreferenceState extends State<MediaManagementPreference>
     final granted = status['granted'] == true;
     return SettingsRow(
       icon: Icons.perm_media_outlined,
-      title: 'Media management access',
-      subtitle:
-          'Allow Nuvia to manage photos and videos without repeated system '
-          'confirmation prompts. Nuvia will still ask before deleting your media.',
+      title: context.l10n.mediaManagementAccess,
+      subtitle: context.l10n.mediaManagementDescription,
       value:
           granted
-              ? 'Allowed'
+              ? context.l10n.accessAllowed
               : available
-              ? 'Not allowed'
+              ? context.l10n.accessNotAllowed
               : status['supported'] == true
-              ? 'Unavailable'
-              : 'Requires Android 12',
+              ? context.l10n.unavailable
+              : context.l10n.accessRequiresAndroid12,
       onTap: available ? _openSettings : null,
     );
   }

@@ -43,7 +43,7 @@ void main() {
       await prefs.load();
       expect(prefs.motion, AppMotion.reduced);
       prefs.setMotion(AppMotion.minimal);
-      prefs.setEnglish(true);
+      await prefs.setLanguage('en');
       prefs.setGalleryColumns(4);
       prefs.setGallerySort(GallerySort.sizeLargest);
       prefs.setGalleryGrouping(GalleryGrouping.month);
@@ -59,7 +59,7 @@ void main() {
       final restored = PreferencesController(channel: channel);
       await restored.load();
       expect(restored.motion, AppMotion.minimal);
-      expect(restored.english, isTrue);
+      expect(restored.language, 'en');
       expect(restored.galleryColumns, 4);
       expect(restored.gallerySort, GallerySort.sizeLargest);
       expect(restored.galleryGrouping, GalleryGrouping.month);
@@ -70,7 +70,7 @@ void main() {
       expect(restored.startupIndex, 0);
       expect(restored.galleryColumns, 3);
       expect(restored.motion, AppMotion.system);
-      expect(restored.english, isFalse);
+      expect(restored.language, 'system');
       expect(restored.labels.contains(GalleryLabel.filenames), isFalse);
       expect(restored.accent, isNull);
       expect(restored.systemAccent, 0xff517ea7);

@@ -1,7 +1,9 @@
+import '../l10n/localization.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 
 import '../app/theme.dart';
 import '../media/viewer_origin.dart';
@@ -13,16 +15,31 @@ import '../widgets/selection_bar.dart';
 const _channel = MethodChannel('com.aylinlabs.nuvia/storage');
 typedef _Row = Map<Object?, Object?>;
 
-String storageBytes(int bytes) {
-  if (bytes < 1000) return '$bytes B';
+String storageBytes(BuildContext context, int bytes) {
+  final locale = Localizations.localeOf(context).toLanguageTag();
+  final strings = context.l10n;
+  if (bytes < 1000) {
+    return strings.sizeWithUnit(
+      NumberFormat.decimalPattern(locale).format(bytes),
+      'B',
+    );
+  }
   var amount = bytes.toDouble();
-  for (final unit in ['KB', 'MB', 'GB', 'TB', 'PB']) {
+  for (final unit in const ['KB', 'MB', 'GB', 'TB', 'PB']) {
     amount /= 1000;
     if (amount < 1000 || unit == 'PB') {
-      return '${amount.toStringAsFixed(amount < 10 ? 1 : 0)} $unit';
+      final digits = amount < 10 ? 1 : 0;
+      final number =
+          NumberFormat.decimalPattern(locale)
+            ..minimumFractionDigits = digits
+            ..maximumFractionDigits = digits;
+      return strings.sizeWithUnit(number.format(amount), unit);
     }
   }
-  return '$bytes B';
+  return strings.sizeWithUnit(
+    NumberFormat.decimalPattern(locale).format(bytes),
+    'B',
+  );
 }
 
 Future<bool> _confirm(
@@ -196,7 +213,9 @@ class _StorageDashboardState extends State<StorageDashboard>
           const SizedBox(height: 9),
           if (data != null && total > 0) ...[
             Semantics(
-              label: '${storageBytes(available)} available',
+              label: context.l10n.storageAvailable(
+                storageBytes(context, available),
+              ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(3),
                 child: SizedBox(
@@ -222,15 +241,28 @@ class _StorageDashboardState extends State<StorageDashboard>
               spacing: 12,
               runSpacing: 5,
               children: [
-                label(accent, 'Photos ${storageBytes(photos)}'),
-                label(videoColor, 'Videos ${storageBytes(videos)}'),
+                label(
+                  accent,
+                  context.l10n.storagePhotoSize(storageBytes(context, photos)),
+                ),
+                label(
+                  videoColor,
+                  context.l10n.storageVideoSize(storageBytes(context, videos)),
+                ),
                 if (reliable)
-                  label(otherColor, 'Other used ${storageBytes(other)}'),
+                  label(
+                    otherColor,
+                    context.l10n.storageOtherSize(storageBytes(context, other)),
+                  ),
               ],
             ),
             const SizedBox(height: 6),
             Text(
-              '${storageBytes(used)} of ${storageBytes(total)} used · ${storageBytes(available)} available',
+              context.l10n.storageUsage(
+                storageBytes(context, used),
+                storageBytes(context, total),
+                storageBytes(context, available),
+              ),
               style: theme.textTheme.bodySmall,
             ),
           ] else if (_failed)
@@ -472,7 +504,7 @@ class _StoragePageState extends State<_StoragePage>
       if (mounted) {
         _message(
           context,
-          'Cache cleared. ${storageBytes(freed)} freed on disk.',
+          context.l10n.cacheCleared(storageBytes(context, freed)),
         );
       }
     } on Exception {
@@ -517,7 +549,7 @@ class _StoragePageState extends State<_StoragePage>
         change: change,
         count: items.length,
         emptyBin: empty,
-        expiry: expiry == null ? null : 'Expires $expiry',
+        expiry: expiry == null ? null : context.l10n.expiresOn(expiry),
         previews: [
           for (final row in items.take(4))
             mediaConfirmationTile(
@@ -534,7 +566,7 @@ class _StoragePageState extends State<_StoragePage>
           _busy &&
           request == _request &&
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
-        setState(() => _mediaProgress = mediaChangeProgress(change));
+        setState(() => _mediaProgress = mediaChangeProgress(context, change));
       }
     });
     var changed = false;
@@ -549,14 +581,16 @@ class _StoragePageState extends State<_StoragePage>
       if (mounted) {
         _message(
           context,
-          changed ? mediaChangeCompleted(change) : 'No changes made.',
+          changed
+              ? mediaChangeCompleted(context, change)
+              : context.l10n.noChangesMade,
         );
       }
     } on PlatformException catch (error) {
       refresh = error.code == 'incomplete';
-      if (mounted) _message(context, mediaChangeError(change));
+      if (mounted) _message(context, mediaChangeError(context, change));
     } on Exception {
-      if (mounted) _message(context, mediaChangeError(change));
+      if (mounted) _message(context, mediaChangeError(context, change));
     } finally {
       progress.cancel();
       if (mounted) {
@@ -591,7 +625,7 @@ class _StoragePageState extends State<_StoragePage>
 
   Widget _file(_Row row, {bool keep = false}) {
     final uri = row['uri'] as String;
-    final size = storageBytes(row['size'] as int);
+    final size = storageBytes(context, row['size'] as int);
     final expiry = row['expires'] as int?;
     final path = '${row['volume']} / ${row['folder']}';
     final date =
@@ -602,7 +636,9 @@ class _StoragePageState extends State<_StoragePage>
       size,
       if (keep) 'Keep original',
       if (date != null)
-        'Expires ${MaterialLocalizations.of(context).formatCompactDate(date)}',
+        context.l10n.expiresOn(
+          MaterialLocalizations.of(context).formatCompactDate(date),
+        ),
       path,
     ].join(' · ');
     final title = Text(
@@ -850,7 +886,9 @@ class _StoragePageState extends State<_StoragePage>
         appBar: AppBar(
           title: Text(
             _mediaProgress ??
-                (_choosing ? '${_selected.length} selected' : 'Recycle Bin'),
+                (_choosing
+                    ? context.l10n.selectionCount(_selected.length)
+                    : 'Recycle Bin'),
           ),
           leading:
               _choosing
@@ -957,7 +995,15 @@ class _StoragePageState extends State<_StoragePage>
                             child: Text(
                               entry.key == null
                                   ? 'Expiry unavailable'
-                                  : 'Expires ${MaterialLocalizations.of(context).formatShortDate(DateTime.fromMillisecondsSinceEpoch(entry.key!))}',
+                                  : context.l10n.expiresOn(
+                                    MaterialLocalizations.of(
+                                      context,
+                                    ).formatShortDate(
+                                      DateTime.fromMillisecondsSinceEpoch(
+                                        entry.key!,
+                                      ),
+                                    ),
+                                  ),
                               style: theme.textTheme.titleSmall,
                             ),
                           ),
@@ -1106,7 +1152,10 @@ class _StoragePageState extends State<_StoragePage>
             subtitle: Text(
               cache == null
                   ? 'Checking removable cache…'
-                  : '${storageBytes(disk)} on disk · ${storageBytes(memory)} in memory',
+                  : context.l10n.cacheBreakdown(
+                    storageBytes(context, disk),
+                    storageBytes(context, memory),
+                  ),
             ),
             onTap:
                 cache == null || _busy || (disk == 0 && memory == 0)
@@ -1150,7 +1199,9 @@ class _StoragePageState extends State<_StoragePage>
               title: Text(
                 duplicates.isEmpty
                     ? 'No exact duplicates found'
-                    : '${storageBytes(reclaimable)} in verified copies',
+                    : context.l10n.verifiedCopiesSize(
+                      storageBytes(context, reclaimable),
+                    ),
               ),
               subtitle: Text(
                 [
@@ -1171,7 +1222,10 @@ class _StoragePageState extends State<_StoragePage>
                 key: PageStorageKey(group.first['uri']),
                 title: Text('Match ${i + 1}'),
                 subtitle: Text(
-                  '${group.length} files · ${storageBytes(group.first['size'] as int)} each',
+                  context.l10n.duplicateGroupSize(
+                    group.length,
+                    storageBytes(context, group.first['size'] as int),
+                  ),
                 ),
                 children: [
                   _file(group.first, keep: true),
@@ -1228,7 +1282,7 @@ class _StoragePageState extends State<_StoragePage>
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      '${_selected.length} selected',
+                      context.l10n.selectionCount(_selected.length),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     FilledButton(

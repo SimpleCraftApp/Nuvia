@@ -290,7 +290,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         val method = profile.method ?: return route()
         val wait = profile.waitMillis
         if (wait > 0) {
-            val surface = credential("Try again shortly", "Too many incorrect attempts. You can try again when the timer ends.")
+            val surface = credential(getString(R.string.copy_try_again_shortly), getString(R.string.retry_instructions))
             countdown = surface.retryTimer(wait, main) {
                 profile = profile.copy(waitMillis = 0)
                 showUnlock(fresh = fresh)
@@ -299,8 +299,8 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         }
         val pattern = method == VaultMethod.PATTERN
         val surface = credential(
-            if (fresh == null) "Unlock Private Vault" else "Verify it’s you",
-            if (pattern) "Draw your enrolled pattern." else "Enter your ${method.digits}-digit vault PIN."
+            if (fresh == null) getString(R.string.unlock_private_vault) else getString(R.string.verify_identity),
+            if (pattern) getString(R.string.enrolled_pattern_instructions) else getString(R.string.vault_pin_instructions, method.digits)
         )
         surface.message(message, error = message != null)
         val pad = appCredentialInput(this, style, method, profile.options.hideTrail) { secret ->
@@ -318,7 +318,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
                     } else reload()
                     VaultOutcome.WRONG -> if (profile.waitMillis > 0) showUnlock(fresh = fresh) else {
                         surface.checking(false)
-                        surface.message(if (pattern) "That pattern didn’t match." else "That PIN didn’t match.", error = true)
+                        surface.message(if (pattern) getString(R.string.pattern_mismatch) else getString(R.string.pin_mismatch), error = true)
                     }
                     VaultOutcome.WAIT -> showUnlock(fresh = fresh)
                     else -> reload()
@@ -345,12 +345,12 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         surface.message("Waiting for biometrics…")
         request(operation = { beginBiometric(false, token) }) { reply ->
             val challenge = reply.challenge
-            biometric.show(challenge, "Unlock Private Vault") { cipher, message ->
+            biometric.show(challenge, getString(R.string.unlock_private_vault)) { cipher, message ->
                 if (!active || !session.accepts(token) || epoch != viewEpoch) return@show
                 if (cipher == null || challenge == null) showUnlock(message)
                 else request(operation = { finishBiometric(challenge, cipher, token) }) { result ->
                     if (result.outcome == VaultOutcome.ACCEPTED && session.grant(token)) route()
-                    else showUnlock("Use your vault credential.")
+                    else showUnlock(getString(R.string.copy_use_your_vault_credential))
                 }
             }
         }
@@ -385,7 +385,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
                         credentialInput(method, "The entries didn’t match. Start again.")
                     } else {
                         val token = session.token()
-                        progress("Saving credential…")
+                        progress(getString(R.string.copy_saving_credential))
                         request(secret, { setCredential(method, secret, token) }) { reply ->
                             if (reply.outcome == VaultOutcome.ACCEPTED && session.grant(token)) route()
                             else showSettings("Credential was not changed. Verify the current credential again.")
@@ -409,7 +409,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     private fun showSettings(message: String?) {
         val method = profile.method
         if (method != null && !session.isUnlocked()) return showUnlock()
-        screen("Private Vault", message) {
+        screen(getString(R.string.copy_private_vault), message) {
             if (method == null) {
                 addView(style.setting("Set up Private Vault", "Create your vault PIN or pattern", VaultGlyph.LOCK, ::chooseMethod))
                 return@screen
@@ -469,7 +469,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun chooseEntrance() {
         if (!session.isUnlocked()) return showUnlock()
-        screen("Vault entry method", "Privacy & Security settings can also open the vault after authentication.") {
+        screen(getString(R.string.copy_vault_entry_method), "Privacy & Security settings can also open the vault after authentication.") {
             row("Folder", "Show the Private folder in Albums.") {
                 save(profile.options.copy(entrance = VaultEntrance.FOLDER))
             }
@@ -485,7 +485,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun chooseLock() {
         if (!session.isUnlocked()) return showUnlock()
-        screen("Automatic locking", "Choose how long the vault stays unlocked in the background. Locking the device locks the vault immediately.") {
+        screen(getString(R.string.copy_automatic_locking), "Choose how long the vault stays unlocked in the background. Locking the device locks the vault immediately.") {
             for (policy in VaultAutoLock.values()) {
                 row(policy.label, if (policy == profile.options.autoLock) "Selected" else null) {
                     save(profile.options.copy(autoLock = policy))
@@ -499,7 +499,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun persistOptions(options: VaultOptions) {
         val token = session.token()
-        progress("Saving settings…")
+        progress(getString(R.string.copy_saving_settings))
         request(operation = { this.options(options, token) }) { reply ->
             if (reply.outcome == VaultOutcome.SAVED && session.isUnlocked()) showSettings() else reload()
         }
@@ -593,13 +593,13 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun unavailable() =
-        screen("Private Vault unavailable", "Nuvia couldn’t open the credential record or device key.") {
+        screen(getString(R.string.copy_private_vault_unavailable), "Nuvia couldn’t open the credential record or device key.") {
             row("Retry", null, ::reload)
             row("Recovery options", null) { showRecoveryGuidance(this@VaultActivity) }
             row("Close", null, ::finish)
         }
 
-    private fun progress(message: String = "Opening Private Vault…") = screen("Private Vault", message) {}
+    private fun progress(message: String = "Opening Private Vault…") = screen(getString(R.string.copy_private_vault), message) {}
 
     private fun screen(title: String, subtitle: String?, secure: Boolean = true, build: LinearLayout.() -> Unit) {
         if (title == "Set up Private Vault" || title == "Change credential" ||

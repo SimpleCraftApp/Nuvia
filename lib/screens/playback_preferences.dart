@@ -1,3 +1,4 @@
+import '../l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -60,7 +61,7 @@ class _ViewerOptionsState extends State<_ViewerOptions> {
         setState(() => _failed = true);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not save this preference.')),
+          SnackBar(content: Text(context.l10n.couldNotSaveThisPreference)),
         );
       }
     } finally {
@@ -76,7 +77,7 @@ class _ViewerOptionsState extends State<_ViewerOptions> {
       anchor: anchor,
       builder:
           (_) => V4Picker(
-            title: 'Playback speed',
+            title: context.l10n.playbackSpeed,
             child: V4Choices<double>(
               current: current,
               choices: {for (final speed in _speeds) speed: _speedLabel(speed)},
@@ -110,8 +111,14 @@ class _ViewerOptionsState extends State<_ViewerOptions> {
       return SettingsRow(
         icon:
             widget.privacy ? Icons.location_off_outlined : Icons.movie_outlined,
-        title: widget.privacy ? 'Remove location on share' : 'Video defaults',
-        subtitle: _failed ? 'Unavailable. Tap to try again.' : 'Loading…',
+        title:
+            widget.privacy
+                ? context.l10n.removeLocationOnShare
+                : context.l10n.videoDefaults,
+        subtitle:
+            _failed
+                ? context.l10n.unavailableTapToTryAgain
+                : context.l10n.loading,
         onTap: _failed ? _update : null,
       );
     }
@@ -119,8 +126,8 @@ class _ViewerOptionsState extends State<_ViewerOptions> {
       return _toggle(
         'sanitizeShare',
         Icons.location_off_outlined,
-        'Remove location on share',
-        'Shares JPEG copies with metadata removed. Other formats are blocked.',
+        context.l10n.removeLocationOnShare,
+        context.l10n.sharesJPEGCopiesWithMetadataRemovedOtherFormatsAreBlocked,
       );
     }
     final speed = (_values!['speed'] as num).toDouble();
@@ -129,27 +136,27 @@ class _ViewerOptionsState extends State<_ViewerOptions> {
         _toggle(
           'autoplay',
           Icons.play_circle_outline,
-          'Autoplay videos',
-          'Play when opened in the public gallery',
+          context.l10n.autoplayVideos,
+          context.l10n.playWhenOpenedInThePublicGallery,
         ),
         const Divider(height: 1, indent: 64),
         _toggle(
           'muted',
           Icons.volume_off_outlined,
-          'Start muted',
-          'Open videos with sound off',
+          context.l10n.startMuted,
+          context.l10n.openVideosWithSoundOff,
         ),
         const Divider(height: 1, indent: 64),
         _toggle(
           'remember',
           Icons.history,
-          'Remember position',
-          'Resume recent public videos where you left off',
+          context.l10n.rememberPosition,
+          context.l10n.resumeRecentPublicVideosWhereYouLeftOff,
         ),
         const Divider(height: 1, indent: 64),
         SettingsRow(
           icon: Icons.speed,
-          title: 'Playback speed',
+          title: context.l10n.playbackSpeed,
           value: _speedLabel(speed),
           onOpen: _busy ? null : (anchor) => _chooseSpeed(anchor, speed),
         ),
@@ -157,15 +164,15 @@ class _ViewerOptionsState extends State<_ViewerOptions> {
         _toggle(
           'crop',
           Icons.crop_free,
-          'Crop to fill',
-          'Fill the screen instead of fitting the entire frame',
+          context.l10n.cropToFill,
+          context.l10n.fillTheScreenInsteadOfFittingTheEntireFrame,
         ),
         const Divider(height: 1, indent: 64),
         _toggle(
           'repeat',
           Icons.repeat_one,
-          'Repeat videos',
-          'Replay the current video when it ends',
+          context.l10n.repeatVideos,
+          context.l10n.replayTheCurrentVideoWhenItEnds,
         ),
       ],
     );

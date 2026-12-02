@@ -1,3 +1,4 @@
+import '../l10n/localization.dart';
 import 'media_confirmation.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -715,14 +716,21 @@ class _MediaTimelineState extends State<MediaTimeline>
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: Text(
-                      'Remove ${_selection.count > items.length ? "${_selection.count} selected items" : selectedMediaLabel(items.map((item) => item.uri.contains("/video/")))}',
+                      context.l10n.removeMedia(
+                        _selection.count > items.length
+                            ? context.l10n.selectedItemCount(_selection.count)
+                            : selectedMediaLabel(
+                              context.l10n,
+                              items.map((item) => item.uri.contains('/video/')),
+                            ),
+                      ),
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
                 ),
                 ListTile(
                   leading: const Icon(Icons.delete_outline),
-                  title: const Text('Move to Recycle Bin'),
+                  title: Text(context.l10n.moveToRecycleBin),
                   enabled: trash,
                   subtitle:
                       trash
@@ -803,7 +811,7 @@ class _MediaTimelineState extends State<MediaTimeline>
               _actionProgress =
                   action == MediaAction.share
                       ? 'Sharing…'
-                      : mediaChangeProgress(change),
+                      : mediaChangeProgress(context, change),
         );
       }
     });
@@ -821,7 +829,7 @@ class _MediaTimelineState extends State<MediaTimeline>
           'Share sheet opened for ${result.shared} items',
         if (changed > 0)
           changed == batch.length
-              ? mediaChangeCompleted(change)
+              ? mediaChangeCompleted(context, change)
               : trash
               ? '$changed moved to Recycle Bin'
               : '$changed permanently deleted',
@@ -846,7 +854,7 @@ class _MediaTimelineState extends State<MediaTimeline>
         _feedback(
           action == MediaAction.share
               ? 'Couldn’t share the selected items.'
-              : mediaChangeError(change),
+              : mediaChangeError(context, change),
         );
       }
     } finally {

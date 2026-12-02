@@ -91,7 +91,7 @@ internal class CredentialSurface(
                 }
                 visit(actions)
             }
-            message("Checking credential…")
+            message(context.getString(R.string.checking_credential))
         } else {
             for ((view, enabled) in disabled) view.isEnabled = enabled
             disabled = emptyMap()
@@ -102,7 +102,7 @@ internal class CredentialSurface(
     fun retryTimer(wait: Long, handler: Handler, ready: () -> Unit): Runnable {
         val label = style.text("", 39f, style.accent, true)
         actions.addView(label)
-        actions.addView(style.button("Try again", emphasized = true) {}.apply {
+        actions.addView(style.button(context.getString(R.string.try_again), emphasized = true) {}.apply {
             isEnabled = false
             alpha = .58f
         }, LinearLayout.LayoutParams(-1, -2))
@@ -112,7 +112,7 @@ internal class CredentialSurface(
                 val remaining = until - SystemClock.elapsedRealtime()
                 if (remaining <= 0) ready()
                 else {
-                    label.text = credentialWaitLabel(remaining)
+                    label.text = credentialWaitLabel(remaining, resources.configuration.locales[0])
                     handler.postDelayed(this, minOf(1000L, remaining))
                 }
             }
@@ -142,8 +142,8 @@ internal class CredentialSurface(
                     background = style.ripple(style.surface)
                 }, LinearLayout.LayoutParams(-2, -2))
             }
-            if (fingerprint != null) add("Use fingerprint", fingerprint)
-            if (recovery != null) add(if (pattern) "Forgot pattern?" else "Forgot PIN?", recovery)
+            if (fingerprint != null) add(context.getString(R.string.use_fingerprint), fingerprint)
+            if (recovery != null) add(if (pattern) context.getString(R.string.forgot_pattern) else context.getString(R.string.forgot_pin), recovery)
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = style.dp(6) })
     }
 }
@@ -158,12 +158,12 @@ internal fun View.applySecurityInsets() {
 
 internal fun VaultStyle.backButton(activity: Activity, onBack: () -> Unit) =
     FrameLayout(activity).apply {
-        contentDescription = "Back"
-        tooltipText = "Back"
+        contentDescription = context.getString(R.string.action_back)
+        tooltipText = context.getString(R.string.action_back)
         isFocusable = true
         background = ripple(surface)
         addView(VaultGlyph.BACK.view(activity, ink).apply {
-            if (layoutDirection == View.LAYOUT_DIRECTION_RTL) scaleX = -1f
+            if (activity.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) scaleX = -1f
         }, FrameLayout.LayoutParams(-1, -1))
         layoutParams = LinearLayout.LayoutParams(touch, touch)
         setOnClickListener { onBack() }
@@ -172,7 +172,7 @@ internal fun VaultStyle.backButton(activity: Activity, onBack: () -> Unit) =
 internal fun CredentialSurface.addCredentialChoices(style: VaultStyle, choose: (VaultMethod) -> Unit) {
     for ((index, method) in VaultMethod.enrollmentMethods.withIndex()) {
         val pin = method == VaultMethod.PIN4
-        actions.addView(style.setting(method.label, if (pin) "Enter four numbers" else "Connect at least four dots",
+        actions.addView(style.setting(method.label, if (pin) context.getString(R.string.pin_choice_instructions) else context.getString(R.string.pattern_choice_instructions),
             if (pin) VaultGlyph.PIN else VaultGlyph.PATTERN) { choose(method) }.apply {
             minimumHeight = maxOf(style.touch, style.uiDp(60))
             setPaddingRelative(style.dp(12), style.dp(9), style.dp(10), style.dp(9))
@@ -181,7 +181,7 @@ internal fun CredentialSurface.addCredentialChoices(style: VaultStyle, choose: (
     }
 }
 
-private fun credentialWaitLabel(remaining: Long): String {
+private fun credentialWaitLabel(remaining: Long, locale: java.util.Locale): String {
     val seconds = ((remaining + 999) / 1000).coerceAtLeast(0)
-    return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+    return String.format(locale, "%d:%02d", seconds / 60, seconds % 60)
 }

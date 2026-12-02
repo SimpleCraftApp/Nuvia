@@ -94,24 +94,24 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
                     else verify { save { appLockEnabled(true, it) } }
                 }
             } else {
-                addView(style.groupHeading("Access"))
-                addView(style.setting("Change PIN or pattern", "Current method: ${method?.label.orEmpty()}", VaultGlyph.KEY) {
+                addView(style.groupHeading(getString(R.string.copy_access)))
+                addView(style.setting(getString(R.string.copy_change_pin_or_pattern), "Current method: ${method?.label.orEmpty()}", VaultGlyph.KEY) {
                     verify(next = ::chooseMethod)
                 })
-                addView(style.settingWithBadge("Biometric unlock & recovery",
+                addView(style.settingWithBadge(getString(R.string.copy_biometric_unlock_recovery),
                     profile.biometricSummary(), VaultGlyph.SHIELD,
                     if (profile.biometrics && profile.recovery) null else "Recommended") { anchor ->
                     biometricFlow.confirm(profile, anchor) { verified -> verify(next = verified) }
                 })
-                addView(style.groupHeading("Protection"))
-                addView(style.setting("Automatic locking", profile.options.autoLock.label, VaultGlyph.CLOCK) {
+                addView(style.groupHeading(getString(R.string.copy_protection)))
+                addView(style.setting(getString(R.string.copy_automatic_locking), profile.options.autoLock.label, VaultGlyph.CLOCK) {
                     verify(next = ::chooseInterval)
                 })
-                if (method == VaultMethod.PATTERN) addView(style.setting("Pattern trail",
+                if (method == VaultMethod.PATTERN) addView(style.setting(getString(R.string.copy_pattern_trail),
                     if (profile.options.hideTrail) "Hidden" else "Visible", VaultGlyph.KEY) {
                     verify { save { options(profile.options.copy(hideTrail = !profile.options.hideTrail), it) } }
                 })
-                addView(style.setting("Recent-app preview protection",
+                addView(style.setting(getString(R.string.copy_recent_app_preview_protection),
                     if (profile.options.protectScreens) "On" else "Off", VaultGlyph.SHIELD) {
                     verify { save { options(profile.options.copy(protectScreens = !profile.options.protectScreens), it) } }
                 })
@@ -124,7 +124,7 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
                     }
                 }
             }
-            addView(style.groupHeading("Important information"))
+            addView(style.groupHeading(getString(R.string.copy_important_information)))
             addView(style.infoPanel("Keep your App Lock credential safe",
                 "Remember your PIN or pattern. Enable biometric recovery while you still know it to reset a forgotten credential. Without prior enrollment, a forgotten credential cannot be reset. Changes to device biometrics may invalidate recovery. App Lock and Private Vault use independent credentials."))
         }

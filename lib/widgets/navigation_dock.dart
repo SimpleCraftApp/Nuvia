@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../app/interface_preferences.dart';
 import '../app/theme.dart';
 import '../app/navigation_preferences.dart';
+import '../l10n/localization.dart';
 
 class NuviaNavigationDock extends StatelessWidget {
   const NuviaNavigationDock({
@@ -23,11 +24,13 @@ class NuviaNavigationDock extends StatelessWidget {
   final bool reducedMotion;
   final NavigationPreferences preferences;
 
-  static const _labels = ['Photos', 'Albums', 'Settings'];
+  static const _destinationIds = ['Photos', 'Albums', 'Settings'];
   static const _activeWidths = [115.0, 111.0, 122.0];
 
   @override
   Widget build(BuildContext context) {
+    final strings = context.l10n;
+    final labels = [strings.photos, strings.albums, strings.settings];
     final theme = Theme.of(context);
     final scale = NuviaInterfaceScale.of(context);
     final dark = switch (preferences.color) {
@@ -112,9 +115,7 @@ class NuviaNavigationDock extends StatelessWidget {
                           Directionality.of(context) == TextDirection.rtl;
                       var start = 0.0;
                       final bounds = <Rect>[];
-                      for (final index in _labels.indexed.map(
-                        (entry) => entry.$1,
-                      )) {
+                      for (var index = 0; index < labels.length; index++) {
                         final slot = index == selected ? active : other;
                         bounds.add(
                           Rect.fromLTWH(
@@ -154,13 +155,14 @@ class NuviaNavigationDock extends StatelessWidget {
                               ),
                             ),
                           ),
-                          for (final (index, label) in _labels.indexed)
+                          for (final (index, label) in labels.indexed)
                             AnimatedPositioned.fromRect(
-                              key: ValueKey(label),
+                              key: ValueKey(_destinationIds[index]),
                               rect: bounds[index],
                               duration: duration,
                               curve: NuviaMotion.settle,
                               child: _Destination(
+                                id: _destinationIds[index],
                                 label: label,
                                 index: index,
                                 selected: index == selected,
@@ -227,6 +229,7 @@ class _GlassSurface extends StatelessWidget {
 class _Destination extends StatelessWidget {
   const _Destination({
     required this.label,
+    required this.id,
     required this.index,
     required this.selected,
     required this.color,
@@ -235,6 +238,7 @@ class _Destination extends StatelessWidget {
   });
 
   final String label;
+  final String id;
   final int index;
   final bool selected;
   final Color color;
@@ -243,7 +247,7 @@ class _Destination extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    key: ValueKey('dock-$label'),
+    key: ValueKey('dock-$id'),
     selected: selected,
     button: true,
     onTap: onTap,

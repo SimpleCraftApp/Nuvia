@@ -1,3 +1,4 @@
+import '../l10n/localization.dart';
 import 'package:flutter/services.dart';
 
 import 'gallery_options.dart';
@@ -54,7 +55,7 @@ typedef SelectionPageItem =
     ({MediaIdentity identity, int id, bool video, Object? orderValue});
 typedef SelectionDates = ({bool capture, int? from, int? until});
 
-String selectedMediaLabel(Iterable<bool> video) {
+String selectedMediaLabel(AppLocalizations strings, Iterable<bool> video) {
   var photos = 0;
   var videos = 0;
   for (final isVideo in video) {
@@ -64,9 +65,9 @@ String selectedMediaLabel(Iterable<bool> video) {
       photos++;
     }
   }
-  if (videos == 0) return '$photos ${photos == 1 ? "photo" : "photos"}';
-  if (photos == 0) return '$videos ${videos == 1 ? "video" : "videos"}';
-  return '${photos + videos} items';
+  if (videos == 0) return strings.photoCount(photos);
+  if (photos == 0) return strings.videoCount(videos);
+  return strings.itemCount(photos + videos);
 }
 
 enum MediaAction {

@@ -900,7 +900,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 onSidecarFailure = {
                     if (current()) {
                         subtitle = null
-                        if (resumed) feedback("The subtitle couldn’t be read. Video resumed without it.")
+                        if (resumed) feedback(getString(R.string.copy_the_subtitle_couldn_t_be_read_video_resumed_without_it))
                     }
                 })
             session = player
@@ -1164,7 +1164,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             if (binConsent || item.identity.uri != navigation.current.uri) return
             overflow?.show(anchor, listOf(
                 ViewerMenuAction("Restore", VaultGlyph.UPLOAD) { runBinAction(item, restore = true) },
-                ViewerMenuAction("Delete permanently", VaultGlyph.DELETE, destructive = true) {
+                ViewerMenuAction(getString(R.string.action_delete_permanently), VaultGlyph.DELETE, destructive = true) {
                     confirmBinDeletion(anchor, item)
                 }
             ))
@@ -1173,7 +1173,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         val item = favoriteIdentity ?: return
         if (item.uri != navigation.current.uri) return
         val trash = android.os.Build.VERSION.SDK_INT >= 30
-        val destructive = if (trash) "Move to Recycle Bin" else "Delete permanently"
+        val destructive = if (trash) "Move to Recycle Bin" else getString(R.string.action_delete_permanently)
         overflow?.show(anchor, buildList {
             add(ViewerMenuAction("Share", VaultGlyph.SHARE) { runMediaAction(item, MediaAction.share) })
             add(ViewerMenuAction("Set wallpaper", VaultGlyph.PHOTOS) { openWallpaper(item) })
@@ -1218,7 +1218,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             WallpaperPreviewActivity.open(this, item)
         } catch (_: RuntimeException) {
             if (appGate.allowed) activateViewer()
-            feedback("The wallpaper preview couldn’t open.")
+            feedback(getString(R.string.copy_the_wallpaper_preview_couldn_t_open))
         }
     }
 
@@ -1227,8 +1227,8 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         val expiry = item.expires?.takeIf { it > 0 }?.let {
             android.text.format.DateFormat.getMediumDateFormat(this).format(java.util.Date(it * 1000))
         }
-        val message = "This item will be permanently deleted and cannot be restored from the Recycle Bin."
-        showRemovalConfirmation(anchor, if (expiry == null) message else "$message\n\nExpires $expiry",
+        val message = getString(R.string.permanent_deletion_explanation)
+        showRemovalConfirmation(anchor, if (expiry == null) message else getString(R.string.deletion_warning_with_expiry, message, expiry),
             trash = false) { runBinAction(item, restore = false, anchor = anchor) }
     }
 
@@ -1265,14 +1265,14 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 }
                 binConsent = false
                 pendingBinRequest = null
-                feedback("This item changed or Android could not open its confirmation.")
+                feedback(getString(R.string.copy_this_item_changed_or_android_could_not_open_its_confirmation))
             }
         }
     }
 
     private fun confirmMediaRemoval(anchor: View, item: FavoriteIdentity, trash: Boolean) {
-        val copy = if (trash) "You can restore this item from the Recycle Bin before it expires."
-            else "This item will be permanently deleted and cannot be restored from the Recycle Bin."
+        val copy = if (trash) getString(R.string.trash_explanation)
+            else getString(R.string.permanent_deletion_explanation)
         showRemovalConfirmation(anchor, copy, trash) {
             runMediaAction(item, if (trash) MediaAction.trash else MediaAction.delete, anchor)
         }
@@ -1283,8 +1283,8 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         val menu = overflow ?: return
         val preview = (cover?.drawable as? BitmapDrawable)?.bitmap
             ?: (pager.picture?.drawable as? BitmapDrawable)?.bitmap
-        val title = if (trash) "Move to Recycle Bin?" else "Delete permanently?"
-        val action = if (trash) "Move to bin" else "Delete permanently"
+        val title = if (trash) getString(R.string.confirm_move_to_bin) else getString(R.string.confirm_permanent_deletion)
+        val action = if (trash) getString(R.string.action_move_to_bin) else getString(R.string.action_delete_permanently)
         menu.showPanel(anchor, v4Confirmation(this, title, copy, VaultGlyph.DELETE, action,
             destructive = !trash, preview = preview, cancel = { menu.dismiss() }, confirm = {
                 if (menu.showing && resumed && appGate.allowed) {
@@ -1303,20 +1303,20 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 if (!appGate.allowed || isFinishing) return
                 val outcome = result as? Map<*, *> ?: return
                 if ((outcome["changed"] as? List<*>)?.contains(item.uri) == true && navigation.current.uri == item.uri) {
-                    feedback(if (action == MediaAction.trash) "Moved to Recycle Bin." else "Permanently deleted.")
+                    feedback(if (action == MediaAction.trash) "Moved to Recycle Bin." else getString(R.string.permanently_deleted))
                     finish()
                 } else if (resumed) {
                     when (outcome["status"]) {
                         "shared" -> Unit
-                        "cancelled" -> feedback("No changes made.")
-                        "sanitizeFailed" -> feedback("This file could not be shared without location. Only supported JPEG photos can be cleaned.")
-                        else -> feedback("Android couldn’t complete the media action.")
+                        "cancelled" -> feedback(getString(R.string.copy_no_changes_made))
+                        "sanitizeFailed" -> feedback(getString(R.string.copy_this_file_could_not_be_shared_without_location_only_supported))
+                        else -> feedback(getString(R.string.copy_android_couldn_t_complete_the_media_action))
                     }
                 }
             }
 
             override fun error(code: String, message: String?, details: Any?) {
-                if (resumed && appGate.allowed) feedback("Android couldn’t complete the media action.")
+                if (resumed && appGate.allowed) feedback(getString(R.string.copy_android_couldn_t_complete_the_media_action))
             }
 
             override fun notImplemented() = Unit
@@ -1345,7 +1345,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             pendingBinRequest = null
             if (resultCode != Activity.RESULT_OK) {
                 binConsent = false
-                if (appGate.allowed) feedback("No changes made.")
+                if (appGate.allowed) feedback(getString(R.string.copy_no_changes_made))
                 return
             }
             actionWorker.value.execute {
@@ -1357,9 +1357,9 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                     binConsent = false
                     if (isDestroyed || isFinishing || !appGate.allowed) return@post
                     if (verified) {
-                        feedback(if (request.restore) "Restored." else "Permanently deleted.")
+                        feedback(if (request.restore) getString(R.string.restored) else getString(R.string.permanently_deleted))
                         if (request.identity.uri == navigation.current.uri) finish()
-                    } else feedback("Android couldn’t complete the media action.")
+                    } else feedback(getString(R.string.copy_android_couldn_t_complete_the_media_action))
                 }
             }
             return
@@ -1520,7 +1520,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         } catch (_: android.content.ActivityNotFoundException) {
             subtitleRequestFor = null
             resumeAfterSubtitlePicker = false
-            feedback("No file picker is available.")
+            feedback(getString(R.string.copy_no_file_picker_is_available))
         }
     }
 
@@ -1548,7 +1548,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                     player.changeSidecar(validated, resume || player.ui().wantsPlayback)
                 } else {
                     if (resume) player.resumeWhenReady()
-                    feedback("Choose a readable SRT, VTT, ASS, SSA or TTML subtitle up to 4 MB.")
+                    feedback(getString(R.string.copy_choose_a_readable_srt_vtt_ass_ssa_or_ttml_subtitle))
                 }
             }
         }

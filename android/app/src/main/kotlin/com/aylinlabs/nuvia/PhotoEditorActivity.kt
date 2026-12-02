@@ -36,6 +36,7 @@ import kotlin.math.roundToInt
 
 /** Public still-image editor. The only writable URI is its own new pending MediaStore row. */
 class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
+    override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(GalleryPreferences.localized(base))
     private val gate by lazy { AppLockGate(this, ::showEditor, ::conceal) }
     private val style by lazy { VaultStyle(this) }
     private val worker = Executors.newSingleThreadExecutor()
@@ -145,7 +146,7 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
             setBackgroundColor(EDITOR_SURFACE)
             applySecurityInsets()
         }
-        val title = style.text("Edit photo", 14f, EDITOR_INK, true).apply {
+        val title = style.text(getString(R.string.copy_edit_photo), 14f, EDITOR_INK, true).apply {
             gravity = Gravity.CENTER
             isAccessibilityHeading = true
         }
@@ -538,7 +539,7 @@ private class CropCanvas(context: Context, private val reduced: Boolean,
     private var lastY = 0f
 
     init {
-        contentDescription = "Crop preview"
+        contentDescription = context.getString(R.string.copy_crop_preview)
         setBackgroundColor(0xff0c0d10.toInt())
         isFocusable = true
     }

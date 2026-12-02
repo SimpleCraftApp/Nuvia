@@ -95,6 +95,7 @@ class MainActivity : FlutterFragmentActivity() {
                         else LauncherIcons.select(this, icon) { result.success(it) }
                     }
                     "loadPreferences" -> result.success(GalleryPreferences.load(this))
+                    "languagePreference" -> result.success(GalleryPreferences.language(this))
                     "hapticFeedback" -> {
                         if (gate.allowed) call.argument<String>("event")?.let {
                             NuviaHaptics.perform(window.decorView, it)

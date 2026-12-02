@@ -42,8 +42,8 @@ internal class CredentialRecoveryFlow(
         else
             "Biometric recovery must be enabled with the current App Lock credential before it is lost. App Lock and Private Vault use separate credentials."
         page(title, message) {
-            if (profile.recovery) addView(style.button("Reset using biometrics", true) { authenticate(profile) })
-            addView(style.button("Back to unlock") { leave() })
+            if (profile.recovery) addView(style.button(host.getString(R.string.copy_reset_using_biometrics), true) { authenticate(profile) })
+            addView(style.button(host.getString(R.string.copy_back_to_unlock)) { leave() })
         }
     }
 
@@ -74,7 +74,7 @@ internal class CredentialRecoveryFlow(
             for (method in VaultMethod.enrollmentMethods) {
                 addView(style.setting(method.label, null, VaultGlyph.KEY) { enter(grant, method, hideTrail) })
             }
-            addView(style.button("Cancel recovery") { leave() })
+            addView(style.button(host.getString(R.string.copy_cancel_recovery)) { leave() })
         }
     }
 
@@ -115,7 +115,7 @@ internal class CredentialRecoveryFlow(
             }
             input = widget as VaultInput
             addView(widget)
-            addView(style.button("Cancel recovery") { leave() })
+            addView(style.button(host.getString(R.string.copy_cancel_recovery)) { leave() })
         }
     }
 }

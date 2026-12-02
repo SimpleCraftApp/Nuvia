@@ -1,0 +1,314 @@
+{
+  "@@locale": "en",
+  "language": "Language",
+  "systemDefault": "System default",
+  "appDisplayLanguage": "App display language",
+  "searchLanguages": "Search languages",
+  "noMatchingLanguages": "No matching languages",
+  "settings": "Settings",
+  "videoPlayback": "Video playback",
+  "privacySecurity": "Privacy & security",
+  "privateVault": "Private Vault",
+  "privateVaultSettings": "Vault credential, biometrics and screen protection",
+  "appLock": "App Lock",
+  "appLockSettings": "Unlocking, automatic lock and recent apps",
+  "storageBackup": "Storage & backup",
+  "recycleBin": "Recycle Bin",
+  "reviewTrashedMedia": "Review and restore trashed media",
+  "duplicateFinder": "Duplicate finder",
+  "compareExactFiles": "Compare files for exact matches",
+  "encryptedBackup": "Encrypted backup",
+  "backupVaultMedia": "Back up, verify or transfer your vault",
+  "preferences": "Preferences",
+  "performanceDiagnostics": "Performance diagnostics",
+  "resetPreferences": "Reset preferences",
+  "restoreAppearanceDefaults": "Restore appearance and gallery defaults",
+  "photos": "Photos",
+  "albums": "Albums",
+  "favorites": "Favorites",
+  "mediaManagementAccess": "Media management access",
+  "mediaManagementDescription": "Allow Nuvia to manage photos and videos without repeated system confirmation prompts. Nuvia will still ask before deleting your media.",
+  "accessAllowed": "Allowed",
+  "accessNotAllowed": "Not allowed",
+  "unavailable": "Unavailable",
+  "accessRequiresAndroid12": "Requires Android 12",
+  "mediaManagementUnavailable": "Android media management settings are unavailable.",
+  "movingToBin": "Moving to bin…",
+  "deleting": "Deleting…",
+  "restoring": "Restoring…",
+  "movedToBin": "Moved to Recycle Bin.",
+  "permanentlyDeleted": "Permanently deleted.",
+  "restored": "Restored.",
+  "noChangesMade": "No changes made.",
+  "trashFailed": "Couldn’t move the selected items to the bin.",
+  "deleteFailed": "Couldn’t delete the selected items.",
+  "restoreFailed": "Couldn’t restore the selected items.",
+  "confirmEmptyBin": "Empty Recycle Bin?",
+  "confirmDeletePermanently": "Delete permanently?",
+  "confirmMoveToBin": "Move to Recycle Bin?",
+  "deletePermanently": "Delete permanently",
+  "moveToBin": "Move to bin",
+  "restore": "Restore",
+  "cancel": "Cancel",
+  "emptyBinDescription": "Permanently delete accessible trashed media, up to {limit} items per confirmation. These items cannot be restored.",
+  "@emptyBinDescription": {
+    "placeholders": {
+      "limit": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "deleteMediaDescription": "{count, plural, one{This item will be permanently deleted and cannot be restored from the Recycle Bin.} other{These items will be permanently deleted and cannot be restored from the Recycle Bin.}}",
+  "@deleteMediaDescription": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashMediaDescription": "{count, plural, one{You can restore this item from the Recycle Bin before it expires.} other{You can restore these items from the Recycle Bin before they expire.}}",
+  "@trashMediaDescription": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "expiresOn": "Expires {date}",
+  "@expiresOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "selectionCount": "{count} selected",
+  "@selectionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "photoCount": "{count, plural, one{1 photo} other{{count} photos}}",
+  "@photoCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "videoCount": "{count, plural, one{1 video} other{{count} videos}}",
+  "@videoCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "itemCount": "{count, plural, one{1 item} other{{count} items}}",
+  "@itemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "accentColor": "Accent color",
+  "customColor": "Custom color",
+  "general": "General",
+  "interfaceFont": "Interface font",
+  "interfaceScale": "Interface scale",
+  "adjustTheSizeOfInterfaceElements": "Adjust the size of interface elements.",
+  "navigationBar": "Navigation Bar",
+  "glassSizeAndPosition": "Glass, size and position",
+  "theme": "Theme",
+  "galleryAppearance": "Gallery appearance",
+  "animations": "Animations",
+  "interfaceMotion": "Interface motion",
+  "hapticFeedback": "Haptic feedback",
+  "feelSubtleVibrationsDuringInteractions": "Feel subtle vibrations during interactions.",
+  "gallery": "Gallery",
+  "photoGrid": "Photo grid",
+  "columnsPerRow": "Columns per row",
+  "albumGrid": "Album grid",
+  "albumCoverSize": "Album cover size",
+  "defaultTab": "Default tab",
+  "opensOnLaunch": "Opens on launch",
+  "defaultSorting": "Default sorting",
+  "timelineGrouping": "Timeline grouping",
+  "galleryLabels": "Gallery labels",
+  "filenamesBadgesAndDateHeadings": "Filenames, badges and date headings",
+  "moveToRecycleBin": "Move to Recycle Bin",
+  "searchPhotos": "Search photos",
+  "closeSearch": "Close search",
+  "clearSearch": "Clear search",
+  "galleryOptions": "Gallery options",
+  "closeGalleryOptions": "Close gallery options",
+  "sortBy": "Sort by",
+  "sortDetails": "Sort details",
+  "groupBy": "Group by",
+  "gridColumns": "Grid columns",
+  "selectAll": "Select all",
+  "removeMedia": "Remove {items}",
+  "@removeMedia": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "selectedItemCount": "{count, plural, one{1 selected item} other{{count} selected items}}",
+  "@selectedItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "sizeWithUnit": "{amount} {unit}",
+  "@sizeWithUnit": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "storageAvailable": "{size} available",
+  "@storageAvailable": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "storagePhotoSize": "Photos {size}",
+  "@storagePhotoSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "storageVideoSize": "Videos {size}",
+  "@storageVideoSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "storageOtherSize": "Other used {size}",
+  "@storageOtherSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "storageUsage": "{used} of {total} used · {available} available",
+  "@storageUsage": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      },
+      "available": {
+        "type": "String"
+      }
+    }
+  },
+  "cacheCleared": "Cache cleared. {size} freed on disk.",
+  "@cacheCleared": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "cacheBreakdown": "{disk} on disk · {memory} in memory",
+  "@cacheBreakdown": {
+    "placeholders": {
+      "disk": {
+        "type": "String"
+      },
+      "memory": {
+        "type": "String"
+      }
+    }
+  },
+  "verifiedCopiesSize": "{size} in verified copies",
+  "@verifiedCopiesSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "duplicateGroupSize": "{count, plural, one{1 file · {size}} other{{count} files · {size} each}}",
+  "@duplicateGroupSize": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "couldNotSaveThisPreference": "Could not save this preference.",
+  "playbackSpeed": "Playback speed",
+  "removeLocationOnShare": "Remove location on share",
+  "videoDefaults": "Video defaults",
+  "unavailableTapToTryAgain": "Unavailable. Tap to try again.",
+  "loading": "Loading…",
+  "sharesJPEGCopiesWithMetadataRemovedOtherFormatsAreBlocked": "Shares JPEG copies with metadata removed. Other formats are blocked.",
+  "autoplayVideos": "Autoplay videos",
+  "playWhenOpenedInThePublicGallery": "Play when opened in the public gallery",
+  "startMuted": "Start muted",
+  "openVideosWithSoundOff": "Open videos with sound off",
+  "rememberPosition": "Remember position",
+  "resumeRecentPublicVideosWhereYouLeftOff": "Resume recent public videos where you left off",
+  "cropToFill": "Crop to fill",
+  "fillTheScreenInsteadOfFittingTheEntireFrame": "Fill the screen instead of fitting the entire frame",
+  "repeatVideos": "Repeat videos",
+  "replayTheCurrentVideoWhenItEnds": "Replay the current video when it ends",
+  "feedbackInstructions": "Open your email app and write to {address}.",
+  "@feedbackInstructions": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutVersion": "Version {version} · Build {build}",
+  "@aboutVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "build": {
+        "type": "String"
+      }
+    }
+  },
+  "sendFeedback": "Send feedback",
+  "emailIsUnavailableOnThisDevice": "Email is unavailable on this device.",
+  "close": "Close",
+  "madeWithBySimpleCraft": "Made with ❤️ by SimpleCraft.",
+  "aboutNuvia": "About Nuvia",
+  "nuviaLogo": "Nuvia logo",
+  "openSourceLicenses": "Open source licenses"
+}

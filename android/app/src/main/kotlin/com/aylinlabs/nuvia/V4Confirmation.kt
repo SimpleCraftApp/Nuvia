@@ -17,7 +17,7 @@ internal fun v4Confirmation(
     destructive: Boolean = false,
     preview: Bitmap? = null,
     alternative: Pair<String, () -> Unit>? = null,
-    cancelLabel: String? = "Cancel",
+    cancelLabel: String? = host.getString(R.string.action_cancel),
     cancel: () -> Unit,
     confirm: () -> Unit,
 ): ScrollView {

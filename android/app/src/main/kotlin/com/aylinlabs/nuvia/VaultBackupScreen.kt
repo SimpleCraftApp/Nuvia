@@ -129,14 +129,14 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
 
     private fun transfer() = host.backupPage("Transfer to another device",
         "Copy the encrypted file to the new device. Set up an empty Private Vault there and restore it with its recovery key or passphrase. The new vault has its own credential.") {
-        addView(style.button("Create encrypted backup", true) { host.freshVault { pick(BackupAction.CREATE) } })
-        addView(style.button("Back to Encrypted Backup") { status() })
+        addView(style.button(host.getString(R.string.copy_create_encrypted_backup), true) { host.freshVault { pick(BackupAction.CREATE) } })
+        addView(style.button(host.getString(R.string.copy_back_to_encrypted_backup)) { status() })
     }
 
     private fun keyOverview() = host.backupPage("Recovery key",
         "Generate a one-time key for a new encrypted backup. Save it separately from that file. The key restores that backup on another device and cannot open your live vault.") {
-        addView(style.button("Generate for a new backup", true) { host.freshVault { pick(BackupAction.CREATE, newKey = true) } })
-        addView(style.button("Back to Encrypted Backup") { status() })
+        addView(style.button(host.getString(R.string.copy_generate_for_a_new_backup), true) { host.freshVault { pick(BackupAction.CREATE, newKey = true) } })
+        addView(style.button(host.getString(R.string.copy_back_to_encrypted_backup)) { status() })
     }
 
     private fun freshKey(uri: Uri, access: VaultSession.StorageAccess) {
@@ -172,7 +172,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
             }
             keyText = value
             addView(value)
-            val reveal = style.button("Reveal key") {
+            val reveal = style.button(host.getString(R.string.copy_reveal_key)) {
                 if (!authorized()) return@button
                 if (value.text == MASKED_KEY) {
                     value.text = String(secret)
@@ -181,7 +181,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
             }
             keyReveal = reveal
             addView(reveal)
-            addView(style.button("Copy recovery key") {
+            addView(style.button(host.getString(R.string.copy_copy_recovery_key)) {
                 if (!authorized()) return@button
                 runCatching { SensitiveRecoveryClipboard.copy(host, secret) }.onFailure {
                     android.widget.Toast.makeText(host, "Couldn’t copy the key. Save it manually.", android.widget.Toast.LENGTH_SHORT).show()
@@ -189,7 +189,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
             })
             val saved = CheckBox(host).apply { text = "I saved the key outside Nuvia"; setTextColor(style.ink) }
             addView(saved)
-            val create = style.button("Create encrypted backup", true) {
+            val create = style.button(host.getString(R.string.copy_create_encrypted_backup), true) {
                 if (!authorized() || !saved.isChecked) return@button
                 val operatingCopy = secret.copyOf()
                 clearKey()
@@ -198,7 +198,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
             }.apply { isEnabled = false }
             saved.setOnCheckedChangeListener { _, checked -> create.isEnabled = checked }
             addView(create)
-            addView(style.button("Cancel") { clearKey(); status() })
+            addView(style.button(host.getString(R.string.action_cancel)) { clearKey(); status() })
         }
         keyExpiry = Runnable {
             if (key === secret) {
@@ -228,7 +228,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
             fields = listOf(field)
             val saved = CheckBox(host).apply { text = "I saved the key outside Nuvia"; setTextColor(style.ink) }
             addView(saved)
-            val create = style.button("Create encrypted backup", true) {
+            val create = style.button(host.getString(R.string.copy_create_encrypted_backup), true) {
                 val now = SystemClock.elapsedRealtime()
                 if (pendingKey !== pending || !saved.isChecked || !host.hasWindowFocus() ||
                     !service.session.authorized(access.epoch)) return@button
@@ -257,7 +257,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
             }.apply { isEnabled = false }
             saved.setOnCheckedChangeListener { _, checked -> create.isEnabled = checked }
             addView(create)
-            addView(style.button("Cancel") { clearFields(); status() })
+            addView(style.button(host.getString(R.string.action_cancel)) { clearFields(); status() })
         }
     }
 
@@ -297,7 +297,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
         doc = document
         signal = cancel
         host.backupPage(selection.action.title, "Reading backup format…") {
-            addView(style.button("Cancel") { cancelWork(); status() })
+            addView(style.button(host.getString(R.string.action_cancel)) { cancelWork(); status() })
         }
         worker.execute {
             val unlock = try { document.input().use(PortableBackup::inspect) }
@@ -345,7 +345,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                     execute(action, uri, secret, access, unlock)
                 }
             })
-            addView(style.button("Cancel") { clearFields(); host.backupHome(null) })
+            addView(style.button(host.getString(R.string.action_cancel)) { clearFields(); host.backupHome(null) })
         }
     }
 
@@ -357,9 +357,9 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
         signal = cancel
         lateinit var label: android.widget.TextView
         host.backupPage(action.title, null) {
-            label = style.text("Preparing…")
+            label = style.text(host.getString(R.string.copy_preparing))
             addView(label)
-            addView(style.button("Cancel") { cancelWork() })
+            addView(style.button(host.getString(R.string.action_cancel)) { cancelWork() })
         }
         worker.execute {
             var lastUpdate = 0L

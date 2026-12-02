@@ -1,3 +1,4 @@
+import '../l10n/localization.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -204,7 +205,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
       Builder(
         builder:
             (button) => IconButton(
-              tooltip: 'Search photos',
+              tooltip: context.l10n.searchPhotos,
               icon: const Icon(Icons.search_outlined),
               onPressed: () {
                 final control = button.findRenderObject();
@@ -234,7 +235,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
     child: Row(
       children: [
         IconButton(
-          tooltip: 'Close search',
+          tooltip: context.l10n.closeSearch,
           icon: const Icon(Icons.arrow_back),
           onPressed: () => _clearSearch(close: true),
         ),
@@ -258,7 +259,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
                   _searchField.text.isEmpty
                       ? null
                       : IconButton(
-                        tooltip: 'Clear search',
+                        tooltip: context.l10n.clearSearch,
                         icon: const Icon(Icons.close),
                         onPressed: _clearSearch,
                       ),
@@ -294,7 +295,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
                           Theme.of(anchor).colorScheme.surfaceContainerHigh,
                     )
                     : null,
-            tooltip: 'Gallery options',
+            tooltip: context.l10n.galleryOptions,
             icon: _optionsIcon(anchor),
             onPressed: () => _showOptions(anchor),
           ),
@@ -358,7 +359,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
                           child: Padding(
                             padding: const EdgeInsetsDirectional.only(start: 4),
                             child: Text(
-                              'Gallery options',
+                              context.l10n.galleryOptions,
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontSize: 15 * scale,
                               ),
@@ -366,7 +367,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Close gallery options',
+                          tooltip: context.l10n.closeGalleryOptions,
                           constraints: const BoxConstraints.tightFor(
                             width: 48,
                             height: 48,
@@ -399,9 +400,14 @@ class _PhotosScreenState extends State<PhotosScreen> {
                             padding: const EdgeInsetsDirectional.only(start: 4),
                             child: Row(
                               children: [
-                                Expanded(child: Text('Sort by', style: label)),
+                                Expanded(
+                                  child: Text(
+                                    context.l10n.sortBy,
+                                    style: label,
+                                  ),
+                                ),
                                 PopupMenuButton<GallerySort>(
-                                  tooltip: 'Sort details',
+                                  tooltip: context.l10n.sortDetails,
                                   initialValue: sort,
                                   onSelected: preferences.setGallerySort,
                                   itemBuilder:
@@ -458,7 +464,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Group by', style: label),
+                          Text(context.l10n.groupBy, style: label),
                           if (!sort.isDate)
                             Text(
                               'Available when sorting by date.',
@@ -490,7 +496,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Grid columns', style: label),
+                          Text(context.l10n.gridColumns, style: label),
                           _GallerySegments(
                             labels: [
                               for (var count = 2; count <= maxColumns; count++)

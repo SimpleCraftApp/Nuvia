@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
-import java.util.Locale
 
 /** Only ordinary gallery and appearance preferences belong in this allowlist. */
 internal object GalleryPreferences {
@@ -16,7 +15,7 @@ internal object GalleryPreferences {
         "gallerySort" to listOf("addedNewest", "addedOldest", "takenNewest", "takenOldest", "nameAscending", "nameDescending", "sizeLargest", "sizeSmallest"),
         "galleryGrouping" to listOf("none", "day", "month", "year"),
         "motion" to listOf("system", "full", "reduced", "minimal"),
-        "language" to listOf("system", "en"),
+        "language" to listOf(NuviaLocales.SYSTEM) + NuviaLocales.supportedTags,
         "startup" to listOf("photos", "albums", "last"),
         "interfaceFont" to listOf("manrope", "system", "googleSans", "roboto", "varelaRound", "fredoka", "plusJakartaSans"),
     )
@@ -61,10 +60,7 @@ internal object GalleryPreferences {
             }.getOrNull()
         }
         if (!prefs.contains("motion") && result["reduceMotion"] == true) result["motion"] = "reduced"
-        if (Build.VERSION.SDK_INT >= 33) {
-            val locales = context.getSystemService(LocaleManager::class.java)?.applicationLocales
-            result["language"] = if (locales == null || locales.isEmpty) "system" else locales[0].language
-        }
+        result["language"] = language(context)
         result["systemAccent"] = if (Build.VERSION.SDK_INT >= 31)
             context.getColor(android.R.color.system_accent1_500).toLong() and 0xffffffffL else null
         return result
@@ -96,14 +92,14 @@ internal object GalleryPreferences {
             else -> return false
         }
         if (key == "motion") edit.putBoolean("reduceMotion", value == "reduced" || value == "minimal")
+        if (key == "language" && !setLanguage(context, value as String)) return false
         edit.apply()
-        if (key == "language") setLanguage(context, value as String)
         return true
     }
 
     fun reset(context: Context) {
         removeGalleryKeys(context.getSharedPreferences(STORE, Context.MODE_PRIVATE))
-        setLanguage(context, "system")
+        setLanguage(context, NuviaLocales.SYSTEM)
     }
 
     internal fun removeGalleryKeys(prefs: android.content.SharedPreferences) {
@@ -112,21 +108,32 @@ internal object GalleryPreferences {
         editor.apply()
     }
 
-    private fun setLanguage(context: Context, language: String) {
+    fun language(context: Context): String {
         if (Build.VERSION.SDK_INT >= 33) {
-            val manager = context.getSystemService(LocaleManager::class.java) ?: return
-            val locales = if (language == "en") LocaleList(Locale.ENGLISH) else LocaleList.getEmptyLocaleList()
-            if (manager.applicationLocales != locales) manager.applicationLocales = locales
-        } else {
-            Locale.setDefault(if (language == "en") Locale.ENGLISH else android.content.res.Resources.getSystem().configuration.locales[0])
+            val locales = context.getSystemService(LocaleManager::class.java)?.applicationLocales
+            return NuviaLocales.preference(locales?.get(0)?.toLanguageTag())
         }
+        return NuviaLocales.preference(context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
+            .getString("language", null))
+    }
+
+    private fun setLanguage(context: Context, language: String): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return true
+        val manager = context.getSystemService(LocaleManager::class.java) ?: return false
+        val locales = if (language == NuviaLocales.SYSTEM) LocaleList.getEmptyLocaleList()
+            else LocaleList.forLanguageTags(language)
+        return runCatching {
+            if (manager.applicationLocales != locales) manager.applicationLocales = locales
+        }.isSuccess
     }
 
     fun localized(base: Context): Context {
-        if (Build.VERSION.SDK_INT >= 33 ||
-            base.getSharedPreferences(STORE, Context.MODE_PRIVATE).getString("language", "system") != "en"
-        ) return base
-        Locale.setDefault(Locale.ENGLISH)
-        return base.createConfigurationContext(Configuration(base.resources.configuration).apply { setLocale(Locale.ENGLISH) })
+        val managerLocales = if (Build.VERSION.SDK_INT >= 33)
+            base.getSystemService(LocaleManager::class.java)?.systemLocales else null
+        val system = managerLocales ?: android.content.res.Resources.getSystem().configuration.locales
+        val locale = NuviaLocales.resolve(language(base), (0 until system.size()).map(system::get))
+        val config = base.resources.configuration
+        if (config.locales.size() == 1 && config.locales[0] == locale) return base
+        return base.createConfigurationContext(Configuration().apply { setLocale(locale) })
     }
 }

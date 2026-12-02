@@ -405,7 +405,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         menu.dismiss(animated = false)
         val rows = LinearLayout(host).apply { orientation = LinearLayout.VERTICAL }
         val close = FrameLayout(host).apply {
-            contentDescription = "Close menu"
+            contentDescription = host.getString(R.string.copy_close_menu)
             tooltipText = "Close menu"
             isFocusable = true
             background = style.ripple(style.recessed, radius = 12)
@@ -524,7 +524,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     super.onMeasure(width, MeasureSpec.makeMeasureSpec(bounded, MeasureSpec.AT_MOST))
                 }
             }.apply { addView(list) }, LinearLayout.LayoutParams(-1, -2))
-            addView(style.button("Cancel") { frame.close(sheet::dismiss) },
+            addView(style.button(host.getString(R.string.action_cancel)) { frame.close(sheet::dismiss) },
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = style.dp(9) })
         }
         frame = FluidDialogFrame(host, panel)
@@ -570,7 +570,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 orientation = if (resources.configuration.fontScale > 1.25f || danger)
                     LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
                 gravity = Gravity.END
-                addView(style.button("Cancel") { frame.close(sheet::dismiss) })
+                addView(style.button(host.getString(R.string.action_cancel)) { frame.close(sheet::dismiss) })
                 addView(style.button(label, emphasized = !danger) {
                     if (valid() && accept()) sheet.dismiss()
                 }.apply {
@@ -1007,7 +1007,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             favorite.visibility = if (!item.album && item.favorite) VISIBLE else GONE
             title.text = item.name
             title.visibility = if (albumLayout || showFilenames || item.album) VISIBLE else GONE
-            count?.text = when (val n = albumCounts[item.id] ?: 0) { 1 -> "1 item"; else -> "$n items" }
+            val itemCount = albumCounts[item.id] ?: 0
+            count?.text = resources.getQuantityString(R.plurals.private_album_item_count, itemCount, itemCount)
             if (id == null) releaseThumbnail(image)
             else loadThumbnail(id, image, video = if (item.album) null else item.mime.startsWith("video/"))
             bindSelection(this, item)
@@ -1347,10 +1348,10 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         updateSelection()
     }
 
-    private fun addMenu() = options("Add to Private Vault",listOf(
+    private fun addMenu() = options(host.getString(R.string.copy_add_to_private_vault),listOf(
         "Copy photos or videos" to {host.pickMedia(parent?.id)},
         "Move photos or videos" to {host.pickMedia(parent?.id, move = true)},
-        "Create album" to {nameDialog("Create album",""){ n -> change { it.create(n,parent?.id) } }}
+        "Create album" to {nameDialog(host.getString(R.string.copy_create_album),""){ n -> change { it.create(n,parent?.id) } }}
     ))
     private fun findMedia() {
         if (!valid() || busy || searchField != null) return
@@ -1447,8 +1448,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         updateGridStatus()
     }
 
-    private fun more() = options("Private gallery", buildList {
-        add("Sort" to { options("Sort by", PrivateSort.values().map { choice ->
+    private fun more() = options(host.getString(R.string.copy_private_gallery), buildList {
+        add("Sort" to { options(host.getString(R.string.copy_sort_by), PrivateSort.values().map { choice ->
             choice.name.lowercase().replaceFirstChar { it.uppercase() } to { sort = choice; offset = 0; load() }
         }) })
         add("Lock Vault" to ::lockVault)
@@ -1479,10 +1480,10 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 if(v.parent!=null) choices += "Use as album cover" to {change { it.cover(v.id) }}
             }
         } else if (ids.size == 1 && v?.album == true) {
-            choices += "Rename" to {nameDialog("Rename album",v.name){n->change { it.rename(v.id,n) }}}
-            choices += host.getString(R.string.vault_remove_album_only_menu) to {confirm("Remove album?","All contents and child albums move up one level.","Remove album"){change{it.dissolve(v.id)}}}
+            choices += "Rename" to {nameDialog(host.getString(R.string.copy_rename_album),v.name){n->change { it.rename(v.id,n) }}}
+            choices += host.getString(R.string.vault_remove_album_only_menu) to {confirm(host.getString(R.string.copy_remove_album),"All contents and child albums move up one level.","Remove album"){change{it.dissolve(v.id)}}}
         }
-        options("Organize selection",choices)
+        options(host.getString(R.string.copy_organize_selection),choices)
     }
     private fun setSelectedFavorites(ids: List<UUID>, marked: Boolean) {
         busy = true
@@ -1516,7 +1517,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 }
                 if (albums.size == 48) add(SheetRow("More albums", null, VaultGlyph.MORE) { chooseDestination(folder, page + 48, deliver) })
                 add(SheetRow("Create album", "Make a destination in this folder", VaultGlyph.ADD) {
-                    nameDialog("Create album", "") { name ->
+                    nameDialog(host.getString(R.string.copy_create_album), "") { name ->
                         work({ store.catalog(access) { catalog ->
                             requireNotNull(catalog.item(catalog.create(name, folder?.id)))
                         } }, { created -> chooseDestination(created, 0, deliver) })
@@ -1559,7 +1560,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                           success: String = "Complete", finish:(Boolean)->Unit = {}) {
         reset(); layout(title); busy=true
         val cancel=CancellationSignal(); signal=cancel
-        root.addView(style.button("Cancel"){cancel.cancel()})
+        root.addView(style.button(host.getString(R.string.action_cancel)){cancel.cancel()})
         val stamp=version
         work({
             val reports=ArrayList<String>()
@@ -1600,14 +1601,14 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             load { confirm(title, report, "Continue") { finish(cancel.isCanceled) } }
         })
     }
-    fun moveNotice(message: String) = confirm("Move to Private Vault", message, "Done") {}
+    fun moveNotice(message: String) = confirm(host.getString(R.string.copy_move_to_private_vault), message, "Done") {}
 
     fun confirmMove(sources: List<String>, album: UUID?, expected: Map<String, Pair<Long?, Long?>>) {
         if (Build.VERSION.SDK_INT < 30) {
             moveNotice("Secure moves require Android 11 or later. Your originals were kept.")
             return
         }
-        confirm("Move to Private Vault?",
+        confirm(host.getString(R.string.copy_move_to_private_vault_2),
             host.getString(R.string.vault_move_confirmation),
             "Verify copies") {
             val prepared = mutableListOf<VaultMoveTicket>()
@@ -1642,7 +1643,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             }, success = "Encrypted copy verified. Original kept.")
         }
     }
-    private fun export(ids:List<UUID>,downloads:Boolean) = confirm("Export unencrypted copies?",
+    private fun export(ids:List<UUID>,downloads:Boolean) = confirm(host.getString(R.string.copy_export_unencrypted_copies),
         "Exported files will be visible outside Private Vault. Encrypted originals stay here.","Export") {
         batch("Export",ids,{id,c,progress ->
             val item=store.catalog(access){requireNotNull(it.item(id))}
@@ -1843,7 +1844,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                         ))
                     })
                     add(ViewerMenuAction("Delete permanently", VaultGlyph.DELETE, destructive = true) {
-                        if (active()) confirm("Delete private item?",
+                        if (active()) confirm(host.getString(R.string.copy_delete_private_item),
                             "This removes the encrypted copy. Only an earlier verified backup can restore it.", "Delete") {
                             delete(listOf(item.id))
                         }
@@ -1869,7 +1870,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             onSpeed = {
                 if (active()) {
                     actionAnchor = WeakReference(controls.speedAnchor)
-                    options("Playback speed", videoSpeeds.map { speed ->
+                    options(host.getString(R.string.copy_playback_speed), videoSpeeds.map { speed ->
                         videoSpeedLabel(speed) to { player?.setPlaybackSpeed(speed); update() }
                     })
                 }
@@ -1878,10 +1879,10 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 if (active()) {
                     actionAnchor = WeakReference(controls.optionsAnchor)
                     pager.cancelInteraction()
-                    options("Video options", buildList {
+                    options(host.getString(R.string.copy_video_options), buildList {
                         if (levels != null) {
-                            add("Brightness" to { options("Brightness", levels.alternatives(VideoLevel.BRIGHTNESS)) })
-                            add("Media volume" to { options("Media volume", levels.alternatives(VideoLevel.VOLUME)) })
+                            add("Brightness" to { options(host.getString(R.string.copy_brightness), levels.alternatives(VideoLevel.BRIGHTNESS)) })
+                            add("Media volume" to { options(host.getString(R.string.copy_media_volume), levels.alternatives(VideoLevel.VOLUME)) })
                         }
                         if (!host.isInMultiWindowMode) {
                             add("Automatic orientation" to { changeOrientation(ViewerScreen.AUTOMATIC) })
@@ -2088,8 +2089,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     orientation = LinearLayout.VERTICAL
                     setPadding(style.dp(16), style.dp(12), style.dp(16), style.dp(12))
                     addView(style.text(title, 19f, strong = true).apply { isAccessibilityHeading = true })
-                    addView(style.text("No supported tracks available.", 14f, style.secondary))
-                    addView(style.button("Close", emphasized = true) { menu.dismiss() })
+                    addView(style.text(host.getString(R.string.copy_no_supported_tracks_available), 14f, style.secondary))
+                    addView(style.button(host.getString(R.string.action_close), emphasized = true) { menu.dismiss() })
                 })
             }, NativeFluidKind.PREFERENCE, fill = style.raised,
                 onDismiss = { host.protectPrivatePanel(trackPanelProtection, false) })

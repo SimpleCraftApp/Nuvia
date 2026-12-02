@@ -217,7 +217,7 @@ class WallpaperPreviewActivity : FragmentActivity() {
         }
         choices.addView(status)
         val actions = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        close = style.button("Cancel") { finish() }
+        close = style.button(getString(R.string.action_cancel)) { finish() }
         apply = style.button(if (movie) "Continue" else "Apply wallpaper", emphasized = true, click = ::applyWallpaper)
         apply.isEnabled = false
         actions.addView(close, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = style.dp(8) })
