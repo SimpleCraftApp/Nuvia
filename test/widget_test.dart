@@ -54,6 +54,57 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets(
+    'Privacy Policy launches externally and offers its address on failure',
+    (tester) async {
+      const address =
+          'https://simplecraft.simplecraftsupport.workers.dev/nuvia/privacy/';
+      var launches = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            if (call.method == 'aboutNuvia') {
+              return {
+                'version': '1.0.0',
+                'build': 25,
+                'privacyPolicy': address,
+              };
+            }
+            if (call.method == 'openPrivacyPolicy') {
+              launches++;
+              expect(call.arguments, isNull);
+              if (launches == 3) throw PlatformException(code: 'launchFailed');
+              return launches == 1;
+            }
+            return null;
+          });
+      await tester.pumpWidget(
+        NuviaApp(preferences: PreferencesController(), gallery: FakeGallery()),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('dock-Settings')));
+      await tester.pumpAndSettle();
+
+      await tapSetting(tester, 'Privacy Policy');
+      expect(launches, 1);
+      expect(find.text(address), findsNothing);
+
+      await tapSetting(tester, 'Privacy Policy');
+      expect(launches, 2);
+      expect(find.text(address), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+
+      await tapSetting(tester, 'About Nuvia');
+      final pickerPolicy = find.text('Privacy Policy').last;
+      await Scrollable.ensureVisible(tester.element(pickerPolicy));
+      await tester.pumpAndSettle();
+      await tester.tap(pickerPolicy);
+      await tester.pumpAndSettle();
+      expect(launches, 3);
+      expect(find.text(address), findsOneWidget);
+    },
+  );
+
   testWidgets('navigation, theme and preferences persist', (tester) async {
     final semantics = tester.ensureSemantics();
     final prefs = PreferencesController(channel: channel);

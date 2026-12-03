@@ -86,6 +86,7 @@ class MainActivity : FlutterFragmentActivity() {
                 when (call.method) {
                     "androidApiLevel" -> result.success(Build.VERSION.SDK_INT)
                     "aboutNuvia" -> result.success(AboutNuvia.info(this))
+                    "openPrivacyPolicy" -> result.success(gate.allowed && !isFinishing && AboutNuvia.openPrivacyPolicy(this))
                     "composeFeedback" -> result.success(gate.allowed && AboutNuvia.composeFeedback(this))
                     "openLauncherIconPicker" -> {
                         if (gate.allowed && !isFinishing) {

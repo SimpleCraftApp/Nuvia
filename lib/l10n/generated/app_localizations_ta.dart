@@ -36,15 +36,13 @@ class AppLocalizationsTa extends AppLocalizations {
   String get privateVault => 'தனிப்பட்ட பெட்டகம்';
 
   @override
-  String get privateVaultSettings =>
-      'Vault credential, biometrics மற்றும் திரை பாதுகாப்பு';
+  String get privateVaultSettings => 'Vault credential, biometrics மற்றும் திரை பாதுகாப்பு';
 
   @override
   String get appLock => 'செயலி பூட்டு';
 
   @override
-  String get appLockSettings =>
-      'Unlocking, automatic lock and recent apps -தொடர்ந்து படிக்கவும்';
+  String get appLockSettings => 'Unlocking, automatic lock and recent apps -தொடர்ந்து படிக்கவும்';
 
   @override
   String get storageBackup => 'சேமிப்பும் காப்புப்பிரதியும்';
@@ -53,22 +51,19 @@ class AppLocalizationsTa extends AppLocalizations {
   String get recycleBin => 'மறுசுழற்சித் தொட்டி';
 
   @override
-  String get reviewTrashedMedia =>
-      'முகப்பு குறிச்சொற்கள் Reviews and Restore Destroyed ஊடகம்';
+  String get reviewTrashedMedia => 'முகப்பு குறிச்சொற்கள் Reviews and Restore Destroyed ஊடகம்';
 
   @override
   String get duplicateFinder => 'Duplicate கண்டுபிடிப்பு';
 
   @override
-  String get compareExactFiles =>
-      'முகப்பு குறிச்சொற்கள் Compare files for exact matches';
+  String get compareExactFiles => 'முகப்பு குறிச்சொற்கள் Compare files for exact matches';
 
   @override
   String get encryptedBackup => 'மறையாக்கப்பட்ட காப்புப்பிரதி';
 
   @override
-  String get backupVaultMedia =>
-      'பதிவிறக்க, சரிபார்க்க அல்லது உங்கள் கோப்பை மாற்ற';
+  String get backupVaultMedia => 'பதிவிறக்க, சரிபார்க்க அல்லது உங்கள் கோப்பை மாற்ற';
 
   @override
   String get preferences => 'preference விருப்பங்கள்';
@@ -80,8 +75,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get resetPreferences => 'Preferences திரும்பப் பெற';
 
   @override
-  String get restoreAppearanceDefaults =>
-      'முகப்பு குறிச்சொற்கள் Return appearance and gallery defaults';
+  String get restoreAppearanceDefaults => 'முகப்பு குறிச்சொற்கள் Return appearance and gallery defaults';
 
   @override
   String get photos => 'படங்கள்';
@@ -96,8 +90,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get mediaManagementAccess => 'ஊடக மேலாண்மை அனுமதி';
 
   @override
-  String get mediaManagementDescription =>
-      'சிஸ்டம் மீண்டும் மீண்டும் உறுதிப்படுத்தல் கேட்காமல் படங்களையும் காணொளிகளையும் நிர்வகிக்க Nuvia வை அனுமதியுங்கள். ஊடகத்தை நீக்கும் முன் Nuvia தொடர்ந்து உறுதிப்படுத்தக் கேட்கும்.';
+  String get mediaManagementDescription => 'சிஸ்டம் மீண்டும் மீண்டும் உறுதிப்படுத்தல் கேட்காமல் படங்களையும் காணொளிகளையும் நிர்வகிக்க Nuvia வை அனுமதியுங்கள். ஊடகத்தை நீக்கும் முன் Nuvia தொடர்ந்து உறுதிப்படுத்தக் கேட்கும்.';
 
   @override
   String get accessAllowed => 'அனுமதி';
@@ -112,8 +105,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get accessRequiresAndroid12 => 'தேவை Android 12';
 
   @override
-  String get mediaManagementUnavailable =>
-      'Android மின்னஞ்சல் மேலாண்மை அமைப்புகள் கிடைக்கவில்லை.';
+  String get mediaManagementUnavailable => 'Android மின்னஞ்சல் மேலாண்மை அமைப்புகள் கிடைக்கவில்லை.';
 
   @override
   String get movingToBin => 'போகும் போது bin...';
@@ -137,15 +129,13 @@ class AppLocalizationsTa extends AppLocalizations {
   String get noChangesMade => 'மாற்றங்கள் செய்யப்படவில்லை';
 
   @override
-  String get trashFailed =>
-      'தேர்ந்தெடுக்கப்பட்ட பொருட்களை கையெழுத்துக்கு மாற்ற முடியவில்லை.';
+  String get trashFailed => 'தேர்ந்தெடுக்கப்பட்ட பொருட்களை கையெழுத்துக்கு மாற்ற முடியவில்லை.';
 
   @override
   String get deleteFailed => 'தேர்ந்தெடுக்கப்பட்ட பொருட்களை நீக்க முடியவில்லை.';
 
   @override
-  String get restoreFailed =>
-      'தேர்ந்தெடுக்கப்பட்ட பொருட்களை திரும்பப் பெற முடியவில்லை.';
+  String get restoreFailed => 'தேர்ந்தெடுக்கப்பட்ட பொருட்களை திரும்பப் பெற முடியவில்லை.';
 
   @override
   String get confirmEmptyBin => 'மறுசுழற்சித் தொட்டி மறைக்க வேண்டுமா?';
@@ -170,8 +160,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String emptyBinDescription(int limit) {
-    final intl.NumberFormat limitNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat limitNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String limitString = limitNumberFormat.format(limit);
 
     return 'மறுசுழற்சித் தொட்டியில் அணுகக்கூடிய ஊடகங்களை நிரந்தரமாக நீக்குங்கள். ஒவ்வொரு உறுதிப்படுத்தலிலும் $limitString உருப்படிகள் வரை நீக்கலாம். அவற்றை மீட்டெடுக்க முடியாது.';
@@ -182,10 +171,8 @@ class AppLocalizationsTa extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'இந்த உருப்படிகள் நிரந்தரமாக நீக்கப்படும். மறுசுழற்சித் தொட்டியிலிருந்து இவற்றை மீட்டெடுக்க முடியாது.',
-      one:
-          'இந்த உருப்படி நிரந்தரமாக நீக்கப்படும். மறுசுழற்சித் தொட்டியிலிருந்து இதை மீட்டெடுக்க முடியாது.',
+      other: 'இந்த உருப்படிகள் நிரந்தரமாக நீக்கப்படும். மறுசுழற்சித் தொட்டியிலிருந்து இவற்றை மீட்டெடுக்க முடியாது.',
+      one: 'இந்த உருப்படி நிரந்தரமாக நீக்கப்படும். மறுசுழற்சித் தொட்டியிலிருந்து இதை மீட்டெடுக்க முடியாது.',
     );
     return '$_temp0';
   }
@@ -195,10 +182,8 @@ class AppLocalizationsTa extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'காலாவதியாகும் முன் இந்த உருப்படிகளை மறுசுழற்சித் தொட்டியிலிருந்து மீட்டெடுக்கலாம்.',
-      one:
-          'காலாவதியாகும் முன் இந்த உருப்படியை மறுசுழற்சித் தொட்டியிலிருந்து மீட்டெடுக்கலாம்.',
+      other: 'காலாவதியாகும் முன் இந்த உருப்படிகளை மறுசுழற்சித் தொட்டியிலிருந்து மீட்டெடுக்கலாம்.',
+      one: 'காலாவதியாகும் முன் இந்த உருப்படியை மறுசுழற்சித் தொட்டியிலிருந்து மீட்டெடுக்கலாம்.',
     );
     return '$_temp0';
   }
@@ -210,8 +195,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String selectionCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString தேர்ந்தெடுக்கப்பட்டது';
@@ -219,8 +203,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String photoCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -234,8 +217,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String videoCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -249,8 +231,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String itemCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -278,8 +259,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get interfaceScale => 'இடைமுக அளவு';
 
   @override
-  String get adjustTheSizeOfInterfaceElements =>
-      'பொத்தான்கள், உரை மற்றும் பிற இடைமுகக் கூறுகளின் அளவை மாற்றுங்கள்.';
+  String get adjustTheSizeOfInterfaceElements => 'பொத்தான்கள், உரை மற்றும் பிற இடைமுகக் கூறுகளின் அளவை மாற்றுங்கள்.';
 
   @override
   String get navigationBar => 'வழிசெலுத்தல் பட்டை';
@@ -303,8 +283,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get hapticFeedback => 'தொடு அதிர்வு';
 
   @override
-  String get feelSubtleVibrationsDuringInteractions =>
-      'தட்டும்போதும் பிற செயல்களின்போதும் மெலிதான அதிர்வை உணருங்கள்.';
+  String get feelSubtleVibrationsDuringInteractions => 'தட்டும்போதும் பிற செயல்களின்போதும் மெலிதான அதிர்வை உணருங்கள்.';
 
   @override
   String get gallery => 'கேலரி';
@@ -337,8 +316,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get galleryLabels => 'Gallery அடையாளங்கள்';
 
   @override
-  String get filenamesBadgesAndDateHeadings =>
-      'முகப்பு குறிச்சொற்கள் Filenames, badges and date headings';
+  String get filenamesBadgesAndDateHeadings => 'முகப்பு குறிச்சொற்கள் Filenames, badges and date headings';
 
   @override
   String get moveToRecycleBin => 'மறுசுழற்சித் தொட்டிக்கு நகர்த்து';
@@ -380,8 +358,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String selectedItemCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -440,8 +417,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String duplicateGroupSize(int count, String size) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -454,8 +430,7 @@ class AppLocalizationsTa extends AppLocalizations {
   }
 
   @override
-  String get couldNotSaveThisPreference =>
-      'இந்த அமைப்பைச் சேமிக்க முடியவில்லை.';
+  String get couldNotSaveThisPreference => 'இந்த அமைப்பைச் சேமிக்க முடியவில்லை.';
 
   @override
   String get playbackSpeed => 'இயக்க வேகம்';
@@ -467,22 +442,19 @@ class AppLocalizationsTa extends AppLocalizations {
   String get videoDefaults => 'Video தவறுகள்';
 
   @override
-  String get unavailableTapToTryAgain =>
-      'முயற்சி செய்யாதது முயற்சி செய்யாதது முயற்சி செய்யுங்கள்';
+  String get unavailableTapToTryAgain => 'முயற்சி செய்யாதது முயற்சி செய்யாதது முயற்சி செய்யுங்கள்';
 
   @override
   String get loading => 'பதிவிறக்கம்...';
 
   @override
-  String get sharesJPEGCopiesWithMetadataRemovedOtherFormatsAreBlocked =>
-      'Share JPEG copies with metadata removed. மற்ற வடிவங்கள் தடை செய்யப்படுகின்றன.';
+  String get sharesJPEGCopiesWithMetadataRemovedOtherFormatsAreBlocked => 'Share JPEG copies with metadata removed. மற்ற வடிவங்கள் தடை செய்யப்படுகின்றன.';
 
   @override
   String get autoplayVideos => 'காணொளிகளைத் தானாக இயக்கு';
 
   @override
-  String get playWhenOpenedInThePublicGallery =>
-      'விளையாட்டு விளையாட திறந்த போது பொது கேலரி';
+  String get playWhenOpenedInThePublicGallery => 'விளையாட்டு விளையாட திறந்த போது பொது கேலரி';
 
   @override
   String get startMuted => 'முதலமைச்சர் MUTED';
@@ -494,22 +466,19 @@ class AppLocalizationsTa extends AppLocalizations {
   String get rememberPosition => 'நிலையை நினைவில்';
 
   @override
-  String get resumeRecentPublicVideosWhereYouLeftOff =>
-      'முகப்பு குறிச்சொற்கள் Recent public videos where you left off';
+  String get resumeRecentPublicVideosWhereYouLeftOff => 'முகப்பு குறிச்சொற்கள் Recent public videos where you left off';
 
   @override
   String get cropToFill => 'குளிர்பானம் முழுவதும்';
 
   @override
-  String get fillTheScreenInsteadOfFittingTheEntireFrame =>
-      'முகப்பு குறிச்சொற்கள் Fill the screen instead of fit the whole frame';
+  String get fillTheScreenInsteadOfFittingTheEntireFrame => 'முகப்பு குறிச்சொற்கள் Fill the screen instead of fit the whole frame';
 
   @override
   String get repeatVideos => 'மீண்டும் Video';
 
   @override
-  String get replayTheCurrentVideoWhenItEnds =>
-      'இறுதி முடிந்தவுடன் தற்போதைய வீடியோவை மீண்டும்';
+  String get replayTheCurrentVideoWhenItEnds => 'இறுதி முடிந்தவுடன் தற்போதைய வீடியோவை மீண்டும்';
 
   @override
   String feedbackInstructions(String address) {
@@ -525,8 +494,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get sendFeedback => 'Feedback அனுப்பவும்';
 
   @override
-  String get emailIsUnavailableOnThisDevice =>
-      'Email இந்த சாதனத்தில் கிடைக்கவில்லை.';
+  String get emailIsUnavailableOnThisDevice => 'Email இந்த சாதனத்தில் கிடைக்கவில்லை.';
 
   @override
   String get close => 'மூடு';
@@ -571,8 +539,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get galleryIsUnavailable => 'Gallery கிடைக்கவில்லை';
 
   @override
-  String get tryCheckingMediaAccessAgain =>
-      'மீண்டும் ஊடகம் Access ஐ சரிபார்க்க முயற்சி செய்யவும்.';
+  String get tryCheckingMediaAccessAgain => 'மீண்டும் ஊடகம் Access ஐ சரிபார்க்க முயற்சி செய்யவும்.';
 
   @override
   String get retry => 'திரும்பி';
@@ -581,8 +548,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get allowAccessToYourMedia => 'உங்களுடைய ஊடகம் Access';
 
   @override
-  String get nuviaShowsThePhotosAndVideosYouAllow =>
-      'Nuvia நீங்கள் இந்த சாதனத்தில் அனுமதிக்கும் புகைப்படங்கள் மற்றும் வீடியோக்களை காட்டுகிறது.';
+  String get nuviaShowsThePhotosAndVideosYouAllow => 'Nuvia நீங்கள் இந்த சாதனத்தில் அனுமதிக்கும் புகைப்படங்கள் மற்றும் வீடியோக்களை காட்டுகிறது.';
 
   @override
   String get openSettings => 'அமைப்புகளைத் திற';
@@ -597,38 +563,31 @@ class AppLocalizationsTa extends AppLocalizations {
   String get manageAccess => 'அணுகல் Management';
 
   @override
-  String get finishOrCancelTheCurrentAndroidAction =>
-      'இறுதியாக அல்லது தற்போதைய Android நடவடிக்கை நிறுத்தவும்.';
+  String get finishOrCancelTheCurrentAndroidAction => 'இறுதியாக அல்லது தற்போதைய Android நடவடிக்கை நிறுத்தவும்.';
 
   @override
   String get couldNotCancelThisAction => 'இந்த நடவடிக்கை நிறுத்த முடியாது.';
 
   @override
-  String get chooseAnEndpointWithinTheCurrentScrollWindow =>
-      'தற்போதைய ஸ்கூல் விண்டோவில் ஒரு இறுதி புள்ளி தேர்வு செய்யவும்.';
+  String get chooseAnEndpointWithinTheCurrentScrollWindow => 'தற்போதைய ஸ்கூல் விண்டோவில் ஒரு இறுதி புள்ளி தேர்வு செய்யவும்.';
 
   @override
-  String get noAccessibleItemsMatchThisSelection =>
-      'இந்த தேர்வுக்கு பொருந்தும் பொருட்கள் கிடையாது.';
+  String get noAccessibleItemsMatchThisSelection => 'இந்த தேர்வுக்கு பொருந்தும் பொருட்கள் கிடையாது.';
 
   @override
-  String get couldNotFinishSelectingMediaTryAgain =>
-      'தேர்வு முடிவு செய்ய முடியாது.இன்னும் முயற்சி செய்யுங்கள்.';
+  String get couldNotFinishSelectingMediaTryAgain => 'தேர்வு முடிவு செய்ய முடியாது.இன்னும் முயற்சி செய்யுங்கள்.';
 
   @override
-  String get mediaManagementIsUnavailable =>
-      'மென்பொருள் மேலாண்மை கிடைக்கவில்லை.';
+  String get mediaManagementIsUnavailable => 'மென்பொருள் மேலாண்மை கிடைக்கவில்லை.';
 
   @override
-  String get restoreTheseItemsBeforeTheyExpire =>
-      'இத்தகைய பொருட்கள் முடிவுக்கு வருவதற்கு முன்பே இந்த பொருட்கள் மீட்கவும்.';
+  String get restoreTheseItemsBeforeTheyExpire => 'இத்தகைய பொருட்கள் முடிவுக்கு வருவதற்கு முன்பே இந்த பொருட்கள் மீட்கவும்.';
 
   @override
   String get requiresAndroid11OrLater => 'தேவை Android 11 அல்லது அதற்கு மேல்.';
 
   @override
-  String get recoveryIsUnavailableAfterPermanentDeletion =>
-      'நிரந்தரமாக நீக்கிய பிறகு மீட்டெடுக்க முடியாது.';
+  String get recoveryIsUnavailableAfterPermanentDeletion => 'நிரந்தரமாக நீக்கிய பிறகு மீட்டெடுக்க முடியாது.';
 
   @override
   String get sharing => 'பகிர்ந்து...';
@@ -637,19 +596,16 @@ class AppLocalizationsTa extends AppLocalizations {
   String get noChangesMade2 => 'எந்த மாற்றமும் இல்லை';
 
   @override
-  String get nothingSharedOnlySupportedJPEGPhotosCanBe =>
-      'எதுவும் பகிர்ந்து கொள்ள முடியாது. மட்டுமே ஆதரவு JPEG புகைப்படங்கள் இடமில்லை பகிர்ந்து கொள்ள முடியும்';
+  String get nothingSharedOnlySupportedJPEGPhotosCanBe => 'எதுவும் பகிர்ந்து கொள்ள முடியாது. மட்டுமே ஆதரவு JPEG புகைப்படங்கள் இடமில்லை பகிர்ந்து கொள்ள முடியும்';
 
   @override
   String get noMediaWasChanged => 'எந்த மாற்றமும் இல்லை.';
 
   @override
-  String get couldnTShareTheSelectedItems =>
-      'தேர்ந்தெடுக்கப்பட்ட பொருட்களை பகிர்ந்து கொள்ள முடியாது.';
+  String get couldnTShareTheSelectedItems => 'தேர்ந்தெடுக்கப்பட்ட பொருட்களை பகிர்ந்து கொள்ள முடியாது.';
 
   @override
-  String get chooseUpTo2000ItemsAtA =>
-      'அதே நேரத்தில் 2,000 க்கும் மேற்பட்ட பொருட்கள் தேர்வு செய்யவும்.';
+  String get chooseUpTo2000ItemsAtA => 'அதே நேரத்தில் 2,000 க்கும் மேற்பட்ட பொருட்கள் தேர்வு செய்யவும்.';
 
   @override
   String get favoritesAreUpToDate => 'Favorites இப்போது கிடைக்கும்.';
@@ -661,15 +617,13 @@ class AppLocalizationsTa extends AppLocalizations {
   String get copyToPrivateVault => 'தனிப்பட்ட பெட்டகத்துக்கு நகலெடு';
 
   @override
-  String get createVerifiedEncryptedCopiesOriginalsStayInYour =>
-      'ஆங்கிலத்தில் இதை Single Orgasm, Multiple Orgasm என்றும் கூறுகிறார்கள்.';
+  String get createVerifiedEncryptedCopiesOriginalsStayInYour => 'ஆங்கிலத்தில் இதை Single Orgasm, Multiple Orgasm என்றும் கூறுகிறார்கள்.';
 
   @override
   String get moveToPrivateVault => 'தனிப்பட்ட பெட்டகத்துக்கு நகர்த்து';
 
   @override
-  String get verifyEncryptedCopiesThenRemoveOriginalsFromThe =>
-      'குறியீட்டு பதிப்புகளை சரிபார்க்கவும், பின்னர் Android ஒப்புதல் மூலம் ஆவணங்களை வெளியேற்றவும்.';
+  String get verifyEncryptedCopiesThenRemoveOriginalsFromThe => 'குறியீட்டு பதிப்புகளை சரிபார்க்கவும், பின்னர் Android ஒப்புதல் மூலம் ஆவணங்களை வெளியேற்றவும்.';
 
   @override
   String get addToFavorites => 'Add to விருப்பங்கள்';
@@ -681,16 +635,13 @@ class AppLocalizationsTa extends AppLocalizations {
   String get selectAllMatchingItems => 'தேர்ந்தெடுக்கவும் All matching items';
 
   @override
-  String get selectRangeInThisWindow =>
-      'Select range in this window இந்த விண்டோவில்';
+  String get selectRangeInThisWindow => 'Select range in this window இந்த விண்டோவில்';
 
   @override
-  String get androidAccessToTheOriginalWasDeniedOriginals =>
-      'Android முதலீட்டுக்கு அணுகல் நிராகரிக்கப்பட்டது.';
+  String get androidAccessToTheOriginalWasDeniedOriginals => 'Android முதலீட்டுக்கு அணுகல் நிராகரிக்கப்பட்டது.';
 
   @override
-  String get privateVaultCouldNotOpenTryAgain =>
-      'கையெழுத்து திறக்க முடியவில்லை.இன்னும் முயற்சி செய்யுங்கள்.';
+  String get privateVaultCouldNotOpenTryAgain => 'கையெழுத்து திறக்க முடியவில்லை.இன்னும் முயற்சி செய்யுங்கள்.';
 
   @override
   String get selecting => 'தேர்வு...';
@@ -699,8 +650,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get tapTheLastItemInTheRange => 'முந்தைய கட்டுரைதொடர்புடைய முடிவுகள்';
 
   @override
-  String get thatMonthIsOutsideTheLoadedTimeline =>
-      'அந்த மாதம் அழுத்தமான நேரத்தை விட அதிகமாக உள்ளது.';
+  String get thatMonthIsOutsideTheLoadedTimeline => 'அந்த மாதம் அழுத்தமான நேரத்தை விட அதிகமாக உள்ளது.';
 
   @override
   String get thisItemIsNoLongerAvailable => 'இந்த விஷயம் இனி கிடைக்கவில்லை.';
@@ -709,30 +659,25 @@ class AppLocalizationsTa extends AppLocalizations {
   String get couldNotLoadMedia => 'மென்பொருள் சேமிக்க முடியாது';
 
   @override
-  String get tryAgainToRefreshYourLibrary =>
-      'மீண்டும் உங்கள் புத்தகத்தை புதுப்பிக்க முயற்சி செய்யுங்கள்.';
+  String get tryAgainToRefreshYourLibrary => 'மீண்டும் உங்கள் புத்தகத்தை புதுப்பிக்க முயற்சி செய்யுங்கள்.';
 
   @override
   String get noFavoritesYet => 'Favorites இப்போது இல்லை';
 
   @override
-  String get tapTheHeartInTheMediaViewerTo =>
-      'மென்பொருள் பார்வையாளரின் இதயத்தில் கிளிக் செய்யவும் ஒரு விருப்பத்தை சேர்க்கவும்.';
+  String get tapTheHeartInTheMediaViewerTo => 'மென்பொருள் பார்வையாளரின் இதயத்தில் கிளிக் செய்யவும் ஒரு விருப்பத்தை சேர்க்கவும்.';
 
   @override
   String get noMatchingMedia => 'பொருந்தும் ஊடகம் இல்லை';
 
   @override
-  String get tryADifferentSearchOrChangeYourFilters =>
-      'ஒரு வேறு தேடல் முயற்சி அல்லது உங்கள் வடிகட்டிகள் மாற்ற.';
+  String get tryADifferentSearchOrChangeYourFilters => 'ஒரு வேறு தேடல் முயற்சி அல்லது உங்கள் வடிகட்டிகள் மாற்ற.';
 
   @override
-  String get noPhotosOrVideosYet =>
-      'இல்லை புகைப்படங்கள் அல்லது வீடியோக்கள் இன்னும்';
+  String get noPhotosOrVideosYet => 'இல்லை புகைப்படங்கள் அல்லது வீடியோக்கள் இன்னும்';
 
   @override
-  String get mediaYouCanAccessWillAppearHereAutomatically =>
-      'நீங்கள் அணுக முடியும் மென்பொருள் இங்கே தானாகவே காண்பிக்கப்படும்.';
+  String get mediaYouCanAccessWillAppearHereAutomatically => 'நீங்கள் அணுக முடியும் மென்பொருள் இங்கே தானாகவே காண்பிக்கப்படும்.';
 
   @override
   String get selectDateGroup => 'தேர்ந்தெடுக்க Date Group';
@@ -813,28 +758,22 @@ class AppLocalizationsTa extends AppLocalizations {
   String get webp => 'WebP';
 
   @override
-  String get couldNotPrepareTheNextLaunchMeasurement =>
-      'அடுத்த அணுகுமுறையை அணுக முடியாது.';
+  String get couldNotPrepareTheNextLaunchMeasurement => 'அடுத்த அணுகுமுறையை அணுக முடியாது.';
 
   @override
-  String get aProfileTestingBuildIsRequired =>
-      'சுயவிவர முறையில் உருவாக்கிய சோதனைப் பதிப்பு தேவை.';
+  String get aProfileTestingBuildIsRequired => 'சுயவிவர முறையில் உருவாக்கிய சோதனைப் பதிப்பு தேவை.';
 
   @override
-  String get androidMeasurementsAreUnavailable =>
-      'Android மதிப்பீடுகள் கிடைக்கவில்லை.';
+  String get androidMeasurementsAreUnavailable => 'Android மதிப்பீடுகள் கிடைக்கவில்லை.';
 
   @override
-  String get measuringReturnToTheGalleryToCaptureA =>
-      'மீண்டும் ஒரு ஸ்கூல் ஸ்கூல் ஸ்கூல் ஸ்கூல் ஸ்கூல் ஸ்கூல் ஸ்கூல் ஸ்கூல் ஸ்கூல் ஸ்கூல் ஸ்கூல் ஸ்கூல்';
+  String get measuringReturnToTheGalleryToCaptureA => 'மீண்டும் ஒரு ஸ்கூல் ஸ்கூல் ஸ்கூல் ஸ்கூல் ஸ்கூல் ஸ்கூல் ஸ்கூல் ஸ்கூல் ஸ்கூல் ஸ்கூல் ஸ்கூல் ஸ்கூல்';
 
   @override
-  String get startASessionBrowseTheGalleryThenReturn =>
-      'Start a session, browse the gallery, then return here to stop and copy the report.தொடர்ந்து படிக்கவும்.';
+  String get startASessionBrowseTheGalleryThenReturn => 'Start a session, browse the gallery, then return here to stop and copy the report.தொடர்ந்து படிக்கவும்.';
 
   @override
-  String get reportsContainTimingMemoryAndRequestCounts =>
-      'பதிவுகள் நேரம், நினைவகம் மற்றும் கோரிக்கை எண்ணிக்கை உள்ளன.';
+  String get reportsContainTimingMemoryAndRequestCounts => 'பதிவுகள் நேரம், நினைவகம் மற்றும் கோரிக்கை எண்ணிக்கை உள்ளன.';
 
   @override
   String get stop => 'நிறுத்த';
@@ -861,8 +800,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get recordNextLaunch => 'அடுத்த பதிவிறக்கம் Next launch';
 
   @override
-  String get waitForNextLaunchArmedForACold =>
-      'ஒரு குளிர் தொடக்க, திறக்க Android அமைப்புகள் → Apps → Nuvia → Force stop, பின்னர் அதன் தொடக்க அடையாளத்தில் Nuvia மீண்டும் திறக்க.';
+  String get waitForNextLaunchArmedForACold => 'ஒரு குளிர் தொடக்க, திறக்க Android அமைப்புகள் → Apps → Nuvia → Force stop, பின்னர் அதன் தொடக்க அடையாளத்தில் Nuvia மீண்டும் திறக்க.';
 
   @override
   String get launchReportCopied => 'பதிப்பு பதிப்பு பதிப்பு பதிப்பு பதிப்பு';
@@ -871,8 +809,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get copyLaunchReport => 'பதிவிறக்கம் Start Report';
 
   @override
-  String get frameBudgetEstimatesAndAndroidWindowDeadlinesAre =>
-      'Frame-budget estimates and Android window deadlines are separate from display refresh and presented FPS.தொடர்ந்து படிக்கவும்.';
+  String get frameBudgetEstimatesAndAndroidWindowDeadlinesAre => 'Frame-budget estimates and Android window deadlines are separate from display refresh and presented FPS.தொடர்ந்து படிக்கவும்.';
 
   @override
   String get yourGallery => 'உங்கள் Gallery';
@@ -968,12 +905,10 @@ class AppLocalizationsTa extends AppLocalizations {
   String get resetGalleryPreferences => 'Reset Gallery விருப்பங்கள்';
 
   @override
-  String get restoreDefaultAppearanceLanguageStartupAndGalleryDisplay =>
-      'Restore default appearance, language, startup and gallery display அமைப்புகள்.உங்கள் மென்பொருள், விருப்பங்கள், vault, backups and security அமைப்புகள் are kept.';
+  String get restoreDefaultAppearanceLanguageStartupAndGalleryDisplay => 'Restore default appearance, language, startup and gallery display அமைப்புகள்.உங்கள் மென்பொருள், விருப்பங்கள், vault, backups and security அமைப்புகள் are kept.';
 
   @override
-  String get preferencesCouldNotBeReset =>
-      'preferences திரும்பப் பெற முடியாது.';
+  String get preferencesCouldNotBeReset => 'preferences திரும்பப் பெற முடியாது.';
 
   @override
   String get preferenceStorageIsUnavailable => 'preference storage இல்லாதது.';
@@ -1015,15 +950,13 @@ class AppLocalizationsTa extends AppLocalizations {
   String get couldNotLoadAlbums => 'ஆல்பங்கள் பதிவிறக்க முடியாது';
 
   @override
-  String get tryAgainToRefreshYourAlbums =>
-      'மீண்டும் உங்கள் ஆல்பங்களை புதுப்பிக்க முயற்சி.';
+  String get tryAgainToRefreshYourAlbums => 'மீண்டும் உங்கள் ஆல்பங்களை புதுப்பிக்க முயற்சி.';
 
   @override
   String get noAlbumsYet => 'No ஆல்பங்கள் இப்போது';
 
   @override
-  String get deviceAlbumsWillAppearHereAutomatically =>
-      'இணையதளங்கள் இங்கே தானாகவே காண்பிக்கப்படும்.';
+  String get deviceAlbumsWillAppearHereAutomatically => 'இணையதளங்கள் இங்கே தானாகவே காண்பிக்கப்படும்.';
 
   @override
   String get deviceAlbums => 'Device ஆல்பங்கள்';
@@ -1035,14 +968,10 @@ class AppLocalizationsTa extends AppLocalizations {
   String get writeToSimpleCraft => 'எழுதுவது SimpleCraft';
 
   @override
-  String get privacyInformation => 'Privacy பற்றிய தகவல்கள்';
+  String get privacyPolicy => 'தனியுரிமைக் கொள்கை';
 
   @override
-  String get yourPrivacy => 'உங்கள் தனியுரிமை';
-
-  @override
-  String get nuviaBrowsesThePhotosAndVideosAndroidAllows =>
-      'Android அனுமதிக்கும் படங்களையும் காணொளிகளையும் Nuvia காட்டும். Android அமைப்புகளில் அந்த அனுமதியை மாற்றலாம்.\n\nதனிப்பட்ட பெட்டகம் has its own credential. encrypted backups are saved to a location you choose.தொடர்ந்து படிக்கவும்\n\nFeedback உங்கள் மின்னஞ்சல் பயன்பாட்டைத் திறக்கிறது.You choose what to include and when to send it.';
+  String get privacyPolicyLaunchFailed => 'தனியுரிமைக் கொள்கையைத் திறக்க முடியவில்லை. முகவரியை உலாவியில் திறந்து பாருங்கள்.';
 
   @override
   String get versionAndLicenses => 'பதிப்பு & licenses';
@@ -1069,8 +998,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get disableBottomBarAutoHide => 'கார்ப்பரேட் கீழே குழப்பம்';
 
   @override
-  String get keepTheNavigationBarVisibleWhileScrolling =>
-      'navigation bar பார்வையாளராக இருங்கள்.';
+  String get keepTheNavigationBarVisibleWhileScrolling => 'navigation bar பார்வையாளராக இருங்கள்.';
 
   @override
   String get glass => 'கண்ணாடி';
@@ -1118,12 +1046,10 @@ class AppLocalizationsTa extends AppLocalizations {
   String get iconChangeFailed => 'மாற்றம் மாற்றம் மாற்றம்';
 
   @override
-  String get yourLauncherMayTakeAMomentToUpdate =>
-      'உங்கள் பதிவிறக்கம் ஒரு நிமிடம் புதுப்பிக்க முடியும்.';
+  String get yourLauncherMayTakeAMomentToUpdate => 'உங்கள் பதிவிறக்கம் ஒரு நிமிடம் புதுப்பிக்க முடியும்.';
 
   @override
-  String get couldnTChangeTheLauncherIconTryAgain =>
-      'மாற்றம் செய்ய முடியாது.தொடர்ந்து முயற்சி செய்யுங்கள்.';
+  String get couldnTChangeTheLauncherIconTryAgain => 'மாற்றம் செய்ய முடியாது.தொடர்ந்து முயற்சி செய்யுங்கள்.';
 
   @override
   String get appIconOnYourHomeScreen => 'முகப்புத் திரையில் செயலியின் ஐகான்';
@@ -1159,36 +1085,31 @@ class AppLocalizationsTa extends AppLocalizations {
   String get freeUpSpace => 'இலவச இடங்கள்';
 
   @override
-  String get storageIsUnavailableCheckMediaAccessAndTry =>
-      'சேமிப்பு கிடைக்கவில்லை.ஊடகம் access check and try again.';
+  String get storageIsUnavailableCheckMediaAccessAndTry => 'சேமிப்பு கிடைக்கவில்லை.ஊடகம் access check and try again.';
 
   @override
   String get compareOriginalFiles => 'முதன்மை கட்டுரைகள் ஒப்பிடுகதா?';
 
   @override
-  String get nuviaReadsOriginalBytesIncludingEmbeddedLocationWhen =>
-      'Nuvia உண்மையான போட்டிகளை சரிபார்க்க ஆரம்ப பைட்டுகளை ஓதுகிறது.எல்லாமே இந்த சாதனத்தில் இருக்கின்றன.';
+  String get nuviaReadsOriginalBytesIncludingEmbeddedLocationWhen => 'Nuvia உண்மையான போட்டிகளை சரிபார்க்க ஆரம்ப பைட்டுகளை ஓதுகிறது.எல்லாமே இந்த சாதனத்தில் இருக்கின்றன.';
 
   @override
   String get scanFiles => 'Scan கோப்புகள்';
 
   @override
-  String get originalFileAccessIsRequiredForAnExact =>
-      'ஆங்கிலத்தில் இதை Single Orgasm, Multiple Orgasm என்றும் கூறுகிறார்கள்.';
+  String get originalFileAccessIsRequiredForAnExact => 'ஆங்கிலத்தில் இதை Single Orgasm, Multiple Orgasm என்றும் கூறுகிறார்கள்.';
 
   @override
   String get scanCancelled => 'Scan நிறுத்தப்பட்டது';
 
   @override
-  String get couldNotCompareTheseFilesCheckMediaAccess =>
-      'இந்த கோப்புகளை ஒப்பிட முடியாது.ஊடகம் access check and try again.';
+  String get couldNotCompareTheseFilesCheckMediaAccess => 'இந்த கோப்புகளை ஒப்பிட முடியாது.ஊடகம் access check and try again.';
 
   @override
   String get clearRemovableCache => 'தெளிவான காட்சி காட்சி?';
 
   @override
-  String get clearsExpiredTemporaryFilesAndDecodedThumbnailCache =>
-      'Clears expired temporary files and decoded mini cache.ஊடகம், backups, preferences and vault data are kept.தொடர்ந்து படிக்கவும்';
+  String get clearsExpiredTemporaryFilesAndDecodedThumbnailCache => 'Clears expired temporary files and decoded mini cache.ஊடகம், backups, preferences and vault data are kept.தொடர்ந்து படிக்கவும்';
 
   @override
   String get clearCache => 'தெளிவான cache';
@@ -1200,16 +1121,13 @@ class AppLocalizationsTa extends AppLocalizations {
   String get keepOriginal => 'முதன்மைக் கட்டுரைகள்';
 
   @override
-  String get selectUpTo2000ItemsAtA =>
-      'ஒரே நேரத்தில் 2,000 க்கும் மேற்பட்ட பொருட்கள் தேர்ந்தெடுக்கவும்.';
+  String get selectUpTo2000ItemsAtA => 'ஒரே நேரத்தில் 2,000 க்கும் மேற்பட்ட பொருட்கள் தேர்ந்தெடுக்கவும்.';
 
   @override
-  String get couldNotSelectTheRecycleBinTryAgain =>
-      'தேர்ந்தெடுக்க முடியாது மறுசுழற்சித் தொட்டி. try again.';
+  String get couldNotSelectTheRecycleBinTryAgain => 'தேர்ந்தெடுக்க முடியாது மறுசுழற்சித் தொட்டி. try again.';
 
   @override
-  String get thisItemIsUnavailableItMayHaveExpired =>
-      '* விடைத்தாளில் தேர்வு எண், பெயர் அல்லது வேறு குறியீடு எழுதக் கூடாது.';
+  String get thisItemIsUnavailableItMayHaveExpired => '* விடைத்தாளில் தேர்வு எண், பெயர் அல்லது வேறு குறியீடு எழுதக் கூடாது.';
 
   @override
   String get expiryUnavailable => 'இறுதி காலம் Unavailable';
@@ -1239,16 +1157,13 @@ class AppLocalizationsTa extends AppLocalizations {
   String get nothingToRestore => 'மீட்பு எதுவும் இல்லை';
 
   @override
-  String get photosAndVideosMovedHereCanBeRestored =>
-      'இதில் மாற்றப்பட்ட புகைப்படங்கள் மற்றும் வீடியோக்கள் முடிவுக்கு வருவதற்கு முன்பே மீட்க முடியும்.';
+  String get photosAndVideosMovedHereCanBeRestored => 'இதில் மாற்றப்பட்ட புகைப்படங்கள் மற்றும் வீடியோக்கள் முடிவுக்கு வருவதற்கு முன்பே மீட்க முடியும்.';
 
   @override
-  String get thisDeviceCannotShowAndroidSRecycleBin =>
-      'இந்த சாதனம் Android\'s மறுசுழற்சித் தொட்டி Nuvia இல் காட்ட முடியாது.';
+  String get thisDeviceCannotShowAndroidSRecycleBin => 'இந்த சாதனம் Android\'s மறுசுழற்சித் தொட்டி Nuvia இல் காட்ட முடியாது.';
 
   @override
-  String get showsMediaAndroidMakesAvailableToNuviaAndroid =>
-      'காட்டுகிறது மென்பொருள் Android Nuvia. Android மேலாளர்கள் முடிவு செய்கிறது.';
+  String get showsMediaAndroidMakesAvailableToNuviaAndroid => 'காட்டுகிறது மென்பொருள் Android Nuvia. Android மேலாளர்கள் முடிவு செய்கிறது.';
 
   @override
   String get loadMore => 'மேலும் load';
@@ -1266,8 +1181,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get reviewFilesOf10MiBOrMore => 'பதிவிறக்கம் செய்க 10 MiB or more';
 
   @override
-  String get compareOriginalFilesOnDemand =>
-      'முதன்மை கட்டுரை: Compare original files on demand';
+  String get compareOriginalFilesOnDemand => 'முதன்மை கட்டுரை: Compare original files on demand';
 
   @override
   String get reviewMediaHeldByAndroid => 'பதிவிறக்கம் செய்க Android';
@@ -1282,8 +1196,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get exactMatches => 'சரியான விளையாட்டுகள்';
 
   @override
-  String get compareAccessiblePublicPhotosAndVideosOneOriginal =>
-      'ஆங்கிலத்தில் இதை Single Orgasm, Multiple Orgasm என்றும் கூறுகிறார்கள்.';
+  String get compareAccessiblePublicPhotosAndVideosOneOriginal => 'ஆங்கிலத்தில் இதை Single Orgasm, Multiple Orgasm என்றும் கூறுகிறார்கள்.';
 
   @override
   String get findDuplicates => 'duplicate கிடைக்கும்';
@@ -1295,31 +1208,26 @@ class AppLocalizationsTa extends AppLocalizations {
   String get noExactDuplicatesFound => 'சரியான duplicates காணப்படவில்லை';
 
   @override
-  String get showing256CopiesReviewTheseThenScanAgain =>
-      '256 பதிப்புகள் காட்டுகிறது.இவை மீண்டும் சரிபார்க்கவும், பின்னர் மீண்டும் ஸ்கேன் செய்யவும்.';
+  String get showing256CopiesReviewTheseThenScanAgain => '256 பதிப்புகள் காட்டுகிறது.இவை மீண்டும் சரிபார்க்கவும், பின்னர் மீண்டும் ஸ்கேன் செய்யவும்.';
 
   @override
-  String get recycleBinRequiresAndroid11OrLater =>
-      'மறுசுழற்சித் தொட்டி தேவை Android 11 அல்லது அதற்கு மேல்.';
+  String get recycleBinRequiresAndroid11OrLater => 'மறுசுழற்சித் தொட்டி தேவை Android 11 அல்லது அதற்கு மேல்.';
 
   @override
-  String get reclaimableAfterPermanentRemoval =>
-      'நிலையான அழுத்தத்தை பின்பற்றுவது.';
+  String get reclaimableAfterPermanentRemoval => 'நிலையான அழுத்தத்தை பின்பற்றுவது.';
 
   @override
   String get largestFilesFirst => 'முதன்முதலாக பெரிய கோப்புகள்';
 
   @override
-  String get selectItemsToMoveToTheRecycleBin =>
-      'Select items to move to the மறுசுழற்சித் தொட்டி என்பதை கிளிக் செய்யவும்.';
+  String get selectItemsToMoveToTheRecycleBin => 'Select items to move to the மறுசுழற்சித் தொட்டி என்பதை கிளிக் செய்யவும்.';
 
   @override
   String get noAccessibleFilesHere => 'இங்கே கிளிக் செய்ய முடியாத கோப்புகள்';
 
   @override
   String mediaActionLimit(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return 'இந்த நடவடிக்கை $countString பொருட்கள் வரை ஆதரிக்கிறது.';
@@ -1327,8 +1235,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String sharedItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return 'Share sheet opened for $countString பொருட்கள்';
@@ -1336,8 +1243,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String trashedItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString மறுசுழற்சித் தொட்டி க்கு மாற்றப்பட்டது';
@@ -1345,8 +1251,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String deletedItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString முழுமையாக நீக்கப்பட்டது';
@@ -1354,8 +1259,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String unavailableItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString கிடைக்கவில்லை';
@@ -1363,8 +1267,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String unverifiedItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString முழுமையாக அல்லது உறுதிப்படுத்தப்படவில்லை';
@@ -1372,8 +1275,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String addedFavorites(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString உருப்படிகள் பிடித்தவையில் சேர்க்கப்பட்டன.';
@@ -1381,8 +1283,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String removedFavorites(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString எடுக்கப்பட்டது Favorites.';
@@ -1390,8 +1291,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String favoritesWithSkipped(String result, int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$result $countString கிடைக்கவில்லை.';
@@ -1399,8 +1299,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String selectionScanProgress(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return 'தேர்ந்தெடுக்க... $countString காணப்பட்டவை';
@@ -1418,8 +1317,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String daysUntilExpiry(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -1438,8 +1336,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String scanMediaProgress(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString மின்னஞ்சல் பதிவுகள் சரிபார்க்கப்பட்டது';
@@ -1447,8 +1344,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String scanUnreadable(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString உருப்படிகளைப் படிக்க முடியவில்லை.';
@@ -1456,8 +1352,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String duplicateMatch(int number) {
-    final intl.NumberFormat numberNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat numberNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String numberString = numberNumberFormat.format(number);
 
     return 'பொருத்தம் $numberString';
@@ -1493,8 +1388,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String folderSourceCount(String volume, int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$volume · $countString';

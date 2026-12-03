@@ -36,15 +36,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get privateVault => 'Privater Tresor';
 
   @override
-  String get privateVaultSettings =>
-      'Vault-Anmeldeinformationen, Biometrie und Bildschirmschutz';
+  String get privateVaultSettings => 'Vault-Anmeldeinformationen, Biometrie und Bildschirmschutz';
 
   @override
   String get appLock => 'App-Sperre';
 
   @override
-  String get appLockSettings =>
-      'Entsperren, automatische Sperre und aktuelle Apps';
+  String get appLockSettings => 'Entsperren, automatische Sperre und aktuelle Apps';
 
   @override
   String get storageBackup => 'Speicher und Sicherung';
@@ -53,22 +51,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get recycleBin => 'Papierkorb';
 
   @override
-  String get reviewTrashedMedia =>
-      'Überprüfung und Wiederherstellung von trashed media';
+  String get reviewTrashedMedia => 'Überprüfung und Wiederherstellung von trashed media';
 
   @override
   String get duplicateFinder => 'Duplikate Finde';
 
   @override
-  String get compareExactFiles =>
-      'Vergleichen Sie Dateien für exakte Übereinstimmungen';
+  String get compareExactFiles => 'Vergleichen Sie Dateien für exakte Übereinstimmungen';
 
   @override
   String get encryptedBackup => 'Verschlüsselte Sicherung';
 
   @override
-  String get backupVaultMedia =>
-      'Sichern, verifizieren oder übertragen Sie Ihren Tresor';
+  String get backupVaultMedia => 'Sichern, verifizieren oder übertragen Sie Ihren Tresor';
 
   @override
   String get preferences => 'Präferenzen';
@@ -80,8 +75,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get resetPreferences => 'Reset Präferenzen';
 
   @override
-  String get restoreAppearanceDefaults =>
-      'Wiederherstellung des Erscheinungsbilds und der Galeriestandards';
+  String get restoreAppearanceDefaults => 'Wiederherstellung des Erscheinungsbilds und der Galeriestandards';
 
   @override
   String get photos => 'Fotos';
@@ -96,8 +90,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get mediaManagementAccess => 'Berechtigung zur Medienverwaltung';
 
   @override
-  String get mediaManagementDescription =>
-      'Erlaube Nuvia, Fotos und Videos ohne wiederholte Systemabfragen zu verwalten. Nuvia fragt weiterhin nach, bevor Medien gelöscht werden.';
+  String get mediaManagementDescription => 'Erlaube Nuvia, Fotos und Videos ohne wiederholte Systemabfragen zu verwalten. Nuvia fragt weiterhin nach, bevor Medien gelöscht werden.';
 
   @override
   String get accessAllowed => 'Erlaubt';
@@ -112,8 +105,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get accessRequiresAndroid12 => 'Erfordert Android 12';
 
   @override
-  String get mediaManagementUnavailable =>
-      'Android Media Management Einstellungen sind nicht verfügbar.';
+  String get mediaManagementUnavailable => 'Android Media Management Einstellungen sind nicht verfügbar.';
 
   @override
   String get movingToBin => 'Umzug in den Bin...';
@@ -137,16 +129,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get noChangesMade => 'Es wurden keine Änderungen vorgenommen.';
 
   @override
-  String get trashFailed =>
-      'Konnte die ausgewählten Elemente nicht in den Papierkorb verschieben.';
+  String get trashFailed => 'Konnte die ausgewählten Elemente nicht in den Papierkorb verschieben.';
 
   @override
-  String get deleteFailed =>
-      'Die ausgewählten Elemente konnten nicht gelöscht werden.';
+  String get deleteFailed => 'Die ausgewählten Elemente konnten nicht gelöscht werden.';
 
   @override
-  String get restoreFailed =>
-      'Die ausgewählten Elemente konnten nicht wiederhergestellt werden.';
+  String get restoreFailed => 'Die ausgewählten Elemente konnten nicht wiederhergestellt werden.';
 
   @override
   String get confirmEmptyBin => 'Leerer Papierkorb?';
@@ -171,8 +160,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String emptyBinDescription(int limit) {
-    final intl.NumberFormat limitNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat limitNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String limitString = limitNumberFormat.format(limit);
 
     return 'Lösche zugängliche Medien im Papierkorb endgültig, bis zu $limitString Elemente pro Bestätigung. Sie können nicht wiederhergestellt werden.';
@@ -183,10 +171,8 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'Diese Elemente werden endgültig gelöscht und können nicht aus dem Papierkorb wiederhergestellt werden.',
-      one:
-          'Dieses Element wird endgültig gelöscht und kann nicht aus dem Papierkorb wiederhergestellt werden.',
+      other: 'Diese Elemente werden endgültig gelöscht und können nicht aus dem Papierkorb wiederhergestellt werden.',
+      one: 'Dieses Element wird endgültig gelöscht und kann nicht aus dem Papierkorb wiederhergestellt werden.',
     );
     return '$_temp0';
   }
@@ -196,10 +182,8 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'Du kannst diese Elemente vor Ablauf der Frist aus dem Papierkorb wiederherstellen.',
-      one:
-          'Du kannst dieses Element vor Ablauf der Frist aus dem Papierkorb wiederherstellen.',
+      other: 'Du kannst diese Elemente vor Ablauf der Frist aus dem Papierkorb wiederherstellen.',
+      one: 'Du kannst dieses Element vor Ablauf der Frist aus dem Papierkorb wiederherstellen.',
     );
     return '$_temp0';
   }
@@ -211,8 +195,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String selectionCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString ausgewählt';
@@ -220,8 +203,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String photoCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -235,8 +217,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String videoCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -250,8 +231,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String itemCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -279,8 +259,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get interfaceScale => 'Größe der Oberfläche';
 
   @override
-  String get adjustTheSizeOfInterfaceElements =>
-      'Passen Sie die Größe der Schnittstellenelemente an.';
+  String get adjustTheSizeOfInterfaceElements => 'Passen Sie die Größe der Schnittstellenelemente an.';
 
   @override
   String get navigationBar => 'Navigationsleiste';
@@ -304,8 +283,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get hapticFeedback => 'Haptisches Feedback';
 
   @override
-  String get feelSubtleVibrationsDuringInteractions =>
-      'Spüren Sie subtile Vibrationen während der Interaktionen.';
+  String get feelSubtleVibrationsDuringInteractions => 'Spüren Sie subtile Vibrationen während der Interaktionen.';
 
   @override
   String get gallery => 'Galerie';
@@ -338,8 +316,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get galleryLabels => 'Galerie-Etiketten';
 
   @override
-  String get filenamesBadgesAndDateHeadings =>
-      'Dateinamen, Abzeichen und Datumsüberschriften';
+  String get filenamesBadgesAndDateHeadings => 'Dateinamen, Abzeichen und Datumsüberschriften';
 
   @override
   String get moveToRecycleBin => 'In den Papierkorb verschieben';
@@ -381,8 +358,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String selectedItemCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -441,8 +417,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String duplicateGroupSize(int count, String size) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -455,8 +430,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get couldNotSaveThisPreference =>
-      'Diese Einstellung konnte nicht gespeichert werden.';
+  String get couldNotSaveThisPreference => 'Diese Einstellung konnte nicht gespeichert werden.';
 
   @override
   String get playbackSpeed => 'Wiedergabegeschwindigkeit';
@@ -468,22 +442,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoDefaults => 'Video-Standards';
 
   @override
-  String get unavailableTapToTryAgain =>
-      'Nicht verfügbar. Tippen Sie, um es noch einmal zu versuchen.';
+  String get unavailableTapToTryAgain => 'Nicht verfügbar. Tippen Sie, um es noch einmal zu versuchen.';
 
   @override
   String get loading => 'Beladung...';
 
   @override
-  String get sharesJPEGCopiesWithMetadataRemovedOtherFormatsAreBlocked =>
-      'Teile JPEG Kopien mit entfernten Metadaten. Andere Formate sind blockiert.';
+  String get sharesJPEGCopiesWithMetadataRemovedOtherFormatsAreBlocked => 'Teile JPEG Kopien mit entfernten Metadaten. Andere Formate sind blockiert.';
 
   @override
   String get autoplayVideos => 'Videos automatisch abspielen';
 
   @override
-  String get playWhenOpenedInThePublicGallery =>
-      'Spielen, wenn in der öffentlichen Galerie geöffnet';
+  String get playWhenOpenedInThePublicGallery => 'Spielen, wenn in der öffentlichen Galerie geöffnet';
 
   @override
   String get startMuted => 'Start stummgeschaltet';
@@ -495,22 +466,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get rememberPosition => 'Erinnern Sie sich an Position';
 
   @override
-  String get resumeRecentPublicVideosWhereYouLeftOff =>
-      'Setzen Sie die letzten öffentlichen Videos fort, in denen Sie aufgehört haben';
+  String get resumeRecentPublicVideosWhereYouLeftOff => 'Setzen Sie die letzten öffentlichen Videos fort, in denen Sie aufgehört haben';
 
   @override
   String get cropToFill => 'Ernten zum Ausfüllen';
 
   @override
-  String get fillTheScreenInsteadOfFittingTheEntireFrame =>
-      'Füllen Sie den Bildschirm, anstatt den gesamten Rahmen zu passen';
+  String get fillTheScreenInsteadOfFittingTheEntireFrame => 'Füllen Sie den Bildschirm, anstatt den gesamten Rahmen zu passen';
 
   @override
   String get repeatVideos => 'Wiederholte Videos';
 
   @override
-  String get replayTheCurrentVideoWhenItEnds =>
-      'Wiedergabe des aktuellen Videos, wenn es endet';
+  String get replayTheCurrentVideoWhenItEnds => 'Wiedergabe des aktuellen Videos, wenn es endet';
 
   @override
   String feedbackInstructions(String address) {
@@ -526,8 +494,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sendFeedback => 'Senden Sie Feedback';
 
   @override
-  String get emailIsUnavailableOnThisDevice =>
-      'E-Mail ist auf diesem Gerät nicht verfügbar.';
+  String get emailIsUnavailableOnThisDevice => 'E-Mail ist auf diesem Gerät nicht verfügbar.';
 
   @override
   String get close => 'Schließen';
@@ -572,19 +539,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get galleryIsUnavailable => 'Galerie ist nicht verfügbar';
 
   @override
-  String get tryCheckingMediaAccessAgain =>
-      'Versuchen Sie, den Medienzugang erneut zu überprüfen.';
+  String get tryCheckingMediaAccessAgain => 'Versuchen Sie, den Medienzugang erneut zu überprüfen.';
 
   @override
   String get retry => 'Wiederholen';
 
   @override
-  String get allowAccessToYourMedia =>
-      'Ermöglichen Sie den Zugriff auf Ihre Medien';
+  String get allowAccessToYourMedia => 'Ermöglichen Sie den Zugriff auf Ihre Medien';
 
   @override
-  String get nuviaShowsThePhotosAndVideosYouAllow =>
-      'Nuvia zeigt die Fotos und Videos, die Sie auf diesem Gerät zulassen.';
+  String get nuviaShowsThePhotosAndVideosYouAllow => 'Nuvia zeigt die Fotos und Videos, die Sie auf diesem Gerät zulassen.';
 
   @override
   String get openSettings => 'Einstellungen öffnen';
@@ -599,38 +563,31 @@ class AppLocalizationsDe extends AppLocalizations {
   String get manageAccess => 'Verwalten des Zugriffs';
 
   @override
-  String get finishOrCancelTheCurrentAndroidAction =>
-      'Beenden oder abbrechen der aktuellen Aktion Android.';
+  String get finishOrCancelTheCurrentAndroidAction => 'Beenden oder abbrechen der aktuellen Aktion Android.';
 
   @override
   String get couldNotCancelThisAction => 'Konnte diese Aktion nicht abbrechen.';
 
   @override
-  String get chooseAnEndpointWithinTheCurrentScrollWindow =>
-      'Wählen Sie einen Endpunkt innerhalb des aktuellen Scrollfensters.';
+  String get chooseAnEndpointWithinTheCurrentScrollWindow => 'Wählen Sie einen Endpunkt innerhalb des aktuellen Scrollfensters.';
 
   @override
-  String get noAccessibleItemsMatchThisSelection =>
-      'Keine zugänglichen Artikel passen zu dieser Auswahl.';
+  String get noAccessibleItemsMatchThisSelection => 'Keine zugänglichen Artikel passen zu dieser Auswahl.';
 
   @override
-  String get couldNotFinishSelectingMediaTryAgain =>
-      'Konnte die Auswahl der Medien nicht beenden. Versuchen Sie es noch einmal.';
+  String get couldNotFinishSelectingMediaTryAgain => 'Konnte die Auswahl der Medien nicht beenden. Versuchen Sie es noch einmal.';
 
   @override
-  String get mediaManagementIsUnavailable =>
-      'Medienmanagement ist nicht verfügbar.';
+  String get mediaManagementIsUnavailable => 'Medienmanagement ist nicht verfügbar.';
 
   @override
-  String get restoreTheseItemsBeforeTheyExpire =>
-      'Stellen Sie diese Artikel wieder her, bevor sie ablaufen.';
+  String get restoreTheseItemsBeforeTheyExpire => 'Stellen Sie diese Artikel wieder her, bevor sie ablaufen.';
 
   @override
   String get requiresAndroid11OrLater => 'Erfordert Android 11 oder später.';
 
   @override
-  String get recoveryIsUnavailableAfterPermanentDeletion =>
-      'Nach dem endgültigen Löschen ist keine Wiederherstellung möglich.';
+  String get recoveryIsUnavailableAfterPermanentDeletion => 'Nach dem endgültigen Löschen ist keine Wiederherstellung möglich.';
 
   @override
   String get sharing => 'Teilen...';
@@ -639,40 +596,34 @@ class AppLocalizationsDe extends AppLocalizations {
   String get noChangesMade2 => 'Keine Änderungen vorgenommen';
 
   @override
-  String get nothingSharedOnlySupportedJPEGPhotosCanBe =>
-      'Nichts geteilt. Nur unterstützte JPEG Fotos können ohne Standort geteilt werden. Überprüfen Sie den Zugang und den verfügbaren Platz';
+  String get nothingSharedOnlySupportedJPEGPhotosCanBe => 'Nichts geteilt. Nur unterstützte JPEG Fotos können ohne Standort geteilt werden. Überprüfen Sie den Zugang und den verfügbaren Platz';
 
   @override
   String get noMediaWasChanged => 'Die Medien wurden nicht verändert.';
 
   @override
-  String get couldnTShareTheSelectedItems =>
-      'Ich konnte die ausgewählten Elemente nicht teilen.';
+  String get couldnTShareTheSelectedItems => 'Ich konnte die ausgewählten Elemente nicht teilen.';
 
   @override
-  String get chooseUpTo2000ItemsAtA =>
-      'Wählen Sie bis zu 2.000 Artikel auf einmal.';
+  String get chooseUpTo2000ItemsAtA => 'Wählen Sie bis zu 2.000 Artikel auf einmal.';
 
   @override
   String get favoritesAreUpToDate => 'Favoriten sind up to date.';
 
   @override
-  String get couldNotUpdateFavorites =>
-      'Es konnte keine Favoriten aktualisiert werden.';
+  String get couldNotUpdateFavorites => 'Es konnte keine Favoriten aktualisiert werden.';
 
   @override
   String get copyToPrivateVault => 'In den privaten Tresor kopieren';
 
   @override
-  String get createVerifiedEncryptedCopiesOriginalsStayInYour =>
-      'Erstellen Sie verifizierte verschlüsselte Kopien. Originale bleiben in Ihrer Galerie.';
+  String get createVerifiedEncryptedCopiesOriginalsStayInYour => 'Erstellen Sie verifizierte verschlüsselte Kopien. Originale bleiben in Ihrer Galerie.';
 
   @override
   String get moveToPrivateVault => 'In den privaten Tresor verschieben';
 
   @override
-  String get verifyEncryptedCopiesThenRemoveOriginalsFromThe =>
-      'Überprüfen Sie verschlüsselte Kopien und entfernen Sie Originale mit Android-Zustimmung aus der Galerie.';
+  String get verifyEncryptedCopiesThenRemoveOriginalsFromThe => 'Überprüfen Sie verschlüsselte Kopien und entfernen Sie Originale mit Android-Zustimmung aus der Galerie.';
 
   @override
   String get addToFavorites => 'Zu den Favoriten hinzufügen';
@@ -687,55 +638,46 @@ class AppLocalizationsDe extends AppLocalizations {
   String get selectRangeInThisWindow => 'Bereich in diesem Fenster auswählen';
 
   @override
-  String get androidAccessToTheOriginalWasDeniedOriginals =>
-      'Android wurde der Zugang zum Original verweigert. Die Originale wurden beibehalten.';
+  String get androidAccessToTheOriginalWasDeniedOriginals => 'Android wurde der Zugang zum Original verweigert. Die Originale wurden beibehalten.';
 
   @override
-  String get privateVaultCouldNotOpenTryAgain =>
-      'privater Tresor konnte nicht geöffnet werden. Versuchen Sie es noch einmal.';
+  String get privateVaultCouldNotOpenTryAgain => 'privater Tresor konnte nicht geöffnet werden. Versuchen Sie es noch einmal.';
 
   @override
   String get selecting => 'Auswählen...';
 
   @override
-  String get tapTheLastItemInTheRange =>
-      'Tippen Sie auf das letzte Element im Bereich';
+  String get tapTheLastItemInTheRange => 'Tippen Sie auf das letzte Element im Bereich';
 
   @override
-  String get thatMonthIsOutsideTheLoadedTimeline =>
-      'Dieser Monat liegt außerhalb der geladenen Timeline.';
+  String get thatMonthIsOutsideTheLoadedTimeline => 'Dieser Monat liegt außerhalb der geladenen Timeline.';
 
   @override
-  String get thisItemIsNoLongerAvailable =>
-      'Dieser Artikel ist nicht mehr verfügbar.';
+  String get thisItemIsNoLongerAvailable => 'Dieser Artikel ist nicht mehr verfügbar.';
 
   @override
   String get couldNotLoadMedia => 'Konnte Medien nicht laden';
 
   @override
-  String get tryAgainToRefreshYourLibrary =>
-      'Versuchen Sie erneut, Ihre Bibliothek aufzufrischen.';
+  String get tryAgainToRefreshYourLibrary => 'Versuchen Sie erneut, Ihre Bibliothek aufzufrischen.';
 
   @override
   String get noFavoritesYet => 'Noch keine Favoriten';
 
   @override
-  String get tapTheHeartInTheMediaViewerTo =>
-      'Tippen Sie auf das Herz im Media Viewer, um einen Favoriten hinzuzufügen.';
+  String get tapTheHeartInTheMediaViewerTo => 'Tippen Sie auf das Herz im Media Viewer, um einen Favoriten hinzuzufügen.';
 
   @override
   String get noMatchingMedia => 'Keine passenden Medien';
 
   @override
-  String get tryADifferentSearchOrChangeYourFilters =>
-      'Versuchen Sie eine andere Suche oder ändern Sie Ihre Filter.';
+  String get tryADifferentSearchOrChangeYourFilters => 'Versuchen Sie eine andere Suche oder ändern Sie Ihre Filter.';
 
   @override
   String get noPhotosOrVideosYet => 'Noch keine Fotos oder Videos';
 
   @override
-  String get mediaYouCanAccessWillAppearHereAutomatically =>
-      'Medien, auf die Sie zugreifen können, werden hier automatisch angezeigt.';
+  String get mediaYouCanAccessWillAppearHereAutomatically => 'Medien, auf die Sie zugreifen können, werden hier automatisch angezeigt.';
 
   @override
   String get selectDateGroup => 'Datumsgruppe auswählen';
@@ -816,28 +758,22 @@ class AppLocalizationsDe extends AppLocalizations {
   String get webp => 'WebP';
 
   @override
-  String get couldNotPrepareTheNextLaunchMeasurement =>
-      'Konnte die nächste Startmessung nicht vorbereiten.';
+  String get couldNotPrepareTheNextLaunchMeasurement => 'Konnte die nächste Startmessung nicht vorbereiten.';
 
   @override
-  String get aProfileTestingBuildIsRequired =>
-      'Dafür ist ein Testbuild im Profilmodus nötig.';
+  String get aProfileTestingBuildIsRequired => 'Dafür ist ein Testbuild im Profilmodus nötig.';
 
   @override
-  String get androidMeasurementsAreUnavailable =>
-      'Android Messungen sind nicht verfügbar.';
+  String get androidMeasurementsAreUnavailable => 'Android Messungen sind nicht verfügbar.';
 
   @override
-  String get measuringReturnToTheGalleryToCaptureA =>
-      'Messung. Kehren Sie in die Galerie zurück, um eine Scrolling-Sitzung aufzunehmen.';
+  String get measuringReturnToTheGalleryToCaptureA => 'Messung. Kehren Sie in die Galerie zurück, um eine Scrolling-Sitzung aufzunehmen.';
 
   @override
-  String get startASessionBrowseTheGalleryThenReturn =>
-      'Starten Sie eine Sitzung, durchsuchen Sie die Galerie und kehren Sie dann hierher zurück, um den Bericht zu stoppen und zu kopieren.';
+  String get startASessionBrowseTheGalleryThenReturn => 'Starten Sie eine Sitzung, durchsuchen Sie die Galerie und kehren Sie dann hierher zurück, um den Bericht zu stoppen und zu kopieren.';
 
   @override
-  String get reportsContainTimingMemoryAndRequestCounts =>
-      'Berichte enthalten Timing, Memory und Request Counts.';
+  String get reportsContainTimingMemoryAndRequestCounts => 'Berichte enthalten Timing, Memory und Request Counts.';
 
   @override
   String get stop => 'Stoppen';
@@ -864,8 +800,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get recordNextLaunch => 'Rekord nächster Start';
 
   @override
-  String get waitForNextLaunchArmedForACold =>
-      'Warten Sie auf „Nächster Start bewaffnet. Öffnen Sie für einen Kaltstart die Einstellungen Android → Apps → Nuvia → Erzwingen Sie den Stopp und öffnen Sie dann die Nuvia über das Startsymbol. Bewahren Sie App-Daten auf.';
+  String get waitForNextLaunchArmedForACold => 'Warten Sie auf „Nächster Start bewaffnet. Öffnen Sie für einen Kaltstart die Einstellungen Android → Apps → Nuvia → Erzwingen Sie den Stopp und öffnen Sie dann die Nuvia über das Startsymbol. Bewahren Sie App-Daten auf.';
 
   @override
   String get launchReportCopied => 'Launch-Bericht kopiert';
@@ -874,8 +809,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get copyLaunchReport => 'Bericht über den Start der Kopie';
 
   @override
-  String get frameBudgetEstimatesAndAndroidWindowDeadlinesAre =>
-      'Frame-Budget-Schätzungen und Android Fenster-Fristen sind getrennt von Display-Aktualisierung und präsentierten FPS.';
+  String get frameBudgetEstimatesAndAndroidWindowDeadlinesAre => 'Frame-Budget-Schätzungen und Android Fenster-Fristen sind getrennt von Display-Aktualisierung und präsentierten FPS.';
 
   @override
   String get yourGallery => 'Ihre Galerie';
@@ -971,16 +905,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get resetGalleryPreferences => 'Galerie-Präferenzen zurücksetzen?';
 
   @override
-  String get restoreDefaultAppearanceLanguageStartupAndGalleryDisplay =>
-      'Stellen Sie die Standardeinstellungen für Aussehen, Sprache, Start- und Galerieanzeige wieder her. Ihre Medien, Favoriten, Tresore, Backups und Sicherheitseinstellungen werden beibehalten.';
+  String get restoreDefaultAppearanceLanguageStartupAndGalleryDisplay => 'Stellen Sie die Standardeinstellungen für Aussehen, Sprache, Start- und Galerieanzeige wieder her. Ihre Medien, Favoriten, Tresore, Backups und Sicherheitseinstellungen werden beibehalten.';
 
   @override
-  String get preferencesCouldNotBeReset =>
-      'Präferenzen konnten nicht zurückgesetzt werden.';
+  String get preferencesCouldNotBeReset => 'Präferenzen konnten nicht zurückgesetzt werden.';
 
   @override
-  String get preferenceStorageIsUnavailable =>
-      'Preference Storage ist nicht verfügbar.';
+  String get preferenceStorageIsUnavailable => 'Preference Storage ist nicht verfügbar.';
 
   @override
   String get all => 'Alle';
@@ -1019,15 +950,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get couldNotLoadAlbums => 'Alben konnten nicht geladen werden';
 
   @override
-  String get tryAgainToRefreshYourAlbums =>
-      'Versuchen Sie erneut, Ihre Alben aufzufrischen.';
+  String get tryAgainToRefreshYourAlbums => 'Versuchen Sie erneut, Ihre Alben aufzufrischen.';
 
   @override
   String get noAlbumsYet => 'Noch keine Alben';
 
   @override
-  String get deviceAlbumsWillAppearHereAutomatically =>
-      'Gerätealben werden hier automatisch angezeigt.';
+  String get deviceAlbumsWillAppearHereAutomatically => 'Gerätealben werden hier automatisch angezeigt.';
 
   @override
   String get deviceAlbums => 'Gerätealben';
@@ -1039,14 +968,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get writeToSimpleCraft => 'Schreiben Sie an SimpleCraft';
 
   @override
-  String get privacyInformation => 'Datenschutzhinweise';
+  String get privacyPolicy => 'Datenschutzerklärung';
 
   @override
-  String get yourPrivacy => 'Ihre Privatsphäre';
-
-  @override
-  String get nuviaBrowsesThePhotosAndVideosAndroidAllows =>
-      'Nuvia zeigt die Fotos und Videos an, für die Android den Zugriff erlaubt. Du kannst den Zugriff in den Android-Einstellungen ändern.\n\nprivater Tresor hat seinen eigenen Credential. Verschlüsselte Backups werden an einem Ort gespeichert, den Sie auswählen.\n\nFeedback öffnet Ihre E-Mail-App. Sie wählen, was Sie einschließen und wann Sie es senden möchten.';
+  String get privacyPolicyLaunchFailed => 'Die Datenschutzerklärung konnte nicht geöffnet werden. Öffne die Adresse in einem Browser.';
 
   @override
   String get versionAndLicenses => 'Version und Lizenzen';
@@ -1070,12 +995,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get auto => 'Autos';
 
   @override
-  String get disableBottomBarAutoHide =>
-      'Deaktivieren Sie die untere Leiste auto hide';
+  String get disableBottomBarAutoHide => 'Deaktivieren Sie die untere Leiste auto hide';
 
   @override
-  String get keepTheNavigationBarVisibleWhileScrolling =>
-      'Halten Sie die Navigationsleiste während des Scrollens sichtbar.';
+  String get keepTheNavigationBarVisibleWhileScrolling => 'Halten Sie die Navigationsleiste während des Scrollens sichtbar.';
 
   @override
   String get glass => 'Glas';
@@ -1123,12 +1046,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get iconChangeFailed => 'Icon Change fehlgeschlagen';
 
   @override
-  String get yourLauncherMayTakeAMomentToUpdate =>
-      'Ihr Launcher kann einen Moment dauern, um zu aktualisieren.';
+  String get yourLauncherMayTakeAMomentToUpdate => 'Ihr Launcher kann einen Moment dauern, um zu aktualisieren.';
 
   @override
-  String get couldnTChangeTheLauncherIconTryAgain =>
-      'Das Launcher-Symbol konnte nicht geändert werden. Versuchen Sie es noch einmal.';
+  String get couldnTChangeTheLauncherIconTryAgain => 'Das Launcher-Symbol konnte nicht geändert werden. Versuchen Sie es noch einmal.';
 
   @override
   String get appIconOnYourHomeScreen => 'App-Symbol auf Ihrem Startbildschirm';
@@ -1149,8 +1070,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get size => 'Größe';
 
   @override
-  String get availableWhenSortingByDate =>
-      'Verfügbar beim Sortieren nach Datum.';
+  String get availableWhenSortingByDate => 'Verfügbar beim Sortieren nach Datum.';
 
   @override
   String get deviceStorage => 'Gerätespeicherung';
@@ -1165,36 +1085,31 @@ class AppLocalizationsDe extends AppLocalizations {
   String get freeUpSpace => 'Freigeben von Raum';
 
   @override
-  String get storageIsUnavailableCheckMediaAccessAndTry =>
-      'Storage ist nicht verfügbar. Überprüfen Sie den Medienzugang und versuchen Sie es erneut.';
+  String get storageIsUnavailableCheckMediaAccessAndTry => 'Storage ist nicht verfügbar. Überprüfen Sie den Medienzugang und versuchen Sie es erneut.';
 
   @override
   String get compareOriginalFiles => 'Originaldateien vergleichen?';
 
   @override
-  String get nuviaReadsOriginalBytesIncludingEmbeddedLocationWhen =>
-      'Nuvia liest Originalbytes, einschließlich des eingebetteten Standorts, wenn vorhanden, um genaue Übereinstimmungen zu überprüfen. Alles bleibt auf diesem Gerät.';
+  String get nuviaReadsOriginalBytesIncludingEmbeddedLocationWhen => 'Nuvia liest Originalbytes, einschließlich des eingebetteten Standorts, wenn vorhanden, um genaue Übereinstimmungen zu überprüfen. Alles bleibt auf diesem Gerät.';
 
   @override
   String get scanFiles => 'Scan-Dateien';
 
   @override
-  String get originalFileAccessIsRequiredForAnExact =>
-      'Der Zugriff auf Originaldateien ist für einen genauen Vergleich erforderlich.';
+  String get originalFileAccessIsRequiredForAnExact => 'Der Zugriff auf Originaldateien ist für einen genauen Vergleich erforderlich.';
 
   @override
   String get scanCancelled => 'Scan abgesagt.';
 
   @override
-  String get couldNotCompareTheseFilesCheckMediaAccess =>
-      'Konnte diese Dateien nicht vergleichen. Überprüfen Sie den Medienzugang und versuchen Sie es erneut.';
+  String get couldNotCompareTheseFilesCheckMediaAccess => 'Konnte diese Dateien nicht vergleichen. Überprüfen Sie den Medienzugang und versuchen Sie es erneut.';
 
   @override
   String get clearRemovableCache => 'Deaktivierbarer Cache?';
 
   @override
-  String get clearsExpiredTemporaryFilesAndDecodedThumbnailCache =>
-      'Löscht abgelaufene temporäre Dateien und dekodierten Thumbnail-Cache. Medien, Backups, Präferenzen und Tresordaten werden gespeichert.';
+  String get clearsExpiredTemporaryFilesAndDecodedThumbnailCache => 'Löscht abgelaufene temporäre Dateien und dekodierten Thumbnail-Cache. Medien, Backups, Präferenzen und Tresordaten werden gespeichert.';
 
   @override
   String get clearCache => 'Klarer Cache';
@@ -1206,16 +1121,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get keepOriginal => 'Bewahren Sie das Original';
 
   @override
-  String get selectUpTo2000ItemsAtA =>
-      'Wählen Sie bis zu 2.000 Artikel auf einmal aus.';
+  String get selectUpTo2000ItemsAtA => 'Wählen Sie bis zu 2.000 Artikel auf einmal aus.';
 
   @override
-  String get couldNotSelectTheRecycleBinTryAgain =>
-      'Konnte den Papierkorb nicht auswählen. Versuchen Sie es noch einmal.';
+  String get couldNotSelectTheRecycleBinTryAgain => 'Konnte den Papierkorb nicht auswählen. Versuchen Sie es noch einmal.';
 
   @override
-  String get thisItemIsUnavailableItMayHaveExpired =>
-      'Dieser Punkt ist nicht verfügbar. Es kann abgelaufen sein oder sich geändert haben.';
+  String get thisItemIsUnavailableItMayHaveExpired => 'Dieser Punkt ist nicht verfügbar. Es kann abgelaufen sein oder sich geändert haben.';
 
   @override
   String get expiryUnavailable => 'Ablauf nicht verfügbar';
@@ -1245,16 +1157,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get nothingToRestore => 'Nichts zum Wiederherstellen';
 
   @override
-  String get photosAndVideosMovedHereCanBeRestored =>
-      'Fotos und Videos, die hier verschoben wurden, können wiederhergestellt werden, bevor sie ablaufen.';
+  String get photosAndVideosMovedHereCanBeRestored => 'Fotos und Videos, die hier verschoben wurden, können wiederhergestellt werden, bevor sie ablaufen.';
 
   @override
-  String get thisDeviceCannotShowAndroidSRecycleBin =>
-      'Dieses Gerät kann den Papierkorb von Android in Nuvia nicht anzeigen.';
+  String get thisDeviceCannotShowAndroidSRecycleBin => 'Dieses Gerät kann den Papierkorb von Android in Nuvia nicht anzeigen.';
 
   @override
-  String get showsMediaAndroidMakesAvailableToNuviaAndroid =>
-      'Shows media Android stellt Nuvia zur Verfügung. Android verwaltet Ablauf.';
+  String get showsMediaAndroidMakesAvailableToNuviaAndroid => 'Shows media Android stellt Nuvia zur Verfügung. Android verwaltet Ablauf.';
 
   @override
   String get loadMore => 'Mehr Ladung';
@@ -1272,8 +1181,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get reviewFilesOf10MiBOrMore => 'Review-Dateien von 10 MiB oder mehr';
 
   @override
-  String get compareOriginalFilesOnDemand =>
-      'Originaldateien auf Abruf vergleichen';
+  String get compareOriginalFilesOnDemand => 'Originaldateien auf Abruf vergleichen';
 
   @override
   String get reviewMediaHeldByAndroid => 'Review Medien gehalten von Android';
@@ -1288,8 +1196,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get exactMatches => 'Genaue Übereinstimmungen';
 
   @override
-  String get compareAccessiblePublicPhotosAndVideosOneOriginal =>
-      'Vergleichen Sie zugängliche öffentliche Fotos und Videos. Ein Original pro Gruppe wird immer beibehalten.';
+  String get compareAccessiblePublicPhotosAndVideosOneOriginal => 'Vergleichen Sie zugängliche öffentliche Fotos und Videos. Ein Original pro Gruppe wird immer beibehalten.';
 
   @override
   String get findDuplicates => 'Duplikate finden';
@@ -1301,31 +1208,26 @@ class AppLocalizationsDe extends AppLocalizations {
   String get noExactDuplicatesFound => 'Keine exakten Duplikate gefunden';
 
   @override
-  String get showing256CopiesReviewTheseThenScanAgain =>
-      'Es werden 256 Exemplare gezeigt. Überprüfen Sie diese und scannen Sie dann erneut.';
+  String get showing256CopiesReviewTheseThenScanAgain => 'Es werden 256 Exemplare gezeigt. Überprüfen Sie diese und scannen Sie dann erneut.';
 
   @override
-  String get recycleBinRequiresAndroid11OrLater =>
-      'Papierkorb erfordert Android 11 oder später.';
+  String get recycleBinRequiresAndroid11OrLater => 'Papierkorb erfordert Android 11 oder später.';
 
   @override
-  String get reclaimableAfterPermanentRemoval =>
-      'Nach dauerhafter Entfernung wiederverwertbar.';
+  String get reclaimableAfterPermanentRemoval => 'Nach dauerhafter Entfernung wiederverwertbar.';
 
   @override
   String get largestFilesFirst => 'Größte Dateien zuerst';
 
   @override
-  String get selectItemsToMoveToTheRecycleBin =>
-      'Wählen Sie Elemente aus, um in den Papierkorb zu gelangen.';
+  String get selectItemsToMoveToTheRecycleBin => 'Wählen Sie Elemente aus, um in den Papierkorb zu gelangen.';
 
   @override
   String get noAccessibleFilesHere => 'Keine zugänglichen Dateien hier';
 
   @override
   String mediaActionLimit(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return 'Diese Aktion unterstützt bis zu $countString Elemente. Wählen Sie ein kleineres Set.';
@@ -1333,8 +1235,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String sharedItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return 'Aktienblatt eröffnet für $countString Artikel';
@@ -1342,8 +1243,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String trashedItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString Umzug in Papierkorb';
@@ -1351,8 +1251,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String deletedItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString dauerhaft gelöscht';
@@ -1360,8 +1259,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String unavailableItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString nicht verfügbar';
@@ -1369,8 +1267,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String unverifiedItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString konnte nicht vervollständigt oder verifiziert werden';
@@ -1378,8 +1275,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String addedFavorites(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString zu Favoriten hinzugefügt.';
@@ -1387,8 +1283,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String removedFavorites(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString aus Favoriten entfernt.';
@@ -1396,8 +1291,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String favoritesWithSkipped(String result, int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$result $countString nicht verfügbar.';
@@ -1405,8 +1299,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String selectionScanProgress(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return 'Auswählen... $countString gefunden';
@@ -1424,8 +1317,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String daysUntilExpiry(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -1444,8 +1336,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String scanMediaProgress(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString Medieneinträge geprüft';
@@ -1453,8 +1344,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String scanUnreadable(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString Elemente konnten nicht gelesen werden.';
@@ -1462,8 +1352,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String duplicateMatch(int number) {
-    final intl.NumberFormat numberNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat numberNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String numberString = numberNumberFormat.format(number);
 
     return 'Treffer $numberString';
@@ -1499,8 +1388,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String folderSourceCount(String volume, int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$volume · $countString';

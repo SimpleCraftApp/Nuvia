@@ -90,8 +90,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mediaManagementAccess => '媒体管理权限';
 
   @override
-  String get mediaManagementDescription =>
-      '允许 Nuvia 管理照片和视频，无需系统重复确认。删除媒体前，Nuvia 仍会请求确认。';
+  String get mediaManagementDescription => '允许 Nuvia 管理照片和视频，无需系统重复确认。删除媒体前，Nuvia 仍会请求确认。';
 
   @override
   String get accessAllowed => '允许';
@@ -161,8 +160,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String emptyBinDescription(int limit) {
-    final intl.NumberFormat limitNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat limitNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String limitString = limitNumberFormat.format(limit);
 
     return '永久删除可用的废弃媒体,每次确认,最多 $limitString 件。 这些物品不能恢复。';
@@ -195,8 +193,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String selectionCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 选择';
@@ -204,8 +201,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String photoCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -218,8 +214,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String videoCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -232,8 +227,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String itemCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -359,8 +353,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String selectedItemCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -418,8 +411,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String duplicateGroupSize(int count, String size) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -449,8 +441,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loading => '充电...';
 
   @override
-  String get sharesJPEGCopiesWithMetadataRemovedOtherFormatsAreBlocked =>
-      '共享 JPEG 副本与删除的甲数据。 其他格式被阻止。';
+  String get sharesJPEGCopiesWithMetadataRemovedOtherFormatsAreBlocked => '共享 JPEG 副本与删除的甲数据。 其他格式被阻止。';
 
   @override
   String get autoplayVideos => 'Autoplay 视频';
@@ -598,8 +589,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noChangesMade2 => '没有变更';
 
   @override
-  String get nothingSharedOnlySupportedJPEGPhotosCanBe =>
-      '没有分享。 只有支持的 JPEG 张照片可以分享,没有位置。 检查访问和可用的空间';
+  String get nothingSharedOnlySupportedJPEGPhotosCanBe => '没有分享。 只有支持的 JPEG 张照片可以分享,没有位置。 检查访问和可用的空间';
 
   @override
   String get noMediaWasChanged => '没有媒体改变。';
@@ -620,15 +610,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get copyToPrivateVault => '复制到 Private Vault';
 
   @override
-  String get createVerifiedEncryptedCopiesOriginalsStayInYour =>
-      '创建已验证的加密副本。 原创留在您的画廊。';
+  String get createVerifiedEncryptedCopiesOriginalsStayInYour => '创建已验证的加密副本。 原创留在您的画廊。';
 
   @override
   String get moveToPrivateVault => '移动到私人瓦尔特';
 
   @override
-  String get verifyEncryptedCopiesThenRemoveOriginalsFromThe =>
-      '检查加密的副本,然后用 Android 同意从画廊中删除原件。';
+  String get verifyEncryptedCopiesThenRemoveOriginalsFromThe => '检查加密的副本,然后用 Android 同意从画廊中删除原件。';
 
   @override
   String get addToFavorites => '添加到最喜欢';
@@ -643,8 +631,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get selectRangeInThisWindow => '在此窗口中选择范围';
 
   @override
-  String get androidAccessToTheOriginalWasDeniedOriginals =>
-      'Android 被拒绝访问原件。 原件保留了。';
+  String get androidAccessToTheOriginalWasDeniedOriginals => 'Android 被拒绝访问原件。 原件保留了。';
 
   @override
   String get privateVaultCouldNotOpenTryAgain => '私人瓦尔特不能打开。 再试一次。';
@@ -683,8 +670,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noPhotosOrVideosYet => '还没有照片或视频';
 
   @override
-  String get mediaYouCanAccessWillAppearHereAutomatically =>
-      '您可以访问的媒体将自动显示在这里。';
+  String get mediaYouCanAccessWillAppearHereAutomatically => '您可以访问的媒体将自动显示在这里。';
 
   @override
   String get selectDateGroup => '选择日期组';
@@ -777,8 +763,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get measuringReturnToTheGalleryToCaptureA => '测量。 回到画廊,拍摄滑动会议。';
 
   @override
-  String get startASessionBrowseTheGalleryThenReturn =>
-      '开始一个会议,浏览画廊,然后回到这里停止并复制报告。';
+  String get startASessionBrowseTheGalleryThenReturn => '开始一个会议,浏览画廊,然后回到这里停止并复制报告。';
 
   @override
   String get reportsContainTimingMemoryAndRequestCounts => '报告包含时间、记忆和请求计算。';
@@ -808,8 +793,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recordNextLaunch => '记录下一个发射';
 
   @override
-  String get waitForNextLaunchArmedForACold =>
-      '等待“下一个发射武装”。 冷发射,打开 Android 设置 → 应用程序 → Nuvia → 力量停止,然后从发射器图标重新打开 Nuvia。 保持应用数据。';
+  String get waitForNextLaunchArmedForACold => '等待“下一个发射武装”。 冷发射,打开 Android 设置 → 应用程序 → Nuvia → 力量停止,然后从发射器图标重新打开 Nuvia。 保持应用数据。';
 
   @override
   String get launchReportCopied => '启动报告复制';
@@ -818,8 +802,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get copyLaunchReport => '启动报告复制';
 
   @override
-  String get frameBudgetEstimatesAndAndroidWindowDeadlinesAre =>
-      '框架预算估计和 Android 窗口截止日期与显示更新和呈现的 FPS 分开。';
+  String get frameBudgetEstimatesAndAndroidWindowDeadlinesAre => '框架预算估计和 Android 窗口截止日期与显示更新和呈现的 FPS 分开。';
 
   @override
   String get yourGallery => '你的画廊';
@@ -915,8 +898,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get resetGalleryPreferences => '重新设置画廊偏好?';
 
   @override
-  String get restoreDefaultAppearanceLanguageStartupAndGalleryDisplay =>
-      '恢复默认外观、语言、启动和画廊显示设置。 您的媒体、喜爱、语音、备份和安全设置保持。';
+  String get restoreDefaultAppearanceLanguageStartupAndGalleryDisplay => '恢复默认外观、语言、启动和画廊显示设置。 您的媒体、喜爱、语音、备份和安全设置保持。';
 
   @override
   String get preferencesCouldNotBeReset => '偏好不能重新设置。';
@@ -979,14 +961,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get writeToSimpleCraft => '写给SimpleCraft';
 
   @override
-  String get privacyInformation => '隐私信息';
+  String get privacyPolicy => '隐私政策';
 
   @override
-  String get yourPrivacy => '你的隐私';
-
-  @override
-  String get nuviaBrowsesThePhotosAndVideosAndroidAllows =>
-      'Nuvia 会显示 Android 允许访问的照片和视频。可在 Android 设置中更改访问权限。\n\nPrivate Vault 有自己的信用证。 加密的备份存储到您选择的位置。\n\nFeedback 打开您的电子邮件应用程序。 你选择什么要包含,什么时候发送。';
+  String get privacyPolicyLaunchFailed => '无法打开隐私政策。请尝试在浏览器中打开此网址。';
 
   @override
   String get versionAndLicenses => '版本和许可证';
@@ -1100,15 +1078,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get freeUpSpace => '自由空间';
 
   @override
-  String get storageIsUnavailableCheckMediaAccessAndTry =>
-      '存储不可用。 查看媒體接入,然後再試一次。';
+  String get storageIsUnavailableCheckMediaAccessAndTry => '存储不可用。 查看媒體接入,然後再試一次。';
 
   @override
   String get compareOriginalFiles => '比较原始文件?';
 
   @override
-  String get nuviaReadsOriginalBytesIncludingEmbeddedLocationWhen =>
-      'Nuvia 阅读原始比特,包括内置位置,当存在时,以确认准确的比赛。 一切都留在这个设备上。';
+  String get nuviaReadsOriginalBytesIncludingEmbeddedLocationWhen => 'Nuvia 阅读原始比特,包括内置位置,当存在时,以确认准确的比赛。 一切都留在这个设备上。';
 
   @override
   String get scanFiles => '扫描文件';
@@ -1120,15 +1096,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scanCancelled => '扫描被取消。';
 
   @override
-  String get couldNotCompareTheseFilesCheckMediaAccess =>
-      '我不能比较这些文件。 查看媒體接入,然後再試一次。';
+  String get couldNotCompareTheseFilesCheckMediaAccess => '我不能比较这些文件。 查看媒體接入,然後再試一次。';
 
   @override
   String get clearRemovableCache => '清清清清清清清清清清?';
 
   @override
-  String get clearsExpiredTemporaryFilesAndDecodedThumbnailCache =>
-      'Clears 终止临时文件和解码小型存储库。 媒体、备份、偏好和 vault 数据被保存。';
+  String get clearsExpiredTemporaryFilesAndDecodedThumbnailCache => 'Clears 终止临时文件和解码小型存储库。 媒体、备份、偏好和 vault 数据被保存。';
 
   @override
   String get clearCache => '清晰的缓存';
@@ -1179,12 +1153,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get photosAndVideosMovedHereCanBeRestored => '在此移动的照片和视频可以在它们终止之前恢复。';
 
   @override
-  String get thisDeviceCannotShowAndroidSRecycleBin =>
-      '此设备无法在 Nuvia 中显示 Android 回收站。';
+  String get thisDeviceCannotShowAndroidSRecycleBin => '此设备无法在 Nuvia 中显示 Android 回收站。';
 
   @override
-  String get showsMediaAndroidMakesAvailableToNuviaAndroid =>
-      '顯示媒體 Android 為 Nuvia 提供。 Android 管理员终止。';
+  String get showsMediaAndroidMakesAvailableToNuviaAndroid => '顯示媒體 Android 為 Nuvia 提供。 Android 管理员终止。';
 
   @override
   String get loadMore => '加载更多';
@@ -1217,8 +1189,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exactMatches => '精确的比赛';
 
   @override
-  String get compareAccessiblePublicPhotosAndVideosOneOriginal =>
-      '比较可用的公共照片和视频。 每个组都保留一个原始。';
+  String get compareAccessiblePublicPhotosAndVideosOneOriginal => '比较可用的公共照片和视频。 每个组都保留一个原始。';
 
   @override
   String get findDuplicates => '查找 duplicates';
@@ -1230,8 +1201,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noExactDuplicatesFound => '没有确切的复制发现';
 
   @override
-  String get showing256CopiesReviewTheseThenScanAgain =>
-      '显示 256 个副本。 查看这些,然后再次扫描。';
+  String get showing256CopiesReviewTheseThenScanAgain => '显示 256 个副本。 查看这些,然后再次扫描。';
 
   @override
   String get recycleBinRequiresAndroid11OrLater => '回收 Bin 需要 Android 11 或更晚。';
@@ -1250,8 +1220,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String mediaActionLimit(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '此操作支持高达 $countString 件。 选择一个较小的组合。';
@@ -1259,8 +1228,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String sharedItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '共享页面为 $countString 件开放';
@@ -1268,8 +1236,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String trashedItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 转移到 回收 Bin';
@@ -1277,8 +1244,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String deletedItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 永久删除';
@@ -1286,8 +1252,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String unavailableItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 不可用';
@@ -1295,8 +1260,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String unverifiedItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 未能完成或验证';
@@ -1304,8 +1268,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String addedFavorites(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 添加到 喜爱。';
@@ -1313,8 +1276,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String removedFavorites(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 从 喜爱中删除';
@@ -1322,8 +1284,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String favoritesWithSkipped(String result, int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$result $countString 不可用';
@@ -1331,8 +1292,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String selectionScanProgress(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '選擇... $countString 發現';
@@ -1350,8 +1310,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String daysUntilExpiry(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -1369,8 +1328,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String scanMediaProgress(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 媒体输入查看';
@@ -1378,8 +1336,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String scanUnreadable(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString名候选人无法阅读。';
@@ -1387,8 +1344,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String duplicateMatch(int number) {
-    final intl.NumberFormat numberNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat numberNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String numberString = numberNumberFormat.format(number);
 
     return '比赛 $numberString';
@@ -1424,8 +1380,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String folderSourceCount(String volume, int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$volume · $countString';
@@ -1434,7 +1389,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
 class AppLocalizationsZhHans extends AppLocalizationsZh {
-  AppLocalizationsZhHans() : super('zh_Hans');
+  AppLocalizationsZhHans(): super('zh_Hans');
 
   @override
   String get language => '语言';
@@ -1518,8 +1473,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get mediaManagementAccess => '媒体管理权限';
 
   @override
-  String get mediaManagementDescription =>
-      '允许 Nuvia 管理照片和视频，无需系统重复确认。删除媒体前，Nuvia 仍会请求确认。';
+  String get mediaManagementDescription => '允许 Nuvia 管理照片和视频，无需系统重复确认。删除媒体前，Nuvia 仍会请求确认。';
 
   @override
   String get accessAllowed => '允许';
@@ -1589,8 +1543,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String emptyBinDescription(int limit) {
-    final intl.NumberFormat limitNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat limitNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String limitString = limitNumberFormat.format(limit);
 
     return '永久删除可用的废弃媒体,每次确认,最多 $limitString 件。 这些物品不能恢复。';
@@ -1623,8 +1576,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String selectionCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 选择';
@@ -1632,8 +1584,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String photoCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -1646,8 +1597,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String videoCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -1660,8 +1610,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String itemCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -1787,8 +1736,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String selectedItemCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -1846,8 +1794,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String duplicateGroupSize(int count, String size) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -1877,8 +1824,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get loading => '充电...';
 
   @override
-  String get sharesJPEGCopiesWithMetadataRemovedOtherFormatsAreBlocked =>
-      '共享 JPEG 副本与删除的甲数据。 其他格式被阻止。';
+  String get sharesJPEGCopiesWithMetadataRemovedOtherFormatsAreBlocked => '共享 JPEG 副本与删除的甲数据。 其他格式被阻止。';
 
   @override
   String get autoplayVideos => 'Autoplay 视频';
@@ -2026,8 +1972,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get noChangesMade2 => '没有变更';
 
   @override
-  String get nothingSharedOnlySupportedJPEGPhotosCanBe =>
-      '没有分享。 只有支持的 JPEG 张照片可以分享,没有位置。 检查访问和可用的空间';
+  String get nothingSharedOnlySupportedJPEGPhotosCanBe => '没有分享。 只有支持的 JPEG 张照片可以分享,没有位置。 检查访问和可用的空间';
 
   @override
   String get noMediaWasChanged => '没有媒体改变。';
@@ -2048,15 +1993,13 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get copyToPrivateVault => '复制到 Private Vault';
 
   @override
-  String get createVerifiedEncryptedCopiesOriginalsStayInYour =>
-      '创建已验证的加密副本。 原创留在您的画廊。';
+  String get createVerifiedEncryptedCopiesOriginalsStayInYour => '创建已验证的加密副本。 原创留在您的画廊。';
 
   @override
   String get moveToPrivateVault => '移动到私人瓦尔特';
 
   @override
-  String get verifyEncryptedCopiesThenRemoveOriginalsFromThe =>
-      '检查加密的副本,然后用 Android 同意从画廊中删除原件。';
+  String get verifyEncryptedCopiesThenRemoveOriginalsFromThe => '检查加密的副本,然后用 Android 同意从画廊中删除原件。';
 
   @override
   String get addToFavorites => '添加到最喜欢';
@@ -2071,8 +2014,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get selectRangeInThisWindow => '在此窗口中选择范围';
 
   @override
-  String get androidAccessToTheOriginalWasDeniedOriginals =>
-      'Android 被拒绝访问原件。 原件保留了。';
+  String get androidAccessToTheOriginalWasDeniedOriginals => 'Android 被拒绝访问原件。 原件保留了。';
 
   @override
   String get privateVaultCouldNotOpenTryAgain => '私人瓦尔特不能打开。 再试一次。';
@@ -2111,8 +2053,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get noPhotosOrVideosYet => '还没有照片或视频';
 
   @override
-  String get mediaYouCanAccessWillAppearHereAutomatically =>
-      '您可以访问的媒体将自动显示在这里。';
+  String get mediaYouCanAccessWillAppearHereAutomatically => '您可以访问的媒体将自动显示在这里。';
 
   @override
   String get selectDateGroup => '选择日期组';
@@ -2205,8 +2146,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get measuringReturnToTheGalleryToCaptureA => '测量。 回到画廊,拍摄滑动会议。';
 
   @override
-  String get startASessionBrowseTheGalleryThenReturn =>
-      '开始一个会议,浏览画廊,然后回到这里停止并复制报告。';
+  String get startASessionBrowseTheGalleryThenReturn => '开始一个会议,浏览画廊,然后回到这里停止并复制报告。';
 
   @override
   String get reportsContainTimingMemoryAndRequestCounts => '报告包含时间、记忆和请求计算。';
@@ -2236,8 +2176,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get recordNextLaunch => '记录下一个发射';
 
   @override
-  String get waitForNextLaunchArmedForACold =>
-      '等待“下一个发射武装”。 冷发射,打开 Android 设置 → 应用程序 → Nuvia → 力量停止,然后从发射器图标重新打开 Nuvia。 保持应用数据。';
+  String get waitForNextLaunchArmedForACold => '等待“下一个发射武装”。 冷发射,打开 Android 设置 → 应用程序 → Nuvia → 力量停止,然后从发射器图标重新打开 Nuvia。 保持应用数据。';
 
   @override
   String get launchReportCopied => '启动报告复制';
@@ -2246,8 +2185,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get copyLaunchReport => '启动报告复制';
 
   @override
-  String get frameBudgetEstimatesAndAndroidWindowDeadlinesAre =>
-      '框架预算估计和 Android 窗口截止日期与显示更新和呈现的 FPS 分开。';
+  String get frameBudgetEstimatesAndAndroidWindowDeadlinesAre => '框架预算估计和 Android 窗口截止日期与显示更新和呈现的 FPS 分开。';
 
   @override
   String get yourGallery => '你的画廊';
@@ -2343,8 +2281,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get resetGalleryPreferences => '重新设置画廊偏好?';
 
   @override
-  String get restoreDefaultAppearanceLanguageStartupAndGalleryDisplay =>
-      '恢复默认外观、语言、启动和画廊显示设置。 您的媒体、喜爱、语音、备份和安全设置保持。';
+  String get restoreDefaultAppearanceLanguageStartupAndGalleryDisplay => '恢复默认外观、语言、启动和画廊显示设置。 您的媒体、喜爱、语音、备份和安全设置保持。';
 
   @override
   String get preferencesCouldNotBeReset => '偏好不能重新设置。';
@@ -2407,14 +2344,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get writeToSimpleCraft => '写给SimpleCraft';
 
   @override
-  String get privacyInformation => '隐私信息';
+  String get privacyPolicy => '隐私政策';
 
   @override
-  String get yourPrivacy => '你的隐私';
-
-  @override
-  String get nuviaBrowsesThePhotosAndVideosAndroidAllows =>
-      'Nuvia 会显示 Android 允许访问的照片和视频。可在 Android 设置中更改访问权限。\n\nPrivate Vault 有自己的信用证。 加密的备份存储到您选择的位置。\n\nFeedback 打开您的电子邮件应用程序。 你选择什么要包含,什么时候发送。';
+  String get privacyPolicyLaunchFailed => '无法打开隐私政策。请尝试在浏览器中打开此网址。';
 
   @override
   String get versionAndLicenses => '版本和许可证';
@@ -2528,15 +2461,13 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get freeUpSpace => '自由空间';
 
   @override
-  String get storageIsUnavailableCheckMediaAccessAndTry =>
-      '存储不可用。 查看媒體接入,然後再試一次。';
+  String get storageIsUnavailableCheckMediaAccessAndTry => '存储不可用。 查看媒體接入,然後再試一次。';
 
   @override
   String get compareOriginalFiles => '比较原始文件?';
 
   @override
-  String get nuviaReadsOriginalBytesIncludingEmbeddedLocationWhen =>
-      'Nuvia 阅读原始比特,包括内置位置,当存在时,以确认准确的比赛。 一切都留在这个设备上。';
+  String get nuviaReadsOriginalBytesIncludingEmbeddedLocationWhen => 'Nuvia 阅读原始比特,包括内置位置,当存在时,以确认准确的比赛。 一切都留在这个设备上。';
 
   @override
   String get scanFiles => '扫描文件';
@@ -2548,15 +2479,13 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get scanCancelled => '扫描被取消。';
 
   @override
-  String get couldNotCompareTheseFilesCheckMediaAccess =>
-      '我不能比较这些文件。 查看媒體接入,然後再試一次。';
+  String get couldNotCompareTheseFilesCheckMediaAccess => '我不能比较这些文件。 查看媒體接入,然後再試一次。';
 
   @override
   String get clearRemovableCache => '清清清清清清清清清清?';
 
   @override
-  String get clearsExpiredTemporaryFilesAndDecodedThumbnailCache =>
-      'Clears 终止临时文件和解码小型存储库。 媒体、备份、偏好和 vault 数据被保存。';
+  String get clearsExpiredTemporaryFilesAndDecodedThumbnailCache => 'Clears 终止临时文件和解码小型存储库。 媒体、备份、偏好和 vault 数据被保存。';
 
   @override
   String get clearCache => '清晰的缓存';
@@ -2607,12 +2536,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get photosAndVideosMovedHereCanBeRestored => '在此移动的照片和视频可以在它们终止之前恢复。';
 
   @override
-  String get thisDeviceCannotShowAndroidSRecycleBin =>
-      '此设备无法在 Nuvia 中显示 Android 回收站。';
+  String get thisDeviceCannotShowAndroidSRecycleBin => '此设备无法在 Nuvia 中显示 Android 回收站。';
 
   @override
-  String get showsMediaAndroidMakesAvailableToNuviaAndroid =>
-      '顯示媒體 Android 為 Nuvia 提供。 Android 管理员终止。';
+  String get showsMediaAndroidMakesAvailableToNuviaAndroid => '顯示媒體 Android 為 Nuvia 提供。 Android 管理员终止。';
 
   @override
   String get loadMore => '加载更多';
@@ -2645,8 +2572,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get exactMatches => '精确的比赛';
 
   @override
-  String get compareAccessiblePublicPhotosAndVideosOneOriginal =>
-      '比较可用的公共照片和视频。 每个组都保留一个原始。';
+  String get compareAccessiblePublicPhotosAndVideosOneOriginal => '比较可用的公共照片和视频。 每个组都保留一个原始。';
 
   @override
   String get findDuplicates => '查找 duplicates';
@@ -2658,8 +2584,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get noExactDuplicatesFound => '没有确切的复制发现';
 
   @override
-  String get showing256CopiesReviewTheseThenScanAgain =>
-      '显示 256 个副本。 查看这些,然后再次扫描。';
+  String get showing256CopiesReviewTheseThenScanAgain => '显示 256 个副本。 查看这些,然后再次扫描。';
 
   @override
   String get recycleBinRequiresAndroid11OrLater => '回收 Bin 需要 Android 11 或更晚。';
@@ -2678,8 +2603,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String mediaActionLimit(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '此操作支持高达 $countString 件。 选择一个较小的组合。';
@@ -2687,8 +2611,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String sharedItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '共享页面为 $countString 件开放';
@@ -2696,8 +2619,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String trashedItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 转移到 回收 Bin';
@@ -2705,8 +2627,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String deletedItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 永久删除';
@@ -2714,8 +2635,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String unavailableItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 不可用';
@@ -2723,8 +2643,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String unverifiedItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 未能完成或验证';
@@ -2732,8 +2651,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String addedFavorites(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 添加到 喜爱。';
@@ -2741,8 +2659,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String removedFavorites(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 从 喜爱中删除';
@@ -2750,8 +2667,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String favoritesWithSkipped(String result, int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$result $countString 不可用';
@@ -2759,8 +2675,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String selectionScanProgress(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '選擇... $countString 發現';
@@ -2778,8 +2693,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String daysUntilExpiry(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -2797,8 +2711,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String scanMediaProgress(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 媒体输入查看';
@@ -2806,8 +2719,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String scanUnreadable(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString名候选人无法阅读。';
@@ -2815,8 +2727,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String duplicateMatch(int number) {
-    final intl.NumberFormat numberNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat numberNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String numberString = numberNumberFormat.format(number);
 
     return '比赛 $numberString';
@@ -2852,8 +2763,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String folderSourceCount(String volume, int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$volume · $countString';
@@ -2862,7 +2772,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
 class AppLocalizationsZhHant extends AppLocalizationsZh {
-  AppLocalizationsZhHant() : super('zh_Hant');
+  AppLocalizationsZhHant(): super('zh_Hant');
 
   @override
   String get language => '語言';
@@ -2946,8 +2856,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get mediaManagementAccess => '媒體管理權限';
 
   @override
-  String get mediaManagementDescription =>
-      '允許 Nuvia 管理相片和影片，系統將不會反覆要求確認。刪除媒體前，Nuvia 仍會要求你確認。';
+  String get mediaManagementDescription => '允許 Nuvia 管理相片和影片，系統將不會反覆要求確認。刪除媒體前，Nuvia 仍會要求你確認。';
 
   @override
   String get accessAllowed => '允許';
@@ -3017,8 +2926,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String emptyBinDescription(int limit) {
-    final intl.NumberFormat limitNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat limitNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String limitString = limitNumberFormat.format(limit);
 
     return '永久刪除可用的廢棄媒體,每次確認,最多 $limitString 件。 這些物品不能還原。';
@@ -3051,8 +2959,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String selectionCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 選擇';
@@ -3060,8 +2967,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String photoCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -3074,8 +2980,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String videoCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -3088,8 +2993,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String itemCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -3215,8 +3119,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String selectedItemCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -3274,8 +3177,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String duplicateGroupSize(int count, String size) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -3305,8 +3207,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get loading => '充電...';
 
   @override
-  String get sharesJPEGCopiesWithMetadataRemovedOtherFormatsAreBlocked =>
-      '共享 JPEG 副本與刪除的甲數據。 其他格式被阻止。';
+  String get sharesJPEGCopiesWithMetadataRemovedOtherFormatsAreBlocked => '共享 JPEG 副本與刪除的甲數據。 其他格式被阻止。';
 
   @override
   String get autoplayVideos => 'Autoplay 影片';
@@ -3454,8 +3355,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get noChangesMade2 => '沒有變更';
 
   @override
-  String get nothingSharedOnlySupportedJPEGPhotosCanBe =>
-      '沒有分享。 只有支持的 JPEG 張相片可以分享,沒有位置。 檢查訪問和可用的空間';
+  String get nothingSharedOnlySupportedJPEGPhotosCanBe => '沒有分享。 只有支持的 JPEG 張相片可以分享,沒有位置。 檢查訪問和可用的空間';
 
   @override
   String get noMediaWasChanged => '沒有媒體改變。';
@@ -3476,15 +3376,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get copyToPrivateVault => '復制到 Private Vault';
 
   @override
-  String get createVerifiedEncryptedCopiesOriginalsStayInYour =>
-      '創建已驗證的加密副本。 原創留在您的畫廊。';
+  String get createVerifiedEncryptedCopiesOriginalsStayInYour => '創建已驗證的加密副本。 原創留在您的畫廊。';
 
   @override
   String get moveToPrivateVault => '移動到私人瓦爾特';
 
   @override
-  String get verifyEncryptedCopiesThenRemoveOriginalsFromThe =>
-      '檢查加密的副本,然后用 Android 同意從畫廊中刪除原件。';
+  String get verifyEncryptedCopiesThenRemoveOriginalsFromThe => '檢查加密的副本,然后用 Android 同意從畫廊中刪除原件。';
 
   @override
   String get addToFavorites => '添加到最喜歡';
@@ -3499,8 +3397,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get selectRangeInThisWindow => '在此窗口中選擇范圍';
 
   @override
-  String get androidAccessToTheOriginalWasDeniedOriginals =>
-      'Android 被拒絕訪問原件。 原件保留了。';
+  String get androidAccessToTheOriginalWasDeniedOriginals => 'Android 被拒絕訪問原件。 原件保留了。';
 
   @override
   String get privateVaultCouldNotOpenTryAgain => '私人瓦爾特不能打開。 再試一次。';
@@ -3539,8 +3436,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get noPhotosOrVideosYet => '還沒有相片或影片';
 
   @override
-  String get mediaYouCanAccessWillAppearHereAutomatically =>
-      '您可以訪問的媒體將自動顯示在這里。';
+  String get mediaYouCanAccessWillAppearHereAutomatically => '您可以訪問的媒體將自動顯示在這里。';
 
   @override
   String get selectDateGroup => '選擇日期組';
@@ -3633,8 +3529,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get measuringReturnToTheGalleryToCaptureA => '測量。 回到畫廊,拍攝滑動會議。';
 
   @override
-  String get startASessionBrowseTheGalleryThenReturn =>
-      '開始一個會議,瀏覽畫廊,然后回到這里停止并復制報告。';
+  String get startASessionBrowseTheGalleryThenReturn => '開始一個會議,瀏覽畫廊,然后回到這里停止并復制報告。';
 
   @override
   String get reportsContainTimingMemoryAndRequestCounts => '報告包含時間、記憶和請求計算。';
@@ -3664,8 +3559,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get recordNextLaunch => '記錄下一個發射';
 
   @override
-  String get waitForNextLaunchArmedForACold =>
-      '等待“下一個發射武裝”。 冷發射,打開 Android 設定 → 應用程式 → Nuvia → 力量停止,然后從發射器圖標重新打開 Nuvia。 保持應用程式數據。';
+  String get waitForNextLaunchArmedForACold => '等待“下一個發射武裝”。 冷發射,打開 Android 設定 → 應用程式 → Nuvia → 力量停止,然后從發射器圖標重新打開 Nuvia。 保持應用程式數據。';
 
   @override
   String get launchReportCopied => '啟動報告復制';
@@ -3674,8 +3568,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get copyLaunchReport => '啟動報告復制';
 
   @override
-  String get frameBudgetEstimatesAndAndroidWindowDeadlinesAre =>
-      '框架預算估計和 Android 窗口截止日期與顯示更新和呈現的 FPS 分開。';
+  String get frameBudgetEstimatesAndAndroidWindowDeadlinesAre => '框架預算估計和 Android 窗口截止日期與顯示更新和呈現的 FPS 分開。';
 
   @override
   String get yourGallery => '你的畫廊';
@@ -3771,8 +3664,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get resetGalleryPreferences => '重新設定畫廊偏好?';
 
   @override
-  String get restoreDefaultAppearanceLanguageStartupAndGalleryDisplay =>
-      '還原預設外觀、語言、啟動和畫廊顯示設定。 您的媒體、喜愛、語音、備份和安全設定保持。';
+  String get restoreDefaultAppearanceLanguageStartupAndGalleryDisplay => '還原預設外觀、語言、啟動和畫廊顯示設定。 您的媒體、喜愛、語音、備份和安全設定保持。';
 
   @override
   String get preferencesCouldNotBeReset => '偏好不能重新設定。';
@@ -3835,14 +3727,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get writeToSimpleCraft => '寫給SimpleCraft';
 
   @override
-  String get privacyInformation => '隱私資訊';
+  String get privacyPolicy => '隱私權政策';
 
   @override
-  String get yourPrivacy => '你的隱私';
-
-  @override
-  String get nuviaBrowsesThePhotosAndVideosAndroidAllows =>
-      'Nuvia 會顯示 Android 允許存取的相片和影片。你可以在 Android 設定中變更存取權限。\n\nPrivate Vault 有自己的信用證。 加密的備份儲存到您選擇的位置。\n\nFeedback 打開您的電子郵件應用程式。 你選擇什么要包含,什么時候發送。';
+  String get privacyPolicyLaunchFailed => '無法開啟隱私權政策。請嘗試在瀏覽器中開啟此網址。';
 
   @override
   String get versionAndLicenses => '版本和許可證';
@@ -3956,15 +3844,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get freeUpSpace => '自由空間';
 
   @override
-  String get storageIsUnavailableCheckMediaAccessAndTry =>
-      '儲存不可用。 查看媒體接入,然後再試一次。';
+  String get storageIsUnavailableCheckMediaAccessAndTry => '儲存不可用。 查看媒體接入,然後再試一次。';
 
   @override
   String get compareOriginalFiles => '比較原始檔案?';
 
   @override
-  String get nuviaReadsOriginalBytesIncludingEmbeddedLocationWhen =>
-      'Nuvia 閱讀原始比特,包括內置位置,當存在時,以確認準確的比賽。 一切都留在這個裝置上。';
+  String get nuviaReadsOriginalBytesIncludingEmbeddedLocationWhen => 'Nuvia 閱讀原始比特,包括內置位置,當存在時,以確認準確的比賽。 一切都留在這個裝置上。';
 
   @override
   String get scanFiles => '掃描檔案';
@@ -3976,15 +3862,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get scanCancelled => '掃描被取消。';
 
   @override
-  String get couldNotCompareTheseFilesCheckMediaAccess =>
-      '我不能比較這些檔案。 查看媒體接入,然後再試一次。';
+  String get couldNotCompareTheseFilesCheckMediaAccess => '我不能比較這些檔案。 查看媒體接入,然後再試一次。';
 
   @override
   String get clearRemovableCache => '清清清清清清清清清清?';
 
   @override
-  String get clearsExpiredTemporaryFilesAndDecodedThumbnailCache =>
-      'Clears 終止臨時檔案和解碼小型儲存庫。 媒體、備份、偏好和 vault 數據被保存。';
+  String get clearsExpiredTemporaryFilesAndDecodedThumbnailCache => 'Clears 終止臨時檔案和解碼小型儲存庫。 媒體、備份、偏好和 vault 數據被保存。';
 
   @override
   String get clearCache => '清晰的緩存';
@@ -4035,12 +3919,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get photosAndVideosMovedHereCanBeRestored => '在此移動的相片和影片可以在它們終止之前還原。';
 
   @override
-  String get thisDeviceCannotShowAndroidSRecycleBin =>
-      '這部裝置無法在 Nuvia 中顯示 Android 垃圾桶。';
+  String get thisDeviceCannotShowAndroidSRecycleBin => '這部裝置無法在 Nuvia 中顯示 Android 垃圾桶。';
 
   @override
-  String get showsMediaAndroidMakesAvailableToNuviaAndroid =>
-      '顯示媒體 Android 為 Nuvia 提供。 Android 管理員終止。';
+  String get showsMediaAndroidMakesAvailableToNuviaAndroid => '顯示媒體 Android 為 Nuvia 提供。 Android 管理員終止。';
 
   @override
   String get loadMore => '載入更多';
@@ -4073,8 +3955,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get exactMatches => '精確的比賽';
 
   @override
-  String get compareAccessiblePublicPhotosAndVideosOneOriginal =>
-      '比較可用的公共相片和影片。 每個組都保留一個原始。';
+  String get compareAccessiblePublicPhotosAndVideosOneOriginal => '比較可用的公共相片和影片。 每個組都保留一個原始。';
 
   @override
   String get findDuplicates => '查找 duplicates';
@@ -4086,8 +3967,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get noExactDuplicatesFound => '沒有確切的復制發現';
 
   @override
-  String get showing256CopiesReviewTheseThenScanAgain =>
-      '顯示 256 個副本。 查看這些,然后再次掃描。';
+  String get showing256CopiesReviewTheseThenScanAgain => '顯示 256 個副本。 查看這些,然后再次掃描。';
 
   @override
   String get recycleBinRequiresAndroid11OrLater => '回收 Bin 需要 Android 11 或更晚。';
@@ -4106,8 +3986,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String mediaActionLimit(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '此操作支持高達 $countString 件。 選擇一個較小的組合。';
@@ -4115,8 +3994,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String sharedItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '共享頁面為 $countString 件開放';
@@ -4124,8 +4002,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String trashedItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 轉移到 回收 Bin';
@@ -4133,8 +4010,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String deletedItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 永久刪除';
@@ -4142,8 +4018,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String unavailableItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 不可用';
@@ -4151,8 +4026,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String unverifiedItems(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 未能完成或驗證';
@@ -4160,8 +4034,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String addedFavorites(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 添加到 喜愛。';
@@ -4169,8 +4042,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String removedFavorites(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 從 喜愛中刪除';
@@ -4178,8 +4050,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String favoritesWithSkipped(String result, int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$result $countString 不可用';
@@ -4187,8 +4058,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String selectionScanProgress(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '選擇... $countString 發現';
@@ -4206,8 +4076,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String daysUntilExpiry(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     String _temp0 = intl.Intl.pluralLogic(
@@ -4225,8 +4094,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String scanMediaProgress(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString 媒體輸入查看';
@@ -4234,8 +4102,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String scanUnreadable(int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString名候選人無法閱讀。';
@@ -4243,8 +4110,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String duplicateMatch(int number) {
-    final intl.NumberFormat numberNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat numberNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String numberString = numberNumberFormat.format(number);
 
     return '比賽 $numberString';
@@ -4280,8 +4146,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String folderSourceCount(String volume, int count) {
-    final intl.NumberFormat countNumberFormat = intl
-        .NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$volume · $countString';

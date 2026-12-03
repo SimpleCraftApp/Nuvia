@@ -11,13 +11,14 @@ import java.io.ByteArrayOutputStream
 
 internal object AboutNuvia {
     private const val SUPPORT = "simplecraftsupport@gmail.com"
+    private const val PRIVACY_POLICY = "https://simplecraft.simplecraftsupport.workers.dev/nuvia/privacy/"
 
     fun info(activity: Activity): Map<String, Any> {
         @Suppress("DEPRECATION")
         val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
         val icon = activity.packageManager.getApplicationIcon(activity.applicationInfo)
         return mapOf("version" to info.versionName.orEmpty(), "build" to info.longVersionCode,
-            "icon" to iconBytes(icon), "support" to SUPPORT)
+            "icon" to iconBytes(icon), "support" to SUPPORT, "privacyPolicy" to PRIVACY_POLICY)
     }
 
     fun iconBytes(icon: Drawable): ByteArray {
@@ -40,6 +41,18 @@ internal object AboutNuvia {
             activity.startActivity(intent)
             true
         } catch (_: ActivityNotFoundException) {
+            false
+        }
+    }
+
+    fun openPrivacyPolicy(activity: Activity): Boolean {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_POLICY)).addCategory(Intent.CATEGORY_BROWSABLE)
+        return try {
+            activity.startActivity(intent)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
             false
         }
     }
