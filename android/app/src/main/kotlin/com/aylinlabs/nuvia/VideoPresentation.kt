@@ -21,7 +21,7 @@ internal enum class ViewerScreen(val request: Int) {
     PORTRAIT(ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT),
     LANDSCAPE(ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE);
 
-    val actionLabel get() = if (this == PORTRAIT) "Switch to portrait" else "Switch to landscape"
+    val actionLabel get() = if (this == PORTRAIT) R.string.screen_switch_portrait else R.string.screen_switch_landscape
 
     companion object {
         fun opposite(configurationOrientation: Int) =
@@ -76,7 +76,7 @@ internal fun showVideoPresentation(
     val rows = LinearLayout(host).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(chrome.dp(9), chrome.dp(5), chrome.dp(9), chrome.dp(5))
-        addView(chrome.label("Aspect ratio", 16f, true).apply {
+        addView(chrome.label(host.getString(R.string.text_aspect_ratio), 16f, true).apply {
             isAccessibilityHeading = true
             setPadding(chrome.dp(12), chrome.dp(8), chrome.dp(12), chrome.dp(5))
         })
@@ -101,13 +101,13 @@ internal fun showVideoPresentation(
         menu.dismiss()
     }
 
-    VideoFit.entries.forEach { fit -> row(fit.label, current.ratio == null && current.fit == fit) {
+    VideoFit.entries.forEach { fit -> row(host.getString(fit.label), current.ratio == null && current.fit == fit) {
         choose(VideoPresentation(fit))
     } }
     for ((label, ratio) in VideoRatio.presets) {
         row(label, current.ratio?.matches(ratio) == true) { choose(VideoPresentation(VideoFit.CROP, ratio)) }
     }
-    row("Custom ratio…", current.ratio != null && VideoRatio.presets.values.none { current.ratio.matches(it) }) {
+    row(host.getString(R.string.text_custom_ratio), current.ratio != null && VideoRatio.presets.values.none { current.ratio.matches(it) }) {
         menu.dismiss(animated = false)
         registerDialog(showCustomRatio(host, current, protectScreen) { result -> if (active()) apply(result) })
     }
@@ -122,7 +122,7 @@ private fun showCustomRatio(host: Activity, current: VideoPresentation, protectS
         orientation = LinearLayout.VERTICAL
         setPadding(style.dp(20), style.dp(10), style.dp(20), style.dp(5))
     }
-    panel.addView(style.text("The video is cropped to fill this frame.", 14f, style.secondary))
+    panel.addView(style.text(host.getString(R.string.text_the_video_is_cropped_to_fill_this_frame), 14f, style.secondary))
     val shape = View(themed)
     val frame = FrameLayout(themed).apply {
         background = style.flat(style.recessed, 12)
@@ -146,19 +146,19 @@ private fun showCustomRatio(host: Activity, current: VideoPresentation, protectS
         numbers.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
         return input
     }
-    val width = number("Width", current.ratio?.width ?: 16.0)
-    val height = number("Height", current.ratio?.height ?: 9.0)
+    val width = number(host.getString(R.string.text_width), current.ratio?.width ?: 16.0)
+    val height = number(host.getString(R.string.text_height), current.ratio?.height ?: 9.0)
     panel.addView(numbers, LinearLayout.LayoutParams(-1, -2))
     val validation = style.text("", 13f, style.secondary).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
     panel.addView(validation)
     fun value() = VideoRatio.valid(width.text.toString().replace(',', '.').toDoubleOrNull() ?: 0.0,
         height.text.toString().replace(',', '.').toDoubleOrNull() ?: 0.0)
     val dialog = AlertDialog.Builder(themed)
-        .setTitle("Custom aspect ratio")
+        .setTitle(host.getString(R.string.text_custom_aspect_ratio))
         .setView(ScrollView(themed).apply { addView(panel) })
-        .setNegativeButton("Cancel", null)
-        .setNeutralButton("Reset") { _, _ -> apply(VideoPresentation()) }
-        .setPositiveButton("Apply", null)
+        .setNegativeButton(host.getString(R.string.action_cancel), null)
+        .setNeutralButton(host.getString(R.string.text_reset)) { _, _ -> apply(VideoPresentation()) }
+        .setPositiveButton(host.getString(R.string.text_apply), null)
         .create()
     if (protectScreen) dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
     dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
@@ -168,7 +168,7 @@ private fun showCustomRatio(host: Activity, current: VideoPresentation, protectS
     fun update() {
         val ratio = value()
         confirm.isEnabled = ratio != null
-        validation.text = if (ratio == null) "Use positive values with a ratio between 1:5 and 5:1." else ""
+        validation.text = if (ratio == null) host.getString(R.string.text_use_positive_values_with_a_ratio_between_1) else ""
         val size = ratio?.frame(style.dp(160), style.dp(62))
         shape.visibility = if (size == null) View.INVISIBLE else View.VISIBLE
         shape.background = style.panel(style.selection, 5)

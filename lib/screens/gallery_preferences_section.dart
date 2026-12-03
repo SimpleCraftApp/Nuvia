@@ -1,3 +1,4 @@
+import '../l10n/localization.dart';
 import 'interface_settings.dart';
 import 'navigation_settings.dart';
 import 'package:flutter/material.dart';
@@ -5,35 +6,36 @@ import 'package:flutter/services.dart';
 
 import '../app/preferences.dart';
 import 'launcher_icon_settings.dart';
+import 'language_settings.dart';
 import '../widgets/v4_picker.dart';
 import '../app/theme.dart';
 import '../media/gallery_layout.dart';
 import '../media/gallery_options.dart';
 import '../widgets/common.dart';
 
-const _themes = {
-  Appearance.system: 'Follow system',
-  Appearance.light: 'Light',
-  Appearance.dark: 'Dark',
-  Appearance.amoled: 'AMOLED black',
+Map<Appearance, String> _themes(BuildContext context) => {
+  Appearance.system: context.l10n.followSystem,
+  Appearance.light: context.l10n.light,
+  Appearance.dark: context.l10n.dark,
+  Appearance.amoled: context.l10n.amoledBlack,
 };
-const _motions = {
-  AppMotion.system: 'Follow system',
-  AppMotion.full: 'Full animations',
-  AppMotion.reduced: 'Reduced motion',
-  AppMotion.minimal: 'Minimal animations',
+Map<AppMotion, String> _motions(BuildContext context) => {
+  AppMotion.system: context.l10n.followSystem,
+  AppMotion.full: context.l10n.fullAnimations,
+  AppMotion.reduced: context.l10n.reducedMotion,
+  AppMotion.minimal: context.l10n.minimalAnimations,
 };
-const _startup = {
-  StartupTab.photos: 'Photos',
-  StartupTab.albums: 'Albums',
-  StartupTab.last: 'Last used tab',
+Map<StartupTab, String> _startup(BuildContext context) => {
+  StartupTab.photos: context.l10n.photos,
+  StartupTab.albums: context.l10n.albums,
+  StartupTab.last: context.l10n.lastUsedTab,
 };
-const _accents = {
-  -1: 'Obsidian',
-  0x5794dd: 'Azure',
-  0xb286da: 'Orchid',
-  0xc68352: 'Copper',
-  0xce8293: 'Rose',
+Map<int, String> _accents(BuildContext context) => {
+  -1: context.l10n.obsidian,
+  0x5794dd: context.l10n.azure,
+  0xb286da: context.l10n.orchid,
+  0xc68352: context.l10n.copper,
+  0xce8293: context.l10n.rose,
 };
 
 Future<T?> _choose<T>(
@@ -96,14 +98,15 @@ class GeneralPreferencesSection extends StatelessWidget {
       preferences: p,
       builder:
           (picker) => V4Picker(
-            title: 'Accent color',
+            title: picker.l10n.accentColor,
             child: Column(
               children: [
                 V4Choices<int>(
                   current: current,
                   choices: {
-                    ..._accents,
-                    if (p.systemAccent != null) wallpaper: 'Wallpaper',
+                    ..._accents(picker),
+                    if (p.systemAccent != null)
+                      wallpaper: picker.l10n.wallpaper,
                   },
                   grid: true,
                   columns:
@@ -131,10 +134,10 @@ class GeneralPreferencesSection extends StatelessWidget {
                 const Divider(height: 1),
                 SettingsRow(
                   icon: Icons.colorize_outlined,
-                  title: 'Custom color',
+                  title: picker.l10n.customColor,
                   value:
-                      !p.dynamicColor && !_accents.containsKey(current)
-                          ? 'Selected'
+                      !p.dynamicColor && !_accents(picker).containsKey(current)
+                          ? picker.l10n.selected
                           : null,
                   onOpen: (customAnchor) async {
                     final color = await showV4Picker<int>(
@@ -174,25 +177,25 @@ class GeneralPreferencesSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = preferences;
     return SettingsSection(
-      title: 'General',
+      title: context.l10n.general,
       children: [
         SettingsRow(
           icon: Icons.font_download_outlined,
-          title: 'Interface font',
-          value: p.interfaceFont.label,
+          title: context.l10n.interfaceFont,
+          value: p.interfaceFont.label(context.l10n),
           onOpen: (anchor) => chooseInterfaceFont(anchor, p),
         ),
         SettingsRow(
           icon: Icons.format_size,
-          title: 'Interface scale',
-          subtitle: 'Adjust the size of interface elements.',
+          title: context.l10n.interfaceScale,
+          subtitle: context.l10n.adjustTheSizeOfInterfaceElements,
           value: '${p.interfaceScale}%',
           onOpen: (anchor) => chooseInterfaceScale(anchor, p),
         ),
         SettingsRow(
           icon: Icons.space_dashboard_outlined,
-          title: 'Navigation Bar',
-          subtitle: 'Glass, size and position',
+          title: context.l10n.navigationBar,
+          subtitle: context.l10n.glassSizeAndPosition,
           onOpen:
               (anchor) => showV4Picker<void>(
                 anchor: anchor,
@@ -200,29 +203,19 @@ class GeneralPreferencesSection extends StatelessWidget {
                 builder: (_) => NavigationSettings(p),
               ),
         ),
-        SettingsRow(
-          icon: Icons.language_outlined,
-          title: 'Language',
-          subtitle: 'App display language',
-          value: p.english ? 'English' : 'System',
-          onOpen:
-              (anchor) => _select(anchor, p, 'Language', p.english, {
-                false: 'System default',
-                true: 'English',
-              }, p.setEnglish),
-        ),
+        LanguagePreference(preferences: p),
         SettingsRow(
           icon: Icons.contrast_rounded,
-          title: 'Theme',
-          subtitle: 'Gallery appearance',
-          value: _themes[p.appearance],
+          title: context.l10n.theme,
+          subtitle: context.l10n.galleryAppearance,
+          value: _themes(context)[p.appearance],
           onOpen:
               (anchor) => _select(
                 anchor,
                 p,
-                'Theme',
+                anchor.l10n.theme,
                 p.appearance,
-                _themes,
+                _themes(context),
                 p.setAppearance,
                 grid: true,
                 preview: (mode) => _ThemeMiniature(mode: mode, preferences: p),
@@ -231,33 +224,33 @@ class GeneralPreferencesSection extends StatelessWidget {
         LauncherIconPreference(preferences: p),
         SettingsRow(
           icon: Icons.color_lens_outlined,
-          title: 'Accent color',
+          title: context.l10n.accentColor,
           subtitle:
               p.dynamicColor
-                  ? 'Wallpaper accent'
-                  : _accents[p.accentRgb] ?? 'Custom color',
+                  ? context.l10n.wallpaperAccent
+                  : _accents(context)[p.accentRgb] ?? context.l10n.customColor,
           trailing: _swatch(context, p.accent),
           onOpen: _pickAccent,
         ),
         SettingsRow(
           icon: Icons.bolt_outlined,
-          title: 'Animations',
-          subtitle: 'Interface motion',
-          value: _motions[p.motion],
+          title: context.l10n.animations,
+          subtitle: context.l10n.interfaceMotion,
+          value: _motions(context)[p.motion],
           onOpen:
               (anchor) => _select(
                 anchor,
                 p,
-                'Animations',
+                anchor.l10n.animations,
                 p.motion,
-                _motions,
+                _motions(context),
                 p.setMotion,
               ),
         ),
         SettingsRow(
           icon: Icons.vibration_outlined,
-          title: 'Haptic feedback',
-          subtitle: 'Feel subtle vibrations during interactions.',
+          title: context.l10n.hapticFeedback,
+          subtitle: context.l10n.feelSubtleVibrationsDuringInteractions,
           trailing: Switch(
             value: p.hapticFeedback,
             onChanged: p.setHapticFeedback,
@@ -366,24 +359,24 @@ class _CustomAccentState extends State<_CustomAccent> {
     final valid = RegExp(r'^[a-fA-F0-9]{6}$').hasMatch(_input.text);
     final color = valid ? int.parse(_input.text, radix: 16) : null;
     return V4Picker(
-      title: 'Custom color',
+      title: context.l10n.customColor,
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           onPressed: color == null ? null : () => Navigator.pop(context, color),
-          child: const Text('Apply'),
+          child: Text(context.l10n.apply),
         ),
       ],
       child: TextField(
         controller: _input,
-        decoration: const InputDecoration(
-          labelText: 'Hex color',
+        decoration: InputDecoration(
+          labelText: context.l10n.hexColor,
           hintText: '9298A4',
           prefixText: '#',
-          helperText: 'Six digits, from 0–9 and A–F',
+          helperText: context.l10n.sixDigitsFrom09AndAF,
         ),
         inputFormatters: [
           FilteringTextInputFormatter.allow(RegExp('[a-fA-F0-9]')),
@@ -432,23 +425,23 @@ class GalleryPreferencesSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = preferences;
     final maxColumns = availableColumns(MediaQuery.sizeOf(context).width);
-    const densities = {
-      GalleryDensity.comfortable: 'Comfortable',
-      GalleryDensity.compact: 'Compact',
+    final densities = {
+      GalleryDensity.comfortable: context.l10n.comfortable,
+      GalleryDensity.compact: context.l10n.compact,
     };
     return SettingsSection(
-      title: 'Gallery',
+      title: context.l10n.gallery,
       children: [
         SettingsRow(
           icon: Icons.grid_on_outlined,
-          title: 'Photo grid',
-          subtitle: 'Columns per row',
+          title: context.l10n.photoGrid,
+          subtitle: context.l10n.columnsPerRow,
           value: '${p.galleryColumns.clamp(2, maxColumns)}',
           onOpen:
               (anchor) => _select(
                 anchor,
                 p,
-                'Photo grid',
+                anchor.l10n.photoGrid,
                 p.galleryColumns.clamp(2, maxColumns),
                 {for (var c = 2; c <= maxColumns; c++) c: '$c columns'},
                 p.setGalleryColumns,
@@ -457,14 +450,14 @@ class GalleryPreferencesSection extends StatelessWidget {
         ),
         SettingsRow(
           icon: Icons.grid_view_outlined,
-          title: 'Album grid',
-          subtitle: 'Album cover size',
+          title: context.l10n.albumGrid,
+          subtitle: context.l10n.albumCoverSize,
           value: densities[p.density],
           onOpen:
               (anchor) => _select(
                 anchor,
                 p,
-                'Album grid',
+                anchor.l10n.albumGrid,
                 p.density,
                 densities,
                 p.setDensity,
@@ -474,57 +467,65 @@ class GalleryPreferencesSection extends StatelessWidget {
         ),
         SettingsRow(
           icon: Icons.home_outlined,
-          title: 'Default tab',
-          subtitle: 'Opens on launch',
-          value: _startup[p.startup],
+          title: context.l10n.defaultTab,
+          subtitle: context.l10n.opensOnLaunch,
+          value: _startup(context)[p.startup],
           onOpen:
               (anchor) => _select(
                 anchor,
                 p,
-                'Default tab',
+                anchor.l10n.defaultTab,
                 p.startup,
-                _startup,
+                _startup(context),
                 p.setStartup,
               ),
         ),
         SettingsRow(
           icon: Icons.sort_rounded,
-          title: 'Default sorting',
-          subtitle: p.gallerySort.label,
-          onOpen:
-              (anchor) => _select(anchor, p, 'Default sorting', p.gallerySort, {
-                for (final s in GallerySort.values) s: s.label,
-              }, p.setGallerySort),
-        ),
-        SettingsRow(
-          icon: Icons.calendar_view_month_outlined,
-          title: 'Timeline grouping',
-          subtitle:
-              p.gallerySort.isDate
-                  ? 'Group photos by date'
-                  : 'Applies when sorted by date',
-          value: p.galleryGrouping.label,
+          title: context.l10n.defaultSorting,
+          subtitle: p.gallerySort.label(context.l10n),
           onOpen:
               (anchor) => _select(
                 anchor,
                 p,
-                'Timeline grouping',
+                anchor.l10n.defaultSorting,
+                p.gallerySort,
+                {for (final s in GallerySort.values) s: s.label(context.l10n)},
+                p.setGallerySort,
+              ),
+        ),
+        SettingsRow(
+          icon: Icons.calendar_view_month_outlined,
+          title: context.l10n.timelineGrouping,
+          subtitle:
+              p.gallerySort.isDate
+                  ? context.l10n.groupPhotosByDate
+                  : context.l10n.appliesWhenSortedByDate,
+          value: p.galleryGrouping.label(context.l10n),
+          onOpen:
+              (anchor) => _select(
+                anchor,
+                p,
+                anchor.l10n.timelineGrouping,
                 p.galleryGrouping,
-                {for (final g in GalleryGrouping.values) g: g.label},
+                {
+                  for (final g in GalleryGrouping.values)
+                    g: g.label(context.l10n),
+                },
                 p.setGalleryGrouping,
               ),
         ),
         SettingsRow(
           icon: Icons.label_outline,
-          title: 'Gallery labels',
-          subtitle: 'Filenames, badges and date headings',
+          title: context.l10n.galleryLabels,
+          subtitle: context.l10n.filenamesBadgesAndDateHeadings,
           onOpen:
               (anchor) => showV4Picker<void>(
                 anchor: anchor,
                 preferences: p,
                 builder:
                     (_) => V4Picker(
-                      title: 'Gallery labels',
+                      title: context.l10n.galleryLabels,
                       child: ListenableBuilder(
                         listenable: p,
                         builder:
@@ -532,12 +533,15 @@ class GalleryPreferencesSection extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 for (final entry
-                                    in const {
-                                      GalleryLabel.filenames: 'Filenames',
-                                      GalleryLabel.durations: 'Video duration',
+                                    in {
+                                      GalleryLabel.filenames:
+                                          context.l10n.filenames,
+                                      GalleryLabel.durations:
+                                          context.l10n.videoDuration,
                                       GalleryLabel.animatedBadges:
-                                          'Animated media badges',
-                                      GalleryLabel.headings: 'Date headings',
+                                          context.l10n.animatedMediaBadges,
+                                      GalleryLabel.headings:
+                                          context.l10n.dateHeadings,
                                     }.entries)
                                   SwitchListTile(
                                     title: Text(entry.value),
@@ -564,18 +568,20 @@ Future<void> resetGalleryPreferences(
     context: context,
     builder:
         (dialog) => AlertDialog(
-          title: const Text('Reset gallery preferences?'),
-          content: const Text(
-            'Restore default appearance, language, startup and gallery display settings. Your media, favorites, vault, backups and security settings are kept.',
+          title: Text(dialog.l10n.resetGalleryPreferences),
+          content: Text(
+            dialog
+                .l10n
+                .restoreDefaultAppearanceLanguageStartupAndGalleryDisplay,
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog, false),
-              child: const Text('Cancel'),
+              child: Text(dialog.l10n.cancel),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialog, true),
-              child: const Text('Reset preferences'),
+              child: Text(dialog.l10n.resetPreferences),
             ),
           ],
         ),
@@ -586,13 +592,13 @@ Future<void> resetGalleryPreferences(
   } on PlatformException {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Preferences could not be reset.')),
+        SnackBar(content: Text(context.l10n.preferencesCouldNotBeReset)),
       );
     }
   } on MissingPluginException {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Preference storage is unavailable.')),
+        SnackBar(content: Text(context.l10n.preferenceStorageIsUnavailable)),
       );
     }
   }

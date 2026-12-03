@@ -1,3 +1,4 @@
+import '../l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -27,7 +28,7 @@ class _LauncherIconPreferenceState extends State<LauncherIconPreference> {
         'launcherIconChoices',
       );
       if (!anchor.mounted) return;
-      if (data == null) throw StateError('Icon choices unavailable');
+      if (data == null) throw StateError(anchor.l10n.iconChoicesUnavailable);
       final selected = data['selected'] as String;
       final titles = <String, String>{};
       final artwork = <String, Uint8List>{};
@@ -42,7 +43,7 @@ class _LauncherIconPreferenceState extends State<LauncherIconPreference> {
         preferences: widget.preferences,
         builder:
             (context) => V4Picker(
-              title: 'Nuvia Icon',
+              title: context.l10n.nuviaIcon,
               child: V4Choices<String>(
                 current: selected,
                 choices: titles,
@@ -60,18 +61,18 @@ class _LauncherIconPreferenceState extends State<LauncherIconPreference> {
         'id': choice,
       });
       if (!mounted) return;
-      if (changed != true) throw StateError('Icon change failed');
+      if (changed != true) throw StateError(context.l10n.iconChangeFailed);
       setState(() => _title = titles[choice]);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Your launcher may take a moment to update.'),
+        SnackBar(
+          content: Text(context.l10n.yourLauncherMayTakeAMomentToUpdate),
         ),
       );
     } on Object {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Couldn’t change the launcher icon. Try again.'),
+          SnackBar(
+            content: Text(context.l10n.couldnTChangeTheLauncherIconTryAgain),
           ),
         );
       }
@@ -83,8 +84,8 @@ class _LauncherIconPreferenceState extends State<LauncherIconPreference> {
   @override
   Widget build(BuildContext context) => SettingsRow(
     icon: Icons.apps_rounded,
-    title: 'Nuvia Icon',
-    subtitle: 'App icon on your Home screen',
+    title: context.l10n.nuviaIcon,
+    subtitle: context.l10n.appIconOnYourHomeScreen,
     value: _title,
     onOpen: _busy ? null : _open,
   );

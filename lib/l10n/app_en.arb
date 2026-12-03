@@ -1,0 +1,743 @@
+{
+  "@@locale": "en",
+  "language": "Language",
+  "systemDefault": "System default",
+  "appDisplayLanguage": "App display language",
+  "searchLanguages": "Search languages",
+  "noMatchingLanguages": "No matching languages",
+  "settings": "Settings",
+  "videoPlayback": "Video playback",
+  "privacySecurity": "Privacy & security",
+  "privateVault": "Private Vault",
+  "privateVaultSettings": "Vault credential, biometrics and screen protection",
+  "appLock": "App Lock",
+  "appLockSettings": "Unlocking, automatic lock and recent apps",
+  "storageBackup": "Storage & backup",
+  "recycleBin": "Recycle Bin",
+  "reviewTrashedMedia": "Review and restore trashed media",
+  "duplicateFinder": "Duplicate finder",
+  "compareExactFiles": "Compare files for exact matches",
+  "encryptedBackup": "Encrypted backup",
+  "backupVaultMedia": "Back up, verify or transfer your vault",
+  "preferences": "Preferences",
+  "performanceDiagnostics": "Performance diagnostics",
+  "resetPreferences": "Reset preferences",
+  "restoreAppearanceDefaults": "Restore appearance and gallery defaults",
+  "photos": "Photos",
+  "albums": "Albums",
+  "favorites": "Favorites",
+  "mediaManagementAccess": "Media management access",
+  "mediaManagementDescription": "Allow Nuvia to manage photos and videos without repeated system confirmation prompts. Nuvia will still ask before deleting your media.",
+  "accessAllowed": "Allowed",
+  "accessNotAllowed": "Not allowed",
+  "unavailable": "Unavailable",
+  "accessRequiresAndroid12": "Requires Android 12",
+  "mediaManagementUnavailable": "Android media management settings are unavailable.",
+  "movingToBin": "Moving to bin…",
+  "deleting": "Deleting…",
+  "restoring": "Restoring…",
+  "movedToBin": "Moved to Recycle Bin.",
+  "permanentlyDeleted": "Permanently deleted.",
+  "restored": "Restored.",
+  "noChangesMade": "No changes made.",
+  "trashFailed": "Couldn’t move the selected items to the bin.",
+  "deleteFailed": "Couldn’t delete the selected items.",
+  "restoreFailed": "Couldn’t restore the selected items.",
+  "confirmEmptyBin": "Empty Recycle Bin?",
+  "confirmDeletePermanently": "Delete permanently?",
+  "confirmMoveToBin": "Move to Recycle Bin?",
+  "deletePermanently": "Delete permanently",
+  "moveToBin": "Move to bin",
+  "restore": "Restore",
+  "cancel": "Cancel",
+  "emptyBinDescription": "Permanently delete accessible trashed media, up to {limit} items per confirmation. These items cannot be restored.",
+  "@emptyBinDescription": {
+    "placeholders": {
+      "limit": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "deleteMediaDescription": "{count, plural, one{This item will be permanently deleted and cannot be restored from the Recycle Bin.} other{These items will be permanently deleted and cannot be restored from the Recycle Bin.}}",
+  "@deleteMediaDescription": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashMediaDescription": "{count, plural, one{You can restore this item from the Recycle Bin before it expires.} other{You can restore these items from the Recycle Bin before they expire.}}",
+  "@trashMediaDescription": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "expiresOn": "Expires {date}",
+  "@expiresOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "selectionCount": "{count} selected",
+  "@selectionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "photoCount": "{count, plural, one{1 photo} other{{count} photos}}",
+  "@photoCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "videoCount": "{count, plural, one{1 video} other{{count} videos}}",
+  "@videoCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "itemCount": "{count, plural, one{1 item} other{{count} items}}",
+  "@itemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "accentColor": "Accent color",
+  "customColor": "Custom color",
+  "general": "General",
+  "interfaceFont": "Interface font",
+  "interfaceScale": "Interface scale",
+  "adjustTheSizeOfInterfaceElements": "Adjust the size of interface elements.",
+  "navigationBar": "Navigation Bar",
+  "glassSizeAndPosition": "Glass, size and position",
+  "theme": "Theme",
+  "galleryAppearance": "Gallery appearance",
+  "animations": "Animations",
+  "interfaceMotion": "Interface motion",
+  "hapticFeedback": "Haptic feedback",
+  "feelSubtleVibrationsDuringInteractions": "Feel subtle vibrations during interactions.",
+  "gallery": "Gallery",
+  "photoGrid": "Photo grid",
+  "columnsPerRow": "Columns per row",
+  "albumGrid": "Album grid",
+  "albumCoverSize": "Album cover size",
+  "defaultTab": "Default tab",
+  "opensOnLaunch": "Opens on launch",
+  "defaultSorting": "Default sorting",
+  "timelineGrouping": "Timeline grouping",
+  "galleryLabels": "Gallery labels",
+  "filenamesBadgesAndDateHeadings": "Filenames, badges and date headings",
+  "moveToRecycleBin": "Move to Recycle Bin",
+  "searchPhotos": "Search photos",
+  "closeSearch": "Close search",
+  "clearSearch": "Clear search",
+  "galleryOptions": "Gallery options",
+  "closeGalleryOptions": "Close gallery options",
+  "sortBy": "Sort by",
+  "sortDetails": "Sort details",
+  "groupBy": "Group by",
+  "gridColumns": "Grid columns",
+  "selectAll": "Select all",
+  "removeMedia": "Remove {items}",
+  "@removeMedia": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "selectedItemCount": "{count, plural, one{1 selected item} other{{count} selected items}}",
+  "@selectedItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "sizeWithUnit": "{amount} {unit}",
+  "@sizeWithUnit": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "storageAvailable": "{size} available",
+  "@storageAvailable": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "storagePhotoSize": "Photos {size}",
+  "@storagePhotoSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "storageVideoSize": "Videos {size}",
+  "@storageVideoSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "storageOtherSize": "Other used {size}",
+  "@storageOtherSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "storageUsage": "{used} of {total} used · {available} available",
+  "@storageUsage": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      },
+      "available": {
+        "type": "String"
+      }
+    }
+  },
+  "cacheCleared": "Cache cleared. {size} freed on disk.",
+  "@cacheCleared": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "cacheBreakdown": "{disk} on disk · {memory} in memory",
+  "@cacheBreakdown": {
+    "placeholders": {
+      "disk": {
+        "type": "String"
+      },
+      "memory": {
+        "type": "String"
+      }
+    }
+  },
+  "verifiedCopiesSize": "{size} in verified copies",
+  "@verifiedCopiesSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "duplicateGroupSize": "{count, plural, one{1 file · {size}} other{{count} files · {size} each}}",
+  "@duplicateGroupSize": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "couldNotSaveThisPreference": "Could not save this preference.",
+  "playbackSpeed": "Playback speed",
+  "removeLocationOnShare": "Remove location on share",
+  "videoDefaults": "Video defaults",
+  "unavailableTapToTryAgain": "Unavailable. Tap to try again.",
+  "loading": "Loading…",
+  "sharesJPEGCopiesWithMetadataRemovedOtherFormatsAreBlocked": "Shares JPEG copies with metadata removed. Other formats are blocked.",
+  "autoplayVideos": "Autoplay videos",
+  "playWhenOpenedInThePublicGallery": "Play when opened in the public gallery",
+  "startMuted": "Start muted",
+  "openVideosWithSoundOff": "Open videos with sound off",
+  "rememberPosition": "Remember position",
+  "resumeRecentPublicVideosWhereYouLeftOff": "Resume recent public videos where you left off",
+  "cropToFill": "Crop to fill",
+  "fillTheScreenInsteadOfFittingTheEntireFrame": "Fill the screen instead of fitting the entire frame",
+  "repeatVideos": "Repeat videos",
+  "replayTheCurrentVideoWhenItEnds": "Replay the current video when it ends",
+  "feedbackInstructions": "Open your email app and write to {address}.",
+  "@feedbackInstructions": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutVersion": "Version {version} · Build {build}",
+  "@aboutVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "build": {
+        "type": "String"
+      }
+    }
+  },
+  "sendFeedback": "Send feedback",
+  "emailIsUnavailableOnThisDevice": "Email is unavailable on this device.",
+  "close": "Close",
+  "madeWithBySimpleCraft": "Made with ❤️ by SimpleCraft.",
+  "aboutNuvia": "About Nuvia",
+  "nuviaLogo": "Nuvia logo",
+  "openSourceLicenses": "Open source licenses",
+  "cancelOperation": "Cancel operation",
+  "clearSelection": "Clear selection",
+  "shareSelected": "Share selected",
+  "removeSelectedMedia": "Remove selected media",
+  "organizeSelection": "Organize selection",
+  "selectionActions": "Selection actions",
+  "loadingGallery": "Loading gallery",
+  "loadingYourGallery": "Loading your gallery",
+  "galleryIsUnavailable": "Gallery is unavailable",
+  "tryCheckingMediaAccessAgain": "Try checking media access again.",
+  "retry": "Retry",
+  "allowAccessToYourMedia": "Allow access to your media",
+  "nuviaShowsThePhotosAndVideosYouAllow": "Nuvia shows the photos and videos you allow on this device.",
+  "openSettings": "Open Settings",
+  "allowAccess": "Allow access",
+  "limitedLibraryAccess": "Limited library access",
+  "manageAccess": "Manage access",
+  "finishOrCancelTheCurrentAndroidAction": "Finish or cancel the current Android action.",
+  "couldNotCancelThisAction": "Could not cancel this action.",
+  "chooseAnEndpointWithinTheCurrentScrollWindow": "Choose an endpoint within the current scroll window.",
+  "noAccessibleItemsMatchThisSelection": "No accessible items match this selection.",
+  "couldNotFinishSelectingMediaTryAgain": "Could not finish selecting media. Try again.",
+  "mediaManagementIsUnavailable": "Media management is unavailable.",
+  "restoreTheseItemsBeforeTheyExpire": "Restore these items before they expire.",
+  "requiresAndroid11OrLater": "Requires Android 11 or later.",
+  "recoveryIsUnavailableAfterPermanentDeletion": "Recovery is unavailable after permanent deletion.",
+  "sharing": "Sharing…",
+  "noChangesMade2": "No changes made",
+  "nothingSharedOnlySupportedJPEGPhotosCanBe": "Nothing shared. Only supported JPEG photos can be shared without location. Check access and available space",
+  "noMediaWasChanged": "No media was changed.",
+  "couldnTShareTheSelectedItems": "Couldn’t share the selected items.",
+  "chooseUpTo2000ItemsAtA": "Choose up to 2,000 items at a time.",
+  "favoritesAreUpToDate": "Favorites are up to date.",
+  "couldNotUpdateFavorites": "Could not update Favorites.",
+  "copyToPrivateVault": "Copy to Private Vault",
+  "createVerifiedEncryptedCopiesOriginalsStayInYour": "Create verified encrypted copies. Originals stay in your gallery.",
+  "moveToPrivateVault": "Move to Private Vault",
+  "verifyEncryptedCopiesThenRemoveOriginalsFromThe": "Verify encrypted copies, then remove originals from the gallery with Android consent.",
+  "addToFavorites": "Add to Favorites",
+  "removeFromFavorites": "Remove from Favorites",
+  "selectAllMatchingItems": "Select all matching items",
+  "selectRangeInThisWindow": "Select range in this window",
+  "androidAccessToTheOriginalWasDeniedOriginals": "Android access to the original was denied. Originals were kept.",
+  "privateVaultCouldNotOpenTryAgain": "Private Vault could not open. Try again.",
+  "selecting": "Selecting…",
+  "tapTheLastItemInTheRange": "Tap the last item in the range",
+  "thatMonthIsOutsideTheLoadedTimeline": "That month is outside the loaded timeline.",
+  "thisItemIsNoLongerAvailable": "This item is no longer available.",
+  "couldNotLoadMedia": "Could not load media",
+  "tryAgainToRefreshYourLibrary": "Try again to refresh your library.",
+  "noFavoritesYet": "No favorites yet",
+  "tapTheHeartInTheMediaViewerTo": "Tap the heart in the media viewer to add a favorite.",
+  "noMatchingMedia": "No matching media",
+  "tryADifferentSearchOrChangeYourFilters": "Try a different search or change your filters.",
+  "noPhotosOrVideosYet": "No photos or videos yet",
+  "mediaYouCanAccessWillAppearHereAutomatically": "Media you can access will appear here automatically.",
+  "selectDateGroup": "Select date group",
+  "retryLoadingMedia": "Retry loading media",
+  "video": "Video",
+  "photo": "Photo",
+  "fastScroll": "Fast scroll",
+  "jumpToDate": "Jump to date",
+  "jumpToLoadedDates": "Jump to loaded dates",
+  "dateTakenNewestFirst": "Date taken · Newest first",
+  "dateTakenOldestFirst": "Date taken · Oldest first",
+  "dateAddedNewestFirst": "Date added · Newest first",
+  "dateAddedOldestFirst": "Date added · Oldest first",
+  "filenameAToZ": "Filename · A to Z",
+  "filenameZToA": "Filename · Z to A",
+  "fileSizeLargestFirst": "File size · Largest first",
+  "fileSizeSmallestFirst": "File size · Smallest first",
+  "none": "None",
+  "day": "Day",
+  "month": "Month",
+  "year": "Year",
+  "unknownDate": "Unknown date",
+  "today": "Today",
+  "yesterday": "Yesterday",
+  "allMedia": "All media",
+  "videos": "Videos",
+  "gifs": "GIFs",
+  "webp": "WebP",
+  "couldNotPrepareTheNextLaunchMeasurement": "Could not prepare the next launch measurement.",
+  "aProfileTestingBuildIsRequired": "A profile testing build is required.",
+  "androidMeasurementsAreUnavailable": "Android measurements are unavailable.",
+  "measuringReturnToTheGalleryToCaptureA": "Measuring. Return to the gallery to capture a scrolling session.",
+  "startASessionBrowseTheGalleryThenReturn": "Start a session, browse the gallery, then return here to stop and copy the report.",
+  "reportsContainTimingMemoryAndRequestCounts": "Reports contain timing, memory and request counts.",
+  "stop": "Stop",
+  "start": "Start",
+  "reset": "Reset",
+  "done": "Done",
+  "performanceReportCopied": "Performance report copied",
+  "copyReport": "Copy report",
+  "nextLaunchArmed": "Next launch armed",
+  "recordNextLaunch": "Record next launch",
+  "waitForNextLaunchArmedForACold": "Wait for “Next launch armed.” For a cold launch, open Android Settings → Apps → Nuvia → Force stop, then reopen Nuvia from its launcher icon. Keep app data.",
+  "launchReportCopied": "Launch report copied",
+  "copyLaunchReport": "Copy launch report",
+  "frameBudgetEstimatesAndAndroidWindowDeadlinesAre": "Frame-budget estimates and Android window deadlines are separate from display refresh and presented FPS.",
+  "yourGallery": "Your gallery",
+  "recentPhotos": "Recent photos",
+  "tuesday18August": "Tuesday, 18 August",
+  "followSystem": "Follow system",
+  "light": "Light",
+  "dark": "Dark",
+  "amoledBlack": "AMOLED black",
+  "fullAnimations": "Full animations",
+  "reducedMotion": "Reduced motion",
+  "minimalAnimations": "Minimal animations",
+  "lastUsedTab": "Last used tab",
+  "obsidian": "Obsidian",
+  "azure": "Azure",
+  "orchid": "Orchid",
+  "copper": "Copper",
+  "rose": "Rose",
+  "wallpaper": "Wallpaper",
+  "selected": "Selected",
+  "wallpaperAccent": "Wallpaper accent",
+  "apply": "Apply",
+  "hexColor": "Hex color",
+  "sixDigitsFrom09AndAF": "Six digits, from 0–9 and A–F",
+  "comfortable": "Comfortable",
+  "compact": "Compact",
+  "groupPhotosByDate": "Group photos by date",
+  "appliesWhenSortedByDate": "Applies when sorted by date",
+  "filenames": "Filenames",
+  "videoDuration": "Video duration",
+  "animatedMediaBadges": "Animated media badges",
+  "dateHeadings": "Date headings",
+  "resetGalleryPreferences": "Reset gallery preferences?",
+  "restoreDefaultAppearanceLanguageStartupAndGalleryDisplay": "Restore default appearance, language, startup and gallery display settings. Your media, favorites, vault, backups and security settings are kept.",
+  "preferencesCouldNotBeReset": "Preferences could not be reset.",
+  "preferenceStorageIsUnavailable": "Preference storage is unavailable.",
+  "all": "All",
+  "favoritesOnly": "Favorites only",
+  "dateRange": "Date range",
+  "clearDateRange": "Clear date range",
+  "folder": "Folder",
+  "folderSelected": "Folder selected",
+  "clearFolder": "Clear folder",
+  "chooseFolder": "Choose folder",
+  "retryLoadingFolders": "Retry loading folders",
+  "noAccessibleFolders": "No accessible folders",
+  "private": "Private",
+  "couldNotLoadAlbums": "Could not load albums",
+  "tryAgainToRefreshYourAlbums": "Try again to refresh your albums.",
+  "noAlbumsYet": "No albums yet",
+  "deviceAlbumsWillAppearHereAutomatically": "Device albums will appear here automatically.",
+  "deviceAlbums": "Device albums",
+  "about": "About",
+  "writeToSimpleCraft": "Write to SimpleCraft",
+  "privacyInformation": "Privacy information",
+  "yourPrivacy": "Your privacy",
+  "nuviaBrowsesThePhotosAndVideosAndroidAllows": "Nuvia browses the photos and videos Android allows you to access. Change that access in Android Settings.\n\nPrivate Vault has its own credential. Encrypted backups are saved to a location you choose.\n\nFeedback opens your email app. You choose what to include and when to send it.",
+  "versionAndLicenses": "Version and licenses",
+  "tinted": "Tinted",
+  "frostedGlass": "Frosted glass",
+  "soft": "Soft",
+  "balanced": "Balanced",
+  "strong": "Strong",
+  "auto": "Auto",
+  "disableBottomBarAutoHide": "Disable bottom bar auto hide",
+  "keepTheNavigationBarVisibleWhileScrolling": "Keep the navigation bar visible while scrolling.",
+  "glass": "Glass",
+  "glassStyle": "Glass style",
+  "glassStrength": "Glass strength",
+  "glassColor": "Glass color",
+  "glassBlur": "Glass blur",
+  "glassOpacity": "Glass opacity",
+  "shapeAndPosition": "Shape and position",
+  "roundEnds": "Round ends",
+  "glassHeight": "Glass height",
+  "glassWidth": "Glass width",
+  "barPosition": "Bar position",
+  "resetToDefaults": "Reset to defaults",
+  "iconChoicesUnavailable": "Icon choices unavailable",
+  "nuviaIcon": "Nuvia Icon",
+  "iconChangeFailed": "Icon change failed",
+  "yourLauncherMayTakeAMomentToUpdate": "Your launcher may take a moment to update.",
+  "couldnTChangeTheLauncherIconTryAgain": "Couldn’t change the launcher icon. Try again.",
+  "appIconOnYourHomeScreen": "App icon on your Home screen",
+  "searchFilesAndFolders": "Search files and folders",
+  "newest": "Newest",
+  "oldest": "Oldest",
+  "name": "Name",
+  "size": "Size",
+  "availableWhenSortingByDate": "Available when sorting by date.",
+  "deviceStorage": "Device storage",
+  "retryStorageOverview": "Retry storage overview",
+  "readingInternalStorage": "Reading internal storage…",
+  "freeUpSpace": "Free up space",
+  "storageIsUnavailableCheckMediaAccessAndTry": "Storage is unavailable. Check media access and try again.",
+  "compareOriginalFiles": "Compare original files?",
+  "nuviaReadsOriginalBytesIncludingEmbeddedLocationWhen": "Nuvia reads original bytes, including embedded location when present, to verify exact matches. Everything stays on this device.",
+  "scanFiles": "Scan files",
+  "originalFileAccessIsRequiredForAnExact": "Original-file access is required for an exact comparison.",
+  "scanCancelled": "Scan cancelled.",
+  "couldNotCompareTheseFilesCheckMediaAccess": "Could not compare these files. Check media access and try again.",
+  "clearRemovableCache": "Clear removable cache?",
+  "clearsExpiredTemporaryFilesAndDecodedThumbnailCache": "Clears expired temporary files and decoded thumbnail cache. Media, backups, preferences and vault data are kept.",
+  "clearCache": "Clear cache",
+  "couldNotClearTheCache": "Could not clear the cache.",
+  "keepOriginal": "Keep original",
+  "selectUpTo2000ItemsAtA": "Select up to 2,000 items at a time.",
+  "couldNotSelectTheRecycleBinTryAgain": "Could not select the Recycle Bin. Try again.",
+  "thisItemIsUnavailableItMayHaveExpired": "This item is unavailable. It may have expired or changed.",
+  "expiryUnavailable": "Expiry unavailable",
+  "expiringToday": "Expiring today",
+  "cancelSelection": "Cancel selection",
+  "manageRecycleBin": "Manage Recycle Bin",
+  "selectItems": "Select items",
+  "emptyRecycleBin": "Empty Recycle Bin",
+  "recycleBinUnavailable": "Recycle Bin unavailable",
+  "recycleBinRequiresAndroid11": "Recycle Bin requires Android 11",
+  "nothingToRestore": "Nothing to restore",
+  "photosAndVideosMovedHereCanBeRestored": "Photos and videos moved here can be restored before they expire.",
+  "thisDeviceCannotShowAndroidSRecycleBin": "This device cannot show Android’s Recycle Bin in Nuvia.",
+  "showsMediaAndroidMakesAvailableToNuviaAndroid": "Shows media Android makes available to Nuvia. Android manages expiry.",
+  "loadMore": "Load more",
+  "largeFiles": "Large files",
+  "refresh": "Refresh",
+  "largePhotosAndVideos": "Large photos and videos",
+  "reviewFilesOf10MiBOrMore": "Review files of 10 MiB or more",
+  "compareOriginalFilesOnDemand": "Compare original files on demand",
+  "reviewMediaHeldByAndroid": "Review media held by Android",
+  "clearApplicationCache": "Clear application cache",
+  "checkingRemovableCache": "Checking removable cache…",
+  "exactMatches": "Exact matches",
+  "compareAccessiblePublicPhotosAndVideosOneOriginal": "Compare accessible public photos and videos. One original per group is always kept.",
+  "findDuplicates": "Find duplicates",
+  "cancelScan": "Cancel scan",
+  "noExactDuplicatesFound": "No exact duplicates found",
+  "showing256CopiesReviewTheseThenScanAgain": "Showing 256 copies. Review these, then scan again.",
+  "recycleBinRequiresAndroid11OrLater": "Recycle Bin requires Android 11 or later.",
+  "reclaimableAfterPermanentRemoval": "Reclaimable after permanent removal.",
+  "largestFilesFirst": "Largest files first",
+  "selectItemsToMoveToTheRecycleBin": "Select items to move to the Recycle Bin.",
+  "noAccessibleFilesHere": "No accessible files here",
+  "mediaActionLimit": "This action supports up to {count} items. Select a smaller set.",
+  "@mediaActionLimit": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "sharedItems": "Share sheet opened for {count} items",
+  "@sharedItems": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "trashedItems": "{count} moved to Recycle Bin",
+  "@trashedItems": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "deletedItems": "{count} permanently deleted",
+  "@deletedItems": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "unavailableItems": "{count} unavailable",
+  "@unavailableItems": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "unverifiedItems": "{count} could not be completed or verified",
+  "@unverifiedItems": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "addedFavorites": "{count} added to Favorites.",
+  "@addedFavorites": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "removedFavorites": "{count} removed from Favorites.",
+  "@removedFavorites": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "favoritesWithSkipped": "{result} {count} unavailable.",
+  "@favoritesWithSkipped": {
+    "placeholders": {
+      "result": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "selectionScanProgress": "Selecting… {count} found",
+  "@selectionScanProgress": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "favoriteMediaLabel": "{name}, favorite",
+  "@favoriteMediaLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "jumpToYear": "Jump to {year}",
+  "@jumpToYear": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "daysUntilExpiry": "{count, plural, one{1 day left} other{{count} days left}}",
+  "@daysUntilExpiry": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "mediaExpiryLabel": "{name}, {expiry}",
+  "@mediaExpiryLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "expiry": {
+        "type": "String"
+      }
+    }
+  },
+  "scanMediaProgress": "{count} media entries checked",
+  "@scanMediaProgress": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "scanUnreadable": "{count} candidates could not be read.",
+  "@scanUnreadable": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "duplicateMatch": "Match {number}",
+  "@duplicateMatch": {
+    "placeholders": {
+      "number": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "launchStatus": "Launch status: {status}",
+  "@launchStatus": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "launchComplete": "Complete",
+  "launchRecording": "Recording",
+  "launchIncomplete": "Incomplete",
+  "launchInterrupted": "Interrupted",
+  "launchLegacy": "Earlier report",
+  "resetActiveFilters": "Reset filters ({count} active)",
+  "@resetActiveFilters": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "internalStorage": "Internal storage",
+  "folderSourceCount": "{volume} · {count}",
+  "@folderSourceCount": {
+    "placeholders": {
+      "volume": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  }
+}

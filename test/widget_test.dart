@@ -1,3 +1,4 @@
+import 'package:nuvia/l10n/localization.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -445,6 +446,7 @@ void main() {
       ];
       expect(galleryDate(items.first, GallerySort.takenNewest), first);
       GalleryLayout layout(GalleryGrouping grouping) => GalleryLayout(
+        text: lookupAppLocalizations(const Locale('en')),
         items: items,
         width: 360,
         columns: 3,

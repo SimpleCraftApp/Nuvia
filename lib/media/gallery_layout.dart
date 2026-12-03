@@ -1,3 +1,4 @@
+import '../l10n/localization.dart';
 import 'package:flutter/material.dart';
 
 import 'gallery_client.dart';
@@ -37,16 +38,17 @@ DateTime? gallerySection(DateTime? date, GalleryGrouping grouping) {
 
 String gallerySectionLabel(
   MaterialLocalizations strings,
+  AppLocalizations text,
   DateTime? date,
   GalleryGrouping grouping,
   DateTime now, {
   required bool relativeLabels,
 }) {
-  if (date == null) return 'Unknown date';
+  if (date == null) return text.unknownDate;
   if (grouping == GalleryGrouping.day && relativeLabels) {
-    if (DateUtils.isSameDay(now, date)) return 'Today';
+    if (DateUtils.isSameDay(now, date)) return text.today;
     final yesterday = DateTime(now.year, now.month, now.day - 1);
-    if (DateUtils.isSameDay(yesterday, date)) return 'Yesterday';
+    if (DateUtils.isSameDay(yesterday, date)) return text.yesterday;
   }
   return switch (grouping) {
     GalleryGrouping.day => strings.formatFullDate(date),
@@ -75,6 +77,7 @@ class GalleryRow {
 
 class GalleryLayout {
   GalleryLayout({
+    required AppLocalizations text,
     required List<MediaItem> items,
     required this.width,
     required this.columns,
@@ -107,6 +110,7 @@ class GalleryLayout {
             const [],
             label: gallerySectionLabel(
               strings,
+              text,
               section,
               grouping,
               today,

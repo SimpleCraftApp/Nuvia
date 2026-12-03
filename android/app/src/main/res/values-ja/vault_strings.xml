@@ -1,0 +1,16 @@
+<resources>
+    <string name="vault_opening_image">画像を開いています…</string>
+    <string name="vault_opening_collection">暗号化されたコレクションを開く...</string>
+    <string name="vault_delete_permanently_menu">永久に削除...</string>
+    <string name="vault_remove_album_only_menu">アルバムを削除するだけ...</string>
+    <string name="vault_verifying">チェック...</string>
+    <string name="vault_verifying_copy">暗号化されたコピーを確認する...</string>
+    <string name="vault_checking_copy">オリジナルと暗号化されたコピーをチェック...</string>
+    <string name="vault_moved_to_bin">移動 オリジナルはAndroidのリサイクルビンです。</string>
+    <string name="vault_move_confirmation">Nuviaは各暗号化コピーを検証してから、元のファイルをギャラリーから削除するようAndroidに求めます。削除した元のファイルは保存期限までAndroidのゴミ箱に入ります。</string>
+    <string name="vault_image_unavailable">このデバイスにアクセスできない、あるいはあまりにも大きい画像です。</string>
+    <string name="vault_video_unavailable">このデバイスで利用できない、またはサポートされていない動画。</string>
+    <string name="vault_selection_details">%1$s · %2$d ビット\n%3$d × %4$d · %5$d ms\n輸入 %6$s</string>
+    <string name="vault_dimensions">%1$d × %2$d</string>
+    <string name="vault_operation_progress">%1$s · %2$s</string>
+</resources>

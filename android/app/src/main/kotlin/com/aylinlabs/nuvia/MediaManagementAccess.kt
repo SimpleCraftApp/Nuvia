@@ -13,14 +13,13 @@ import android.widget.FrameLayout
 import android.widget.Toast
 
 internal object MediaManagementAccess {
-    const val TITLE = "Media management access"
-    private const val DESCRIPTION = "Manage photos and videos without repeated system confirmations. " +
-        "Nuvia will still ask before deleting your media."
     private const val OFFER_SHOWN = "media_management_offer_shown"
 
     internal fun panel(activity: Activity, later: () -> Unit, enable: () -> Unit) =
-        v4Confirmation(activity, TITLE, DESCRIPTION, VaultGlyph.SHIELD, "Enable access",
-            cancelLabel = "Not now", cancel = later, confirm = enable)
+        v4Confirmation(activity, activity.getString(R.string.media_management_access),
+            activity.getString(R.string.media_management_explanation), VaultGlyph.SHIELD,
+            activity.getString(R.string.action_enable_media_management),
+            cancelLabel = activity.getString(R.string.action_not_now), cancel = later, confirm = enable)
 
     private fun settingsIntent(activity: Activity): Intent? {
         if (Build.VERSION.SDK_INT < 31) return null
@@ -77,7 +76,7 @@ internal object MediaManagementAccess {
                 val mayOpen = authorized()
                 cancelAction()
                 if (mayOpen && !openSettings(activity)) {
-                    Toast.makeText(activity, "Android media management settings are unavailable.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(activity, activity.getString(R.string.media_management_settings_unavailable), Toast.LENGTH_SHORT).show()
                 }
             } })
         if (!menu.showPanel(anchor, panel, NativeFluidKind.PREFERENCE, fill = VaultStyle(activity).raised,

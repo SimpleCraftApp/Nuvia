@@ -17,18 +17,18 @@ import android.widget.TextView
 import androidx.core.view.ViewCompat
 import java.util.concurrent.Executors
 
-internal enum class LauncherIcon(val title: String, val icon: Int) {
-    Default("Default", R.mipmap.ic_launcher),
-    Mint("Mint", R.mipmap.ic_launcher_mint),
-    Charcoal("Charcoal", R.mipmap.ic_launcher_charcoal),
-    Indigo("Indigo", R.mipmap.ic_launcher_indigo),
-    Orange("Orange", R.mipmap.ic_launcher_orange),
-    Blue("Blue", R.mipmap.ic_launcher_blue),
-    Pink("Pink", R.mipmap.ic_launcher_pink),
-    Lavender("Lavender", R.mipmap.ic_launcher_lavender),
-    Silver("Silver", R.mipmap.ic_launcher_silver),
-    Gold("Gold", R.mipmap.ic_launcher_gold),
-    Forest("Forest", R.mipmap.ic_launcher_forest);
+internal enum class LauncherIcon(val title: Int, val icon: Int) {
+    Default(R.string.text_default, R.mipmap.ic_launcher),
+    Mint(R.string.launcher_mint, R.mipmap.ic_launcher_mint),
+    Charcoal(R.string.launcher_charcoal, R.mipmap.ic_launcher_charcoal),
+    Indigo(R.string.launcher_indigo, R.mipmap.ic_launcher_indigo),
+    Orange(R.string.launcher_orange, R.mipmap.ic_launcher_orange),
+    Blue(R.string.launcher_blue, R.mipmap.ic_launcher_blue),
+    Pink(R.string.launcher_pink, R.mipmap.ic_launcher_pink),
+    Lavender(R.string.launcher_lavender, R.mipmap.ic_launcher_lavender),
+    Silver(R.string.launcher_silver, R.mipmap.ic_launcher_silver),
+    Gold(R.string.launcher_gold, R.mipmap.ic_launcher_gold),
+    Forest(R.string.launcher_forest, R.mipmap.ic_launcher_forest);
 
     fun component(context: Context) = ComponentName(context.packageName, context.packageName + ".Launcher" + name)
 }
@@ -87,7 +87,7 @@ internal class LauncherIconPicker(private val owner: Activity) {
     private var applying = false
     private val cells = mutableMapOf<LauncherIcon, LinearLayout>()
     private val dialog = Dialog(owner)
-    private val message = style.text("Choose the icon shown on your Home screen.", 13f, style.secondary).apply {
+    private val message = style.text(owner.getString(R.string.text_choose_the_icon_shown_on_your_home_screen), 13f, style.secondary).apply {
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
 
@@ -98,7 +98,7 @@ internal class LauncherIconPicker(private val owner: Activity) {
             background = style.panel(radius = 24)
             setPadding(style.dp(20), style.dp(18), style.dp(20), style.dp(10))
         }
-        root.addView(style.text("Nuvia Icon", 20f, strong = true).apply { isAccessibilityHeading = true })
+        root.addView(style.text(owner.getString(R.string.text_nuvia_icon), 20f, strong = true).apply { isAccessibilityHeading = true })
         root.addView(message, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = style.dp(12) })
         val screen = owner.resources.configuration
         val count = if (screen.screenWidthDp < 330 || screen.fontScale * style.factor > 1.35f) 2 else 3
@@ -110,12 +110,12 @@ internal class LauncherIconPicker(private val owner: Activity) {
                 setPadding(style.dp(3), style.dp(8), style.dp(3), style.dp(8))
                 minimumHeight = style.dp(82)
                 isFocusable = true
-                contentDescription = icon.title
+                contentDescription = owner.getString(icon.title)
                 addView(ImageView(owner).apply {
                     setImageResource(icon.icon)
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }, LinearLayout.LayoutParams(style.dp(43), style.dp(43)))
-                addView(style.text(icon.title, 12f, strong = true).apply {
+                addView(style.text(owner.getString(icon.title), 12f, strong = true).apply {
                     gravity = Gravity.CENTER
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     setPadding(0, style.dp(5), 0, 0)
@@ -153,7 +153,7 @@ internal class LauncherIconPicker(private val owner: Activity) {
         if (applying) return
         if (icon == current) { dialog.dismiss(); return }
         applying = true
-        message.text = "Switching to " + icon.title + "…"
+        message.text = owner.getString(R.string.launcher_icon_switching, owner.getString(icon.title))
         LauncherIcons.select(owner, icon) { success ->
             applying = false
             if (!dialog.isShowing) return@select
@@ -162,8 +162,8 @@ internal class LauncherIconPicker(private val owner: Activity) {
                 dialog.dismiss()
             }
             redraw()
-            message.text = if (success) "Your launcher may take a moment to update."
-                else "The icon change couldn’t finish. Try again."
+            message.text = if (success) owner.getString(R.string.text_your_launcher_may_take_a_moment_to_update)
+                else owner.getString(R.string.text_the_icon_change_couldn_t_finish_try_again)
         }
     }
 
@@ -171,7 +171,7 @@ internal class LauncherIconPicker(private val owner: Activity) {
         for ((icon, cell) in cells) {
             val selected = icon == current
             cell.isSelected = selected
-            ViewCompat.setStateDescription(cell, if (selected) "Selected" else null)
+            ViewCompat.setStateDescription(cell, if (selected) owner.getString(R.string.text_selected) else null)
             cell.background = style.ripple(if (selected) style.selection else style.raised, 13)
         }
     }

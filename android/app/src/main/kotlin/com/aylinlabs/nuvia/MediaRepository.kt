@@ -125,7 +125,7 @@ internal class MediaRepository(
         return mapOf("before" to previous, "after" to following)
     }
 
-    fun albums(kinds: List<MediaKind>, signal: CancellationSignal): List<Map<String, Any?>> {
+    fun albums(kinds: List<MediaKind>, signal: CancellationSignal, unnamedAlbum: String): List<Map<String, Any?>> {
         data class Bucket(val name: String, var count: Int, var newest: MediaKey, var cover: Map<String, Any?>)
         val buckets = mutableMapOf<AlbumKey, Bucket>()
         val columns = baseColumns + arrayOf(C.DISPLAY_NAME, C.MIME_TYPE, C.DATE_MODIFIED) + thumbnailRevisionColumns()
@@ -137,7 +137,7 @@ internal class MediaRepository(
                     val album = AlbumKey(cursor.string(C.VOLUME_NAME) ?: MediaStore.VOLUME_EXTERNAL, cursor.string(C.BUCKET_ID))
                     val existing = buckets[album]
                     if (existing == null) {
-                        val name = cursor.string(C.BUCKET_DISPLAY_NAME)?.takeIf { it.isNotBlank() } ?: "Other media"
+                        val name = cursor.string(C.BUCKET_DISPLAY_NAME)?.takeIf { it.isNotBlank() } ?: unnamedAlbum
                         buckets[album] = Bucket(name, 1, key, cursor.item(kind, key))
                     } else {
                         existing.count++

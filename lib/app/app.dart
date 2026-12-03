@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kProfileMode;
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import '../l10n/localization.dart';
 import '../media/gallery_client.dart';
 import '../media/gallery_session.dart';
 import '../screens/albums_screen.dart';
@@ -34,13 +34,37 @@ class NuviaApp extends StatefulWidget {
   State<NuviaApp> createState() => _NuviaAppState();
 }
 
-class _NuviaAppState extends State<NuviaApp> {
+class _NuviaAppState extends State<NuviaApp> with WidgetsBindingObserver {
   (int?, InterfaceFont, double)? _style;
   bool? _amoled;
   ThemeData? _light;
   ThemeData? _dark;
 
   PreferencesController get preferences => widget.preferences;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(preferences.refreshLanguage());
+    }
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) {
+    unawaited(preferences.refreshLanguage());
+  }
 
   void _resolveThemes(
     int? accent,
@@ -86,7 +110,7 @@ class _NuviaAppState extends State<NuviaApp> {
       );
       return MaterialApp(
         title: 'Nuvia',
-        locale: preferences.english ? const Locale('en') : null,
+        locale: nuviaLocale(preferences.language),
         builder: (context, child) {
           final media = MediaQuery.of(context);
           final disable = switch (preferences.motion) {
@@ -104,14 +128,9 @@ class _NuviaAppState extends State<NuviaApp> {
             ),
           );
         },
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        supportedLocales: [
-          const Locale('en'),
-          for (final code in kMaterialSupportedLanguages)
-            if (code != 'en') Locale(code),
-          const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
-          const Locale('pt', 'PT'),
-        ],
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: nuviaSupportedLocales,
+        localeListResolutionCallback: resolveNuviaLocale,
         debugShowCheckedModeBanner: false,
         themeAnimationDuration: NuviaMotion.duration(
           NuviaMotion.reduced(context, preferences.reduceMotion),

@@ -18,7 +18,7 @@ internal class PlaybackUnlock(
 ) : FrameLayout(context) {
     private val edge = chrome.touchSize
     private val margin = chrome.dp(4)
-    private val title = chrome.label("Slide to unlock", 14f, true)
+    private val title = chrome.label(context.getString(R.string.ui_slide_to_unlock), 14f, true)
     private val thumb = ImageView(context)
     private var pointer = MotionEvent.INVALID_POINTER_ID
     private var start = 0f
@@ -41,7 +41,7 @@ internal class PlaybackUnlock(
         }, LayoutParams(edge, edge, Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = margin })
         isClickable = true
         isFocusable = true
-        contentDescription = "Unlock playback controls"
+        contentDescription = context.getString(R.string.ui_unlock_playback_controls)
         setOnClickListener { unlocked() }
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
     }

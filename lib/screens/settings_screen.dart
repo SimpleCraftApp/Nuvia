@@ -1,3 +1,4 @@
+import '../l10n/localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../app/performance_diagnostics.dart';
@@ -37,30 +38,29 @@ class SettingsScreen extends StatelessWidget {
             bottom: NuviaTokens.gutter + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
-            const ScreenHeader(title: 'Settings'),
+            ScreenHeader(title: context.l10n.settings),
             StorageDashboard(active: active),
             GeneralPreferencesSection(preferences: preferences),
             GalleryPreferencesSection(preferences: preferences),
-            const SettingsSection(
-              title: 'Video playback',
-              children: [PlaybackPreferences()],
+            SettingsSection(
+              title: context.l10n.videoPlayback,
+              children: const [PlaybackPreferences()],
             ),
             SettingsSection(
-              title: 'Privacy & security',
+              title: context.l10n.privacySecurity,
               children: [
                 if (onPrivacySettings != null)
                   SettingsRow(
                     icon: Icons.lock_outline_rounded,
-                    title: 'Private Vault',
-                    subtitle:
-                        'Vault credential, biometrics and screen protection',
+                    title: context.l10n.privateVault,
+                    subtitle: context.l10n.privateVaultSettings,
                     onTap: onPrivacySettings,
                   ),
                 if (onAppLockSettings != null)
                   SettingsRow(
                     icon: Icons.shield_outlined,
-                    title: 'App Lock',
-                    subtitle: 'Unlocking, automatic lock and recent apps',
+                    title: context.l10n.appLock,
+                    subtitle: context.l10n.appLockSettings,
                     onTap: onAppLockSettings,
                   ),
                 const SharePrivacyPreference(),
@@ -68,37 +68,37 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
             SettingsSection(
-              title: 'Storage & backup',
+              title: context.l10n.storageBackup,
               children: [
                 SettingsRow(
                   icon: Icons.delete_outline_rounded,
-                  title: 'Recycle Bin',
-                  subtitle: 'Review and restore trashed media',
+                  title: context.l10n.recycleBin,
+                  subtitle: context.l10n.reviewTrashedMedia,
                   onTap: () => StorageTools.openBin(context),
                 ),
                 SettingsRow(
                   icon: Icons.copy_all_outlined,
-                  title: 'Duplicate finder',
-                  subtitle: 'Compare files for exact matches',
+                  title: context.l10n.duplicateFinder,
+                  subtitle: context.l10n.compareExactFiles,
                   onTap: () => StorageTools.openDuplicates(context),
                 ),
                 if (onBackup != null)
                   SettingsRow(
                     icon: Icons.enhanced_encryption_outlined,
-                    title: 'Encrypted backup',
-                    subtitle: 'Back up, verify or transfer your vault',
+                    title: context.l10n.encryptedBackup,
+                    subtitle: context.l10n.backupVaultMedia,
                     onTap: onBackup,
                   ),
               ],
             ),
             const AboutSection(),
             SettingsSection(
-              title: 'Preferences',
+              title: context.l10n.preferences,
               children: [
                 if (kProfileMode)
                   SettingsRow(
                     icon: Icons.monitor_heart_outlined,
-                    title: 'Performance diagnostics',
+                    title: context.l10n.performanceDiagnostics,
                     onTap:
                         () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
@@ -109,8 +109,8 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 SettingsRow(
                   icon: Icons.settings_backup_restore_rounded,
-                  title: 'Reset preferences',
-                  subtitle: 'Restore appearance and gallery defaults',
+                  title: context.l10n.resetPreferences,
+                  subtitle: context.l10n.restoreAppearanceDefaults,
                   onTap: () => resetGalleryPreferences(context, preferences),
                 ),
               ],

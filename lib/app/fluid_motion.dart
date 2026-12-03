@@ -59,6 +59,7 @@ abstract final class NuviaFluidMotion {
     bool drawSurface = true,
     bool minimal = false,
     VoidCallback? onClosed,
+    bool waitForClose = false,
   }) {
     NuviaHaptics.feedback(context);
     final navigator = Navigator.of(context, rootNavigator: true);
@@ -104,7 +105,7 @@ abstract final class NuviaFluidMotion {
     );
     final result = navigator.push<T>(route);
     if (onClosed != null) route.completed.whenComplete(onClosed);
-    return result;
+    return waitForClose ? route.completed : result;
   }
 
   static PageRoute<T> page<T>(WidgetBuilder builder, {required bool reduced}) =>

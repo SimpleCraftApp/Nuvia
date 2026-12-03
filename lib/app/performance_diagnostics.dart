@@ -1,3 +1,4 @@
+import '../l10n/localization.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' show FrameTiming, FlutterView;
@@ -85,6 +86,8 @@ class _PerformanceSession {
   }
 }
 
+enum _DiagnosticsError { launchSetup, unavailable, profileRequired }
+
 class PerformanceDiagnostics extends ChangeNotifier
     with WidgetsBindingObserver {
   PerformanceDiagnostics._();
@@ -96,7 +99,7 @@ class PerformanceDiagnostics extends ChangeNotifier
   bool busy = false;
   bool get recording => _session != null;
   String? report;
-  String? error;
+  _DiagnosticsError? _error;
   bool launchArmed = false;
   bool _launchRecording = false;
   bool _refreshingLaunch = false;
@@ -164,16 +167,16 @@ class PerformanceDiagnostics extends ChangeNotifier
   Future<void> armLaunch() async {
     if (busy) return;
     busy = true;
-    error = null;
+    _error = null;
     notifyListeners();
     try {
       _restoreLaunch(
         await _channel.invokeMapMethod<String, Object?>('armLaunch'),
       );
     } on PlatformException {
-      error = 'Could not prepare the next launch measurement.';
+      _error = _DiagnosticsError.launchSetup;
     } on MissingPluginException {
-      error = 'A profile testing build is required.';
+      _error = _DiagnosticsError.profileRequired;
     } finally {
       busy = false;
       notifyListeners();
@@ -225,7 +228,7 @@ class PerformanceDiagnostics extends ChangeNotifier
   Future<void> toggle(FlutterView view) async {
     if (busy) return;
     busy = true;
-    error = null;
+    _error = null;
     notifyListeners();
     try {
       final running = _session;
@@ -243,9 +246,9 @@ class PerformanceDiagnostics extends ChangeNotifier
         report = const JsonEncoder.withIndent('  ').convert(data);
       }
     } on PlatformException {
-      error = 'Android measurements are unavailable.';
+      _error = _DiagnosticsError.unavailable;
     } on MissingPluginException {
-      error = 'A profile testing build is required.';
+      _error = _DiagnosticsError.profileRequired;
     } finally {
       busy = false;
       notifyListeners();
@@ -260,15 +263,15 @@ class PerformanceDiagnostics extends ChangeNotifier
     }
     busy = true;
     report = null;
-    error = null;
+    _error = null;
     notifyListeners();
     try {
       await _channel.invokeMethod<void>('reset');
       _restoreLaunch(null);
     } on PlatformException {
-      error = 'Android measurements are unavailable.';
+      _error = _DiagnosticsError.unavailable;
     } on MissingPluginException {
-      error = 'A profile testing build is required.';
+      _error = _DiagnosticsError.profileRequired;
     } finally {
       busy = false;
       notifyListeners();
@@ -308,7 +311,7 @@ class _PerformanceDiagnosticsScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Performance diagnostics')),
+      appBar: AppBar(title: Text(context.l10n.performanceDiagnostics)),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: diagnostics,
@@ -319,13 +322,11 @@ class _PerformanceDiagnosticsScreenState
               children: [
                 Text(
                   diagnostics.recording
-                      ? 'Measuring. Return to the gallery to capture a scrolling session.'
-                      : 'Start a session, browse the gallery, then return here to stop and copy the report.',
+                      ? context.l10n.measuringReturnToTheGalleryToCaptureA
+                      : context.l10n.startASessionBrowseTheGalleryThenReturn,
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  'Reports contain timing, memory and request counts.',
-                ),
+                Text(context.l10n.reportsContainTimingMemoryAndRequestCounts),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 12,
@@ -336,7 +337,11 @@ class _PerformanceDiagnosticsScreenState
                           diagnostics.busy
                               ? null
                               : () => diagnostics.toggle(View.of(context)),
-                      child: Text(diagnostics.recording ? 'Stop' : 'Start'),
+                      child: Text(
+                        diagnostics.recording
+                            ? context.l10n.stop
+                            : context.l10n.start,
+                      ),
                     ),
                     OutlinedButton(
                       onPressed:
@@ -347,7 +352,7 @@ class _PerformanceDiagnosticsScreenState
                                       diagnostics.launchTiming == null)
                               ? null
                               : diagnostics.reset,
-                      child: const Text('Reset'),
+                      child: Text(context.l10n.reset),
                     ),
                     if (report != null)
                       OutlinedButton(
@@ -355,13 +360,15 @@ class _PerformanceDiagnosticsScreenState
                           await Clipboard.setData(ClipboardData(text: report));
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Performance report copied'),
+                              SnackBar(
+                                content: Text(
+                                  context.l10n.performanceReportCopied,
+                                ),
                               ),
                             );
                           }
                         },
-                        child: const Text('Copy report'),
+                        child: Text(context.l10n.copyReport),
                       ),
                   ],
                 ),
@@ -373,16 +380,22 @@ class _PerformanceDiagnosticsScreenState
                           : diagnostics.armLaunch,
                   child: Text(
                     diagnostics.launchArmed
-                        ? 'Next launch armed'
-                        : 'Record next launch',
+                        ? context.l10n.nextLaunchArmed
+                        : context.l10n.recordNextLaunch,
                   ),
                 ),
                 if (diagnostics.launchArmed)
-                  const Text(
-                    'Wait for “Next launch armed.” For a cold launch, open Android Settings → Apps → Nuvia → Force stop, then reopen Nuvia from its launcher icon. Keep app data.',
-                  ),
+                  Text(context.l10n.waitForNextLaunchArmedForACold),
                 if (diagnostics.launchTiming case final startup?) ...[
-                  Text('Launch status: ${startup['status'] ?? 'legacy'}'),
+                  Text(
+                    context.l10n.launchStatus(switch (startup['status']) {
+                      'complete' => context.l10n.launchComplete,
+                      'recording' => context.l10n.launchRecording,
+                      'incomplete' => context.l10n.launchIncomplete,
+                      'interrupted' => context.l10n.launchInterrupted,
+                      _ => context.l10n.launchLegacy,
+                    }),
+                  ),
                   OutlinedButton(
                     onPressed: () async {
                       await diagnostics.refreshLaunch();
@@ -396,21 +409,32 @@ class _PerformanceDiagnosticsScreenState
                       );
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Launch report copied')),
+                          SnackBar(
+                            content: Text(context.l10n.launchReportCopied),
+                          ),
                         );
                       }
                     },
-                    child: const Text('Copy launch report'),
+                    child: Text(context.l10n.copyLaunchReport),
                   ),
                 ],
-                if (diagnostics.error case final error?) ...[
+                if (diagnostics._error case final error?) ...[
                   const SizedBox(height: 16),
-                  Text(error),
+                  Text(switch (error) {
+                    _DiagnosticsError.launchSetup =>
+                      context.l10n.couldNotPrepareTheNextLaunchMeasurement,
+                    _DiagnosticsError.unavailable =>
+                      context.l10n.androidMeasurementsAreUnavailable,
+                    _DiagnosticsError.profileRequired =>
+                      context.l10n.aProfileTestingBuildIsRequired,
+                  }),
                 ],
                 if (report != null) ...[
                   const SizedBox(height: 16),
-                  const Text(
-                    'Frame-budget estimates and Android window deadlines are separate from display refresh and presented FPS.',
+                  Text(
+                    context
+                        .l10n
+                        .frameBudgetEstimatesAndAndroidWindowDeadlinesAre,
                   ),
                   const SizedBox(height: 12),
                   SelectableText(report),

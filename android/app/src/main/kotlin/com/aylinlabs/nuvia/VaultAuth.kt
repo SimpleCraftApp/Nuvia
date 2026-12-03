@@ -12,16 +12,16 @@ internal enum class SecurityDomain(val id: String) {
     val alias get() = "com.aylinlabs.nuvia.auth.$id.v1"
 }
 
-internal enum class VaultEntrance(val wire: String, val label: String) {
-    FOLDER("folder", "Folder"),
-    HIDDEN("hidden", "Hidden gesture"),
-    BOTH("both", "Both");
+internal enum class VaultEntrance(val wire: String, val label: Int) {
+    FOLDER("folder", R.string.vault_entrance_folder),
+    HIDDEN("hidden", R.string.vault_entrance_hidden),
+    BOTH("both", R.string.vault_entrance_both);
 }
 
-internal enum class VaultMethod(val label: String, val digits: Int) {
-    PIN6("6-digit PIN", 6),
-    PIN4("4-digit PIN", 4),
-    PATTERN("Pattern", 0);
+internal enum class VaultMethod(val label: Int, val digits: Int) {
+    PIN6(R.string.credential_pin6, 6),
+    PIN4(R.string.credential_pin4, 4),
+    PATTERN(R.string.credential_pattern, 0);
 
     companion object {
         // Keep PIN6 in its original ordinal for existing encrypted credential records.
@@ -72,11 +72,11 @@ internal class PatternDots {
     }
 }
 
-internal enum class VaultAutoLock(val label: String, val millis: Long) {
-    IMMEDIATE("Immediately", 0),
-    SECONDS_30("After 30 seconds", 30_000),
-    MINUTE_1("After 1 minute", 60_000),
-    MINUTES_5("After 5 minutes", 300_000);
+internal enum class VaultAutoLock(val label: Int, val millis: Long) {
+    IMMEDIATE(R.string.vault_lock_now, 0),
+    SECONDS_30(R.string.vault_lock_30_seconds, 30_000),
+    MINUTE_1(R.string.vault_lock_one_minute, 60_000),
+    MINUTES_5(R.string.vault_lock_five_minutes, 300_000);
 }
 
 internal data class VaultOptions(

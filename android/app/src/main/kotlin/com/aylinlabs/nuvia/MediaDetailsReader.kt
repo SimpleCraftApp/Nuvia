@@ -30,8 +30,9 @@ internal data class DetailsSnapshot(val index: DetailsIndex, val locationAllowed
 
 /** Exact-item metadata reads. This code never decodes a frame or modifies the media. */
 internal class MediaDetailsReader(
-    private val resolver: ContentResolver,
-    private val format: MediaDetailsFormat = MediaDetailsFormat(),
+    private val context: android.content.Context,
+    private val resolver: ContentResolver = context.contentResolver,
+    private val format: MediaDetailsFormat = MediaDetailsFormat(context.resources.configuration.locales[0]),
     private val openPhotoAsset: (Uri, CancellationSignal) -> AssetFileDescriptor? = { uri, signal ->
         resolver.openAssetFileDescriptor(uri, "r", signal)
     }
@@ -94,23 +95,23 @@ internal class MediaDetailsReader(
         }
         return MediaDetails(listOfNotNull(
             general(index, captured, null),
-            section("Image", rows(
-                "Pixel dimensions" to dimensions(width, height),
-                "Megapixels" to if (width != null && height != null) "${format.number(width.toLong() * height / 1_000_000.0)} MP" else null,
-                "Orientation" to (exifOrientation(attr(Exif.TAG_ORIENTATION)?.toIntOrNull()) ?: rotation(index.orientation)),
-                "Color space" to if (attr(Exif.TAG_COLOR_SPACE) == "1") "sRGB (EXIF)" else null
+            section(context.getString(R.string.ui_image), rows(
+                context.getString(R.string.text_pixel_dimensions) to dimensions(width, height),
+                context.getString(R.string.text_megapixels) to if (width != null && height != null) "${format.number(width.toLong() * height / 1_000_000.0)} MP" else null,
+                context.getString(R.string.text_orientation) to (exifOrientation(attr(Exif.TAG_ORIENTATION)?.toIntOrNull()) ?: rotation(index.orientation)),
+                context.getString(R.string.ui_color_space) to if (attr(Exif.TAG_COLOR_SPACE) == "1") "sRGB (EXIF)" else null
             )),
-            section("Camera", rows(
-                "Manufacturer" to attr(Exif.TAG_MAKE), "Camera model" to attr(Exif.TAG_MODEL),
-                "Lens" to attr(Exif.TAG_LENS_MODEL), "ISO" to value(Exif.TAG_PHOTOGRAPHIC_SENSITIVITY, ""),
-                "Aperture" to positive(Exif.TAG_F_NUMBER)?.let { "f/${format.number(it)}" },
-                "Exposure time" to format.exposure(positive(Exif.TAG_EXPOSURE_TIME)),
-                "Focal length" to value(Exif.TAG_FOCAL_LENGTH, " mm"),
-                "Exposure compensation" to number(Exif.TAG_EXPOSURE_BIAS_VALUE)?.let {
+            section(context.getString(R.string.text_camera), rows(
+                context.getString(R.string.ui_manufacturer) to attr(Exif.TAG_MAKE), context.getString(R.string.ui_camera_model) to attr(Exif.TAG_MODEL),
+                context.getString(R.string.ui_lens) to attr(Exif.TAG_LENS_MODEL), "ISO" to value(Exif.TAG_PHOTOGRAPHIC_SENSITIVITY, ""),
+                context.getString(R.string.text_aperture) to positive(Exif.TAG_F_NUMBER)?.let { "f/${format.number(it)}" },
+                context.getString(R.string.text_exposure_time) to format.exposure(positive(Exif.TAG_EXPOSURE_TIME)),
+                context.getString(R.string.text_focal_length) to value(Exif.TAG_FOCAL_LENGTH, " mm"),
+                context.getString(R.string.ui_exposure_compensation) to number(Exif.TAG_EXPOSURE_BIAS_VALUE)?.let {
                     "${if (it > 0) "+" else ""}${format.number(it)} EV"
                 }
             )),
-            section("Location", coordinates?.let { listOf(DetailValue("Coordinates", it, sensitive = true)) }.orEmpty(), true),
+            section(context.getString(R.string.text_location), coordinates?.let { listOf(DetailValue(context.getString(R.string.ui_coordinates), it, sensitive = true)) }.orEmpty(), true),
             technical(index, emptyList())
         ), location)
     }
@@ -171,49 +172,49 @@ internal class MediaDetailsReader(
         val profile = track?.integer(MediaFormat.KEY_PROFILE)
         val videoMime = track?.text(MediaFormat.KEY_MIME)
         val picture = rows(
-            "Resolution" to dimensions(width, height),
-            "Duration" to duration?.let { videoTime(it) },
-            "Rotation" to rotation(container[MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION]?.toIntOrNull()
+            context.getString(R.string.text_resolution) to dimensions(width, height),
+            context.getString(R.string.text_duration) to duration?.let { videoTime(it) },
+            context.getString(R.string.ui_rotation) to rotation(container[MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION]?.toIntOrNull()
                 ?: track?.integer(MediaFormat.KEY_ROTATION) ?: index.orientation),
-            "Video codec" to codec(videoMime),
-            "Frame rate" to track?.decimal(MediaFormat.KEY_FRAME_RATE)?.takeIf { it > 0 }?.let { "${format.number(it)} fps" }
+            context.getString(R.string.ui_video_codec) to codec(videoMime),
+            context.getString(R.string.ui_frame_rate) to track?.decimal(MediaFormat.KEY_FRAME_RATE)?.takeIf { it > 0 }?.let { "${format.number(it)} fps" }
         )
         val audioSections = audio.mapIndexedNotNull { n, item ->
-            section(if (audio.size == 1) "Audio" else "Audio track ${n + 1}", rows(
-                "Audio codec" to codec(item.text(MediaFormat.KEY_MIME)),
-                "Channels" to item.integer(MediaFormat.KEY_CHANNEL_COUNT)?.takeIf { it > 0 }?.let { format.number(it, 0) },
-                "Sample rate" to item.integer(MediaFormat.KEY_SAMPLE_RATE)?.takeIf { it > 0 }?.let { "${format.number(it, 0)} Hz" }
+            section(if (audio.size == 1) context.getString(R.string.ui_audio) else context.getString(R.string.details_audio_track, n + 1), rows(
+                context.getString(R.string.ui_audio_codec) to codec(item.text(MediaFormat.KEY_MIME)),
+                context.getString(R.string.ui_channels) to item.integer(MediaFormat.KEY_CHANNEL_COUNT)?.takeIf { it > 0 }?.let { format.number(it, 0) },
+                context.getString(R.string.ui_sample_rate) to item.integer(MediaFormat.KEY_SAMPLE_RATE)?.takeIf { it > 0 }?.let { "${format.number(it, 0)} Hz" }
             ), audio.size > 1)
         }
         return MediaDetails(listOfNotNull(
             general(index, format.timestamp(index.taken), container[MediaMetadataRetriever.METADATA_KEY_MIMETYPE]),
-            section("Video", picture)
+            section(context.getString(R.string.ui_video), picture)
         ) + audioSections + listOfNotNull(technical(index, rows(
-            "Video bitrate" to format.bitrate(track?.long(MediaFormat.KEY_BIT_RATE)),
-            "Average file bitrate" to format.bitrate(container[MediaMetadataRetriever.METADATA_KEY_BITRATE]?.toLongOrNull()),
-            "Codec profile" to if (videoMime == "video/hevc" && profile != null && profile in MAIN_10) "HEVC Main 10" else null,
+            context.getString(R.string.ui_video_bitrate) to format.bitrate(track?.long(MediaFormat.KEY_BIT_RATE)),
+            context.getString(R.string.ui_average_file_bitrate) to format.bitrate(container[MediaMetadataRetriever.METADATA_KEY_BITRATE]?.toLongOrNull()),
+            context.getString(R.string.ui_codec_profile) to if (videoMime == "video/hevc" && profile != null && profile in MAIN_10) "HEVC Main 10" else null,
             "HDR" to hdr(transfer, videoMime, profile),
-            "Color transfer" to colorTransfer(transfer),
-            "Color standard" to colorStandard(standard)
+            context.getString(R.string.ui_color_transfer) to colorTransfer(transfer),
+            context.getString(R.string.ui_color_standard) to colorStandard(standard)
         ))), null)
     }
 
-    private fun general(index: DetailsIndex, captured: String?, container: String?) = section("General", rows(
-        "Filename" to index.name,
-        (if (!index.video) "Format" else if (container != null) "Container" else "Indexed container") to mimeName(container ?: index.mime),
-        "MIME type" to index.mime,
-        "File size" to format.size(index.bytes),
-        "Captured" to captured,
-        "Modified" to format.timestamp(index.modified?.takeIf { it in 1..253402300799 }?.times(1000)),
-        "Album" to index.folder,
-        "Relative location" to index.path?.takeUnless { it.startsWith('/') || it.split('/').any { part -> part == ".." } }
+    private fun general(index: DetailsIndex, captured: String?, container: String?) = section(context.getString(R.string.ui_general), rows(
+        context.getString(R.string.text_filename) to index.name,
+        (if (!index.video) context.getString(R.string.text_format) else if (container != null) context.getString(R.string.ui_container) else context.getString(R.string.ui_indexed_container)) to mimeName(container ?: index.mime),
+        context.getString(R.string.ui_mime_type) to index.mime,
+        context.getString(R.string.text_file_size) to format.size(index.bytes),
+        context.getString(R.string.ui_captured) to captured,
+        context.getString(R.string.ui_modified) to format.timestamp(index.modified?.takeIf { it in 1..253402300799 }?.times(1000)),
+        context.getString(R.string.ui_album) to index.folder,
+        context.getString(R.string.ui_relative_location) to index.path?.takeUnless { it.startsWith('/') || it.split('/').any { part -> part == ".." } }
     ))
 
-    private fun technical(index: DetailsIndex, additional: List<DetailValue>) = section("Technical",
+    private fun technical(index: DetailsIndex, additional: List<DetailValue>) = section(context.getString(R.string.ui_technical),
         additional + rows(
-            "MediaStore ID" to index.id?.toString(),
-            "Volume" to index.volume,
-            "Content URI" to index.uri.toString()
+            context.getString(R.string.ui_mediastore_id) to index.id?.toString(),
+            context.getString(R.string.ui_volume) to index.volume,
+            context.getString(R.string.ui_content_uri) to index.uri.toString()
         ), advanced = true
     )
 
@@ -266,7 +267,7 @@ internal class MediaDetailsReader(
         "image/webp" -> "WebP"
         "image/gif" -> "GIF"
         "image/avif" -> "AVIF"
-        "video/mp4", "application/mp4" -> "MP4 family"
+        "video/mp4", "application/mp4" -> context.getString(R.string.ui_mp4_family)
         "video/x-matroska" -> "Matroska"
         "video/webm" -> "WebM"
         "video/quicktime" -> "QuickTime"
@@ -275,28 +276,28 @@ internal class MediaDetailsReader(
 
     private fun rotation(degrees: Int?): String? = degrees?.takeIf { it in setOf(0, 90, 180, 270) }?.let { "$it°" }
     private fun exifOrientation(value: Int?): String? = when (value) {
-        1 -> "Normal"
-        2 -> "Mirrored horizontally"
-        3 -> "Rotated 180°"
-        4 -> "Mirrored vertically"
-        5 -> "Transposed"
-        6 -> "Rotated 90° clockwise"
-        7 -> "Transverse"
-        8 -> "Rotated 90° counterclockwise"
+        1 -> context.getString(R.string.ui_normal)
+        2 -> context.getString(R.string.ui_mirrored_horizontally)
+        3 -> context.getString(R.string.ui_rotated_180)
+        4 -> context.getString(R.string.ui_mirrored_vertically)
+        5 -> context.getString(R.string.ui_transposed)
+        6 -> context.getString(R.string.ui_rotated_90_clockwise)
+        7 -> context.getString(R.string.ui_transverse)
+        8 -> context.getString(R.string.ui_rotated_90_counterclockwise)
         else -> null
     }
 
     private fun hdr(transfer: Int?, mime: String?, profile: Int?): String? = when {
-        mime == "video/hevc" && profile == CodecProfileLevel.HEVCProfileMain10HDR10Plus -> "HDR10+ (signaled)"
-        mime == "video/hevc" && profile == CodecProfileLevel.HEVCProfileMain10HDR10 -> "HDR10 (signaled)"
-        transfer == MediaFormat.COLOR_TRANSFER_ST2084 -> "PQ (HDR transfer)"
+        mime == "video/hevc" && profile == CodecProfileLevel.HEVCProfileMain10HDR10Plus -> context.getString(R.string.ui_hdr10_plus_signaled)
+        mime == "video/hevc" && profile == CodecProfileLevel.HEVCProfileMain10HDR10 -> context.getString(R.string.ui_hdr10_signaled)
+        transfer == MediaFormat.COLOR_TRANSFER_ST2084 -> context.getString(R.string.ui_pq_hdr_transfer)
         transfer == MediaFormat.COLOR_TRANSFER_HLG -> "HLG"
         else -> null
     }
 
     private fun colorTransfer(value: Int?) = when (value) {
-        MediaFormat.COLOR_TRANSFER_LINEAR -> "Linear"
-        MediaFormat.COLOR_TRANSFER_SDR_VIDEO -> "SDR video"
+        MediaFormat.COLOR_TRANSFER_LINEAR -> context.getString(R.string.ui_linear)
+        MediaFormat.COLOR_TRANSFER_SDR_VIDEO -> context.getString(R.string.ui_sdr_video)
         MediaFormat.COLOR_TRANSFER_ST2084 -> "SMPTE ST 2084 (PQ)"
         MediaFormat.COLOR_TRANSFER_HLG -> "HLG"
         else -> null

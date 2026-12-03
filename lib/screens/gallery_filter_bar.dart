@@ -1,3 +1,4 @@
+import '../l10n/localization.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -94,8 +95,8 @@ class GalleryFilterBar extends StatelessWidget {
                           key: ValueKey(value),
                           label:
                               value == GalleryMediaType.all
-                                  ? 'All'
-                                  : value.label,
+                                  ? context.l10n.all
+                                  : value.label(context.l10n),
                           selected: type == value,
                           onTap: () => onType(value),
                         ),
@@ -103,7 +104,7 @@ class GalleryFilterBar extends StatelessWidget {
                     FilterChip(
                       chipAnimationStyle: motion,
                       avatar: const Icon(Icons.favorite_border, size: 16),
-                      label: const Text('Favorites only'),
+                      label: Text(context.l10n.favoritesOnly),
                       selected: favorites,
                       onSelected: onFavorites,
                     ),
@@ -116,12 +117,12 @@ class GalleryFilterBar extends StatelessWidget {
                       ),
                       label: Text(
                         range == null
-                            ? 'Date range'
+                            ? context.l10n.dateRange
                             : '${strings.formatShortDate(range.start)} – ${strings.formatShortDate(range.end)}',
                       ),
                       onPressed: () => _chooseDates(context),
                       onDeleted: range == null ? null : () => onDates(null),
-                      deleteButtonTooltipMessage: 'Clear date range',
+                      deleteButtonTooltipMessage: context.l10n.clearDateRange,
                       selected: range != null,
                     ),
                     const SizedBox(width: NuviaTokens.gap),
@@ -129,11 +130,13 @@ class GalleryFilterBar extends StatelessWidget {
                       chipAnimationStyle: motion,
                       avatar: const Icon(Icons.folder_outlined, size: 16),
                       label: Text(
-                        folder == null ? 'Folder' : 'Folder selected',
+                        folder == null
+                            ? context.l10n.folder
+                            : context.l10n.folderSelected,
                       ),
                       onPressed: () => _chooseFolder(context),
                       onDeleted: folder == null ? null : () => onFolder(null),
-                      deleteButtonTooltipMessage: 'Clear folder',
+                      deleteButtonTooltipMessage: context.l10n.clearFolder,
                       selected: folder != null,
                     ),
                   ],
@@ -142,7 +145,7 @@ class GalleryFilterBar extends StatelessWidget {
             ),
             if (count > 0)
               IconButton(
-                tooltip: 'Reset filters ($count active)',
+                tooltip: context.l10n.resetActiveFilters(count),
                 onPressed: onReset,
                 icon: Badge(
                   label: Text('$count'),
@@ -263,19 +266,21 @@ class _FolderPickerState extends State<_FolderPicker> {
         children: [
           ListTile(
             title: Text(
-              'Choose folder',
+              context.l10n.chooseFolder,
               style: Theme.of(context).textTheme.titleLarge,
             ),
           ),
           if (_failed)
             TextButton(
               onPressed: _load,
-              child: const Text('Retry loading folders'),
+              child: Text(context.l10n.retryLoadingFolders),
             )
           else if (_request != null)
             const Expanded(child: Center(child: CircularProgressIndicator()))
           else if (folders.isEmpty)
-            const Expanded(child: Center(child: Text('No accessible folders')))
+            Expanded(
+              child: Center(child: Text(context.l10n.noAccessibleFolders)),
+            )
           else
             Expanded(
               child: ListView.builder(
@@ -285,9 +290,12 @@ class _FolderPickerState extends State<_FolderPicker> {
                   return ListTile(
                     title: Text(folder.name),
                     subtitle: Text(
-                      folder.key.volume == 'external_primary'
-                          ? 'Internal storage · ${folder.count}'
-                          : '${folder.key.volume} · ${folder.count}',
+                      context.l10n.folderSourceCount(
+                        folder.key.volume == 'external_primary'
+                            ? context.l10n.internalStorage
+                            : folder.key.volume,
+                        folder.count,
+                      ),
                     ),
                     trailing:
                         folder.key == widget.selected

@@ -69,8 +69,8 @@ internal class PrivateMediaGrid(context: Context) : GridView(context) {
     private val railTravel get() = (height - paddingBottom - railTop - railTouch / 2).coerceAtLeast(1f)
 
     init {
-        ViewCompat.addAccessibilityAction(this, "Jump forward in this page") { _, _ -> jumpPage(1) }
-        ViewCompat.addAccessibilityAction(this, "Jump back in this page") { _, _ -> jumpPage(-1) }
+        ViewCompat.addAccessibilityAction(this, context.getString(R.string.ui_jump_forward_in_this_page)) { _, _ -> jumpPage(1) }
+        ViewCompat.addAccessibilityAction(this, context.getString(R.string.ui_jump_back_in_this_page)) { _, _ -> jumpPage(-1) }
     }
 
     private fun jumpPage(direction: Int): Boolean {

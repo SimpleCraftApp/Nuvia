@@ -96,7 +96,7 @@ class PortableRestoreTest {
         fun heap() = runtime.totalMemory() - runtime.freeMemory()
         val before = heap()
         var high = before
-        fun sample(@Suppress("UNUSED_PARAMETER") message: String) { high = maxOf(high, heap()) }
+        fun sample(@Suppress("UNUSED_PARAMETER") message: BackupProgress) { high = maxOf(high, heap()) }
         val start = SystemClock.elapsedRealtimeNanos()
         val m = source.portable { it.create(pass, backup::outputStream, backup::inputStream, ::sample) }
         val written = SystemClock.elapsedRealtimeNanos()

@@ -6,11 +6,11 @@ import android.view.WindowManager
 import android.view.View
 import android.widget.FrameLayout
 
-internal fun VaultProfile.biometricSummary() = when {
-    biometrics && recovery -> "Unlock and reset your PIN or pattern using biometrics."
-    biometrics -> "Unlock is on. Set up biometric recovery."
-    recovery -> "Recovery is on. Set up biometric unlock."
-    else -> "Unlock faster and securely reset your PIN or pattern if forgotten."
+internal fun VaultProfile.biometricSummary(context: android.content.Context) = when {
+    biometrics && recovery -> context.getString(R.string.text_unlock_and_reset_your_pin_or_pattern_using)
+    biometrics -> context.getString(R.string.text_unlock_is_on_set_up_biometric_recovery)
+    recovery -> context.getString(R.string.text_recovery_is_on_set_up_biometric_unlock)
+    else -> context.getString(R.string.text_unlock_faster_and_securely_reset_your_pin_or)
 }
 
 internal class CombinedBiometricFlow(
@@ -30,10 +30,10 @@ internal class CombinedBiometricFlow(
         val incomplete = profile.biometrics != profile.recovery
         dialog?.dismiss()
         panel?.dismiss(animated = false)
-        val title = if (enabled) "Disable biometric unlock & recovery?" else "Enable biometric unlock & recovery?"
-        val body = if (enabled) "Turn off biometric unlock and recovery for this lock. Your PIN or pattern will still work."
-            else "Use your enrolled biometrics to unlock and securely reset your PIN or pattern if you forget it."
-        val action = if (enabled) "Disable biometrics" else "Enable biometrics"
+        val title = if (enabled) host.getString(R.string.text_disable_biometric_unlock_recovery) else host.getString(R.string.text_enable_biometric_unlock_recovery)
+        val body = if (enabled) host.getString(R.string.text_turn_off_biometric_unlock_and_recovery_for_this)
+            else host.getString(R.string.text_use_your_enrolled_biometrics_to_unlock_and_securely)
+        val action = if (enabled) host.getString(R.string.text_disable_biometrics) else host.getString(R.string.text_enable_biometrics)
         val secure = host.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
         val frame = host.findViewById<FrameLayout>(android.R.id.content)
         if (secure && frame != null) {
@@ -44,7 +44,7 @@ internal class CombinedBiometricFlow(
                 menu.dismiss(animated = false)
                 changeAfterVerification(verify, enable)
             }
-            val alternative: Pair<String, () -> Unit>? = if (incomplete) "Disable biometrics" to { choose(false) } else null
+            val alternative: Pair<String, () -> Unit>? = if (incomplete) host.getString(R.string.text_disable_biometrics) to { choose(false) } else null
             if (menu.showPanel(anchor, v4Confirmation(host, title, body, VaultGlyph.SHIELD, action,
                     alternative = alternative, cancel = { menu.dismiss() }, confirm = { choose(!enabled) }),
                     NativeFluidKind.PREFERENCE, fill = VaultStyle(host).raised,
@@ -54,12 +54,12 @@ internal class CombinedBiometricFlow(
         val builder = AlertDialog.Builder(host)
             .setTitle(title)
             .setMessage(body)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton(if (enabled) "Disable biometrics" else "Enable biometrics") { _, _ ->
+            .setNegativeButton(host.getString(R.string.action_cancel), null)
+            .setPositiveButton(if (enabled) host.getString(R.string.text_disable_biometrics) else host.getString(R.string.text_enable_biometrics)) { _, _ ->
                 changeAfterVerification(verify, enable = !enabled)
             }
         if (incomplete) {
-            builder.setNeutralButton("Disable biometrics") { _, _ -> changeAfterVerification(verify, enable = false) }
+            builder.setNeutralButton(host.getString(R.string.text_disable_biometrics)) { _, _ -> changeAfterVerification(verify, enable = false) }
         }
         dialog = builder.create()
         dialog?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -74,7 +74,7 @@ internal class CombinedBiometricFlow(
                 if (enable) request({ beginCombinedBiometrics(it) }) { continueEnrollment(it, stamp, false) }
                 else request({ disableBiometric(it) }) { reply ->
                     if (active() && stamp == generation) done(if (reply.outcome == VaultOutcome.SAVED)
-                        "Biometrics disabled." else "Couldn’t disable biometrics.")
+                        host.getString(R.string.text_biometrics_disabled) else host.getString(R.string.text_couldn_t_disable_biometrics))
                 }
             }
         }
@@ -83,18 +83,18 @@ internal class CombinedBiometricFlow(
     private fun continueEnrollment(reply: VaultReply, stamp: Int, second: Boolean) {
         if (!active() || stamp != generation) return
         if (reply.outcome == VaultOutcome.SAVED) {
-            done("Biometric unlock and recovery enabled.")
+            done(host.getString(R.string.text_biometric_unlock_and_recovery_enabled))
             return
         }
         val challenge = reply.challenge
         if (challenge == null) {
-            done("Couldn’t enable biometrics. Check your enrolled biometrics and try again.")
+            done(host.getString(R.string.text_couldn_t_enable_biometrics_check_your_enrolled_biometrics))
             return
         }
-        prompt.show(challenge, if (second) "Confirm biometric recovery" else "Enable biometrics") { cipher, message ->
+        prompt.show(challenge, if (second) host.getString(R.string.text_confirm_biometric_recovery) else host.getString(R.string.text_enable_biometrics)) { cipher, message ->
             if (!active() || stamp != generation) return@show
             if (cipher == null) request({ cancelRecovery(); status() }) {
-                if (active() && stamp == generation) done(message ?: "Enrollment cancelled.")
+                if (active() && stamp == generation) done(message ?: host.getString(R.string.text_enrollment_cancelled))
             } else {
                 request({ finishCombinedBiometrics(challenge, cipher, it) }) { continueEnrollment(it, stamp, true) }
             }

@@ -67,7 +67,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private val favoriteJobs = LatestJob()
     private val detailJobs = LatestJob()
     private val metadataJobs = LatestJob()
-    private val metadata by lazy { MediaDetailsReader(contentResolver) }
+    private val metadata by lazy { MediaDetailsReader(this) }
     private var detailsSheet: MediaDetailsSheet? = null
     private var detailsSnapshot: DetailsSnapshot? = null
     private var requestingPhotoLocation = false
@@ -523,7 +523,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             main.post {
                 if (!resumed || !appGate.allowed || playbackLocked || signal.isCanceled ||
                     !work.accepts(pageToken) || current != navigation.current) return@post
-                if (target == null) feedback(if (reverse) "No previous video." else "No next video.")
+                if (target == null) feedback(if (reverse) getString(R.string.text_no_previous_video) else getString(R.string.text_no_next_video))
                 else {
                     rememberVideo()
                     navigation.select(target)
@@ -575,7 +575,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         val kind = if (current.key.video) MediaKind.VIDEO else MediaKind.IMAGE
         currentName = null
         currentPosition = null
-        pager.contentDescription = if (kind.video) "Video viewer" else "Photo viewer"
+        pager.contentDescription = if (kind.video) getString(R.string.text_video_viewer) else getString(R.string.text_photo_viewer)
         updatePlaybackControls()
         updatePreviews()
         val initialCover = launchPreview.takeIf { current == launch.initial }
@@ -588,7 +588,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         val cached = previews.get(current.uri)
         presentationReady = false
         loading = ProgressBar(this).apply {
-            contentDescription = if (kind.video) "Buffering video" else "Loading photo"
+            contentDescription = if (kind.video) getString(R.string.text_buffering_video) else getString(R.string.text_loading_photo)
             indeterminateTintList = ColorStateList.valueOf(Color.WHITE)
             visibility = View.GONE
             pager.page.addView(this, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))
@@ -617,7 +617,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             }
             val trashed = if (inBin) readBinItem(current.uri, signal) else null
             if (inBin && trashed == null) {
-                main.post { if (work.accepts(pageToken) && !signal.isCanceled) unavailable("This item is no longer in the Recycle Bin.") }
+                main.post { if (work.accepts(pageToken) && !signal.isCanceled) unavailable(getString(R.string.text_this_item_is_no_longer_in_the_recycle)) }
                 return@run
             }
             if (cached == null && initialCover != null) {
@@ -768,7 +768,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                         showFavoriteState(identity to marked)
                         if (launch.filter.favorites) loadNeighbors()
                     } else {
-                        android.widget.Toast.makeText(this, "Could not update Favorites", android.widget.Toast.LENGTH_SHORT).show()
+                        android.widget.Toast.makeText(this, getString(R.string.text_could_not_update_favorites), android.widget.Toast.LENGTH_SHORT).show()
                         updatePlaybackControls()
                     }
                 }
@@ -900,7 +900,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 onSidecarFailure = {
                     if (current()) {
                         subtitle = null
-                        if (resumed) feedback("The subtitle couldn’t be read. Video resumed without it.")
+                        if (resumed) feedback(getString(R.string.copy_the_subtitle_couldn_t_be_read_video_resumed_without_it))
                     }
                 })
             session = player
@@ -915,14 +915,14 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             updatePlaybackControls()
             return true
         } catch (_: RuntimeException) {
-            unavailable("Could not start video playback.", retry = true)
+            unavailable(getString(R.string.text_could_not_start_video_playback), retry = true)
         } catch (_: OutOfMemoryError) {
-            unavailable("Video playback ran out of memory.", retry = true)
+            unavailable(getString(R.string.text_video_playback_ran_out_of_memory), retry = true)
         }
         return false
     }
 
-    private fun unavailable(message: String = VIDEO_UNAVAILABLE, retry: Boolean = false) {
+    private fun unavailable(message: String = getString(R.string.text_this_item_is_unavailable_or_unsupported_on_this), retry: Boolean = false) {
         cancelMorph()
         currentName = null
         currentPosition = null
@@ -944,7 +944,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             }, LinearLayout.LayoutParams(-1, -2))
             if (retry) addView(Button(this@MediaViewerActivity, null, android.R.attr.borderlessButtonStyle).apply {
-                text = "Retry playback"
+                text = getString(R.string.text_retry_playback)
                 setOnClickListener { if (resumed) renderCurrent() }
             }, LinearLayout.LayoutParams(-2, dp(48)))
         }, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
@@ -1123,13 +1123,13 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun createVideoControls(): VideoViewerControls {
-        favoriteButton = chrome.button(R.drawable.viewer_favorite_outline, "Add to Favorites") {
+        favoriteButton = chrome.button(R.drawable.viewer_favorite_outline, getString(R.string.text_add_to_favorites)) {
             toggleFavorite()
             updatePlaybackControls(resetHide = true)
         }
-        detailsButton = chrome.button(R.drawable.viewer_media_details, "Media details", ::openMediaDetails)
+        detailsButton = chrome.button(R.drawable.viewer_media_details, getString(R.string.text_media_details), ::openMediaDetails)
         lateinit var more: ImageButton
-        more = chrome.button(R.drawable.viewer_more, if (inBin) "Recycle Bin actions" else "Media actions") {
+        more = chrome.button(R.drawable.viewer_more, if (inBin) getString(R.string.text_recycle_bin_actions) else getString(R.string.text_media_actions)) {
             showMediaActions(more)
         }
         return VideoViewerControls(this, favoriteButton, detailsButton, more, reducedMotion,
@@ -1163,8 +1163,8 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             val item = binItem ?: return
             if (binConsent || item.identity.uri != navigation.current.uri) return
             overflow?.show(anchor, listOf(
-                ViewerMenuAction("Restore", VaultGlyph.UPLOAD) { runBinAction(item, restore = true) },
-                ViewerMenuAction("Delete permanently", VaultGlyph.DELETE, destructive = true) {
+                ViewerMenuAction(getString(R.string.text_restore), VaultGlyph.UPLOAD) { runBinAction(item, restore = true) },
+                ViewerMenuAction(getString(R.string.action_delete_permanently), VaultGlyph.DELETE, destructive = true) {
                     confirmBinDeletion(anchor, item)
                 }
             ))
@@ -1173,15 +1173,15 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         val item = favoriteIdentity ?: return
         if (item.uri != navigation.current.uri) return
         val trash = android.os.Build.VERSION.SDK_INT >= 30
-        val destructive = if (trash) "Move to Recycle Bin" else "Delete permanently"
+        val destructive = if (trash) getString(R.string.text_move_to_recycle_bin) else getString(R.string.action_delete_permanently)
         overflow?.show(anchor, buildList {
-            add(ViewerMenuAction("Share", VaultGlyph.SHARE) { runMediaAction(item, MediaAction.share) })
-            add(ViewerMenuAction("Set wallpaper", VaultGlyph.PHOTOS) { openWallpaper(item) })
+            add(ViewerMenuAction(getString(R.string.text_share), VaultGlyph.SHARE) { runMediaAction(item, MediaAction.share) })
+            add(ViewerMenuAction(getString(R.string.text_set_wallpaper), VaultGlyph.PHOTOS) { openWallpaper(item) })
             if (!item.video) {
-                add(ViewerMenuAction("Google Lens via sharing", VaultGlyph.SEARCH) { shareForLens(item) })
+                add(ViewerMenuAction(getString(R.string.lens_via_sharing), VaultGlyph.SEARCH) { shareForLens(item) })
                 val mime = runCatching { contentResolver.getType(Uri.parse(item.uri)) }.getOrNull()
                 if (mime == "image/jpeg" || mime == "image/png") {
-                    add(ViewerMenuAction("Edit photo", VaultGlyph.EDIT) {
+                    add(ViewerMenuAction(getString(R.string.copy_edit_photo), VaultGlyph.EDIT) {
                         if (mayOpenPublicPhoto(item)) {
                             editingPhoto = true
                             PhotoEditorActivity.open(this@MediaViewerActivity, item, PHOTO_EDIT_REQUEST)
@@ -1202,9 +1202,9 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private fun shareForLens(item: FavoriteIdentity) {
         if (!mayOpenPublicPhoto(item)) return
         showViewerDialog(viewerDialog().setTitle("Google Lens")
-            .setMessage("Choose an app that supports Lens, such as Google Photos. That app handles the image you share.")
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Share image") { _, _ ->
+            .setMessage(getString(R.string.ui_choose_an_app_that_supports_lens_such_as))
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(getString(R.string.ui_share_image)) { _, _ ->
                 if (mayOpenPublicPhoto(item)) runMediaAction(item, MediaAction.share)
             }.create())
     }
@@ -1218,7 +1218,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             WallpaperPreviewActivity.open(this, item)
         } catch (_: RuntimeException) {
             if (appGate.allowed) activateViewer()
-            feedback("The wallpaper preview couldn’t open.")
+            feedback(getString(R.string.copy_the_wallpaper_preview_couldn_t_open))
         }
     }
 
@@ -1227,8 +1227,8 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         val expiry = item.expires?.takeIf { it > 0 }?.let {
             android.text.format.DateFormat.getMediumDateFormat(this).format(java.util.Date(it * 1000))
         }
-        val message = "This item will be permanently deleted and cannot be restored from the Recycle Bin."
-        showRemovalConfirmation(anchor, if (expiry == null) message else "$message\n\nExpires $expiry",
+        val message = getString(R.string.permanent_deletion_explanation)
+        showRemovalConfirmation(anchor, if (expiry == null) message else getString(R.string.deletion_warning_with_expiry, message, expiry),
             trash = false) { runBinAction(item, restore = false, anchor = anchor) }
     }
 
@@ -1265,14 +1265,14 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 }
                 binConsent = false
                 pendingBinRequest = null
-                feedback("This item changed or Android could not open its confirmation.")
+                feedback(getString(R.string.copy_this_item_changed_or_android_could_not_open_its_confirmation))
             }
         }
     }
 
     private fun confirmMediaRemoval(anchor: View, item: FavoriteIdentity, trash: Boolean) {
-        val copy = if (trash) "You can restore this item from the Recycle Bin before it expires."
-            else "This item will be permanently deleted and cannot be restored from the Recycle Bin."
+        val copy = if (trash) getString(R.string.trash_explanation)
+            else getString(R.string.permanent_deletion_explanation)
         showRemovalConfirmation(anchor, copy, trash) {
             runMediaAction(item, if (trash) MediaAction.trash else MediaAction.delete, anchor)
         }
@@ -1283,8 +1283,8 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         val menu = overflow ?: return
         val preview = (cover?.drawable as? BitmapDrawable)?.bitmap
             ?: (pager.picture?.drawable as? BitmapDrawable)?.bitmap
-        val title = if (trash) "Move to Recycle Bin?" else "Delete permanently?"
-        val action = if (trash) "Move to bin" else "Delete permanently"
+        val title = if (trash) getString(R.string.confirm_move_to_bin) else getString(R.string.confirm_permanent_deletion)
+        val action = if (trash) getString(R.string.action_move_to_bin) else getString(R.string.action_delete_permanently)
         menu.showPanel(anchor, v4Confirmation(this, title, copy, VaultGlyph.DELETE, action,
             destructive = !trash, preview = preview, cancel = { menu.dismiss() }, confirm = {
                 if (menu.showing && resumed && appGate.allowed) {
@@ -1303,20 +1303,20 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 if (!appGate.allowed || isFinishing) return
                 val outcome = result as? Map<*, *> ?: return
                 if ((outcome["changed"] as? List<*>)?.contains(item.uri) == true && navigation.current.uri == item.uri) {
-                    feedback(if (action == MediaAction.trash) "Moved to Recycle Bin." else "Permanently deleted.")
+                    feedback(if (action == MediaAction.trash) getString(R.string.text_moved_to_recycle_bin) else getString(R.string.permanently_deleted))
                     finish()
                 } else if (resumed) {
                     when (outcome["status"]) {
                         "shared" -> Unit
-                        "cancelled" -> feedback("No changes made.")
-                        "sanitizeFailed" -> feedback("This file could not be shared without location. Only supported JPEG photos can be cleaned.")
-                        else -> feedback("Android couldn’t complete the media action.")
+                        "cancelled" -> feedback(getString(R.string.copy_no_changes_made))
+                        "sanitizeFailed" -> feedback(getString(R.string.copy_this_file_could_not_be_shared_without_location_only_supported))
+                        else -> feedback(getString(R.string.copy_android_couldn_t_complete_the_media_action))
                     }
                 }
             }
 
             override fun error(code: String, message: String?, details: Any?) {
-                if (resumed && appGate.allowed) feedback("Android couldn’t complete the media action.")
+                if (resumed && appGate.allowed) feedback(getString(R.string.copy_android_couldn_t_complete_the_media_action))
             }
 
             override fun notImplemented() = Unit
@@ -1345,7 +1345,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             pendingBinRequest = null
             if (resultCode != Activity.RESULT_OK) {
                 binConsent = false
-                if (appGate.allowed) feedback("No changes made.")
+                if (appGate.allowed) feedback(getString(R.string.copy_no_changes_made))
                 return
             }
             actionWorker.value.execute {
@@ -1357,9 +1357,9 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                     binConsent = false
                     if (isDestroyed || isFinishing || !appGate.allowed) return@post
                     if (verified) {
-                        feedback(if (request.restore) "Restored." else "Permanently deleted.")
+                        feedback(if (request.restore) getString(R.string.restored) else getString(R.string.permanently_deleted))
                         if (request.identity.uri == navigation.current.uri) finish()
-                    } else feedback("Android couldn’t complete the media action.")
+                    } else feedback(getString(R.string.copy_android_couldn_t_complete_the_media_action))
                 }
             }
             return
@@ -1373,7 +1373,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         showPlaybackUnlock = false
         pager.playbackLocked = locked
         setControlsVisible(!locked)
-        if (locked) pager.announceForAccessibility("Playback controls locked. Tap the video to reveal unlock.")
+        if (locked) pager.announceForAccessibility(getString(R.string.text_playback_controls_locked_tap_the_video_to_reveal))
     }
 
     private fun setControlsVisible(visible: Boolean) {
@@ -1404,7 +1404,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         favoriteButton.isEnabled = resumed && hasFavorite && !savingFavorite
         if (favoriteButton.isSelected != favoriteMarked) {
             favoriteButton.isSelected = favoriteMarked
-            favoriteButton.contentDescription = if (favoriteMarked) "Remove from Favorites" else "Add to Favorites"
+            favoriteButton.contentDescription = if (favoriteMarked) getString(R.string.text_remove_from_favorites) else getString(R.string.text_add_to_favorites)
             favoriteButton.tooltipText = favoriteButton.contentDescription
             favoriteButton.imageTintList = ColorStateList.valueOf(if (favoriteMarked) chrome.accent else chrome.ink)
             favoriteButton.setImageResource(if (favoriteMarked) R.drawable.viewer_favorite_filled else R.drawable.viewer_favorite_outline)
@@ -1417,7 +1417,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun showSpeed() {
         val player = video ?: return
-        showVideoDialog(player, "Playback speed", videoSpeeds.map(::videoSpeedLabel).toTypedArray(),
+        showVideoDialog(player, getString(R.string.copy_playback_speed), videoSpeeds.map(::videoSpeedLabel).toTypedArray(),
             videoSpeeds.indexOf(player.ui().speed)) { player.speed(videoSpeeds[it]) }
     }
 
@@ -1440,7 +1440,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun showLevelOptions(player: LocalVideoPlayer, side: VideoLevel) {
         val choices = videoLevels.alternatives(side)
-        showVideoDialog(player, if (side == VideoLevel.BRIGHTNESS) "Brightness" else "Media volume",
+        showVideoDialog(player, if (side == VideoLevel.BRIGHTNESS) getString(R.string.copy_brightness) else getString(R.string.copy_media_volume),
             choices.map { it.first }.toTypedArray()) { choices[it].second() }
     }
 
@@ -1457,27 +1457,27 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         val player = video ?: return
         pager.cancelInteraction()
         val items = buildList<Pair<String, () -> Unit>> {
-            add("Brightness" to { showLevelOptions(player, VideoLevel.BRIGHTNESS) })
-            add("Media volume" to { showLevelOptions(player, VideoLevel.VOLUME) })
-            if (!isInMultiWindowMode) add("Automatic orientation" to { changeViewerOrientation(ViewerScreen.AUTOMATIC) })
+            add(getString(R.string.copy_brightness) to { showLevelOptions(player, VideoLevel.BRIGHTNESS) })
+            add(getString(R.string.copy_media_volume) to { showLevelOptions(player, VideoLevel.VOLUME) })
+            if (!isInMultiWindowMode) add(getString(R.string.text_automatic_orientation) to { changeViewerOrientation(ViewerScreen.AUTOMATIC) })
             if (!videoControls.directTracks) {
-                add("Audio tracks" to { showTracks(player, C.TRACK_TYPE_AUDIO) })
-                add("Subtitles" to { showTracks(player, C.TRACK_TYPE_TEXT) })
+                add(getString(R.string.text_audio_tracks) to { showTracks(player, C.TRACK_TYPE_AUDIO) })
+                add(getString(R.string.text_subtitles) to { showTracks(player, C.TRACK_TYPE_TEXT) })
             }
-            add("Rotate picture 90°" to { player.rotate() })
+            add(getString(R.string.text_rotate_picture_90) to { player.rotate() })
             if (player.view.orientation != VideoRotation.ORIGINAL) {
-                add("Reset picture rotation" to { player.rotate(VideoRotation.ORIGINAL) })
+                add(getString(R.string.text_reset_picture_rotation) to { player.rotate(VideoRotation.ORIGINAL) })
             }
-            add("Hide controls" to { setControlsVisible(false) })
+            add(getString(R.string.text_hide_controls) to { setControlsVisible(false) })
         }
-        showVideoDialog(player, "Video options", items.map { it.first }.toTypedArray()) { option ->
+        showVideoDialog(player, getString(R.string.copy_video_options), items.map { it.first }.toTypedArray()) { option ->
             items[option].second()
         }
     }
 
     private fun showTracks(player: LocalVideoPlayer, type: Int) {
         val audio = type == C.TRACK_TYPE_AUDIO
-        val title = if (audio) "Audio tracks" else "Subtitles"
+        val title = if (audio) getString(R.string.text_audio_tracks) else getString(R.string.text_subtitles)
         val tracks = player.tracks(type)
         if (audio && tracks.isEmpty()) {
             showVideoDialog(player, title, emptyArray())
@@ -1486,11 +1486,11 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         val saved = player.snapshot()
         val selected = if (audio) saved.audio else saved.subtitles
         val choices = buildList {
-            add(if (audio) "Automatic" else "Off")
+            add(if (audio) getString(R.string.text_automatic) else getString(R.string.text_off))
             addAll(tracks.map { it.label })
             if (!audio) {
-                add("Add subtitle file")
-                if (player.sidecar != null) add("Remove external subtitle")
+                add(getString(R.string.text_add_subtitle_file))
+                if (player.sidecar != null) add(getString(R.string.text_remove_external_subtitle))
             }
         }
         showVideoDialog(player, title, choices.toTypedArray(), tracks.indexOfFirst { it.key == selected } + 1) {
@@ -1520,7 +1520,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         } catch (_: android.content.ActivityNotFoundException) {
             subtitleRequestFor = null
             resumeAfterSubtitlePicker = false
-            feedback("No file picker is available.")
+            feedback(getString(R.string.copy_no_file_picker_is_available))
         }
     }
 
@@ -1539,7 +1539,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             return
         }
         subtitleJobs.run { signal ->
-            val validated = SidecarSubtitle.read(contentResolver, candidate, signal)
+            val validated = SidecarSubtitle.read(contentResolver, candidate, signal, getString(R.string.external_subtitle_label))
             main.post {
                 if (signal.isCanceled || !resumed || !appGate.allowed || video !== player || navigation.current.uri != item) return@post
                 if (validated != null) {
@@ -1548,7 +1548,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                     player.changeSidecar(validated, resume || player.ui().wantsPlayback)
                 } else {
                     if (resume) player.resumeWhenReady()
-                    feedback("Choose a readable SRT, VTT, ASS, SSA or TTML subtitle up to 4 MB.")
+                    feedback(getString(R.string.copy_choose_a_readable_srt_vtt_ass_ssa_or_ttml_subtitle))
                 }
             }
         }
@@ -1572,7 +1572,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 isAccessibilityHeading = true
                 setPadding(chrome.dp(8), chrome.dp(8), chrome.dp(8), chrome.dp(8))
             })
-            if (options.isEmpty()) addView(chrome.label("No supported tracks available.", 14f).apply {
+            if (options.isEmpty()) addView(chrome.label(getString(R.string.copy_no_supported_tracks_available), 14f).apply {
                 setPadding(chrome.dp(8), chrome.dp(8), chrome.dp(8), chrome.dp(12))
             })
             options.forEachIndexed { index, caption ->
@@ -1592,7 +1592,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             }
         }
         menu.showPanel(
-            anchor ?: if (title == "Playback speed") videoControls.speedAnchor else videoControls.optionsAnchor,
+            anchor ?: if (title == getString(R.string.copy_playback_speed)) videoControls.speedAnchor else videoControls.optionsAnchor,
             android.widget.ScrollView(this).apply { addView(panel) },
             NativeFluidKind.BUBBLE,
             fill = theme.raised

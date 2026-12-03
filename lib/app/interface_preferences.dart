@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/localization.dart';
+
 enum InterfaceFont {
-  system('System default', 'sans-serif'),
+  system(null, 'sans-serif'),
   manrope('Manrope', 'Manrope'),
   googleSans('Google Sans', 'Google Sans'),
   roboto('Roboto', 'Roboto'),
@@ -9,9 +11,11 @@ enum InterfaceFont {
   fredoka('Fredoka SemiBold', 'Fredoka'),
   plusJakartaSans('Plus Jakarta Sans', 'Plus Jakarta Sans');
 
-  const InterfaceFont(this.label, this.family);
-  final String label;
+  const InterfaceFont(this._brand, this.family);
+  final String? _brand;
   final String family;
+
+  String label(AppLocalizations text) => _brand ?? text.systemDefault;
 
   static InterfaceFont restore(Object? value) =>
       values.where((font) => font.name == value).firstOrNull ?? manrope;

@@ -1,3 +1,4 @@
+import '../l10n/localization.dart';
 import 'package:flutter/material.dart';
 
 import '../app/navigation_preferences.dart';
@@ -120,15 +121,15 @@ class _NavigationSettingsState extends State<NavigationSettings> {
                                     NavigationPreferences.defaults.toMap()[key]
                                         as int,
                           ),
-                      child: const Text('Reset'),
+                      child: Text(context.l10n.reset),
                     ),
                     TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('Cancel'),
+                      child: Text(context.l10n.cancel),
                     ),
                     FilledButton(
                       onPressed: () => Navigator.pop(context, amount),
-                      child: const Text('Apply'),
+                      child: Text(context.l10n.apply),
                     ),
                   ],
                   child: Column(
@@ -156,17 +157,24 @@ class _NavigationSettingsState extends State<NavigationSettings> {
 
   @override
   Widget build(BuildContext context) {
-    const styles = {'tinted': 'Tinted', 'frosted': 'Frosted glass'};
-    const strengths = {
-      'soft': 'Soft',
-      'balanced': 'Balanced',
-      'strong': 'Strong',
+    final styles = {
+      'tinted': context.l10n.tinted,
+      'frosted': context.l10n.frostedGlass,
     };
-    const colors = {'auto': 'Auto', 'light': 'Light', 'dark': 'Dark'};
+    final strengths = {
+      'soft': context.l10n.soft,
+      'balanced': context.l10n.balanced,
+      'strong': context.l10n.strong,
+    };
+    final colors = {
+      'auto': context.l10n.auto,
+      'light': context.l10n.light,
+      'dark': context.l10n.dark,
+    };
     return Material(
       type: MaterialType.transparency,
       child: V4Picker(
-        title: 'Navigation Bar',
+        title: context.l10n.navigationBar,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -180,8 +188,8 @@ class _NavigationSettingsState extends State<NavigationSettings> {
             ),
             SettingsRow(
               icon: Icons.vertical_align_bottom,
-              title: 'Disable bottom bar auto hide',
-              subtitle: 'Keep the navigation bar visible while scrolling.',
+              title: context.l10n.disableBottomBarAutoHide,
+              subtitle: context.l10n.keepTheNavigationBarVisibleWhileScrolling,
               trailing: Switch(
                 value: _value.disableAutoHide,
                 onChanged:
@@ -189,53 +197,67 @@ class _NavigationSettingsState extends State<NavigationSettings> {
               ),
             ),
             SettingsSection(
-              title: 'Glass',
+              title: context.l10n.glass,
               children: [
                 SettingsRow(
                   icon: Icons.layers_outlined,
-                  title: 'Glass style',
+                  title: context.l10n.glassStyle,
                   value: styles[_value.style.name],
                   onOpen:
-                      (anchor) =>
-                          _options(anchor, 'style', 'Glass style', styles),
+                      (anchor) => _options(
+                        anchor,
+                        'style',
+                        anchor.l10n.glassStyle,
+                        styles,
+                      ),
                 ),
                 SettingsRow(
                   icon: Icons.opacity_outlined,
-                  title: 'Glass strength',
+                  title: context.l10n.glassStrength,
                   value: strengths[_value.strength.name],
                   onOpen:
                       (anchor) => _options(
                         anchor,
                         'strength',
-                        'Glass strength',
+                        anchor.l10n.glassStrength,
                         strengths,
                       ),
                 ),
                 SettingsRow(
                   icon: Icons.palette_outlined,
-                  title: 'Glass color',
+                  title: context.l10n.glassColor,
                   value: colors[_value.color.name],
                   onOpen:
-                      (anchor) =>
-                          _options(anchor, 'color', 'Glass color', colors),
+                      (anchor) => _options(
+                        anchor,
+                        'color',
+                        anchor.l10n.glassColor,
+                        colors,
+                      ),
                 ),
                 SettingsRow(
                   icon: Icons.blur_on,
-                  title: 'Glass blur',
+                  title: context.l10n.glassBlur,
                   value: '${_value.blur}',
                   onOpen:
-                      (anchor) =>
-                          _slider(anchor, 'blur', 'Glass blur', 0, 100, ''),
+                      (anchor) => _slider(
+                        anchor,
+                        'blur',
+                        anchor.l10n.glassBlur,
+                        0,
+                        100,
+                        '',
+                      ),
                 ),
                 SettingsRow(
                   icon: Icons.contrast,
-                  title: 'Glass opacity',
+                  title: context.l10n.glassOpacity,
                   value: '${_value.opacity}%',
                   onOpen:
                       (anchor) => _slider(
                         anchor,
                         'opacity',
-                        'Glass opacity',
+                        anchor.l10n.glassOpacity,
                         0,
                         100,
                         '%',
@@ -244,11 +266,11 @@ class _NavigationSettingsState extends State<NavigationSettings> {
               ],
             ),
             SettingsSection(
-              title: 'Shape and position',
+              title: context.l10n.shapeAndPosition,
               children: [
                 SettingsRow(
                   icon: Icons.rounded_corner,
-                  title: 'Round ends',
+                  title: context.l10n.roundEnds,
                   trailing: Switch(
                     value: _value.roundEnds,
                     onChanged:
@@ -257,13 +279,13 @@ class _NavigationSettingsState extends State<NavigationSettings> {
                 ),
                 SettingsRow(
                   icon: Icons.height,
-                  title: 'Glass height',
+                  title: context.l10n.glassHeight,
                   value: '${_value.height}%',
                   onOpen:
                       (anchor) => _slider(
                         anchor,
                         'height',
-                        'Glass height',
+                        anchor.l10n.glassHeight,
                         70,
                         150,
                         '%',
@@ -271,21 +293,27 @@ class _NavigationSettingsState extends State<NavigationSettings> {
                 ),
                 SettingsRow(
                   icon: Icons.width_normal,
-                  title: 'Glass width',
+                  title: context.l10n.glassWidth,
                   value: '${_value.width}%',
                   onOpen:
-                      (anchor) =>
-                          _slider(anchor, 'width', 'Glass width', 50, 100, '%'),
+                      (anchor) => _slider(
+                        anchor,
+                        'width',
+                        anchor.l10n.glassWidth,
+                        50,
+                        100,
+                        '%',
+                      ),
                 ),
                 SettingsRow(
                   icon: Icons.vertical_align_bottom,
-                  title: 'Bar position',
+                  title: context.l10n.barPosition,
                   value: '${_value.position} dp',
                   onOpen:
                       (anchor) => _slider(
                         anchor,
                         'position',
-                        'Bar position',
+                        anchor.l10n.barPosition,
                         0,
                         32,
                         ' dp',
@@ -293,7 +321,7 @@ class _NavigationSettingsState extends State<NavigationSettings> {
                 ),
                 SettingsRow(
                   icon: Icons.restart_alt,
-                  title: 'Reset to defaults',
+                  title: context.l10n.resetToDefaults,
                   onTap: () => _apply(NavigationPreferences.defaults),
                 ),
               ],

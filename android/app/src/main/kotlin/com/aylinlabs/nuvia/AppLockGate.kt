@@ -86,6 +86,10 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
         if (overlay != null || !lock.allowed) setContentVisible(false)
     }
 
+    fun localeChanged() {
+        if (activityResumed && blocking && !busy) update()
+    }
+
     private fun update() {
         if (!activityResumed || activity.isFinishing) return
         if (lock.allowed) {
@@ -106,7 +110,7 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
     private fun conceal() {
         secure()
         setContentVisible(false)
-        if (overlay == null) show("Opening Nuvia…") {}
+        if (overlay == null) show(activity.getString(R.string.copy_opening_nuvia)) {}
     }
 
     private fun setContentVisible(visible: Boolean) {
@@ -159,21 +163,21 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
         val profile = lock.profile
         val method = profile?.method
         when {
-            lock.unavailable -> show("App Lock unavailable") {
-                addView(style.text("Nuvia couldn’t open the App Lock credential.", color = style.secondary))
-                addView(style.button("Retry") { lock.load() })
-                addView(style.button("Recovery options") { showRecoveryGuidance(activity) })
+            lock.unavailable -> show(activity.getString(R.string.copy_app_lock_unavailable)) {
+                addView(style.text(activity.getString(R.string.copy_nuvia_couldn_t_open_the_app_lock_credential), color = style.secondary))
+                addView(style.button(activity.getString(R.string.copy_retry)) { lock.load() })
+                addView(style.button(activity.getString(R.string.recovery_options)) { showRecoveryGuidance(activity) })
             }
-            method == null -> show("Opening Nuvia…") {}
+            method == null -> show(activity.getString(R.string.copy_opening_nuvia)) {}
             else -> {
                 val wait = explicitWait ?: lock.remainingWait
                 val pattern = method == VaultMethod.PATTERN
                 if (wait > 0) {
-                    val surface = credential("Try again shortly", "Too many incorrect attempts. You can try again when the timer ends.")
+                    val surface = credential(activity.getString(R.string.copy_try_again_shortly), activity.getString(R.string.retry_instructions))
                     retry = surface.retryTimer(wait, handler) { prompt(explicitWait = 0) }.also { it.run() }
                 } else {
-                    val surface = credential("Unlock Nuvia",
-                        if (pattern) "Draw your enrolled pattern." else "Enter your ${method.digits}-digit App Lock PIN.")
+                    val surface = credential(activity.getString(R.string.unlock_nuvia),
+                        if (pattern) activity.getString(R.string.enrolled_pattern_instructions) else activity.getString(R.string.app_lock_pin_instructions, method.digits))
                     surface.message(message, error = message != null)
                     val control = appCredentialInput(activity, style, method, requireNotNull(profile).options.hideTrail) { secret ->
                         if (busy || !activityResumed) { secret.fill('\u0000'); return@appCredentialInput }
@@ -187,7 +191,7 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
                                     prompt(explicitWait = reply.profile.waitMillis)
                                 } else {
                                     surface.checking(false)
-                                    surface.message(if (pattern) "That pattern didn’t match." else "That PIN didn’t match.", error = true)
+                                    surface.message(if (pattern) activity.getString(R.string.pattern_mismatch) else activity.getString(R.string.pin_mismatch), error = true)
                                 }
                                 VaultOutcome.WAIT -> prompt(explicitWait = reply.profile.waitMillis)
                                 else -> update()
@@ -214,16 +218,16 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
         busy = true
         input?.clear()
         surface.checking(true)
-        surface.message("Waiting for fingerprint…")
+        surface.message(activity.getString(R.string.text_waiting_for_fingerprint))
         lock.request(owner, operation = { beginBiometric(false, it) }) { reply ->
             val challenge = reply.challenge
-            biometric.show(challenge, "Unlock Nuvia") { cipher, message ->
+            biometric.show(challenge, activity.getString(R.string.unlock_nuvia)) { cipher, message ->
                 if (!activityResumed) return@show
                 if (cipher == null || challenge == null) {
-                    prompt(message ?: "Use your App Lock credential.")
+                    prompt(message ?: activity.getString(R.string.copy_use_your_app_lock_credential))
                 } else lock.request(owner, authorizeApp = true, operation = { finishBiometric(challenge, cipher, it) }) {
                     busy = false
-                    if (lock.allowed) update() else prompt("Use your App Lock credential.")
+                    if (lock.allowed) update() else prompt(activity.getString(R.string.copy_use_your_app_lock_credential))
                 }
             }
         }

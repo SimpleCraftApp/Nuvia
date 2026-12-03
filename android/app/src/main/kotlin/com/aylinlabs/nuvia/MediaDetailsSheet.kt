@@ -140,13 +140,13 @@ internal class MediaDetailsSheet(
             minimumHeight = dp(76)
             addView(ProgressBar(activity).apply { indeterminateTintList = ColorStateList.valueOf(secondary) },
                 LinearLayout.LayoutParams(dp(22), dp(22)))
-            addView(label("Reading media details…", 14f, secondary).apply { setPadding(dp(12), 0, 0, 0) })
+            addView(label(activity.getString(R.string.text_reading_media_details), 14f, secondary).apply { setPadding(dp(12), 0, 0, 0) })
         }, LinearLayout.LayoutParams(-1, -2))
     }
 
     fun unavailable() {
         content.removeAllViews()
-        content.addView(label("Media details are unavailable.", 14f, secondary).apply {
+        content.addView(label(activity.getString(R.string.text_media_details_are_unavailable), 14f, secondary).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             setPadding(0, dp(12), 0, dp(20))
         })
@@ -157,15 +157,15 @@ internal class MediaDetailsSheet(
         content.removeAllViews()
         badges.removeAllViews()
         for (entry in details.sections.flatMap { it.rows }.filter {
-            it.label in setOf("Format", "Pixel dimensions", "Resolution", "Megapixels")
+            it.label in setOf(activity.getString(R.string.text_format), activity.getString(R.string.text_pixel_dimensions), activity.getString(R.string.text_resolution), activity.getString(R.string.text_megapixels))
         }.distinctBy { it.label }) {
             badges.addView(label(entry.value, 12f, secondary, true).apply {
                 setPadding(dp(8), dp(5), dp(8), dp(5))
                 background = GradientDrawable().apply { setColor(theme.recessed); cornerRadius = dp(8).toFloat() }
             }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
         }
-        val camera = details.sections.firstOrNull { it.label == "Camera" }?.rows.orEmpty()
-            .filter { it.label in setOf("ISO", "Aperture", "Exposure time", "Focal length") }
+        val camera = details.sections.firstOrNull { it.label == activity.getString(R.string.text_camera) }?.rows.orEmpty()
+            .filter { it.label in setOf("ISO", activity.getString(R.string.text_aperture), activity.getString(R.string.text_exposure_time), activity.getString(R.string.text_focal_length)) }
         if (camera.isNotEmpty()) content.addView(android.widget.HorizontalScrollView(activity).apply {
             isHorizontalScrollBarEnabled = false
             addView(LinearLayout(activity).apply {
@@ -183,9 +183,9 @@ internal class MediaDetailsSheet(
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9); bottomMargin = dp(9) })
         details.sections.forEach(::addSection)
         when (details.location) {
-            PhotoLocation.LOCKED -> addLocation("Android keeps original photo coordinates private.", request = true)
-            PhotoLocation.ABSENT -> addLocation("No coordinates are available for this photo.")
-            PhotoLocation.UNAVAILABLE -> addLocation("Android did not provide the original location metadata.")
+            PhotoLocation.LOCKED -> addLocation(activity.getString(R.string.text_android_keeps_original_photo_coordinates_private), request = true)
+            PhotoLocation.ABSENT -> addLocation(activity.getString(R.string.text_no_coordinates_are_available_for_this_photo))
+            PhotoLocation.UNAVAILABLE -> addLocation(activity.getString(R.string.text_android_did_not_provide_the_original_location_metadata))
             PhotoLocation.AVAILABLE, null -> Unit
         }
         scroll.post { scroll.scrollTo(0, offset) }
@@ -194,11 +194,11 @@ internal class MediaDetailsSheet(
     private fun header() = LinearLayout(activity).apply {
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = dp(54)
-        addView(label("Media details", 20f, ink, true).apply { isAccessibilityHeading = true },
+        addView(label(activity.getString(R.string.text_media_details), 20f, ink, true).apply { isAccessibilityHeading = true },
             LinearLayout.LayoutParams(0, -2, 1f))
-        addView(label("Close", 14f, ink, true).apply {
+        addView(label(activity.getString(R.string.action_close), 14f, ink, true).apply {
             gravity = Gravity.CENTER
-            contentDescription = "Close media details"
+            contentDescription = activity.getString(R.string.text_close_media_details)
             background = feedback()
             setPadding(dp(8), 0, dp(8), 0)
             setOnClickListener { motionFrame.close { dialog.dismiss() } }
@@ -275,18 +275,18 @@ internal class MediaDetailsSheet(
                 putBoolean("android.content.extra.IS_SENSITIVE", true)
             }
             activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
-            if (Build.VERSION.SDK_INT < 33) Toast.makeText(activity, "Copied", Toast.LENGTH_SHORT).show()
+            if (Build.VERSION.SDK_INT < 33) Toast.makeText(activity, activity.getString(R.string.text_copied), Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun addLocation(message: String, request: Boolean = false) {
         addDivider()
-        content.addView(label("Location", 14f, ink, true).apply {
+        content.addView(label(activity.getString(R.string.text_location), 14f, ink, true).apply {
             setPadding(0, dp(10), 0, dp(4))
             isAccessibilityHeading = true
         })
         content.addView(label(message, 13f, secondary).apply { setPadding(0, 0, 0, dp(8)) })
-        if (request) content.addView(label("Allow photo location access", 14f, ink, true).apply {
+        if (request) content.addView(label(activity.getString(R.string.text_allow_photo_location_access), 14f, ink, true).apply {
             minimumHeight = chrome.touchSize
             gravity = Gravity.CENTER_VERTICAL
             background = feedback()

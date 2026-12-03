@@ -1,3 +1,4 @@
+import 'package:nuvia/l10n/generated/app_localizations_en.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,10 +7,10 @@ import 'package:nuvia/screens/storage_widgets.dart';
 
 void main() {
   test('removal copy names singular, multiple and mixed media accurately', () {
-    expect(selectedMediaLabel([false]), '1 photo');
-    expect(selectedMediaLabel([true]), '1 video');
-    expect(selectedMediaLabel([true, true]), '2 videos');
-    expect(selectedMediaLabel([true, false]), '2 items');
+    expect(selectedMediaLabel(AppLocalizationsEn(), [false]), '1 photo');
+    expect(selectedMediaLabel(AppLocalizationsEn(), [true]), '1 video');
+    expect(selectedMediaLabel(AppLocalizationsEn(), [true, true]), '2 videos');
+    expect(selectedMediaLabel(AppLocalizationsEn(), [true, false]), '2 items');
   });
 
   testWidgets(

@@ -1,0 +1,16 @@
+<resources>
+    <string name="vault_opening_image">திறந்த ஓவியம்...</string>
+    <string name="vault_opening_collection">திறப்பு குறியீடு சேகரிப்பு...</string>
+    <string name="vault_delete_permanently_menu">நீண்டகாலம் நீக்க...</string>
+    <string name="vault_remove_album_only_menu">அலெக்சாண்டர் அலெக்சாண்டர் மட்டுமே...</string>
+    <string name="vault_verifying">சரிபார்க்க...</string>
+    <string name="vault_verifying_copy">Crypto copy சரிபார்க்கவும்...</string>
+    <string name="vault_checking_copy">முகப்பு குறிச்சொற்கள் Original and encrypted copy...</string>
+    <string name="vault_moved_to_bin">மொழிபெயர்ப்பு: Android இன் மறுசுழற்சித் தொட்டி இல் உள்ளது.</string>
+    <string name="vault_move_confirmation">ஒவ்வொரு மறையாக்கப்பட்ட நகலையும் Nuvia சரிபார்த்த பிறகு, கேலரியிலிருந்து அசலை அகற்றுமாறு Android-இடம் கேட்கும். அகற்றப்பட்ட அசல்கள் காலாவதியாகும் வரை Android மறுசுழற்சித் தொட்டியில் இருக்கும்.</string>
+    <string name="vault_image_unavailable">Image unavailable or too large இந்த சாதனத்திற்கு கிடைக்கவில்லை.</string>
+    <string name="vault_video_unavailable">Video unavailable or unsupported on this device இந்த சாதனத்தில் கிடைக்கவில்லை அல்லது ஆதரிக்கப்படவில்லை.</string>
+    <string name="vault_selection_details">%1$s · %2$d பைட்டுகள்\n%3$d × %4$d · %5$d ms\nவிற்பனை %6$s</string>
+    <string name="vault_dimensions">%1$d × %2$d</string>
+    <string name="vault_operation_progress">%1$s · %2$s</string>
+</resources>

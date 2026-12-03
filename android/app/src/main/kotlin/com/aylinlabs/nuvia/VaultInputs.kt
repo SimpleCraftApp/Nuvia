@@ -162,12 +162,12 @@ internal class VaultPinPad(
         orientation = VERTICAL
         addView(indicators, LayoutParams(-1, style.dp(34)))
         for (row in listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"),
-            listOf("Clear", "0", "⌫"))) {
+            listOf(context.getString(R.string.text_clear), "0", "⌫"))) {
             addView(LinearLayout(context).apply {
                 for (value in row) {
                     addView(style.button(value) {
                         when (value) {
-                            "Clear" -> clear()
+                            context.getString(R.string.text_clear) -> clear()
                             "⌫" -> if (size > 0) {
                                 secret[--size] = '\u0000'
                                 update()
@@ -178,17 +178,17 @@ internal class VaultPinPad(
                             }
                         }
                     }.apply {
-                        background = style.flatRipple(if (value == "Clear" || value == "⌫") style.surface else style.raised, 8)
-                        textSize = (if (value == "Clear") 12f else 26f) * style.factor
-                        typeface = NuviaVisualTheme.typeface(context, if (value == "Clear") 780 else 670)
-                        if (value == "⌫") contentDescription = "Backspace"
+                        background = style.flatRipple(if (value == context.getString(R.string.text_clear) || value == "⌫") style.surface else style.raised, 8)
+                        textSize = (if (value == context.getString(R.string.text_clear)) 12f else 26f) * style.factor
+                        typeface = NuviaVisualTheme.typeface(context, if (value == context.getString(R.string.text_clear)) 780 else 670)
+                        if (value == "⌫") contentDescription = context.getString(R.string.text_backspace)
                     }, LayoutParams(0, maxOf(style.touch, style.uiDp(49)), 1f).apply {
                         setMargins(style.dp(3), style.dp(3), style.dp(3), style.dp(3))
                     })
                 }
             }, LayoutParams(-1, -2))
         }
-        submit = style.button("Continue", emphasized = true) {
+        submit = style.button(context.getString(R.string.text_continue), emphasized = true) {
             if (size == digits) {
                 NuviaHaptics.perform(this)
                 onSubmit(secret.copyOf())
@@ -199,7 +199,7 @@ internal class VaultPinPad(
     }
 
     private fun update(animate: Boolean = size > 0) {
-        indicators.contentDescription = "$size of $digits PIN digits entered"
+        indicators.contentDescription = context.getString(R.string.pin_digits_entered, size, digits)
         indicators.invalidate()
         val previous = submit.isEnabled
         submit.isEnabled = size == digits
@@ -230,7 +230,7 @@ internal class VaultPatternPad(
 ) : LinearLayout(context), VaultInput {
     private val dots = PatternDots()
     private val submit: Button
-    private val count = style.text("Connect at least four dots", 13f, style.secondary).apply {
+    private val count = style.text(context.getString(R.string.pattern_choice_instructions), 13f, style.secondary).apply {
         gravity = Gravity.CENTER
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
@@ -243,9 +243,9 @@ internal class VaultPatternPad(
         val stacked = resources.configuration.fontScale > 1.3f ||
             resources.configuration.screenWidthDp < 320
         val actions = LinearLayout(context).apply { orientation = if (stacked) VERTICAL else HORIZONTAL }
-        actions.addView(style.button("Clear pattern", click = ::clear),
+        actions.addView(style.button(context.getString(R.string.text_clear_pattern), click = ::clear),
             if (stacked) LayoutParams(-1, -2) else LayoutParams(0, -2, 1f).apply { marginEnd = style.dp(8) })
-        submit = style.button("Continue", emphasized = true) {
+        submit = style.button(context.getString(R.string.text_continue), emphasized = true) {
             if (dots.size >= 4) {
                 NuviaHaptics.perform(this)
                 onSubmit(dots.secret())
@@ -264,7 +264,7 @@ internal class VaultPatternPad(
     }
 
     private fun update() {
-        count.text = if (dots.size == 0) "Connect at least four dots" else "${dots.size} dots selected"
+        count.text = if (dots.size == 0) context.getString(R.string.pattern_choice_instructions) else context.getString(R.string.pattern_dots_selected, dots.size)
         submit.isEnabled = dots.size >= 4
         submit.alpha = if (submit.isEnabled) 1f else .58f
         board.redraw()
@@ -283,13 +283,15 @@ internal class VaultPatternPad(
         private var y = 0f
 
         init {
+            // The geometry of an existing credential must survive a locale change.
+            layoutDirection = LAYOUT_DIRECTION_LTR
             val rows = LinearLayout(context).apply { orientation = VERTICAL }
             repeat(3) { row ->
                 val line = LinearLayout(context)
                 repeat(3) { col ->
                     val dot = row * 3 + col
                     val label = style.text("", 24f, style.secondary).apply {
-                        contentDescription = "Dot ${dot + 1}"
+                        contentDescription = context.getString(R.string.pattern_dot, dot + 1)
                         gravity = Gravity.CENTER
                         isFocusable = true
                         setOnClickListener { append(dot) }

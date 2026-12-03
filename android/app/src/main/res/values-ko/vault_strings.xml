@@ -1,0 +1,16 @@
+<resources>
+    <string name="vault_opening_image">이미지 여는 중…</string>
+    <string name="vault_opening_collection">암호화된 컬렉션을 열어보세요.</string>
+    <string name="vault_delete_permanently_menu">영구적으로 삭제하십시오.</string>
+    <string name="vault_remove_album_only_menu">앨범만 삭제할 수 있습니다.</string>
+    <string name="vault_verifying">확인...</string>
+    <string name="vault_verifying_copy">암호화 된 복사본을 확인하십시오.</string>
+    <string name="vault_checking_copy">원본 및 암호화 된 복사본을 확인하십시오 ...</string>
+    <string name="vault_moved_to_bin">움직이는 원본은 Android의 재활용 벤에 있습니다.</string>
+    <string name="vault_move_confirmation">Nuvia는 암호화된 사본을 각각 검증한 다음 Android에 갤러리에서 원본을 삭제하도록 요청합니다. 삭제된 원본은 보관 기간이 끝날 때까지 Android 휴지통에 남습니다.</string>
+    <string name="vault_image_unavailable">이 장치에 사용할 수없는 이미지 또는 너무 큰.</string>
+    <string name="vault_video_unavailable">이 장치에서 사용할 수 없거나 지원되지 않은 비디오.</string>
+    <string name="vault_selection_details">%1$s · %2$d 바이트\n%3$d × %4$d · %5$d ms\n수입 %6$s</string>
+    <string name="vault_dimensions">%1$d × %2$d</string>
+    <string name="vault_operation_progress">%1$s · %2$s</string>
+</resources>

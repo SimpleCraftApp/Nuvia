@@ -1,7 +1,9 @@
+import '../l10n/localization.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 
 import '../app/theme.dart';
 import '../media/viewer_origin.dart';
@@ -13,16 +15,31 @@ import '../widgets/selection_bar.dart';
 const _channel = MethodChannel('com.aylinlabs.nuvia/storage');
 typedef _Row = Map<Object?, Object?>;
 
-String storageBytes(int bytes) {
-  if (bytes < 1000) return '$bytes B';
+String storageBytes(BuildContext context, int bytes) {
+  final locale = Localizations.localeOf(context).toLanguageTag();
+  final strings = context.l10n;
+  if (bytes < 1000) {
+    return strings.sizeWithUnit(
+      NumberFormat.decimalPattern(locale).format(bytes),
+      'B',
+    );
+  }
   var amount = bytes.toDouble();
-  for (final unit in ['KB', 'MB', 'GB', 'TB', 'PB']) {
+  for (final unit in const ['KB', 'MB', 'GB', 'TB', 'PB']) {
     amount /= 1000;
     if (amount < 1000 || unit == 'PB') {
-      return '${amount.toStringAsFixed(amount < 10 ? 1 : 0)} $unit';
+      final digits = amount < 10 ? 1 : 0;
+      final number =
+          NumberFormat.decimalPattern(locale)
+            ..minimumFractionDigits = digits
+            ..maximumFractionDigits = digits;
+      return strings.sizeWithUnit(number.format(amount), unit);
     }
   }
-  return '$bytes B';
+  return strings.sizeWithUnit(
+    NumberFormat.decimalPattern(locale).format(bytes),
+    'B',
+  );
 }
 
 Future<bool> _confirm(
@@ -40,11 +57,11 @@ Future<bool> _confirm(
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialog, false),
-                child: const Text('Cancel'),
+                child: Text(dialog.l10n.cancel),
               ),
               FilledButton(
                 style:
-                    action == 'Delete permanently'
+                    action == dialog.l10n.deletePermanently
                         ? FilledButton.styleFrom(
                           backgroundColor:
                               Theme.of(dialog).colorScheme.errorContainer,
@@ -192,11 +209,13 @@ class _StorageDashboardState extends State<StorageDashboard>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Device storage', style: theme.textTheme.titleMedium),
+          Text(context.l10n.deviceStorage, style: theme.textTheme.titleMedium),
           const SizedBox(height: 9),
           if (data != null && total > 0) ...[
             Semantics(
-              label: '${storageBytes(available)} available',
+              label: context.l10n.storageAvailable(
+                storageBytes(context, available),
+              ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(3),
                 child: SizedBox(
@@ -222,25 +241,38 @@ class _StorageDashboardState extends State<StorageDashboard>
               spacing: 12,
               runSpacing: 5,
               children: [
-                label(accent, 'Photos ${storageBytes(photos)}'),
-                label(videoColor, 'Videos ${storageBytes(videos)}'),
+                label(
+                  accent,
+                  context.l10n.storagePhotoSize(storageBytes(context, photos)),
+                ),
+                label(
+                  videoColor,
+                  context.l10n.storageVideoSize(storageBytes(context, videos)),
+                ),
                 if (reliable)
-                  label(otherColor, 'Other used ${storageBytes(other)}'),
+                  label(
+                    otherColor,
+                    context.l10n.storageOtherSize(storageBytes(context, other)),
+                  ),
               ],
             ),
             const SizedBox(height: 6),
             Text(
-              '${storageBytes(used)} of ${storageBytes(total)} used · ${storageBytes(available)} available',
+              context.l10n.storageUsage(
+                storageBytes(context, used),
+                storageBytes(context, total),
+                storageBytes(context, available),
+              ),
               style: theme.textTheme.bodySmall,
             ),
           ] else if (_failed)
             TextButton.icon(
               onPressed: _load,
               icon: const Icon(Icons.refresh),
-              label: const Text('Retry storage overview'),
+              label: Text(context.l10n.retryStorageOverview),
             )
           else
-            const Text('Reading internal storage…'),
+            Text(context.l10n.readingInternalStorage),
           const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: () async {
@@ -248,7 +280,7 @@ class _StorageDashboardState extends State<StorageDashboard>
               if (mounted && widget.active) await _load();
             },
             icon: const Icon(Icons.inventory_2_outlined, size: 18),
-            label: const Text('Free up space'),
+            label: Text(context.l10n.freeUpSpace),
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(48, 48),
               shape: RoundedRectangleBorder(
@@ -368,8 +400,7 @@ class _StoragePageState extends State<_StoragePage>
       if (mounted && request == _request) {
         setState(
           () =>
-              _error =
-                  'Storage is unavailable. Check media access and try again.',
+              _error = context.l10n.storageIsUnavailableCheckMediaAccessAndTry,
         );
       }
     } finally {
@@ -388,9 +419,9 @@ class _StoragePageState extends State<_StoragePage>
   Future<void> _scan() async {
     final proceed = await _confirm(
       context,
-      'Compare original files?',
-      'Nuvia reads original bytes, including embedded location when present, to verify exact matches. Everything stays on this device.',
-      'Scan files',
+      context.l10n.compareOriginalFiles,
+      context.l10n.nuviaReadsOriginalBytesIncludingEmbeddedLocationWhen,
+      context.l10n.scanFiles,
     );
     if (!mounted || !proceed) return;
     setState(() {
@@ -405,9 +436,7 @@ class _StoragePageState extends State<_StoragePage>
       if (await _channel.invokeMethod<bool>('originalAccess') != true) {
         if (mounted) {
           setState(
-            () =>
-                _error =
-                    'Original-file access is required for an exact comparison.',
+            () => _error = context.l10n.originalFileAccessIsRequiredForAnExact,
           );
         }
         return;
@@ -440,8 +469,8 @@ class _StoragePageState extends State<_StoragePage>
           () =>
               _error =
                   e.code == 'cancelled'
-                      ? 'Scan cancelled.'
-                      : 'Could not compare these files. Check media access and try again.',
+                      ? context.l10n.scanCancelled
+                      : context.l10n.couldNotCompareTheseFilesCheckMediaAccess,
         );
       }
     } finally {
@@ -459,9 +488,9 @@ class _StoragePageState extends State<_StoragePage>
   Future<void> _cacheClear() async {
     if (!await _confirm(
           context,
-          'Clear removable cache?',
-          'Clears expired temporary files and decoded thumbnail cache. Media, backups, preferences and vault data are kept.',
-          'Clear cache',
+          context.l10n.clearRemovableCache,
+          context.l10n.clearsExpiredTemporaryFilesAndDecodedThumbnailCache,
+          context.l10n.clearCache,
         ) ||
         !mounted) {
       return;
@@ -472,11 +501,11 @@ class _StoragePageState extends State<_StoragePage>
       if (mounted) {
         _message(
           context,
-          'Cache cleared. ${storageBytes(freed)} freed on disk.',
+          context.l10n.cacheCleared(storageBytes(context, freed)),
         );
       }
     } on Exception {
-      if (mounted) _message(context, 'Could not clear the cache.');
+      if (mounted) _message(context, context.l10n.couldNotClearTheCache);
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -517,7 +546,7 @@ class _StoragePageState extends State<_StoragePage>
         change: change,
         count: items.length,
         emptyBin: empty,
-        expiry: expiry == null ? null : 'Expires $expiry',
+        expiry: expiry == null ? null : context.l10n.expiresOn(expiry),
         previews: [
           for (final row in items.take(4))
             mediaConfirmationTile(
@@ -534,7 +563,7 @@ class _StoragePageState extends State<_StoragePage>
           _busy &&
           request == _request &&
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
-        setState(() => _mediaProgress = mediaChangeProgress(change));
+        setState(() => _mediaProgress = mediaChangeProgress(context, change));
       }
     });
     var changed = false;
@@ -549,14 +578,16 @@ class _StoragePageState extends State<_StoragePage>
       if (mounted) {
         _message(
           context,
-          changed ? mediaChangeCompleted(change) : 'No changes made.',
+          changed
+              ? mediaChangeCompleted(context, change)
+              : context.l10n.noChangesMade,
         );
       }
     } on PlatformException catch (error) {
       refresh = error.code == 'incomplete';
-      if (mounted) _message(context, mediaChangeError(change));
+      if (mounted) _message(context, mediaChangeError(context, change));
     } on Exception {
-      if (mounted) _message(context, mediaChangeError(change));
+      if (mounted) _message(context, mediaChangeError(context, change));
     } finally {
       progress.cancel();
       if (mounted) {
@@ -591,7 +622,7 @@ class _StoragePageState extends State<_StoragePage>
 
   Widget _file(_Row row, {bool keep = false}) {
     final uri = row['uri'] as String;
-    final size = storageBytes(row['size'] as int);
+    final size = storageBytes(context, row['size'] as int);
     final expiry = row['expires'] as int?;
     final path = '${row['volume']} / ${row['folder']}';
     final date =
@@ -600,9 +631,11 @@ class _StoragePageState extends State<_StoragePage>
             : DateTime.fromMillisecondsSinceEpoch(expiry * 1000);
     final subtitle = [
       size,
-      if (keep) 'Keep original',
+      if (keep) context.l10n.keepOriginal,
       if (date != null)
-        'Expires ${MaterialLocalizations.of(context).formatCompactDate(date)}',
+        context.l10n.expiresOn(
+          MaterialLocalizations.of(context).formatCompactDate(date),
+        ),
       path,
     ].join(' · ');
     final title = Text(
@@ -658,7 +691,7 @@ class _StoragePageState extends State<_StoragePage>
       if (!mounted || request != _request) return;
       final items = result?.whereType<_Row>().toList() ?? const <_Row>[];
       if (items.length > 2000) {
-        _message(context, 'Select up to 2,000 items at a time.');
+        _message(context, context.l10n.selectUpTo2000ItemsAtA);
         return;
       }
       setState(() {
@@ -673,7 +706,7 @@ class _StoragePageState extends State<_StoragePage>
       });
     } on Exception {
       if (mounted && request == _request) {
-        _message(context, 'Could not select the Recycle Bin. Try again.');
+        _message(context, context.l10n.couldNotSelectTheRecycleBinTryAgain);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -699,10 +732,7 @@ class _StoragePageState extends State<_StoragePage>
       });
     } on Exception {
       if (mounted) {
-        _message(
-          context,
-          'This item is unavailable. It may have expired or changed.',
-        );
+        _message(context, context.l10n.thisItemIsUnavailableItMayHaveExpired);
       }
     } finally {
       _openingBinItem = false;
@@ -710,14 +740,14 @@ class _StoragePageState extends State<_StoragePage>
   }
 
   String _retention(int? seconds) {
-    if (seconds == null || seconds <= 0) return 'Expiry unavailable';
+    if (seconds == null || seconds <= 0) return context.l10n.expiryUnavailable;
     final expiry = DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
     final days =
         (expiry.difference(DateTime.now()).inSeconds / Duration.secondsPerDay)
             .ceil();
     return days <= 0
-        ? 'Expiring today'
-        : '$days day${days == 1 ? '' : 's'} left';
+        ? context.l10n.expiringToday
+        : context.l10n.daysUntilExpiry(days);
   }
 
   Widget _binTile(_Row row) {
@@ -731,7 +761,10 @@ class _StoragePageState extends State<_StoragePage>
     final durationLabel =
         '${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}';
     return Semantics(
-      label: '${item.name}, $expiry',
+      label: context.l10n.mediaExpiryLabel(
+        context.isolateRtlValue(item.name),
+        expiry,
+      ),
       selected: _choosing ? selected : null,
       button: true,
       child: ClipRRect(
@@ -850,12 +883,14 @@ class _StoragePageState extends State<_StoragePage>
         appBar: AppBar(
           title: Text(
             _mediaProgress ??
-                (_choosing ? '${_selected.length} selected' : 'Recycle Bin'),
+                (_choosing
+                    ? context.l10n.selectionCount(_selected.length)
+                    : context.l10n.recycleBin),
           ),
           leading:
               _choosing
                   ? IconButton(
-                    tooltip: 'Cancel selection',
+                    tooltip: context.l10n.cancelSelection,
                     onPressed: _busy ? null : _closeBinSelection,
                     icon: const Icon(Icons.close),
                   )
@@ -864,11 +899,11 @@ class _StoragePageState extends State<_StoragePage>
             if (_choosing)
               TextButton(
                 onPressed: _busy || _loading ? null : _selectBin,
-                child: const Text('Select all'),
+                child: Text(context.l10n.selectAll),
               )
             else if (_rows.isNotEmpty)
               PopupMenuButton<String>(
-                tooltip: 'Manage Recycle Bin',
+                tooltip: context.l10n.manageRecycleBin,
                 enabled: !_busy && !_loading,
                 onSelected: (choice) {
                   if (choice == 'select') {
@@ -878,14 +913,14 @@ class _StoragePageState extends State<_StoragePage>
                   }
                 },
                 itemBuilder:
-                    (_) => const [
+                    (_) => [
                       PopupMenuItem(
                         value: 'select',
-                        child: Text('Select items'),
+                        child: Text(context.l10n.selectItems),
                       ),
                       PopupMenuItem(
                         value: 'empty',
-                        child: Text('Empty Recycle Bin'),
+                        child: Text(context.l10n.emptyRecycleBin),
                       ),
                     ],
               ),
@@ -909,10 +944,10 @@ class _StoragePageState extends State<_StoragePage>
                           const SizedBox(height: 16),
                           Text(
                             _error != null
-                                ? 'Recycle Bin unavailable'
+                                ? context.l10n.recycleBinUnavailable
                                 : !_bin
-                                ? 'Recycle Bin requires Android 11'
-                                : 'Nothing to restore',
+                                ? context.l10n.recycleBinRequiresAndroid11
+                                : context.l10n.nothingToRestore,
                             style: theme.textTheme.titleLarge,
                             textAlign: TextAlign.center,
                           ),
@@ -920,8 +955,12 @@ class _StoragePageState extends State<_StoragePage>
                           Text(
                             _error ??
                                 (_bin
-                                    ? 'Photos and videos moved here can be restored before they expire.'
-                                    : 'This device cannot show Android’s Recycle Bin in Nuvia.'),
+                                    ? context
+                                        .l10n
+                                        .photosAndVideosMovedHereCanBeRestored
+                                    : context
+                                        .l10n
+                                        .thisDeviceCannotShowAndroidSRecycleBin),
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
@@ -930,7 +969,7 @@ class _StoragePageState extends State<_StoragePage>
                           if (_error != null)
                             TextButton(
                               onPressed: _load,
-                              child: const Text('Retry'),
+                              child: Text(context.l10n.retry),
                             ),
                         ],
                       ),
@@ -943,7 +982,9 @@ class _StoragePageState extends State<_StoragePage>
                           padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                           sliver: SliverToBoxAdapter(
                             child: Text(
-                              'Shows media Android makes available to Nuvia. Android manages expiry.',
+                              context
+                                  .l10n
+                                  .showsMediaAndroidMakesAvailableToNuviaAndroid,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),
@@ -956,8 +997,16 @@ class _StoragePageState extends State<_StoragePage>
                           sliver: SliverToBoxAdapter(
                             child: Text(
                               entry.key == null
-                                  ? 'Expiry unavailable'
-                                  : 'Expires ${MaterialLocalizations.of(context).formatShortDate(DateTime.fromMillisecondsSinceEpoch(entry.key!))}',
+                                  ? context.l10n.expiryUnavailable
+                                  : context.l10n.expiresOn(
+                                    MaterialLocalizations.of(
+                                      context,
+                                    ).formatShortDate(
+                                      DateTime.fromMillisecondsSinceEpoch(
+                                        entry.key!,
+                                      ),
+                                    ),
+                                  ),
                               style: theme.textTheme.titleSmall,
                             ),
                           ),
@@ -991,7 +1040,7 @@ class _StoragePageState extends State<_StoragePage>
                                           _busy
                                               ? null
                                               : () => _load(next: true),
-                                      child: const Text('Load more'),
+                                      child: Text(context.l10n.loadMore),
                                     ),
                           ),
                         ),
@@ -1023,7 +1072,7 @@ class _StoragePageState extends State<_StoragePage>
                             Builder(
                               builder:
                                   (anchor) => SelectionActionButton(
-                                    label: 'Delete permanently',
+                                    label: anchor.l10n.deletePermanently,
                                     icon: Icons.delete_forever_outlined,
                                     destructive: true,
                                     onPressed:
@@ -1039,7 +1088,7 @@ class _StoragePageState extends State<_StoragePage>
                               ),
                               onPressed: _busy ? null : () => _act('restore'),
                               icon: const Icon(Icons.restore, size: 22),
-                              label: const Text('Restore'),
+                              label: Text(context.l10n.restore),
                             ),
                           ],
                         ),
@@ -1055,10 +1104,10 @@ class _StoragePageState extends State<_StoragePage>
   Widget build(BuildContext context) {
     if (widget.view == _View.bin) return _recycleBin(context);
     final title = switch (widget.view) {
-      _View.tools => 'Free up space',
-      _View.large => 'Large files',
-      _View.bin => 'Recycle Bin',
-      _View.duplicates => 'Duplicate finder',
+      _View.tools => context.l10n.freeUpSpace,
+      _View.large => context.l10n.largeFiles,
+      _View.bin => context.l10n.recycleBin,
+      _View.duplicates => context.l10n.duplicateFinder,
     };
     final cache = _cache;
     final disk = cache?['disk'] as int? ?? 0;
@@ -1069,7 +1118,7 @@ class _StoragePageState extends State<_StoragePage>
         ListTile(
           title: Text(_error!),
           trailing: IconButton(
-            tooltip: 'Refresh',
+            tooltip: context.l10n.refresh,
             onPressed: _busy ? null : () => _load(),
             icon: const Icon(Icons.refresh),
           ),
@@ -1084,29 +1133,32 @@ class _StoragePageState extends State<_StoragePage>
         tiles.addAll([
           ListTile(
             leading: const Icon(Icons.photo_size_select_large_outlined),
-            title: const Text('Large photos and videos'),
-            subtitle: const Text('Review files of 10 MiB or more'),
+            title: Text(context.l10n.largePhotosAndVideos),
+            subtitle: Text(context.l10n.reviewFilesOf10MiBOrMore),
             onTap: () => StorageTools._open(context, _View.large),
           ),
           ListTile(
             leading: const Icon(Icons.file_copy_outlined),
-            title: const Text('Duplicate finder'),
-            subtitle: const Text('Compare original files on demand'),
+            title: Text(context.l10n.duplicateFinder),
+            subtitle: Text(context.l10n.compareOriginalFilesOnDemand),
             onTap: () => StorageTools.openDuplicates(context),
           ),
           ListTile(
             leading: const Icon(Icons.delete_outline),
-            title: const Text('Recycle Bin'),
-            subtitle: const Text('Review media held by Android'),
+            title: Text(context.l10n.recycleBin),
+            subtitle: Text(context.l10n.reviewMediaHeldByAndroid),
             onTap: () => StorageTools.openBin(context),
           ),
           ListTile(
             leading: const Icon(Icons.cleaning_services_outlined),
-            title: const Text('Clear application cache'),
+            title: Text(context.l10n.clearApplicationCache),
             subtitle: Text(
               cache == null
-                  ? 'Checking removable cache…'
-                  : '${storageBytes(disk)} on disk · ${storageBytes(memory)} in memory',
+                  ? context.l10n.checkingRemovableCache
+                  : context.l10n.cacheBreakdown(
+                    storageBytes(context, disk),
+                    storageBytes(context, memory),
+                  ),
             ),
             onTap:
                 cache == null || _busy || (disk == 0 && memory == 0)
@@ -1117,11 +1169,13 @@ class _StoragePageState extends State<_StoragePage>
       case _View.duplicates:
         tiles.add(
           ListTile(
-            title: const Text('Exact matches'),
+            title: Text(context.l10n.exactMatches),
             subtitle: Text(
               _scanning
-                  ? '$_progress media entries checked'
-                  : 'Compare accessible public photos and videos. One original per group is always kept.',
+                  ? context.l10n.scanMediaProgress(_progress)
+                  : context
+                      .l10n
+                      .compareAccessiblePublicPhotosAndVideosOneOriginal,
             ),
           ),
         );
@@ -1130,13 +1184,16 @@ class _StoragePageState extends State<_StoragePage>
             TextButton.icon(
               onPressed: _scan,
               icon: const Icon(Icons.search),
-              label: const Text('Find duplicates'),
+              label: Text(context.l10n.findDuplicates),
             ),
           );
         }
         if (_scanning) {
           tiles.add(
-            TextButton(onPressed: _cancel, child: const Text('Cancel scan')),
+            TextButton(
+              onPressed: _cancel,
+              child: Text(context.l10n.cancelScan),
+            ),
           );
         }
         if (_scanned) {
@@ -1149,17 +1206,19 @@ class _StoragePageState extends State<_StoragePage>
             ListTile(
               title: Text(
                 duplicates.isEmpty
-                    ? 'No exact duplicates found'
-                    : '${storageBytes(reclaimable)} in verified copies',
+                    ? context.l10n.noExactDuplicatesFound
+                    : context.l10n.verifiedCopiesSize(
+                      storageBytes(context, reclaimable),
+                    ),
               ),
               subtitle: Text(
                 [
-                  if (_skipped > 0) '$_skipped candidates could not be read.',
+                  if (_skipped > 0) context.l10n.scanUnreadable(_skipped),
                   if (_limited)
-                    'Showing 256 copies. Review these, then scan again.',
-                  if (!_bin) 'Recycle Bin requires Android 11 or later.',
+                    context.l10n.showing256CopiesReviewTheseThenScanAgain,
+                  if (!_bin) context.l10n.recycleBinRequiresAndroid11OrLater,
                   if (duplicates.isNotEmpty)
-                    'Reclaimable after permanent removal.',
+                    context.l10n.reclaimableAfterPermanentRemoval,
                 ].join(' '),
               ),
             ),
@@ -1169,9 +1228,12 @@ class _StoragePageState extends State<_StoragePage>
             tiles.add(
               ExpansionTile(
                 key: PageStorageKey(group.first['uri']),
-                title: Text('Match ${i + 1}'),
+                title: Text(context.l10n.duplicateMatch(i + 1)),
                 subtitle: Text(
-                  '${group.length} files · ${storageBytes(group.first['size'] as int)} each',
+                  context.l10n.duplicateGroupSize(
+                    group.length,
+                    storageBytes(context, group.first['size'] as int),
+                  ),
                 ),
                 children: [
                   _file(group.first, keep: true),
@@ -1186,16 +1248,16 @@ class _StoragePageState extends State<_StoragePage>
       case _View.large:
         tiles.add(
           ListTile(
-            title: const Text('Largest files first'),
+            title: Text(context.l10n.largestFilesFirst),
             subtitle: Text(
               _bin
-                  ? 'Select items to move to the Recycle Bin.'
-                  : 'Recycle Bin requires Android 11 or later.',
+                  ? context.l10n.selectItemsToMoveToTheRecycleBin
+                  : context.l10n.recycleBinRequiresAndroid11OrLater,
             ),
           ),
         );
         if (_rows.isEmpty && !_loading && _error == null) {
-          tiles.add(const ListTile(title: Text('No accessible files here')));
+          tiles.add(ListTile(title: Text(context.l10n.noAccessibleFilesHere)));
         }
     }
     return Scaffold(
@@ -1215,7 +1277,7 @@ class _StoragePageState extends State<_StoragePage>
                   return TextButton(
                     onPressed:
                         _loading || _busy ? null : () => _load(next: true),
-                    child: const Text('Load more'),
+                    child: Text(context.l10n.loadMore),
                   );
                 },
               ),
@@ -1228,7 +1290,7 @@ class _StoragePageState extends State<_StoragePage>
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      '${_selected.length} selected',
+                      context.l10n.selectionCount(_selected.length),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     FilledButton(
@@ -1240,7 +1302,7 @@ class _StoragePageState extends State<_StoragePage>
                                     ? 'duplicates'
                                     : 'trash',
                               ),
-                      child: const Text('Move to Recycle Bin'),
+                      child: Text(context.l10n.moveToRecycleBin),
                     ),
                   ],
                 ),

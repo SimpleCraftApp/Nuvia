@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vault_opening_image">फ़ोटो खुल रही है…</string>
+    <string name="vault_opening_collection">एन्क्रिप्ट किया गया संग्रह खुल रहा है…</string>
+    <string name="vault_delete_permanently_menu">हमेशा के लिए हटाएँ…</string>
+    <string name="vault_remove_album_only_menu">सिर्फ़ एल्बम हटाएँ…</string>
+    <string name="vault_verifying">जाँच रहे हैं…</string>
+    <string name="vault_verifying_copy">एन्क्रिप्ट की गई कॉपी की जाँच हो रही है…</string>
+    <string name="vault_checking_copy">मूल फ़ाइल और एन्क्रिप्ट की गई कॉपी की जाँच हो रही है…</string>
+    <string name="vault_moved_to_bin">ले जाया गया। मूल फ़ाइल Android के रीसायकल बिन में है।</string>
+    <string name="vault_move_confirmation">Nuvia हर एन्क्रिप्ट की गई कॉपी की जाँच करता है। इसके बाद वह Android से मूल फ़ाइल को आपकी गैलरी से हटाने को कहता है। हटाई गई मूल फ़ाइलें समय-सीमा पूरी होने तक Android के रीसायकल बिन में रहती हैं।</string>
+    <string name="vault_image_unavailable">फ़ोटो उपलब्ध नहीं है या इस डिवाइस के लिए बहुत बड़ी है।</string>
+    <string name="vault_video_unavailable">वीडियो उपलब्ध नहीं है या इस डिवाइस पर नहीं चल सकता।</string>
+    <string name="vault_selection_details">%1$s · %2$d बाइट\n%3$d × %4$d · %5$d मिलीसेकंड\n%6$s को इंपोर्ट किया गया</string>
+    <string name="vault_dimensions">%1$d × %2$d</string>
+    <string name="vault_operation_progress">%1$s · %2$s</string>
+</resources>

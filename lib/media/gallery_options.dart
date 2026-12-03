@@ -1,25 +1,40 @@
-enum GallerySort {
-  takenNewest('Date taken · Newest first', true),
-  takenOldest('Date taken · Oldest first', true),
-  addedNewest('Date added · Newest first', true),
-  addedOldest('Date added · Oldest first', true),
-  nameAscending('Filename · A to Z', false),
-  nameDescending('Filename · Z to A', false),
-  sizeLargest('File size · Largest first', false),
-  sizeSmallest('File size · Smallest first', false);
+import '../l10n/localization.dart';
 
-  const GallerySort(this.label, this.isDate);
-  final String label;
+enum GallerySort {
+  takenNewest(true),
+  takenOldest(true),
+  addedNewest(true),
+  addedOldest(true),
+  nameAscending(false),
+  nameDescending(false),
+  sizeLargest(false),
+  sizeSmallest(false);
+
+  const GallerySort(this.isDate);
+  String label(AppLocalizations text) => switch (this) {
+    takenNewest => text.dateTakenNewestFirst,
+    takenOldest => text.dateTakenOldestFirst,
+    addedNewest => text.dateAddedNewestFirst,
+    addedOldest => text.dateAddedOldestFirst,
+    nameAscending => text.filenameAToZ,
+    nameDescending => text.filenameZToA,
+    sizeLargest => text.fileSizeLargestFirst,
+    sizeSmallest => text.fileSizeSmallestFirst,
+  };
   final bool isDate;
   bool get usesCaptureDate => this == takenNewest || this == takenOldest;
 }
 
 enum GalleryGrouping {
-  none('None'),
-  day('Day'),
-  month('Month'),
-  year('Year');
+  none,
+  day,
+  month,
+  year;
 
-  const GalleryGrouping(this.label);
-  final String label;
+  String label(AppLocalizations text) => switch (this) {
+    none => text.none,
+    day => text.day,
+    month => text.month,
+    year => text.year,
+  };
 }

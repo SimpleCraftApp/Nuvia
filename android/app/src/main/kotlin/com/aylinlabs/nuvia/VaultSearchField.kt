@@ -31,7 +31,7 @@ internal class VaultSearchField(
         setSingleLine()
         typeface = NuviaVisualTheme.typeface(host)
         textSize = 16f * style.factor
-        hint = "Search by name"
+        hint = host.getString(R.string.ui_search_by_name)
         setTextColor(style.ink)
         setHintTextColor(style.secondary)
         setBackgroundColor(Color.TRANSPARENT)
@@ -54,10 +54,10 @@ internal class VaultSearchField(
     private val row = LinearLayout(host).apply {
         gravity = Gravity.CENTER_VERTICAL
         background = style.panel(style.raised, 16)
-        val clear = button(VaultGlyph.BACKSPACE, "Clear search") { input.text.clear() }
+        val clear = button(VaultGlyph.BACKSPACE, host.getString(R.string.ui_clear_search)) { input.text.clear() }
         addView(input, LinearLayout.LayoutParams(0, -2, 1f))
         addView(clear, LinearLayout.LayoutParams(style.touch, style.touch))
-        addView(button(VaultGlyph.CLOSE, "Cancel search", onCancel), LinearLayout.LayoutParams(style.touch, style.touch))
+        addView(button(VaultGlyph.CLOSE, host.getString(R.string.ui_cancel_search), onCancel), LinearLayout.LayoutParams(style.touch, style.touch))
         clear.isEnabled = false
         clear.alpha = .45f
         input.doAfterTextChanged { editable ->
