@@ -1,0 +1,16 @@
+<resources>
+    <string name="vault_opening_image">正在開啟圖片…</string>
+    <string name="vault_opening_collection">打開加密集合...</string>
+    <string name="vault_delete_permanently_menu">永久消除...</string>
+    <string name="vault_remove_album_only_menu">刪除專輯僅...</string>
+    <string name="vault_verifying">檢查...</string>
+    <string name="vault_verifying_copy">查看加密復制...</string>
+    <string name="vault_checking_copy">查看原始和加密的副本</string>
+    <string name="vault_moved_to_bin">移動。 原創是Android的回收 Bin。</string>
+    <string name="vault_move_confirmation">Nuvia 會驗證每份加密副本，然後要求 Android 從相簿移除原始檔案。移除的原始檔案會留在 Android 垃圾桶，直到保留期限結束。</string>
+    <string name="vault_image_unavailable">圖像不適用或太大于該裝置。</string>
+    <string name="vault_video_unavailable">在此裝置上無法或未支持的影片。</string>
+    <string name="vault_selection_details">%1$s · %2$d 位元\n%3$d × %4$d · %5$d ms\n進口 %6$s</string>
+    <string name="vault_dimensions">%1$d × %2$d</string>
+    <string name="vault_operation_progress">%1$s · %2$s</string>
+</resources>

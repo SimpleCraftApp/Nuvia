@@ -7,7 +7,7 @@ import org.junit.Test
 class NuviaLocalesTest {
     @Test fun allLocaleTagsMatchTheSettingsChoices() {
         val expected = setOf("en", "hi", "es", "pt-BR", "fr", "de", "ru", "bn", "ta",
-            "id", "ja", "ko")
+            "id", "ja", "ko", "zh-Hans", "zh-Hant")
         assertEquals(expected, NuviaLocales.supportedTags)
         for (tag in expected) {
             assertEquals(tag, NuviaLocales.resolve(tag, listOf(Locale.UK)).toLanguageTag())
@@ -19,8 +19,8 @@ class NuviaLocalesTest {
     @Test fun unsupportedAndObsoletePreferencesUseSystem() {
         assertEquals(NuviaLocales.SYSTEM, NuviaLocales.preference(null))
         assertEquals(NuviaLocales.SYSTEM, NuviaLocales.preference("xx"))
-        assertEquals(NuviaLocales.SYSTEM, NuviaLocales.preference("zh-HK"))
-        assertEquals(NuviaLocales.SYSTEM, NuviaLocales.preference("zh-SG"))
+        assertEquals("zh-Hant", NuviaLocales.preference("zh-HK"))
+        assertEquals("zh-Hans", NuviaLocales.preference("zh-SG"))
         assertEquals("id", NuviaLocales.preference("in-ID"))
         assertEquals("en", NuviaLocales.preference("en"))
     }
@@ -41,7 +41,7 @@ class NuviaLocalesTest {
     }
 
     @Test fun regionalAndScriptFallbacksMatchFlutter() {
-        val available = setOf("en", "hi", "id", "pt-BR")
+        val available = setOf("en", "hi", "id", "pt-BR", "zh-Hans", "zh-Hant")
         val cases = mapOf("zh-CN" to "zh-Hans", "zh-SG" to "zh-Hans", "zh-TW" to "zh-Hant", "zh-HK" to "zh-Hant",
             "zh-MO" to "zh-Hant", "zh-Hant-CN" to "zh-Hant", "pt-PT" to "pt-BR",
             "id-ID" to "id", "hi-IN" to "hi", "ar" to "en")
