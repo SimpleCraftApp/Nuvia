@@ -53,7 +53,7 @@ class _AboutSectionState extends State<AboutSection> {
   }
 
   Future<void> _about(BuildContext anchor) async {
-    final details = await info;
+    final details = await _readInfo();
     if (!anchor.mounted) return;
     final icon = details['icon'];
     final version = details['version'];

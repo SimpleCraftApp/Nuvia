@@ -65,6 +65,7 @@ class _NuviaWordmarkState extends State<NuviaWordmark>
         painter: _WordmarkPainter(
           controller,
           Theme.of(context).colorScheme.onSurface,
+          Theme.of(context).brightness,
         ),
       ),
     ),
@@ -72,41 +73,39 @@ class _NuviaWordmarkState extends State<NuviaWordmark>
 }
 
 class _WordmarkPainter extends CustomPainter {
-  _WordmarkPainter(this.progress, this.ink) : super(repaint: progress);
+  _WordmarkPainter(this.progress, this.ink, this.brightness)
+    : super(repaint: progress);
   final Animation<double> progress;
   final Color ink;
-  static const _left = Rect.fromLTWH(14, 14, 21.5, 100);
-  static const _right = Rect.fromLTWH(65.5, 14, 21.5, 100);
-  static const _radius = Radius.circular(10.75);
-  static const _a = Offset(24.75, 24.75);
-  static const _b = Offset(76.25, 103.25);
-  static final _pillMask =
+  final Brightness brightness;
+
+  // Veil master.svg foreground in its original 100-unit coordinate space.
+  static final _veilLeft =
       Path()
-        ..addRRect(RRect.fromRectAndRadius(_left, _radius))
-        ..addRRect(RRect.fromRectAndRadius(_right, _radius));
-  static final _strokeMask =
-      Path()
-        ..addRRect(RRect.fromRectAndRadius(_left, _radius))
-        ..addRRect(RRect.fromRectAndRadius(_right, _radius));
-  static final _sheenMask =
-      (() {
-        final capsule =
-            Path()..addRRect(
-              RRect.fromRectAndRadius(
-                Rect.fromLTWH(0, -10.75, (_b - _a).distance, 21.5),
-                _radius,
-              ),
-            );
-        final matrix =
-            Matrix4.identity()
-              ..translate(_a.dx, _a.dy)
-              ..rotateZ((_b - _a).direction);
-        return Path.combine(
-          PathOperation.union,
-          _strokeMask,
-          capsule.transform(matrix.storage),
-        );
-      })();
+        ..moveTo(16, 73.8)
+        ..lineTo(16, 37.4)
+        ..cubicTo(16, 25.5, 22.4, 18, 31.7, 18)
+        ..cubicTo(37.8, 18, 42.3, 23.3, 46.8, 29.7)
+        ..lineTo(54.4, 40.5)
+        ..lineTo(42.7, 51.7)
+        ..lineTo(37, 43)
+        ..cubicTo(35.9, 41.3, 34.9, 39.8, 33.8, 39.8)
+        ..cubicTo(32.6, 39.8, 32, 41, 32, 43.1)
+        ..lineTo(32, 73.8)
+        ..cubicTo(32, 79.3, 29, 82.7, 24, 82.7)
+        ..cubicTo(19, 82.7, 16, 79.3, 16, 73.8)
+        ..close();
+  static final _veilRight = _veilLeft.transform(
+    (Matrix4.identity()
+          ..translate(100.0, 100.0)
+          ..scale(-1.0, -1.0))
+        .storage,
+  );
+  static final _veilOutline = Path.combine(
+    PathOperation.union,
+    _veilLeft,
+    _veilRight,
+  );
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -118,99 +117,58 @@ class _WordmarkPainter extends CustomPainter {
     ]) => curve.transform(((time - start) / (end - start)).clamp(0.0, 1.0));
     canvas.scale(size.width / 393, size.height / 128);
 
-    void stem(Rect rect, double reveal, bool fromBottom, List<Color> colors) {
+    final dark = brightness == Brightness.dark;
+    // Keep the old mark's slot and optical center with a uniform scale.
+    canvas.save();
+    canvas.translate(50.5, 64);
+    canvas.scale(73 / 68);
+    canvas.translate(-50, -50);
+
+    void revealHalf(Path shape, double reveal, bool fromBottom, Color color) {
       if (reveal <= 0) return;
       canvas.save();
+      final bounds = shape.getBounds();
       canvas.clipRect(
         Rect.fromLTRB(
-          rect.left,
-          fromBottom ? rect.bottom - rect.height * reveal : rect.top,
-          rect.right,
-          fromBottom ? rect.bottom : rect.top + rect.height * reveal,
+          bounds.left,
+          fromBottom ? bounds.bottom - bounds.height * reveal : bounds.top,
+          bounds.right,
+          fromBottom ? bounds.bottom : bounds.top + bounds.height * reveal,
         ),
       );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, _radius),
-        Paint()
-          ..shader = ui.Gradient.linear(
-            rect.topCenter,
-            rect.bottomCenter,
-            colors,
-            colors.length == 3 ? [0, .55, 1] : null,
-          ),
-      );
+      canvas.drawPath(shape, Paint()..color = color);
       canvas.restore();
     }
 
-    stem(_left, stage(0, .48), true, const [
-      Color(0xffa4eac8),
-      Color(0xff62c4b2),
-      Color(0xff3f8f86),
-    ]);
-    stem(_right, stage(.10, .54), false, const [
-      Color(0xff93e6b8),
-      Color(0xff4db782),
-    ]);
-    final trace = stage(.24, .66);
-    if (trace > 0) {
-      final end = Offset.lerp(_a, _b, trace)!;
-      final shadow =
-          Paint()
-            ..color = const Color(0x4d0e3b36)
-            ..strokeWidth = 21.5
-            ..strokeCap = StrokeCap.round;
-      canvas.save();
-      canvas.clipPath(_pillMask);
-      canvas.drawLine(
-        _a + const Offset(1.2, 2.6),
-        end + const Offset(1.2, 2.6),
-        shadow,
-      );
-      canvas.restore();
-      canvas.drawLine(
-        _a,
-        end,
-        Paint()
-          ..strokeWidth = 21.5
-          ..strokeCap = StrokeCap.round
-          ..shader = ui.Gradient.linear(
-            const Offset(22, 20),
-            const Offset(78, 108),
-            const [Color(0xffcbf1dc), Color(0xff93dfb8), Color(0xff6ccf9b)],
-            [0, .5, 1],
-          ),
-      );
-    }
-
-    final dot = stage(.47, .75, NuviaFluidMotion.spring);
-    if (dot > 0) {
-      canvas.drawCircle(
-        const Offset(54.5, 29.5),
-        5.9 * dot,
-        Paint()
-          ..shader = ui.Gradient.linear(
-            const Offset(54.5, 23.6),
-            const Offset(54.5, 35.4),
-            const [Color(0xffffce7e), Color(0xfff0903a)],
-          ),
-      );
-    }
+    revealHalf(
+      _veilLeft,
+      stage(0, .54),
+      true,
+      dark ? const Color(0xffc7f1df) : const Color(0xff153e34),
+    );
+    revealHalf(
+      _veilRight,
+      stage(.10, .66),
+      false,
+      dark ? const Color(0xff82ceae) : const Color(0xff286653),
+    );
     if (time > .77 && time < 1) {
       final x = -30 + 130 * stage(.77, 1, Curves.linear);
       canvas.save();
-      canvas.clipPath(_sheenMask);
+      canvas.clipPath(_veilOutline);
       canvas.drawRect(
-        Rect.fromLTWH(x, 0, 26, 128),
+        Rect.fromLTWH(x, 0, 26, 100),
         Paint()
           ..shader = ui.Gradient.linear(
             Offset(x, 0),
             Offset(x + 26, 0),
             const [Color(0x00ffffff), Color(0x35ffffff), Color(0x00ffffff)],
-            [0, .5, 1],
+            const [0, .5, 1],
           ),
       );
       canvas.restore();
     }
+    canvas.restore();
 
     for (final (index, letter) in _letters.indexed) {
       final reveal = stage(
@@ -230,7 +188,9 @@ class _WordmarkPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WordmarkPainter oldDelegate) =>
-      oldDelegate.ink != ink || oldDelegate.progress != progress;
+      oldDelegate.ink != ink ||
+      oldDelegate.brightness != brightness ||
+      oldDelegate.progress != progress;
 }
 
 final _letters = <Path>[
