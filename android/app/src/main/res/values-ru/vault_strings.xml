@@ -1,0 +1,16 @@
+<resources>
+    <string name="vault_opening_image">Открытие образа...</string>
+    <string name="vault_opening_collection">Открытие зашифрованной коллекции...</string>
+    <string name="vault_delete_permanently_menu">Удалить навсегда...</string>
+    <string name="vault_remove_album_only_menu">Удалить альбом только...</string>
+    <string name="vault_verifying">Проверка...</string>
+    <string name="vault_verifying_copy">Проверка зашифрованной копии...</string>
+    <string name="vault_checking_copy">Проверить оригинал и зашифрованную копию...</string>
+    <string name="vault_moved_to_bin">Переехал. Оригинал находится в корзине Android.</string>
+    <string name="vault_move_confirmation">Nuvia проверяет каждую зашифрованную копию и затем просит Android убрать оригинал из галереи. Удалённые оригиналы хранятся в корзине Android до истечения срока.</string>
+    <string name="vault_image_unavailable">Изображение недоступно или слишком большое для этого устройства.</string>
+    <string name="vault_video_unavailable">Видео недоступно или не поддерживается на этом устройстве.</string>
+    <string name="vault_selection_details">%1$s · %2$d байт\n%3$d × %4$d · %5$d мс\nИмпортировано %6$s</string>
+    <string name="vault_dimensions">%1$d × %2$d</string>
+    <string name="vault_operation_progress">%1$s — %2$s</string>
+</resources>
