@@ -97,16 +97,7 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                     "launcherIconChoices" -> {
                         if (!gate.allowed || isFinishing) result.success(null)
-                        else {
-                            val previews = LauncherIcons.previewContext(this)
-                            result.success(mapOf(
-                                "selected" to LauncherIcons.selected(this).name,
-                                "choices" to LauncherIcon.entries.map { icon ->
-                                    mapOf("id" to icon.name, "title" to getString(icon.title),
-                                        "art" to AboutNuvia.iconBytes(requireNotNull(previews.getDrawable(icon.icon))))
-                                }
-                            ))
-                        }
+                        else result.success(LauncherIcons.choices(LauncherIcons.previewContext(this)))
                     }
                     "setLauncherIcon" -> {
                         val value = call.argument<String>("id")

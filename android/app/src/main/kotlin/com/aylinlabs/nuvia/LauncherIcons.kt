@@ -50,6 +50,14 @@ internal object LauncherIcons {
         return context.createConfigurationContext(configuration)
     }
 
+    fun choices(previews: Context) = mapOf(
+        "selected" to selected(previews).name,
+        "choices" to LauncherIcon.entries.map { icon ->
+            mapOf("id" to icon.name, "title" to previews.getString(icon.title),
+                "art" to AboutNuvia.iconBytes(requireNotNull(previews.getDrawable(icon.icon))))
+        }
+    )
+
     fun reconcile(context: Context) {
         val app = context.applicationContext
         executor.execute {
