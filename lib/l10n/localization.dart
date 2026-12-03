@@ -21,6 +21,7 @@ const shippedLocaleTags = {
   'ko',
   'zh-Hans',
   'zh-Hant',
+  'ar',
 };
 final nuviaSupportedLocales = List<Locale>.unmodifiable(
   AppLocalizations.supportedLocales.where(
@@ -66,4 +67,10 @@ Locale resolveNuviaLocale(
 extension NuviaLocalization on BuildContext {
   AppLocalizations get l10n =>
       AppLocalizations.of(this) ?? AppLocalizationsEn();
+
+  /// Keeps a filename or other source value separate from an RTL sentence.
+  String isolateRtlValue(String value) =>
+      Directionality.maybeOf(this) == TextDirection.rtl
+          ? '\u2068$value\u2069'
+          : value;
 }

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nuvia/app/interface_preferences.dart';
 import 'package:nuvia/app/preferences.dart';
 import 'package:nuvia/app/theme.dart';
 import 'package:nuvia/l10n/localization.dart';
@@ -34,8 +35,14 @@ void main() {
           'sans-serif': previewFont,
           'MaterialIcons':
               'build/unit_test_assets/fonts/MaterialIcons-Regular.otf',
+          'preview-ar': 'C:/Windows/Fonts/tahoma.ttf',
+          'preview-ja': 'C:/Windows/Fonts/YuGothR.ttc',
+          'preview-ko': 'C:/Windows/Fonts/malgun.ttf',
+          'preview-zh-Hans': 'C:/Windows/Fonts/msyh.ttc',
+          'preview-zh-Hant': 'C:/Windows/Fonts/msjh.ttc',
         };
         for (final entry in fonts.entries) {
+          if (!File(entry.value).existsSync()) continue;
           final data = File(entry.value).readAsBytesSync();
           final loader = FontLoader(entry.key)
             ..addFont(Future.value(ByteData.sublistView(data)));
@@ -68,6 +75,12 @@ void main() {
       for (final locale in nuviaSupportedLocales) {
         final tag = locale.toLanguageTag();
         final text = lookupAppLocalizations(locale);
+        final theme = NuviaTheme.build(Brightness.dark);
+        final previewTheme = theme.copyWith(
+          textTheme: theme.textTheme.apply(
+            fontFamilyFallback: ['preview-$tag', 'sans-serif'],
+          ),
+        );
         preferences.language = tag;
         await tester.pumpWidget(
           RepaintBoundary(
@@ -75,7 +88,7 @@ void main() {
             child: MaterialApp(
               key: ValueKey(tag),
               debugShowCheckedModeBanner: false,
-              theme: NuviaTheme.build(Brightness.dark),
+              theme: previewTheme,
               locale: locale,
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
@@ -102,7 +115,7 @@ void main() {
             child: MaterialApp(
               key: ValueKey('confirmation-$tag'),
               debugShowCheckedModeBanner: false,
-              theme: NuviaTheme.build(Brightness.dark),
+              theme: previewTheme,
               locale: locale,
               supportedLocales: AppLocalizations.supportedLocales,
               localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -130,6 +143,58 @@ void main() {
     });
   }
 
+  testWidgets('translated Settings fit all interface scale values', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final prefs = PreferencesController(channel: channel)..reduceMotion = true;
+    addTearDown(prefs.dispose);
+    const locales = [Locale('ar'), Locale('de'), Locale('ru')];
+    const fonts = InterfaceFont.values;
+    for (var scale = 85; scale <= 120; scale += 5) {
+      final index = (scale - 85) ~/ 5;
+      final locale = locales[index % locales.length];
+      prefs.language = locale.toLanguageTag();
+      prefs.interfaceScale = scale;
+      final brightness = index % 3 == 0 ? Brightness.light : Brightness.dark;
+      await tester.pumpWidget(
+        MaterialApp(
+          key: ValueKey(scale),
+          locale: locale,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          theme: NuviaTheme.build(
+            brightness,
+            amoled: index % 3 == 2,
+            scale: scale / 100,
+            font: fonts[index % fonts.length],
+          ),
+          builder:
+              (context, child) => MediaQuery(
+                data: MediaQuery.of(
+                  context,
+                ).copyWith(textScaler: TextScaler.linear(1.5)),
+                child: child!,
+              ),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: GeneralPreferencesSection(preferences: prefs),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Scale $scale for $locale',
+      );
+    }
+  });
+
   test('Russian uses distinct few and many forms', () {
     final text = lookupAppLocalizations(const Locale('ru'));
     expect(text.itemCount(1), '1 элемент');
@@ -137,6 +202,77 @@ void main() {
     expect(text.itemCount(5), '5 элементов');
     expect(text.itemCount(21), '21 элемент');
   });
+
+  test('Flutter exposes exactly the 15 published catalog locales', () {
+    expect(
+      nuviaSupportedLocales.map((locale) => locale.toLanguageTag()).toSet(),
+      {
+        'en',
+        'hi',
+        'es',
+        'pt-BR',
+        'fr',
+        'de',
+        'ru',
+        'bn',
+        'ta',
+        'id',
+        'ja',
+        'ko',
+        'zh-Hans',
+        'zh-Hant',
+        'ar',
+      },
+    );
+  });
+
+  testWidgets(
+    'Arabic Settings and the anchored picker inherit RTL at large text',
+    (tester) async {
+      final prefs =
+          PreferencesController(channel: channel)
+            ..language = 'ar'
+            ..reduceMotion = true;
+      addTearDown(prefs.dispose);
+      final text = lookupAppLocalizations(const Locale('ar'));
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('ar'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          builder:
+              (context, child) => MediaQuery(
+                data: MediaQuery.of(
+                  context,
+                ).copyWith(textScaler: TextScaler.linear(1.5)),
+                child: child!,
+              ),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: GeneralPreferencesSection(preferences: prefs),
+            ),
+          ),
+        ),
+      );
+      final row = find.text(text.language);
+      expect(Directionality.of(tester.element(row)), TextDirection.rtl);
+      await tester.ensureVisible(row);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.byType(V4Picker), findsOneWidget);
+      final field = find.byType(TextField);
+      expect(Directionality.of(tester.element(field)), TextDirection.rtl);
+      await tester.enterText(field, 'Traditional Chinese');
+      await tester.pumpAndSettle();
+      expect(find.text('繁體中文'), findsOneWidget);
+      expect(find.text('简体中文'), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(V4Picker), findsNothing);
+      expect(prefs.language, 'ar');
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   test('regional and script fallbacks match the Android locale policy', () {
     const available = [
@@ -149,6 +285,7 @@ void main() {
     ];
     final samples = {
       Locale('zh', 'CN'): 'zh-Hans',
+      Locale('zh', 'SG'): 'zh-Hans',
       Locale('zh', 'TW'): 'zh-Hant',
       Locale('zh', 'HK'): 'zh-Hant',
       Locale('zh', 'MO'): 'zh-Hant',

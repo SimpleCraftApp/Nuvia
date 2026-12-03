@@ -1,8 +1,8 @@
 # Nuvia localization
 
-The Stage 8C.2 testing build offers English, Hindi, Spanish, Brazilian Portuguese, French, German, Russian, Bengali, Tamil and System default. The picker searches native names, English names and language tags. Flutter, native activities and Android's per-app settings share the same language list. Language selection works offline.
+The Stage 8C.3 testing build offers English, Hindi, Spanish, Brazilian Portuguese, French, German, Russian, Bengali, Tamil, Indonesian, Japanese, Korean, Simplified Chinese, Traditional Chinese, Arabic and System default. The picker searches native names, English names and language tags. Flutter, native activities and Android's per-app settings share the same language list. Language selection works offline.
 
-System default tries the device's languages in order. For each candidate it tries the exact tag, then a base-language match or the app's script/region mapping. Simplified Chinese is the default Chinese script. An explicit Traditional Chinese script or, without an explicit script, a Taiwan, Hong Kong or Macao region selects Traditional Chinese. Other Portuguese variants fall back to Brazilian Portuguese. Only installed app catalogs participate. If none matches, Nuvia uses English.
+System default tries the device's languages in order. For each candidate it tries the exact tag, then a base-language match or the app's script/region mapping. An explicitly requested Chinese script wins over the region. Without an explicit script, China and Singapore resolve to Simplified Chinese, and Taiwan, Hong Kong and Macao resolve to Traditional Chinese. Other Chinese regions default to Simplified Chinese. Other Portuguese variants fall back to Brazilian Portuguese. Only installed app catalogs participate. If none matches, Nuvia uses English.
 
 Android provides the system media permission, biometric and wallpaper interfaces. Media filenames, album names, codec names and raw diagnostic keys come from their source data. The selected interface font uses system glyph fallback on Android.
 
@@ -13,7 +13,7 @@ Android provides the system media permission, biometric and wallpaper interfaces
 - Run `python tools/verify_localizations.py` for key and type parity, plural categories, encoding, resource uniqueness, locale lists and generated signatures. To verify the full generated output, regenerate and format in a temporary directory, then pass `--generated-dir` with that directory.
 - Run `python tools/audit_localized_ui.py` to find likely uncataloged UI literals and count distinct catalog references by feature. Keys can appear in multiple rows. Review computed messages, enum labels and indirectly resolved text when changing a feature. A clean scan covers the patterns it recognizes.
 - When a locale is complete, add its ARB file and matching Android resource directory, then add the same BCP 47 tag to `shippedLocaleTags`, `NuviaLocales.supportedTags`, and `res/xml/locales_config.xml`.
-- Flutter's generator requires a base Portuguese catalog for the Brazilian variant. Keep `app_pt.arb` and `app_pt_BR.arb` identical except for the locale metadata. Only `pt-BR` is selectable.
+- Flutter's generator requires base-language catalogs for the Brazilian Portuguese and Chinese variants. Keep `app_pt.arb` aligned with `app_pt_BR.arb`, and `app_zh.arb` aligned with `app_zh_Hans.arb`. The base tags are hidden from the picker. Traditional Chinese has its own catalog and uses regional terms such as 影片, 檔案, 相簿, and 垃圾桶.
 - Keep names supplied by the user and identifiers supplied by MediaStore or the vault as data. Translate only app-owned labels and messages.
 
 ```sh
@@ -21,9 +21,11 @@ flutter gen-l10n --arb-dir lib/l10n --template-arb-file app_en.arb --output-dir 
 dart format lib/l10n/generated
 ```
 
-## Review before enabling further languages
+## Translation and Android review
 
-Six translations remain outside this stage. They are Arabic (`ar`), Indonesian (`id`), Japanese (`ja`), Korean (`ko`), Simplified Chinese (`zh-Hans`) and Traditional Chinese (`zh-Hant`). Stage 8C.2 used offline translation models followed by targeted edits to product terms, plural forms and safety-sensitive text. Native-speaker review and Android device verification are still pending.
+Stage 8C.3 used offline translation assistance and targeted edits to product terms, plural forms and safety-sensitive copy. Traditional Chinese uses regional terminology in addition to script-specific glyphs. Native-speaker review and Android device verification are still pending.
+
+Arabic Settings and picker content inherit the resolved RTL direction. Navigation and back affordances follow that direction. The video transport and seek timeline stay left-to-right, as do the physical pattern positions used by existing credentials. Gallery semantics isolate filenames inside RTL announcements. The app uses Android system glyph fallback alongside the chosen interface font. Widget previews use Windows-host fallback fonts for a representative visual check.
 
 Review Private Vault, App Lock, Recycle Bin, Favorites, Move to bin, Delete permanently, Restore, Biometric unlock and recovery, and Media management access for consistent terminology in each locale. Verify the meaning of destructive actions, account and credential recovery, and backup restoration with native speakers. Preserve the Nuvia and SimpleCraft names.
 

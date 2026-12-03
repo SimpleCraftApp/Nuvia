@@ -283,6 +283,8 @@ internal class VaultPatternPad(
         private var y = 0f
 
         init {
+            // The geometry of an existing credential must survive a locale change.
+            layoutDirection = LAYOUT_DIRECTION_LTR
             val rows = LinearLayout(context).apply { orientation = VERTICAL }
             repeat(3) { row ->
                 val line = LinearLayout(context)

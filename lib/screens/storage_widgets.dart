@@ -761,7 +761,10 @@ class _StoragePageState extends State<_StoragePage>
     final durationLabel =
         '${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}';
     return Semantics(
-      label: context.l10n.mediaExpiryLabel(item.name, expiry),
+      label: context.l10n.mediaExpiryLabel(
+        context.isolateRtlValue(item.name),
+        expiry,
+      ),
       selected: _choosing ? selected : null,
       button: true,
       child: ClipRRect(

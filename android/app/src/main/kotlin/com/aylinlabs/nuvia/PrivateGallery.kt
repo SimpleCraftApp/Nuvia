@@ -272,7 +272,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 orientation = LinearLayout.VERTICAL
                 addView(LinearLayout(host).apply {
                     gravity = Gravity.CENTER_VERTICAL
-                    if (nested) addView(action(VaultGlyph.BACK, "Back", onClick = ::up), actionSize())
+                    if (nested) addView(action(VaultGlyph.BACK, host.getString(R.string.action_back), onClick = ::up), actionSize())
                     addView(style.text(title, if (browsing) 19f else 24f, strong = true).apply {
                         isAccessibilityHeading = true
                         letterSpacing = -.01f

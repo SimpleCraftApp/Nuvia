@@ -1698,7 +1698,10 @@ class _MediaTimelineState extends State<MediaTimeline>
     );
     return Semantics(
       key: ValueKey(item.uri),
-      label: favorite ? context.l10n.favoriteMediaLabel(name) : name,
+      label:
+          favorite
+              ? context.l10n.favoriteMediaLabel(context.isolateRtlValue(name))
+              : name,
       button: true,
       selected: _inSelection ? selected : null,
       onTap: () => _toggle(context, item, edge),

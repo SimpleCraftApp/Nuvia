@@ -53,6 +53,9 @@ internal class VideoViewerControls(
     private fun glyphButton(glyph: VaultGlyph, label: String, action: () -> Unit) =
         chrome.button(R.drawable.viewer_more, label, action).apply {
             setImageDrawable(glyph.drawable(dp(20)))
+            if (glyph == VaultGlyph.BACK && resources.configuration.layoutDirection == LAYOUT_DIRECTION_RTL) {
+                scaleX = -1f
+            }
         }
 
     private val audio = onAudio?.let { chrome.button(R.drawable.viewer_video_volume, context.getString(R.string.text_audio_tracks), it) }
@@ -160,6 +163,7 @@ internal class VideoViewerControls(
         private set
 
     private val centerTransport = LinearLayout(context).apply {
+        layoutDirection = LAYOUT_DIRECTION_LTR
         gravity = Gravity.CENTER
         val edge = chrome.touchSize
         val emphasis = edge + dp(5)
@@ -211,6 +215,8 @@ internal class VideoViewerControls(
         background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xec000000.toInt(), 0xb4000000.toInt(), Color.TRANSPARENT))
         addView(tools, LinearLayout.LayoutParams(-1, -2))
         addView(LinearLayout(context).apply {
+            // Seek time always increases from the elapsed label on the left.
+            layoutDirection = LAYOUT_DIRECTION_LTR
             gravity = Gravity.CENTER_VERTICAL
             addView(position, LinearLayout.LayoutParams(-2, -2))
             addView(seek, LinearLayout.LayoutParams(0, chrome.touchSize, 1f))
