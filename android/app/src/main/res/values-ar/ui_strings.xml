@@ -74,4 +74,5 @@
     <string name="lens_via_sharing">Google Lens من خلال المشاركة</string>
     <string name="vault_access_heading">الوصول</string>
     <string name="vault_protection_heading">الحماية</string>
+    <string name="lens_direct_unavailable">تعذّر فتح Google Lens مباشرةً.</string>
 </resources>

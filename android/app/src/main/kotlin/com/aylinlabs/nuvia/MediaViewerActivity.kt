@@ -114,6 +114,9 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private lateinit var viewerRoot: FrameLayout
     private val chrome by lazy { ViewerChrome(this) }
     private val actionWorker = lazy { java.util.concurrent.Executors.newSingleThreadExecutor() }
+    private val publicPhotoLens by lazy { PublicPhotoLens(this) }
+    private val lensShareOptions by lazy { PublicViewerOptions(this) }
+    private var lensHandoffInProgress = false
     private val management = lazy { MediaManagement(this, repository, access, actionWorker.value, main) {
         if (resumed && viewerRunning) loadNeighbors(revalidate = true)
     } }
@@ -405,6 +408,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private fun pauseViewer() {
         if (!viewerRunning) return
         resumed = false
+        lensHandoffInProgress = false
         binAccessOffer?.dismiss(animated = false)
         videoLevels.reset()
         overflow?.dismiss(animated = false)
@@ -1178,8 +1182,19 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             add(ViewerMenuAction(getString(R.string.text_share), VaultGlyph.SHARE) { runMediaAction(item, MediaAction.share) })
             add(ViewerMenuAction(getString(R.string.text_set_wallpaper), VaultGlyph.PHOTOS) { openWallpaper(item) })
             if (!item.video) {
-                add(ViewerMenuAction(getString(R.string.lens_via_sharing), VaultGlyph.SEARCH) { shareForLens(item) })
                 val mime = runCatching { contentResolver.getType(Uri.parse(item.uri)) }.getOrNull()
+                if (!externallyOpened && !lensHandoffInProgress) {
+                    val canOpenLens = mime != null && (!lensShareOptions.sanitizeShare || mime == "image/jpeg") &&
+                        publicPhotoLens.available(mime)
+                    if (canOpenLens && mime != null) {
+                        val page = token
+                        add(ViewerMenuAction(getString(R.string.google_lens), VaultGlyph.SEARCH, afterCollapse = true) {
+                            openLens(item, mime, page)
+                        })
+                    } else {
+                        add(ViewerMenuAction(getString(R.string.lens_via_sharing), VaultGlyph.SEARCH) { shareForLens(item) })
+                    }
+                }
                 if (mime == "image/jpeg" || mime == "image/png") {
                     add(ViewerMenuAction(getString(R.string.copy_edit_photo), VaultGlyph.EDIT) {
                         if (mayOpenPublicPhoto(item)) {
@@ -1199,10 +1214,23 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         !inBin && !item.video && resumed && appGate.allowed && item.uri == navigation.current.uri &&
             favoriteIdentity == item && GalleryBridge.mediaKind(Uri.parse(item.uri)) == MediaKind.IMAGE
 
-    private fun shareForLens(item: FavoriteIdentity) {
-        if (!mayOpenPublicPhoto(item)) return
-        showViewerDialog(viewerDialog().setTitle("Google Lens")
-            .setMessage(getString(R.string.ui_choose_an_app_that_supports_lens_such_as))
+    private fun openLens(item: FavoriteIdentity, mime: String, page: Int) {
+        fun authorized() = !externallyOpened && !isFinishing && !isDestroyed && token == page && mayOpenPublicPhoto(item)
+        if (lensHandoffInProgress || !authorized()) return
+        lensHandoffInProgress = true
+        val directShare = DirectPhotoShare(::authorized) { uri ->
+            // Recheck the source format before sending even if MediaStore kept the same row ID.
+            contentResolver.getType(Uri.parse(item.uri)) == mime && publicPhotoLens.open(uri, mime)
+        }
+        runMediaAction(item, MediaAction.share, directPhotoShare = directShare)
+    }
+
+    private fun shareForLens(item: FavoriteIdentity, directFailed: Boolean = false) {
+        if (externallyOpened || !mayOpenPublicPhoto(item)) return
+        val explanation = getString(R.string.ui_choose_an_app_that_supports_lens_such_as)
+        val message = if (directFailed) getString(R.string.lens_direct_unavailable) + "\n\n" + explanation else explanation
+        showViewerDialog(viewerDialog().setTitle(R.string.google_lens)
+            .setMessage(message)
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(getString(R.string.ui_share_image)) { _, _ ->
                 if (mayOpenPublicPhoto(item)) runMediaAction(item, MediaAction.share)
@@ -1294,20 +1322,23 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             }), NativeFluidKind.PREFERENCE, fill = VaultStyle(this).raised)
     }
 
-    private fun runMediaAction(item: FavoriteIdentity, action: MediaAction, anchor: View? = null) {
+    private fun runMediaAction(item: FavoriteIdentity, action: MediaAction, anchor: View? = null,
+                               directPhotoShare: DirectPhotoShare? = null) {
         if (!resumed || !appGate.allowed || item.uri != navigation.current.uri) return
         video?.pauseForDetails()
         management.value.visible = true
         management.value.run(token, action, listOf(item), object : MethodChannel.Result {
             override fun success(result: Any?) {
-                if (!appGate.allowed || isFinishing) return
                 val outcome = result as? Map<*, *> ?: return
+                if (directPhotoShare != null && outcome["status"] != "shared") lensHandoffInProgress = false
+                if (!appGate.allowed || isFinishing || directPhotoShare?.authorized?.invoke() == false) return
                 if ((outcome["changed"] as? List<*>)?.contains(item.uri) == true && navigation.current.uri == item.uri) {
                     feedback(if (action == MediaAction.trash) getString(R.string.text_moved_to_recycle_bin) else getString(R.string.permanently_deleted))
                     finish()
                 } else if (resumed) {
                     when (outcome["status"]) {
                         "shared" -> Unit
+                        "directShareUnavailable" -> shareForLens(item, directFailed = true)
                         "cancelled" -> feedback(getString(R.string.copy_no_changes_made))
                         "sanitizeFailed" -> feedback(getString(R.string.copy_this_file_could_not_be_shared_without_location_only_supported))
                         else -> feedback(getString(R.string.copy_android_couldn_t_complete_the_media_action))
@@ -1316,11 +1347,12 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             }
 
             override fun error(code: String, message: String?, details: Any?) {
+                if (directPhotoShare != null) lensHandoffInProgress = false
                 if (resumed && appGate.allowed) feedback(getString(R.string.copy_android_couldn_t_complete_the_media_action))
             }
 
             override fun notImplemented() = Unit
-        }, anchor)
+        }, anchor, directPhotoShare)
     }
 
     private fun feedback(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()

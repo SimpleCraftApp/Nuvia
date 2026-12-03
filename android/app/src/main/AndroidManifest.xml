@@ -245,6 +245,8 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <package android:name="com.google.ar.lens" />
+        <package android:name="com.google.android.googlequicksearchbox" />
         <intent>
             <action android:name="android.settings.REQUEST_MANAGE_MEDIA" />
             <data android:scheme="package" />

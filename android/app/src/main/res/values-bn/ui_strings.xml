@@ -74,4 +74,5 @@
     <string name="lens_via_sharing">Google Lens বিস্তারিত</string>
     <string name="vault_access_heading">অ্যাক্সেস</string>
     <string name="vault_protection_heading">সুরক্ষা</string>
+    <string name="lens_direct_unavailable">সরাসরি Google Lens খোলা যায়নি।</string>
 </resources>

@@ -74,4 +74,5 @@
     <string name="lens_via_sharing">Google Lens — совместное использование</string>
     <string name="vault_access_heading">Доступ</string>
     <string name="vault_protection_heading">Защита</string>
+    <string name="lens_direct_unavailable">Не удалось открыть Google Lens напрямую.</string>
 </resources>

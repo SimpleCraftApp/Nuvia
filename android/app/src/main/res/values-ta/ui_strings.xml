@@ -74,4 +74,5 @@
     <string name="lens_via_sharing">Google Lens மூலம் பகிர்வு</string>
     <string name="vault_access_heading">அணுகல்</string>
     <string name="vault_protection_heading">பாதுகாப்பு</string>
+    <string name="lens_direct_unavailable">Google Lensஐ நேரடியாகத் திறக்க முடியவில்லை.</string>
 </resources>

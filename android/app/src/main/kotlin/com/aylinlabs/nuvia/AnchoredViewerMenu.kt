@@ -19,7 +19,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 internal data class ViewerMenuAction(val label: String, val glyph: VaultGlyph,
-                                     val destructive: Boolean = false, val run: () -> Unit)
+                                     val destructive: Boolean = false, val afterCollapse: Boolean = false,
+                                     val run: () -> Unit)
 
 internal data class ViewerMenuPosition(val left: Int, val top: Int, val above: Boolean)
 
@@ -51,6 +52,7 @@ internal class AnchoredViewerMenu(private val host: Activity, private val root: 
     private var accessibility = emptyMap<View, Int>()
     private var animator: ValueAnimator? = null
     private var exiting = false
+    private var pendingAction: (() -> Unit)? = null
     private var dismissed: (() -> Unit)? = null
     private var layoutListener: View.OnLayoutChangeListener? = null
     val showing get() = overlay != null
@@ -76,8 +78,13 @@ internal class AnchoredViewerMenu(private val host: Activity, private val root: 
                     contentDescription = action.label
                     setOnClickListener {
                         if (showing && !exiting) {
-                            dismiss(animated = false)
-                            action.run()
+                            if (action.afterCollapse) {
+                                pendingAction = action.run
+                                dismiss()
+                            } else {
+                                dismiss(animated = false)
+                                action.run()
+                            }
                         }
                     }
                 }, LinearLayout.LayoutParams(-1, -2))
@@ -166,9 +173,11 @@ internal class AnchoredViewerMenu(private val host: Activity, private val root: 
 
     fun dismiss(animated: Boolean = true): Boolean {
         val layer = overlay ?: return false
+        if (exiting) pendingAction = null
         if (exiting && animated) return true
         exiting = true
-        if (animated && !reducedMotion && layer.isAttachedToWindow) animate(layer, 0f, true) else remove(layer)
+        if (animated && !reducedMotion && layer.isAttachedToWindow) animate(layer, 0f, true)
+        else remove(layer, runSelection = animated && layer.isAttachedToWindow)
         return true
     }
 
@@ -187,13 +196,13 @@ internal class AnchoredViewerMenu(private val host: Activity, private val root: 
             }
             addUpdateListener { layer.progress = it.animatedValue as Float }
             if (close) addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) = remove(layer)
+                override fun onAnimationEnd(animation: Animator) = remove(layer, runSelection = true)
             })
             start()
         }
     }
 
-    private fun remove(layer: FluidLayer) {
+    private fun remove(layer: FluidLayer, runSelection: Boolean) {
         if (overlay !== layer) return
         animator?.removeAllListeners()
         animator?.cancel()
@@ -211,8 +220,11 @@ internal class AnchoredViewerMenu(private val host: Activity, private val root: 
         source = null
         val done = dismissed
         dismissed = null
+        val action = pendingAction
+        pendingAction = null
         done?.invoke()
         changed()
+        if (runSelection) action?.invoke()
     }
 
     private class FluidLayer(context: Activity, private val source: RectF, private val target: RectF,

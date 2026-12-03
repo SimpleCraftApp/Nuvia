@@ -74,4 +74,5 @@
     <string name="lens_via_sharing">Google Lens über Sharing</string>
     <string name="vault_access_heading">Zugang</string>
     <string name="vault_protection_heading">Schutz</string>
+    <string name="lens_direct_unavailable">Google Lens konnte nicht direkt geöffnet werden.</string>
 </resources>
