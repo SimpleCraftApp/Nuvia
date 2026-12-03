@@ -56,6 +56,8 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(GalleryPreferences.localized(base))
 
     private val main = Handler(Looper.getMainLooper())
+    // Let decoded results drain after teardown so rejected, unpublished bitmaps are disposed.
+    private val decoded = Handler(Looper.getMainLooper())
     private val mediaJobs = LatestJob()
     private val externalTypeJobs = LatestJob()
     private var resolvedExternalType: String? = null
@@ -477,6 +479,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     override fun onDestroy() {
+        work.stop()
         appGate.destroy()
         if (::morph.isInitialized) morph.cancel()
         if (::pager.isInitialized) releaseCurrent()
@@ -626,7 +629,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             }
             if (cached == null && initialCover != null) {
                 photos.launchPreview(initialCover, signal)?.let { bitmap ->
-                    main.post {
+                    decoded.post {
                         if (!work.accepts(pageToken) || signal.isCanceled) {
                             bitmap.recycle()
                             return@post
@@ -654,9 +657,9 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                     it.raster.width >= target.width && it.raster.height >= target.height && canRead(uri, signal)
                 }
                 val photo = reusable ?: photos.frame(uri, viewport, baseEdge, basePixels, signal)
-                main.post {
+                decoded.post {
                     if (!work.accepts(pageToken) || signal.isCanceled) {
-                        if (reusable == null) photo?.bitmap?.recycle()
+                        if (reusable == null) photo?.discardUnpublished()
                         return@post
                     }
                     if (photo == null) {
@@ -805,7 +808,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         main.removeCallbacks(loadDetail)
         val frame = picture.frame
         val viewport = picture.viewport
-        if (!resumed || viewport == null || !picture.zoomed || !frame.canRefine ||
+        if (!resumed || viewport == null || !picture.zoomed || !frame.canRefine || picture.hasRefinedFrame ||
             !PhotoSampling.needsDetail(frame.source, viewport.scale, frame.raster)) {
             releaseDetails()
             picture.clearDetail(releaseFrame = false)
@@ -826,6 +829,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         val frame = picture.frame
         val limitMemory = constrained
         val rendererEdge = picture.rendererEdge
+        val previous = picture.displayedTiles
         detailRequested = true
         detailWorkerStarted = true
         detailJobs.run { signal ->
@@ -833,11 +837,11 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 closePhotoSession()
                 PhotoSession(generation, PhotoDetails(photos, uri, frame)).also { detailSession = it }
             }
-            val detail = session.details.load(viewport, limitMemory, rendererEdge, signal)
-            if (detail != null && !signal.isCanceled) main.post {
+            val detail = session.details.load(viewport, limitMemory, rendererEdge, previous, signal)
+            if (detail != null) decoded.post {
                 if (work.accepts(pageToken) && !signal.isCanceled && pager.picture === picture && picture.zoomed) {
                     picture.showDetail(detail)
-                }
+                } else detail.discardUnpublished(previous)
             }
         }
     }
@@ -976,8 +980,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         val player = video
         video = null
         player?.close()
-        pager.picture?.stopMotion()
-        pager.picture?.setImageDrawable(null)
+        pager.picture?.releaseMedia()
         pager.picture = null
         pager.page.removeAllViews()
     }
@@ -1096,8 +1099,8 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 if (signal.isCanceled) break
                 val uri = Uri.parse(item.uri)
                 val preview = if (item.key.video) photos.thumbnail(uri, signal)
-                    else photos.preview(uri, signal) ?: photos.thumbnail(uri, signal)
-                if (preview != null) main.post {
+                    else photos.preview(uri, signal) ?: if (!signal.isCanceled) photos.thumbnail(uri, signal) else null
+                if (preview != null) decoded.post {
                     if (work.accepts(pageToken) && !signal.isCanceled && previews.get(item.uri) == null) {
                         previews.put(item.uri, preview)
                         updatePreviews()

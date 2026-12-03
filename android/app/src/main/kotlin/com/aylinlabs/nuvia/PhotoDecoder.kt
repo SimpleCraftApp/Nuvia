@@ -27,6 +27,12 @@ internal data class PhotoFrame(
     val raster get() = bitmap?.let { PhotoSize(it.width, it.height) }
         ?: PhotoSize(drawable.intrinsicWidth, drawable.intrinsicHeight)
     val canRefine get() = !previewOnly && drawable !is AnimatedImageDrawable && bitmap != null
+
+    // Only call before this frame has been attached to an ImageView or a cache.
+    fun discardUnpublished() {
+        (drawable as? AnimatedImageDrawable)?.stop()
+        bitmap?.recycle()
+    }
 }
 
 internal data class ViewerPreview(val bitmap: Bitmap, val frame: PhotoFrame? = null)
@@ -46,11 +52,12 @@ internal class PhotoDecoder(private val resolver: ContentResolver, private val r
                 original = size
                 mime = info.mimeType
             }
+            val decoded = PhotoFrame(drawable, requireNotNull(original), mime)
             if (signal.isCanceled) {
-                (drawable as? BitmapDrawable)?.bitmap?.recycle()
+                decoded.discardUnpublished()
                 signal.throwIfCanceled()
             }
-            PhotoFrame(drawable, requireNotNull(original), mime)
+            decoded
         }
         if (frame != null || !allowRawPreview || signal.isCanceled) return frame
         return attempt {
@@ -138,6 +145,31 @@ internal class PhotoRegion private constructor(
         })
     }
 
+    fun detail(viewport: PhotoViewport, maxTiles: Int, previous: PhotoLayer?, signal: CancellationSignal): PhotoDetail.Tiles? {
+        if (signal.isCanceled) return null
+        val plan = photoTiles(raw, orientation.rawRect(viewport.visible), viewport.scale, maxTiles)
+        val reusable = previous?.takeIf {
+            it.raw == raw && it.orientation == orientation && it.plan.sample == plan.sample
+        }
+        if (reusable != null && reusable.plan == plan && reusable.tiles.size == plan.tiles.size) {
+            return PhotoDetail.Tiles(reusable)
+        }
+        val previousTiles = reusable?.tiles?.associateBy { it.rect }.orEmpty()
+        val decoded = ArrayList<DecodedPhotoTile>(plan.tiles.size)
+        var handedOff = false
+        try {
+            for (tile in plan.tiles) {
+                if (signal.isCanceled) return null
+                val result = previousTiles[tile] ?: decode(tile, plan.sample)?.let { DecodedPhotoTile(tile, it) }
+                if (result != null) decoded += result
+            }
+            if (signal.isCanceled || decoded.isEmpty()) return null
+            return PhotoDetail.Tiles(PhotoLayer(raw, orientation, plan, decoded)).also { handedOff = true }
+        } finally {
+            if (!handedOff) discardUnpublishedTiles(decoded, reusable)
+        }
+    }
+
     override fun close() {
         try {
             decoder.recycle()
@@ -187,15 +219,29 @@ internal data class PhotoLayer(
 internal sealed interface PhotoDetail {
     data class Tiles(val layer: PhotoLayer) : PhotoDetail
     data class Frame(val photo: PhotoFrame) : PhotoDetail
+
+    fun discardUnpublished(previous: PhotoLayer?) {
+        when (this) {
+            is Tiles -> discardUnpublishedTiles(layer.tiles, previous)
+            is Frame -> photo.discardUnpublished()
+        }
+    }
+}
+
+private fun discardUnpublishedTiles(tiles: List<DecodedPhotoTile>, previous: PhotoLayer?) {
+    for (tile in tiles) {
+        // A previously displayed tile may still be used by the renderer.
+        if (previous?.tiles?.any { it.bitmap === tile.bitmap } != true) tile.bitmap.recycle()
+    }
 }
 
 internal class PhotoDetails(private val decoder: PhotoDecoder, private val uri: Uri, private val frame: PhotoFrame) {
     private var initialized = false
     private var region: PhotoRegion? = null
-    private var layer: PhotoLayer? = null
     private var triedFallback = false
 
-    fun load(viewport: PhotoViewport, constrained: Boolean, rendererEdge: Int, signal: CancellationSignal): PhotoDetail? {
+    fun load(viewport: PhotoViewport, constrained: Boolean, rendererEdge: Int, previous: PhotoLayer?,
+             signal: CancellationSignal): PhotoDetail? {
         if (!initialized && !signal.isCanceled) {
             val opened = decoder.openRegion(uri, frame, signal)
             if (signal.isCanceled) {
@@ -210,31 +256,10 @@ internal class PhotoDetails(private val decoder: PhotoDecoder, private val uri: 
         if (codec != null) {
             val wideGamut = frame.bitmap?.colorSpace?.isWideGamut == true
             val maxTiles = (if (constrained) 8 else 24) / (if (wideGamut) 2 else 1)
-            val plan = photoTiles(codec.raw, codec.orientation.rawRect(viewport.visible), viewport.scale, maxTiles)
-            val previous = layer
-            if (previous != null && previous.plan == plan) return PhotoDetail.Tiles(previous)
-            val previousTiles = previous?.takeIf { it.plan.sample == plan.sample }?.tiles?.associateBy { it.rect }.orEmpty()
-            val decoded = ArrayList<DecodedPhotoTile>(plan.tiles.size)
-            for (tile in plan.tiles) {
-                if (signal.isCanceled) break
-                val reusable = previousTiles[tile]
-                val result = reusable ?: codec.decode(tile, plan.sample)?.let { DecodedPhotoTile(tile, it) }
-                if (result != null) decoded += result
-            }
-            if (signal.isCanceled) {
-                for (tile in decoded) {
-                    if (previousTiles[tile.rect]?.bitmap !== tile.bitmap) tile.bitmap.recycle()
-                }
-                return null
-            }
-            if (decoded.isNotEmpty()) {
-                val updated = PhotoLayer(codec.raw, codec.orientation, plan, decoded)
-                layer = updated
-                return PhotoDetail.Tiles(updated)
-            }
+            codec.detail(viewport, maxTiles, previous, signal)?.let { return it }
+            if (signal.isCanceled) return null
             codec.close()
             region = null
-            layer = null
         }
         if (triedFallback) return null
         val edge = minOf(rendererEdge, if (constrained) 2304 else 3072)
@@ -245,16 +270,20 @@ internal class PhotoDetails(private val decoder: PhotoDecoder, private val uri: 
             return null
         }
         val photo = decoder.frame(uri, PhotoSize(edge, edge), edge, pixels, signal, allowRawPreview = false)
-        if (signal.isCanceled) return null
+        if (signal.isCanceled) {
+            photo?.discardUnpublished()
+            return null
+        }
+        if (photo != null && photo.canRefine && photo.source == frame.source &&
+            photo.raster.pixels > frame.raster.pixels) return PhotoDetail.Frame(photo)
+        photo?.discardUnpublished()
         triedFallback = true
-        return photo?.takeIf { it.canRefine && it.source == frame.source && it.raster.pixels > frame.raster.pixels }
-            ?.let { PhotoDetail.Frame(it) }
+        return null
     }
 
     fun close() {
         attempt { region?.close() }
         region = null
-        layer = null
     }
 }
 

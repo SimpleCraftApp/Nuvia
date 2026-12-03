@@ -131,20 +131,14 @@ internal object PrivateDecoder {
     }
     /** Refine just the visible region. Codec construction can buffer encoded data on some devices. */
     fun detail(context: Context, open: () -> PrivateReader, frame: PhotoFrame, viewport: PhotoViewport,
-               cancel: android.os.CancellationSignal): PhotoDetail.Tiles? {
+               cancel: android.os.CancellationSignal, previous: PhotoLayer? = null): PhotoDetail.Tiles? {
         if (frame.mime !in setOf("image/jpeg","image/png") || !frame.canRefine || cancel.isCanceled) return null
-        return descriptor(context, open).use { asset ->
+        return descriptor(context, open, { cancel.isCanceled }).use { asset ->
             if (asset.length > 32L*1024*1024) return@use null
             val copy=ParcelFileDescriptor.dup(asset.fileDescriptor)
             PhotoRegion.open(copy, frame.source, frame.bitmap?.colorSpace,
                 readProxyAsStream = android.os.Build.VERSION.SDK_INT == 29)?.use { region ->
-                val plan=photoTiles(region.raw,region.orientation.rawRect(viewport.visible),viewport.scale,8)
-                val tiles=mutableListOf<DecodedPhotoTile>()
-                for(tile in plan.tiles) {
-                    cancel.throwIfCanceled()
-                    region.decode(tile,plan.sample)?.let { tiles.add(DecodedPhotoTile(tile,it)) }
-                }
-                if (tiles.isEmpty()) null else PhotoDetail.Tiles(PhotoLayer(region.raw,region.orientation,plan,tiles))
+                region.detail(viewport, 8, previous, cancel)
             }
         }
     }

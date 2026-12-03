@@ -207,6 +207,8 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.aylinlabs.nuvia/platform")
+            .setMethodCallHandler(null)
         performance?.close()
         performance = null
         storage?.close()

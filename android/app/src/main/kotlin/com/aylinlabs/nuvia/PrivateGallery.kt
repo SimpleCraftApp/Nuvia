@@ -136,6 +136,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
 
     private var cancelViewerCallbacks: (() -> Unit)? = null
     private var detailSignal: CancellationSignal? = null
+    private var detailFuture: java.util.concurrent.Future<*>? = null
     private var detailRequest: Runnable? = null
     private var signal: CancellationSignal? = null
     private var busy = false
@@ -177,8 +178,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         immersiveRoot = null
         immersiveWindow?.let { it.restore(); style.applySystemBars(host.window) }
         immersiveWindow = null
-        detailRequest?.let(main::removeCallbacks); detailRequest=null
-        detailSignal?.cancel(); detailSignal=null
+        cancelPrivateDetail()
         version++
         worker.queue.clear()
         val outcome = if (valid()) ThumbnailOutcome.SUPERSEDED else ThumbnailOutcome.SESSION_ENDED
@@ -223,14 +223,15 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         if (::root.isInitialized) root.removeAllViews()
     }
     fun trim() = cache.evictAll()
-    private fun <T> work(task: () -> T, done: (T) -> Unit, failed: (Exception) -> Unit = { error(it) }) {
+    private fun <T> work(task: () -> T, done: (T) -> Unit, failed: (Exception) -> Unit = { error(it) },
+                         discarded: (T) -> Unit = {}) {
         val stamp = version
         if (!valid()) return
         try { worker.execute {
             try {
                 service.session.withStorageAccess(access) { Unit }
                 val value = task()
-                main.post { if (stamp == version && valid()) done(value) }
+                main.post { if (stamp == version && valid()) done(value) else discarded(value) }
             } catch (_: OutOfMemoryError) {
                 main.post { if (stamp == version && valid()) { trim(); failed(java.io.IOException(host.getString(R.string.text_memory_limit))) } }
             } catch (e: Exception) { main.post { if (stamp == version && valid()) failed(e) } }
@@ -1282,15 +1283,23 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                         if (outcome == ThumbnailOutcome.MEMORY_PRESSURE) trim()
                         retryThumbnail(key, flight, outcome)
                     } else {
+                        val targets = flight.targets.mapNotNull { target ->
+                            val image = thumbnailTarget(key, target)
+                            if (image != null) image to target else {
+                                abandonThumbnailTarget(target)
+                                null
+                            }
+                        }
+                        if (targets.isEmpty()) {
+                            cancelThumbnail(key, ThumbnailOutcome.SUPERSEDED)
+                            bitmap.recycle()
+                            return@post
+                        }
                         pendingThumbnails.remove(key)
                         flight.ticket?.finish(ThumbnailOutcome.COMPLETED)
                         flight.ticket?.retryResult(flight.retry.attempts, success = true)
                         cache.put(key, bitmap)
-                        for (target in flight.targets) {
-                            val image = thumbnailTarget(key, target)
-                            if (image != null) showThumbnail(image, target, bitmap)
-                            else abandonThumbnailTarget(target)
-                        }
+                        for ((image, target) in targets) showThumbnail(image, target, bitmap)
                     }
                 }
             }
@@ -2042,18 +2051,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         } else {
             work({ PrivateDecoder.image(host) { store.reader(access, item.id) } }, { frame ->
                 val picture = ZoomPicture(host, frame, PhotoZoom()) { zoom ->
-                    detailRequest?.let(main::removeCallbacks)
-                    detailSignal?.cancel()
-                    val viewport = zoom.viewport
-                    if (zoom.zoomed && viewport != null && frame.canRefine && frame.raster.pixels < frame.source.pixels) {
-                        val cancel = CancellationSignal()
-                        detailSignal = cancel
-                        detailRequest = Runnable {
-                            if (active() && !cancel.isCanceled) work({
-                                PrivateDecoder.detail(host, { store.reader(access, item.id) }, frame, viewport, cancel)
-                            }, { tiles -> if (tiles != null && !cancel.isCanceled) zoom.showDetail(tiles) }, {})
-                        }.also { main.postDelayed(it, 140L) }
-                    } else zoom.clearDetail(false)
+                    queuePrivateDetail(item.id, zoom, ::active)
                 }
                 pager.picture = picture
                 pager.page.addView(picture, 0, FrameLayout.LayoutParams(-1, -1))
@@ -2064,8 +2062,58 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             }, {
                 handoff()
                 status.text = host.getString(R.string.vault_image_unavailable)
-            })
+            }, discarded = PhotoFrame::discardUnpublished)
         }
+    }
+
+    private fun cancelPrivateDetail() {
+        detailRequest?.let(main::removeCallbacks)
+        detailRequest = null
+        detailSignal?.cancel()
+        detailSignal = null
+        detailFuture?.cancel(false)
+        (detailFuture as? Runnable)?.let(worker::remove)
+        detailFuture = null
+    }
+
+    private fun queuePrivateDetail(id: UUID, picture: ZoomPicture, active: () -> Boolean) {
+        cancelPrivateDetail()
+        val viewport = picture.viewport
+        val frame = picture.frame
+        if (!picture.zoomed || viewport == null || !frame.canRefine || frame.raster.pixels >= frame.source.pixels) {
+            picture.clearDetail(false)
+            return
+        }
+        val cancel = CancellationSignal()
+        detailSignal = cancel
+        detailRequest = Runnable {
+            detailRequest = null
+            if (!active() || cancel.isCanceled) return@Runnable
+            val previous = picture.displayedTiles
+            try {
+                detailFuture = worker.submit {
+                    val tiles = try {
+                        PrivateDecoder.detail(host, { store.reader(access, id, cancel) }, frame, viewport, cancel, previous)
+                    } catch (_: OutOfMemoryError) {
+                        main.post { if (active() && !cancel.isCanceled) trim() }
+                        null
+                    } catch (_: Exception) {
+                        null
+                    }
+                    main.post {
+                        if (detailSignal === cancel) {
+                            detailFuture = null
+                            detailSignal = null
+                        }
+                        if (active() && !cancel.isCanceled && picture.zoomed) {
+                            tiles?.let(picture::showDetail)
+                        } else tiles?.discardUnpublished(previous)
+                    }
+                }
+            } catch (_: java.util.concurrent.RejectedExecutionException) {
+                detailSignal = null
+            }
+        }.also { main.postDelayed(it, 140L) }
     }
 
     private fun privateTracks(type: Int) {

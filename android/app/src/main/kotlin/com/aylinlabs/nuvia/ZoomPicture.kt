@@ -55,6 +55,8 @@ internal class ZoomPicture(
     var rendererEdge = 2048
         private set
     val tileCount get() = layer?.tiles?.size ?: 0
+    val displayedTiles get() = layer
+    val hasRefinedFrame get() = frame !== original
     val viewport get() = if (transform.ready) PhotoViewport(transform.visible(), transform.scale) else null
 
     init {
@@ -135,6 +137,13 @@ internal class ZoomPicture(
             setImageDrawable(original.drawable)
         }
         applyTransform(notify = false)
+    }
+
+    fun releaseMedia() {
+        stopMotion()
+        layer = null
+        frame = original
+        setImageDrawable(null)
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
