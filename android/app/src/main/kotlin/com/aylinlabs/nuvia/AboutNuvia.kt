@@ -16,7 +16,7 @@ internal object AboutNuvia {
     fun info(activity: Activity): Map<String, Any> {
         @Suppress("DEPRECATION")
         val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
-        val icon = activity.packageManager.getApplicationIcon(activity.applicationInfo)
+        val icon = requireNotNull(LauncherIcons.previewContext(activity).getDrawable(LauncherIcon.Default.icon))
         return mapOf("version" to info.versionName.orEmpty(), "build" to info.longVersionCode,
             "icon" to iconBytes(icon), "support" to SUPPORT, "privacyPolicy" to PRIVACY_POLICY)
     }

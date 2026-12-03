@@ -5,6 +5,7 @@ import android.app.Dialog
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.view.Gravity
 import android.view.View
@@ -40,6 +41,14 @@ internal object LauncherIcons {
     private fun prefs(context: Context) = context.getSharedPreferences("nuvia_launcher_icon", Context.MODE_PRIVATE)
     fun selected(context: Context): LauncherIcon =
         LauncherIcon.entries.firstOrNull { it.name == prefs(context).getString(SELECTED, null) } ?: LauncherIcon.Default
+
+    fun previewContext(context: Context): Context {
+        val configuration = Configuration(context.resources.configuration)
+        val night = if (NuviaVisualTheme(context).dark) Configuration.UI_MODE_NIGHT_YES
+            else Configuration.UI_MODE_NIGHT_NO
+        configuration.uiMode = (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+        return context.createConfigurationContext(configuration)
+    }
 
     fun reconcile(context: Context) {
         val app = context.applicationContext
@@ -103,6 +112,7 @@ internal class LauncherIconPicker(private val owner: Activity) {
         val screen = owner.resources.configuration
         val count = if (screen.screenWidthDp < 330 || screen.fontScale * style.factor > 1.35f) 2 else 3
         val grid = GridLayout(owner).apply { columnCount = count; useDefaultMargins = false }
+        val previewContext = LauncherIcons.previewContext(owner)
         for ((index, icon) in LauncherIcon.entries.withIndex()) {
             val cell = LinearLayout(owner).apply {
                 orientation = LinearLayout.VERTICAL
@@ -112,7 +122,7 @@ internal class LauncherIconPicker(private val owner: Activity) {
                 isFocusable = true
                 contentDescription = owner.getString(icon.title)
                 addView(ImageView(owner).apply {
-                    setImageResource(icon.icon)
+                    setImageDrawable(previewContext.getDrawable(icon.icon))
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }, LinearLayout.LayoutParams(style.dp(43), style.dp(43)))
                 addView(style.text(owner.getString(icon.title), 12f, strong = true).apply {

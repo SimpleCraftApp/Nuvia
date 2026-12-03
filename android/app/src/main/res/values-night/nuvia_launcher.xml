@@ -1,3 +1,32 @@
 <resources>
-    <color name="nuvia_launcher_mask_background">#222926</color>
+    <color name="nuvia_veil_mint_background">#142D28</color>
+    <color name="nuvia_veil_mint_left">#C7F1DF</color>
+    <color name="nuvia_veil_mint_right">#82CEAE</color>
+    <color name="nuvia_veil_charcoal_background">#292E34</color>
+    <color name="nuvia_veil_charcoal_left">#F0F2EF</color>
+    <color name="nuvia_veil_charcoal_right">#C1C9CD</color>
+    <color name="nuvia_veil_indigo_background">#262C49</color>
+    <color name="nuvia_veil_indigo_left">#ECE9FF</color>
+    <color name="nuvia_veil_indigo_right">#B4BAF0</color>
+    <color name="nuvia_veil_orange_background">#3D291F</color>
+    <color name="nuvia_veil_orange_left">#FFDDB9</color>
+    <color name="nuvia_veil_orange_right">#EDA971</color>
+    <color name="nuvia_veil_blue_background">#1B3244</color>
+    <color name="nuvia_veil_blue_left">#D8EBFC</color>
+    <color name="nuvia_veil_blue_right">#93C1E3</color>
+    <color name="nuvia_veil_pink_background">#3A2631</color>
+    <color name="nuvia_veil_pink_left">#F9DCE7</color>
+    <color name="nuvia_veil_pink_right">#E39EB9</color>
+    <color name="nuvia_veil_lavender_background">#352A44</color>
+    <color name="nuvia_veil_lavender_left">#EFE1FC</color>
+    <color name="nuvia_veil_lavender_right">#CCB1E4</color>
+    <color name="nuvia_veil_silver_background">#CED4D9</color>
+    <color name="nuvia_veil_silver_left">#252D36</color>
+    <color name="nuvia_veil_silver_right">#46535E</color>
+    <color name="nuvia_veil_gold_background">#372E1F</color>
+    <color name="nuvia_veil_gold_left">#F8E8B3</color>
+    <color name="nuvia_veil_gold_right">#DCB970</color>
+    <color name="nuvia_veil_forest_background">#203D32</color>
+    <color name="nuvia_veil_forest_left">#E4EFDC</color>
+    <color name="nuvia_veil_forest_right">#AAC9AF</color>
 </resources>
