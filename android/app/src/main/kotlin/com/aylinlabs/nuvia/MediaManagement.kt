@@ -16,6 +16,8 @@ import java.util.concurrent.Executor
 
 internal enum class MediaAction(val maxItems: Int) { share(100), trash(2000), delete(2000) }
 
+internal class DirectPhotoShare(val authorized: () -> Boolean, val launch: (Uri) -> Boolean)
+
 internal class MediaManagement(
     private val activity: Activity,
     private val repository: MediaRepository,
@@ -28,7 +30,8 @@ internal class MediaManagement(
         val request: Int,
         val action: MediaAction,
         val items: List<FavoriteIdentity>,
-        val result: MethodChannel.Result
+        val result: MethodChannel.Result,
+        val directPhotoShare: DirectPhotoShare?
     ) {
         val signal = CancellationSignal()
         var consent = false
@@ -51,16 +54,18 @@ internal class MediaManagement(
     fun dismissAccessOffer() = accessOffer?.dismiss() == true
     var visible = false
 
-    fun run(request: Int, action: MediaAction, items: List<FavoriteIdentity>, result: MethodChannel.Result, anchor: android.view.View? = null) {
+    fun run(request: Int, action: MediaAction, items: List<FavoriteIdentity>, result: MethodChannel.Result,
+            anchor: android.view.View? = null, directPhotoShare: DirectPhotoShare? = null) {
         if (active != null) {
             result.error("busy", "A media action is already running", null)
             return
         }
-        if (items.isEmpty() || items.size > action.maxItems || (action == MediaAction.trash && Build.VERSION.SDK_INT < 30)) {
+        if (items.isEmpty() || items.size > action.maxItems || (action == MediaAction.trash && Build.VERSION.SDK_INT < 30) ||
+            (directPhotoShare != null && (action != MediaAction.share || items.singleOrNull()?.video != false))) {
             result.error("argument", "This media action is unavailable", null)
             return
         }
-        val op = Operation(request, action, items, result)
+        val op = Operation(request, action, items, result, directPhotoShare)
         active = op
         op.kinds = access.kinds()
         op.readAccess = access.readAccess()
@@ -125,6 +130,7 @@ internal class MediaManagement(
 
     private fun canProceed(op: Operation): Boolean =
         (visible || op.approved) && !op.signal.isCanceled &&
+            op.directPhotoShare?.authorized?.invoke() != false &&
             op.kinds == access.kinds() && op.readAccess == access.readAccess()
 
     private fun canRead(item: FavoriteIdentity, signal: CancellationSignal): Boolean = try {
@@ -174,6 +180,12 @@ internal class MediaManagement(
     }
 
     private fun launchShare(op: Operation, uris: List<Uri>): Boolean {
+        val direct = op.directPhotoShare
+        if (direct != null) {
+            val launched = runCatching { direct.launch(uris.single()) }.getOrDefault(false)
+            finish(op, if (launched) "shared" else "directShareUnavailable")
+            return launched
+        }
         return try {
             activity.startActivity(Intent.createChooser(mediaShareIntent(uris, op.available.map { it.video }), null))
             finish(op, "shared")

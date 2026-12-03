@@ -74,4 +74,5 @@
     <string name="lens_via_sharing">शेयर करके Google Lens में खोलें</string>
     <string name="vault_access_heading">पहुँच</string>
     <string name="vault_protection_heading">सुरक्षा</string>
+    <string name="lens_direct_unavailable">Google Lens सीधे नहीं खुल सका।</string>
 </resources>

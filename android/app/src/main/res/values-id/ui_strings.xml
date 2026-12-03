@@ -74,4 +74,5 @@
     <string name="lens_via_sharing">Google Lens melalui perkongsian</string>
     <string name="vault_access_heading">Akses</string>
     <string name="vault_protection_heading">Perlindungan</string>
+    <string name="lens_direct_unavailable">Google Lens tidak dapat dibuka langsung.</string>
 </resources>
