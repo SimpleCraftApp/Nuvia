@@ -32,6 +32,12 @@ const _englishNames = {
   'fr': 'French',
   'de': 'German',
   'ru': 'Russian',
+  'id': 'Indonesian',
+  'ja': 'Japanese',
+  'ko': 'Korean',
+  'zh-Hans': 'Simplified Chinese',
+  'zh-Hant': 'Traditional Chinese',
+  'ar': 'Arabic',
 };
 
 class LanguagePreference extends StatelessWidget {

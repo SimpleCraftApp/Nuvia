@@ -14,7 +14,7 @@ ARB = ROOT / "lib/l10n"
 BASE_TAG = "en"
 # Flutter's generator needs a language-only catalog for a region-specific locale.
 # Keep Brazilian Portuguese as the only Portuguese choice in all shipped lists.
-FLUTTER_GENERATOR_ALIASES = {"pt": "pt-BR"}
+FLUTTER_GENERATOR_ALIASES = {"pt": "pt-BR", "zh": "zh-Hans"}
 ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
 POSITION = re.compile(r"%(\d+\$)?(?:[-+.,0-9]*)([sdf])")
 MOJIBAKE = re.compile(r"\ufffd|â€|ðŸ|ï¿½|[\u0080-\u009f]")

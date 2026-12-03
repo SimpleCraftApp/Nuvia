@@ -16,6 +16,9 @@ const shippedLocaleTags = {
   'ru',
   'bn',
   'ta',
+  'id',
+  'ja',
+  'ko',
 };
 final nuviaSupportedLocales = List<Locale>.unmodifiable(
   AppLocalizations.supportedLocales.where(
