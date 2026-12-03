@@ -12,6 +12,9 @@ ANDROID = ROOT / "android/app/src/main"
 RES = ANDROID / "res"
 ARB = ROOT / "lib/l10n"
 BASE_TAG = "en"
+# Flutter's generator needs a language-only catalog for a region-specific locale.
+# Keep Brazilian Portuguese as the only Portuguese choice in all shipped lists.
+FLUTTER_GENERATOR_ALIASES = {"pt": "pt-BR"}
 ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
 POSITION = re.compile(r"%(\d+\$)?(?:[-+.,0-9]*)([sdf])")
 MOJIBAKE = re.compile(r"\ufffd|â€|ðŸ|ï¿½|[\u0080-\u009f]")
@@ -151,6 +154,13 @@ def check(generated_dir):
         if tag in catalogs or path.stem != "app_" + tag.replace("-", "_"):
             raise ValueError(f"Locale and filename mismatch or duplicate locale in {path.name}")
         catalogs[tag] = data
+    for alias, target in FLUTTER_GENERATOR_ALIASES.items():
+        if target in released:
+            if alias in released or alias not in catalogs or target not in catalogs:
+                raise ValueError(f"Expected a generator-only fallback {alias} for {target}")
+            base_variant = plain_messages(catalogs.pop(alias))
+            if plain_messages(catalogs[target]) != base_variant:
+                raise ValueError(f"{alias} must match the shipped {target} catalog")
     if set(catalogs) != released or BASE_TAG not in released:
         raise ValueError("Release locale metadata must match the complete ARB files")
     origin = catalogs[BASE_TAG]

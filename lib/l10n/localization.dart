@@ -6,7 +6,7 @@ import 'generated/app_localizations_en.dart';
 export 'generated/app_localizations.dart';
 
 const systemLanguageTag = 'system';
-const shippedLocaleTags = {'en', 'hi'};
+const shippedLocaleTags = {'en', 'hi', 'es', 'pt-BR', 'fr'};
 final nuviaSupportedLocales = List<Locale>.unmodifiable(
   AppLocalizations.supportedLocales.where(
     (locale) => shippedLocaleTags.contains(locale.toLanguageTag()),

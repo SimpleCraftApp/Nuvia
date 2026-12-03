@@ -1,0 +1,16 @@
+<resources>
+    <string name="vault_opening_image">Abrindo imagem...</string>
+    <string name="vault_opening_collection">Abrindo coleção criptografada...</string>
+    <string name="vault_delete_permanently_menu">Apague permanentemente...</string>
+    <string name="vault_remove_album_only_menu">Remova apenas o álbum...</string>
+    <string name="vault_verifying">Verificando...</string>
+    <string name="vault_verifying_copy">Verificando cópia criptografada...</string>
+    <string name="vault_checking_copy">Checando a cópia original e criptografada...</string>
+    <string name="vault_moved_to_bin">Movido. Original está na Lixeira Android.</string>
+    <string name="vault_move_confirmation">O Nuvia verifica cada cópia criptografada e depois solicita ao Android a remoção do original da galeria. Os originais removidos ficam na lixeira do Android até expirar.</string>
+    <string name="vault_image_unavailable">Imagem indisponível ou muito grande para este dispositivo.</string>
+    <string name="vault_video_unavailable">Vídeo não disponível ou não suportado neste dispositivo.</string>
+    <string name="vault_selection_details">%1$s · %2$d bytes\n%3$d × %4$d · %5$d ms\nImportado %6$s</string>
+    <string name="vault_dimensions">%1$d × %2$d</string>
+    <string name="vault_operation_progress">%1$s · %2$s</string>
+</resources>

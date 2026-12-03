@@ -23,6 +23,17 @@ const _autonyms = {
   'zh-Hant': '繁體中文',
 };
 
+const _englishNames = {
+  'hi': 'Hindi',
+  'bn': 'Bengali',
+  'ta': 'Tamil',
+  'es': 'Spanish',
+  'pt-BR': 'Brazilian Portuguese',
+  'fr': 'French',
+  'de': 'German',
+  'ru': 'Russian',
+};
+
 class LanguagePreference extends StatelessWidget {
   const LanguagePreference({super.key, required this.preferences});
 
@@ -81,7 +92,8 @@ class _LanguagePickerState extends State<_LanguagePicker> {
       widget.choices.entries.where(
         (entry) =>
             entry.value.toLowerCase().contains(_query) ||
-            entry.key.toLowerCase().contains(_query),
+            entry.key.toLowerCase().contains(_query) ||
+            (_englishNames[entry.key]?.toLowerCase().contains(_query) ?? false),
       ),
     );
     return V4Picker(

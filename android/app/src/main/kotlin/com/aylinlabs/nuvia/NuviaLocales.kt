@@ -5,7 +5,7 @@ import java.util.Locale
 /** Matches Flutter's shipped catalogs and the Android per-app language list. */
 internal object NuviaLocales {
     const val SYSTEM = "system"
-    val supportedTags = setOf("en", "hi")
+    val supportedTags = setOf("en", "hi", "es", "pt-BR", "fr")
 
     fun preference(tag: String?): String = tag?.takeIf(supportedTags::contains) ?: SYSTEM
 
