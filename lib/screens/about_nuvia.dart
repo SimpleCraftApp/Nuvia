@@ -87,6 +87,8 @@ class _AboutSectionState extends State<AboutSection> {
                 Text(context.l10n.madeWithBySimpleCraft),
                 const SizedBox(height: 14),
                 const Divider(height: 1),
+                _privacyPolicyRow(context),
+                const Divider(height: 1),
                 SettingsRow(
                   icon: Icons.description_outlined,
                   title: context.l10n.openSourceLicenses,
@@ -113,6 +115,47 @@ class _AboutSectionState extends State<AboutSection> {
     );
   }
 
+  SettingsRow _privacyPolicyRow(BuildContext context) => SettingsRow(
+    icon: Icons.privacy_tip_outlined,
+    title: context.l10n.privacyPolicy,
+    onTap: () => _openPrivacyPolicy(context),
+  );
+
+  Future<void> _openPrivacyPolicy(BuildContext origin) async {
+    try {
+      if (await channel.invokeMethod<bool>('openPrivacyPolicy') == true) return;
+    } on Exception {
+      // Offer the address if the platform could not launch a browser.
+    }
+    final address = (await info)['privacyPolicy'] as String?;
+    if (!origin.mounted || ModalRoute.of(origin)?.isCurrent == false) return;
+    await NuviaMotion.dialog<void>(
+      context: origin,
+      builder:
+          (context) => AlertDialog(
+            title: Text(context.l10n.privacyPolicy),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(context.l10n.privacyPolicyLaunchFailed),
+                if (address != null) ...[
+                  const SizedBox(height: 12),
+                  SelectableText(address, textDirection: TextDirection.ltr),
+                ],
+              ],
+            ),
+            scrollable: true,
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(context.l10n.close),
+              ),
+            ],
+          ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => SettingsSection(
     title: context.l10n.about,
@@ -123,30 +166,7 @@ class _AboutSectionState extends State<AboutSection> {
         subtitle: context.l10n.writeToSimpleCraft,
         onTap: _feedback,
       ),
-      SettingsRow(
-        icon: Icons.privacy_tip_outlined,
-        title: context.l10n.privacyInformation,
-        onTap: () {
-          NuviaMotion.dialog<void>(
-            context: context,
-            builder:
-                (context) => AlertDialog(
-                  title: Text(context.l10n.yourPrivacy),
-                  content: SingleChildScrollView(
-                    child: Text(
-                      context.l10n.nuviaBrowsesThePhotosAndVideosAndroidAllows,
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text(context.l10n.close),
-                    ),
-                  ],
-                ),
-          );
-        },
-      ),
+      _privacyPolicyRow(context),
       FutureBuilder<Map<String, dynamic>>(
         future: info,
         builder:

@@ -129,6 +129,12 @@ Roadmap scope may evolve with implementation and physical-device testing.
 
 ## Feedback
 
+For support or privacy inquiries, email [SimpleCraft support](mailto:simplecraftsupport@gmail.com). Read the [Nuvia Privacy Policy](https://simplecraft.simplecraftsupport.workers.dev/nuvia/privacy/).
+
 When reporting an issue, include your device model, Android version, Nuvia build or commit, steps to reproduce, and the expected and actual behavior. Include relevant diagnostic logs with personal details removed when available. [GitHub Issues](https://github.com/SimpleCraftApp/Nuvia/issues)
 
 Published by [SimpleCraft](https://github.com/SimpleCraftApp). Manrope is distributed under the [SIL Open Font License 1.1](assets/fonts/OFL.txt).
+
+## Production submission
+
+- [ ] After monetization is implemented and before production submission, complete the mandatory final review of the published Privacy Policy and the Google Play Data safety declaration. Reconcile both with the production build's actual data practices, including monetization SDKs, and publish any required updates before submitting.
