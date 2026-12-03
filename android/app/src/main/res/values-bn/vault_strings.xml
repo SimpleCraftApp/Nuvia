@@ -1,0 +1,16 @@
+<resources>
+    <string name="vault_opening_image">ছবির খোলা...</string>
+    <string name="vault_opening_collection">ক্রিপ্ট সংগ্রহ খোলা...</string>
+    <string name="vault_delete_permanently_menu">স্থায়ীভাবে মুছে ফেলুন...</string>
+    <string name="vault_remove_album_only_menu">অ্যালবামটি শুধুমাত্র...</string>
+    <string name="vault_verifying">সতর্ক...</string>
+    <string name="vault_verifying_copy">ক্রিপ্ট কপি পরীক্ষা ...</string>
+    <string name="vault_checking_copy">মূল এবং সক্রিপ্ট কপি চেক করুন ...</string>
+    <string name="vault_moved_to_bin">মূলটি Android এর রেক্সিকেল বিনে রয়েছে।</string>
+    <string name="vault_move_confirmation">Nuvia প্রতিটি এনক্রিপ্ট করা কপি যাচাই করে, তারপর Android-কে গ্যালারি থেকে মূল ফাইল সরাতে বলে। সরানো মূল ফাইলগুলো মেয়াদ শেষ হওয়া পর্যন্ত Android-এর রিসাইকেল বিনে থাকে।</string>
+    <string name="vault_image_unavailable">এই ডিভাইসের জন্য অসম্ভব বা খুব বড় ছবি।</string>
+    <string name="vault_video_unavailable">এই ডিভাইসে অসম্ভব বা সমর্থিত ভিডিও।</string>
+    <string name="vault_selection_details">%1$s · %2$d বিট\n%3$d × %4$d · %5$d মিস\nআউট %6$s</string>
+    <string name="vault_dimensions">%1$d × %2$d</string>
+    <string name="vault_operation_progress">%1$s · %2$s</string>
+</resources>

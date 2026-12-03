@@ -1,6 +1,6 @@
 # Nuvia localization
 
-Nuvia ships English and Hindi. The searchable Language picker offers both languages and System default. Flutter, native activities and Android's per-app language list expose the same catalogs. Language selection works offline.
+The Stage 8C.2 testing build offers English, Hindi, Spanish, Brazilian Portuguese, French, German, Russian, Bengali, Tamil and System default. The picker searches native names, English names and language tags. Flutter, native activities and Android's per-app settings share the same language list. Language selection works offline.
 
 System default tries the device's languages in order. For each candidate it tries the exact tag, then a base-language match or the app's script/region mapping. Simplified Chinese is the default Chinese script. An explicit Traditional Chinese script or, without an explicit script, a Taiwan, Hong Kong or Macao region selects Traditional Chinese. Other Portuguese variants fall back to Brazilian Portuguese. Only installed app catalogs participate. If none matches, Nuvia uses English.
 
@@ -13,6 +13,7 @@ Android provides the system media permission, biometric and wallpaper interfaces
 - Run `python tools/verify_localizations.py` for key and type parity, plural categories, encoding, resource uniqueness, locale lists and generated signatures. To verify the full generated output, regenerate and format in a temporary directory, then pass `--generated-dir` with that directory.
 - Run `python tools/audit_localized_ui.py` to find likely uncataloged UI literals and count distinct catalog references by feature. Keys can appear in multiple rows. Review computed messages, enum labels and indirectly resolved text when changing a feature. A clean scan covers the patterns it recognizes.
 - When a locale is complete, add its ARB file and matching Android resource directory, then add the same BCP 47 tag to `shippedLocaleTags`, `NuviaLocales.supportedTags`, and `res/xml/locales_config.xml`.
+- Flutter's generator requires a base Portuguese catalog for the Brazilian variant. Keep `app_pt.arb` and `app_pt_BR.arb` identical except for the locale metadata. Only `pt-BR` is selectable.
 - Keep names supplied by the user and identifiers supplied by MediaStore or the vault as data. Translate only app-owned labels and messages.
 
 ```sh
@@ -22,7 +23,7 @@ dart format lib/l10n/generated
 
 ## Review before enabling further languages
 
-Thirteen translations are pending. The target languages are Bengali (`bn`), Tamil (`ta`), Spanish (`es`), Brazilian Portuguese (`pt-BR`), French (`fr`), German (`de`), Russian (`ru`), Arabic (`ar`), Indonesian (`id`), Japanese (`ja`), Korean (`ko`), Simplified Chinese (`zh-Hans`) and Traditional Chinese (`zh-Hant`). Hindi is available for testing and still needs native-speaker review.
+Six translations remain outside this stage. They are Arabic (`ar`), Indonesian (`id`), Japanese (`ja`), Korean (`ko`), Simplified Chinese (`zh-Hans`) and Traditional Chinese (`zh-Hant`). Stage 8C.2 used offline translation models followed by targeted edits to product terms, plural forms and safety-sensitive text. Native-speaker review and Android device verification are still pending.
 
 Review Private Vault, App Lock, Recycle Bin, Favorites, Move to bin, Delete permanently, Restore, Biometric unlock and recovery, and Media management access for consistent terminology in each locale. Verify the meaning of destructive actions, account and credential recovery, and backup restoration with native speakers. Preserve the Nuvia and SimpleCraft names.
 

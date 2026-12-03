@@ -21,7 +21,9 @@ void main() {
 
   const previewFont = String.fromEnvironment('NUVIA_PREVIEW_LOCALE_FONT');
   if (previewFont.isNotEmpty) {
-    testWidgets('capture English and Hindi Settings previews', (tester) async {
+    testWidgets('capture localized Settings and confirmation previews', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -63,16 +65,18 @@ void main() {
         });
       }
 
-      for (final entry in {'en': 'Language', 'hi': 'भाषा'}.entries) {
-        preferences.language = entry.key;
+      for (final locale in nuviaSupportedLocales) {
+        final tag = locale.toLanguageTag();
+        final text = lookupAppLocalizations(locale);
+        preferences.language = tag;
         await tester.pumpWidget(
           RepaintBoundary(
             key: boundary,
             child: MaterialApp(
-              key: ValueKey(entry.key),
+              key: ValueKey(tag),
               debugShowCheckedModeBanner: false,
               theme: NuviaTheme.build(Brightness.dark),
-              locale: Locale(entry.key),
+              locale: locale,
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
               home: Scaffold(
@@ -87,14 +91,52 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await capture('settings-${entry.key}');
-        await tester.ensureVisible(find.text(entry.value));
-        await tester.tap(find.text(entry.value));
+        await capture('settings-$tag');
+        await tester.ensureVisible(find.text(text.language));
+        await tester.tap(find.text(text.language));
         await tester.pumpAndSettle();
-        await capture('language-picker-${entry.key}');
+        await capture('language-picker-$tag');
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: boundary,
+            child: MaterialApp(
+              key: ValueKey('confirmation-$tag'),
+              debugShowCheckedModeBanner: false,
+              theme: NuviaTheme.build(Brightness.dark),
+              locale: locale,
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              home: Scaffold(
+                body: Center(
+                  child: AlertDialog(
+                    title: Text(text.confirmDeletePermanently),
+                    content: Text(text.deleteMediaDescription(2)),
+                    actions: [
+                      TextButton(onPressed: () {}, child: Text(text.cancel)),
+                      TextButton(
+                        onPressed: () {},
+                        child: Text(text.deletePermanently),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await capture('permanent-deletion-copy-$tag');
       }
     });
   }
+
+  test('Russian uses distinct few and many forms', () {
+    final text = lookupAppLocalizations(const Locale('ru'));
+    expect(text.itemCount(1), '1 элемент');
+    expect(text.itemCount(2), '2 элемента');
+    expect(text.itemCount(5), '5 элементов');
+    expect(text.itemCount(21), '21 элемент');
+  });
 
   test('regional and script fallbacks match the Android locale policy', () {
     const available = [

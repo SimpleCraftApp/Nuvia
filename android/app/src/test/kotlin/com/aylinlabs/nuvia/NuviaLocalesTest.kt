@@ -5,6 +5,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class NuviaLocalesTest {
+    @Test fun stage8c2LocaleTagsMatchTheSettingsChoices() {
+        val expected = setOf("en", "hi", "es", "pt-BR", "fr", "de", "ru", "bn", "ta")
+        assertEquals(expected, NuviaLocales.supportedTags)
+        for (tag in expected) {
+            assertEquals(tag, NuviaLocales.resolve(tag, listOf(Locale.UK)).toLanguageTag())
+        }
+        assertEquals("pt-BR", NuviaLocales.resolve(NuviaLocales.SYSTEM,
+            listOf(Locale.forLanguageTag("pt-PT"))).toLanguageTag())
+    }
+
     @Test fun unsupportedAndObsoletePreferencesUseSystem() {
         assertEquals(NuviaLocales.SYSTEM, NuviaLocales.preference(null))
         assertEquals(NuviaLocales.SYSTEM, NuviaLocales.preference("zh-Hant"))
