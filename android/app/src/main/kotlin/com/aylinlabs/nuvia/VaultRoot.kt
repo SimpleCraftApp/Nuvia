@@ -22,7 +22,11 @@ internal enum class VaultFault {
     INVALID_RANGE, MISSING, ALREADY_EXISTS, NO_SPACE, ACCESS_DENIED, IO, COMMIT_UNCERTAIN
 }
 
-internal class VaultFailure(val fault: VaultFault, cause: Throwable? = null) : IOException(fault.name, cause)
+internal class VaultFailure(
+    val fault: VaultFault,
+    cause: Throwable? = null,
+    val storageLockBusy: Boolean = false,
+) : IOException(fault.name, cause)
 
 internal fun syncDirectory(dir: File) {
     val fd = Os.open(dir.path, OsConstants.O_NOFOLLOW or OsConstants.O_RDONLY or OsConstants.O_CLOEXEC, 0)

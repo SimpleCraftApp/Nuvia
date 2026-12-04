@@ -242,7 +242,7 @@ class PerformanceDiagnostics extends ChangeNotifier
         _session = null;
         SchedulerBinding.instance.removeTimingsCallback(running.frames);
         final android = await _channel.invokeMapMethod<String, Object?>('stop');
-        final data = {'schema': 3, ...running.report(), 'android': android};
+        final data = {'schema': 4, ...running.report(), 'android': android};
         report = const JsonEncoder.withIndent('  ').convert(data);
       }
     } on PlatformException {

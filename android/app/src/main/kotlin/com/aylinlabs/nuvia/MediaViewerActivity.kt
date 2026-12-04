@@ -793,7 +793,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         markPresentationReady()
         loading = null
         pager.page.removeAllViews()
-        val picture = ZoomPicture(this, frame, savedZoom, ::queuePhotoDetail)
+        val picture = ZoomPicture(this, frame, savedZoom, onViewportChanged = ::queuePhotoDetail)
         pager.picture = picture
         pager.page.addView(picture, FrameLayout.LayoutParams(-1, -1))
         animatedImage = frame.drawable as? AnimatedImageDrawable
@@ -837,7 +837,9 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 closePhotoSession()
                 PhotoSession(generation, PhotoDetails(photos, uri, frame)).also { detailSession = it }
             }
-            val detail = session.details.load(viewport, limitMemory, rendererEdge, previous, signal)
+            val detail = MemoryTelemetry.measure(MemoryResource.PUBLIC_ZOOM_DECODE) {
+                session.details.load(viewport, limitMemory, rendererEdge, previous, signal)
+            }
             if (detail != null) decoded.post {
                 if (work.accepts(pageToken) && !signal.isCanceled && pager.picture === picture && picture.zoomed) {
                     picture.showDetail(detail)

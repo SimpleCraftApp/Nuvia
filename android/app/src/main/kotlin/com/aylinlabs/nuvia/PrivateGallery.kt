@@ -138,6 +138,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private var detailSignal: CancellationSignal? = null
     private var detailFuture: java.util.concurrent.Future<*>? = null
     private var detailRequest: Runnable? = null
+    private var privatePicture: ZoomPicture? = null
+    private var playerMemory: PlayerMemory? = null
     private var signal: CancellationSignal? = null
     private var busy = false
     private lateinit var root: LinearLayout
@@ -187,8 +189,12 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         dialog?.dismiss(); dialog = null
         privateDetails?.dismiss(); privateDetails = null
         animated?.stop(); animated = null
+        privatePicture?.releaseMedia(); privatePicture = null
         playerView?.player = null; playerView = null
-        player?.release(); player = null
+        try { player?.release() } finally {
+            player = null
+            playerMemory?.close(); playerMemory = null
+        }
         originalViewerOrientation?.let { requested ->
             runCatching { if (!host.isInMultiWindowMode) host.requestedOrientation = requested }
         }
@@ -1250,8 +1256,9 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         val video = flight.video
         try {
             flight.ticket?.queue(thumbnailWorker.queue.size + 1)
+            val submittedAt = if (flight.ticket != null) System.nanoTime() else 0L
             flight.future = thumbnailWorker.submit {
-                flight.ticket?.let { it.start(activeThumbnailWorkers.incrementAndGet()) }
+                flight.ticket?.let { it.start(activeThumbnailWorkers.incrementAndGet(), submittedAt) }
                 val start = if (flight.ticket != null) System.nanoTime() else 0L
                 var outcome = ThumbnailOutcome.NO_PREVIEW
                 val bitmap = try {
@@ -2018,6 +2025,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             val source = ProgressiveMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri("nuvia-private:/${item.id}"))
             val video = ExoPlayer.Builder(host).setLoadControl(localVideoBuffer()).build()
             player = video
+            playerMemory = PlayerMemory.attach(video, MemoryResource.VAULT_PLAYER)
             val surface = RotatingVideoSurface(host).apply {
                 transparentShutter(preview != null)
                 player = video
@@ -2050,9 +2058,10 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             update()
         } else {
             work({ PrivateDecoder.image(host) { store.reader(access, item.id) } }, { frame ->
-                val picture = ZoomPicture(host, frame, PhotoZoom()) { zoom ->
+                val picture = ZoomPicture(host, frame, PhotoZoom(), privateMedia = true) { zoom ->
                     queuePrivateDetail(item.id, zoom, ::active)
                 }
+                privatePicture = picture
                 pager.picture = picture
                 pager.page.addView(picture, 0, FrameLayout.LayoutParams(-1, -1))
                 handoff(frame.bitmap)

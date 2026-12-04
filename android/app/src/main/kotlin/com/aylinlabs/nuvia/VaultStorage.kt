@@ -341,12 +341,14 @@ internal class VaultStorage(
         val op = Operation(access, cancel)
         op.check()
         check(Looper.myLooper() != Looper.getMainLooper()) { "Vault I/O requires a worker thread" }
-        if (!capacity.tryAcquire()) throw VaultFailure(VaultFault.BUSY)
+        if (!capacity.tryAcquire()) throw VaultFailure(VaultFault.BUSY, storageLockBusy = true)
+        val memory = MemoryTelemetry.open(MemoryResource.VAULT_STORAGE_OPERATION)
         try {
             directory(home)
             // Also serialize separate store instances/processes. Process death releases the OS lock.
             RandomAccessFile(File(home, "operation.lock"), "rw").use { lockFile ->
-                val lock = lockFile.channel.tryLock() ?: throw VaultFailure(VaultFault.BUSY)
+                val lock = lockFile.channel.tryLock()
+                    ?: throw VaultFailure(VaultFault.BUSY, storageLockBusy = true)
                 lock.use {
                     op.check()
                     if (File(home, VaultBackupFiles.JOURNAL).exists()) withRoot(op, false) { master ->
@@ -362,7 +364,7 @@ internal class VaultStorage(
         } catch (failure: BackupProblem) {
             throw failure
         } catch (failure: OverlappingFileLockException) {
-            throw VaultFailure(VaultFault.BUSY, failure)
+            throw VaultFailure(VaultFault.BUSY, failure, storageLockBusy = true)
         } catch (failure: SecurityException) {
             throw VaultFailure(VaultFault.ACCESS_DENIED, failure)
         } catch (failure: GeneralSecurityException) {
@@ -378,6 +380,9 @@ internal class VaultStorage(
                 else -> VaultFault.IO
             }
             throw VaultFailure(fault, failure)
-        } finally { capacity.release() }
+        } finally {
+            memory?.close()
+            capacity.release()
+        }
     }
 }

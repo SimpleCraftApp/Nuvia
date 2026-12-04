@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.res.AssetFileDescriptor
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
-import android.graphics.drawable.Drawable
+import android.graphics.drawable.AnimatedImageDrawable
 import android.media.MediaDataSource
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -29,7 +29,14 @@ internal class PrivateReader(channel: SeekableByteChannel, val length: Long, val
     private var stream: SeekableByteChannel? = channel
     private val scratch = ByteArray(VaultContainer.BUFFER)
     private val closed = AtomicBoolean()
-    init { session.attach(this, access) }
+    private val memory = MemoryTelemetry.open(MemoryResource.VAULT_AUTHENTICATED_READER,
+        allocatedBytes = scratch.size.toLong())
+    init {
+        try { session.attach(this, access) } catch (failure: Throwable) {
+            try { close() } catch (cleanup: Throwable) { failure.addSuppressed(cleanup) }
+            throw failure
+        }
+    }
     override fun getSize(): Long = session.withStorageAccess(access) { length }
     @Synchronized override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
         session.withStorageAccess(access) { if (closed.get()) throw IOException("Closed reader") }
@@ -49,10 +56,23 @@ internal class PrivateReader(channel: SeekableByteChannel, val length: Long, val
         } finally { scratch.fill(0, 0, n) }
     }
     fun revoke() {
-        if (closed.compareAndSet(false, true)) cleanup.execute { release() }
+        if (!closed.compareAndSet(false, true)) return
+        val pending = MemoryTelemetry.open(MemoryResource.VAULT_READER_CLEANUP)
+        cleanup.execute {
+            try { release() } finally { pending?.close() }
+        }
     }
-    @Synchronized private fun release() { try { stream?.close() } finally { stream = null; scratch.fill(0); digest.fill(0) } }
-    override fun close() { closed.set(true); session.detach(this); release() }
+    @Synchronized private fun release() {
+        val channel = stream ?: return
+        try { channel.close() } finally {
+            stream = null
+            scratch.fill(0)
+            digest.fill(0)
+            session.detach(this)
+            memory?.close()
+        }
+    }
+    override fun close() { closed.set(true); release() }
     private companion object { val cleanup = java.util.concurrent.Executors.newSingleThreadExecutor() }
 }
 
@@ -86,59 +106,72 @@ internal class PrivateDataSource(private val openReader: () -> PrivateReader, pr
 
 internal object PrivateDecoder {
     private val handler by lazy { Handler(HandlerThread("Vault image I/O").apply { start() }.looper) }
-    private fun descriptor(context: Context, open: () -> PrivateReader,
+    private fun descriptor(context: Context, r: PrivateReader,
                            cancelled: () -> Boolean = { false }): AssetFileDescriptor {
-        val r = open()
-        try {
-            val fd = context.getSystemService(StorageManager::class.java).openProxyFileDescriptor(
-                ParcelFileDescriptor.MODE_READ_ONLY, object : ProxyFileDescriptorCallback() {
-                    override fun onGetSize() = r.size
-                    override fun onRead(offset: Long, size: Int, data: ByteArray): Int {
-                        if (cancelled()) throw android.system.ErrnoException("read", android.system.OsConstants.ECANCELED)
-                        if (offset < 0 || size !in 0..data.size) throw android.system.ErrnoException("read", android.system.OsConstants.EINVAL)
-                        var copied = 0
-                        try {
-                            while (copied < size && offset < r.length - copied) {
-                                val n = r.readAt(offset + copied, data, copied, size - copied)
-                                if (n <= 0) break
-                                copied += n
-                            }
-                            return copied
-                        } catch (_: IOException) {
-                            data.fill(0, 0, copied)
-                            throw android.system.ErrnoException("read", android.system.OsConstants.EIO)
+        val fd = context.getSystemService(StorageManager::class.java).openProxyFileDescriptor(
+            ParcelFileDescriptor.MODE_READ_ONLY, object : ProxyFileDescriptorCallback() {
+                override fun onGetSize() = r.size
+                override fun onRead(offset: Long, size: Int, data: ByteArray): Int {
+                    if (cancelled()) throw android.system.ErrnoException("read", android.system.OsConstants.ECANCELED)
+                    if (offset < 0 || size !in 0..data.size) throw android.system.ErrnoException("read", android.system.OsConstants.EINVAL)
+                    var copied = 0
+                    try {
+                        while (copied < size && offset < r.length - copied) {
+                            val n = r.readAt(offset + copied, data, copied, size - copied)
+                            if (n <= 0) break
+                            copied += n
                         }
+                        return copied
+                    } catch (_: IOException) {
+                        data.fill(0, 0, copied)
+                        throw android.system.ErrnoException("read", android.system.OsConstants.EIO)
                     }
-                    override fun onRelease() = r.close()
-                }, handler)
-            return AssetFileDescriptor(fd, 0, r.length)
-        } catch (e: Throwable) { r.close(); throw e }
+                }
+                // The decode scope (or the displayed animation) owns the reader.
+                override fun onRelease() = Unit
+            }, handler)
+        return AssetFileDescriptor(fd, 0, r.length)
     }
-    private fun source(context: Context, open: () -> PrivateReader) = ImageDecoder.createSource(Callable { descriptor(context, open) })
 
-    fun image(context: Context, open: () -> PrivateReader): PhotoFrame {
-        var size = PhotoSize(1, 1)
-        var mime = ""
-        val drawable = ImageDecoder.decodeDrawable(source(context, open)) { decoder, info, _ ->
-            size = PhotoSize(info.size.width, info.size.height)
-            require(maxOf(size.width, size.height) <= 200_000)
-            mime = info.mimeType
-            val target = PrivatePhotoSampling.fullscreen(size, info.isAnimated)
-            decoder.setTargetSize(target.width, target.height)
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+    fun image(context: Context, open: () -> PrivateReader): PhotoFrame =
+        MemoryTelemetry.measure(MemoryResource.VAULT_PHOTO_DECODE) {
+            val reader = open()
+            var retained = false
+            try {
+                var size = PhotoSize(1, 1)
+                var mime = ""
+                val source = ImageDecoder.createSource(Callable { descriptor(context, reader) })
+                val drawable = ImageDecoder.decodeDrawable(source) { decoder, info, _ ->
+                    size = PhotoSize(info.size.width, info.size.height)
+                    require(maxOf(size.width, size.height) <= 200_000)
+                    mime = info.mimeType
+                    val target = PrivatePhotoSampling.fullscreen(size, info.isAnimated)
+                    decoder.setTargetSize(target.width, target.height)
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                }
+                // AnimatedImageDrawable can continue reading after decodeDrawable returns.
+                val releaseSource = if (drawable is AnimatedImageDrawable) reader::revoke else null
+                PhotoFrame(drawable, size, mime, releaseSource = releaseSource).also {
+                    retained = releaseSource != null
+                }
+            } finally {
+                if (!retained) reader.close()
+            }
         }
-        return PhotoFrame(drawable, size, mime)
-    }
     /** Refine just the visible region. Codec construction can buffer encoded data on some devices. */
     fun detail(context: Context, open: () -> PrivateReader, frame: PhotoFrame, viewport: PhotoViewport,
                cancel: android.os.CancellationSignal, previous: PhotoLayer? = null): PhotoDetail.Tiles? {
         if (frame.mime !in setOf("image/jpeg","image/png") || !frame.canRefine || cancel.isCanceled) return null
-        return descriptor(context, open, { cancel.isCanceled }).use { asset ->
-            if (asset.length > 32L*1024*1024) return@use null
-            val copy=ParcelFileDescriptor.dup(asset.fileDescriptor)
-            PhotoRegion.open(copy, frame.source, frame.bitmap?.colorSpace,
-                readProxyAsStream = android.os.Build.VERSION.SDK_INT == 29)?.use { region ->
-                region.detail(viewport, 8, previous, cancel)
+        return MemoryTelemetry.measure(MemoryResource.VAULT_ZOOM_DECODE) {
+            open().use { reader ->
+                if (reader.length > 32L*1024*1024) return@use null
+                descriptor(context, reader, { cancel.isCanceled }).use { asset ->
+                    val copy = ParcelFileDescriptor.dup(asset.fileDescriptor)
+                    PhotoRegion.open(copy, frame.source, frame.bitmap?.colorSpace,
+                        readProxyAsStream = android.os.Build.VERSION.SDK_INT == 29)?.use { region ->
+                        region.detail(viewport, 8, previous, cancel)
+                    }
+                }
             }
         }
     }
@@ -146,47 +179,60 @@ internal object PrivateDecoder {
     fun thumbnail(context: Context, video: Boolean, viewport: PhotoSize,
                   signal: android.os.CancellationSignal = android.os.CancellationSignal(), open: () -> PrivateReader): Bitmap? {
         signal.throwIfCanceled()
-        val bitmap = if (video) videoThumbnail(viewport, signal, open) else {
-            fun decode(source: ImageDecoder.Source) = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-                signal.throwIfCanceled()
-                val size = PhotoSize(info.size.width, info.size.height)
-                if (maxOf(size.width, size.height) > 200_000) throw ThumbnailFailure(ThumbnailOutcome.UNSUPPORTED)
-                val target = PrivatePhotoSampling.thumbnail(size, viewport)
-                decoder.setTargetSize(target.width, target.height)
-                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            }
-            var openFailure: Exception? = null
-            try {
+        val kind = if (video) MemoryResource.VAULT_VIDEO_THUMBNAIL else MemoryResource.VAULT_IMAGE_THUMBNAIL
+        return MemoryTelemetry.measure(kind) {
+            val bitmap = if (video) videoThumbnail(viewport, signal, open) else imageThumbnail(context, viewport, signal, open)
+            bitmap?.apply { density = Bitmap.DENSITY_NONE }
+        }
+    }
+
+    private fun imageThumbnail(context: Context, viewport: PhotoSize, signal: android.os.CancellationSignal,
+                               open: () -> PrivateReader): Bitmap {
+        fun decode(source: ImageDecoder.Source) = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            signal.throwIfCanceled()
+            val size = PhotoSize(info.size.width, info.size.height)
+            if (maxOf(size.width, size.height) > 200_000) throw ThumbnailFailure(ThumbnailOutcome.UNSUPPORTED)
+            val target = PrivatePhotoSampling.thumbnail(size, viewport)
+            decoder.setTargetSize(target.width, target.height)
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+        var openFailure: Exception? = null
+        return try {
+            open().use { reader ->
                 decode(ImageDecoder.createSource(Callable {
                     try {
-                        descriptor(context, open, { signal.isCanceled })
+                        descriptor(context, reader, { signal.isCanceled })
                     } catch (failure: Exception) {
                         openFailure = failure
                         throw failure
                     }
                 }))
-            } catch (error: ImageDecoder.DecodeException) {
-                signal.throwIfCanceled()
-                openFailure?.let { throw it }
-                if (error.error != ImageDecoder.DecodeException.SOURCE_EXCEPTION) throw error
-                // Some codecs cannot seek on an Android proxy descriptor. Retry small inputs in memory only.
-                open().use { reader ->
-                    if (reader.length !in 1L..MAX_THUMBNAIL_FALLBACK_BYTES) throw error
-                    val bytes = ByteArray(reader.length.toInt())
-                    try {
-                        var copied = 0
-                        while (copied < bytes.size) {
-                            signal.throwIfCanceled()
-                            val count = reader.readAt(copied.toLong(), bytes, copied, bytes.size - copied)
-                            if (count <= 0) throw ThumbnailFailure(ThumbnailOutcome.TRUNCATED_IMAGE)
-                            copied += count
-                        }
-                        decode(ImageDecoder.createSource(ByteBuffer.wrap(bytes)))
-                    } finally { bytes.fill(0) }
+            }
+        } catch (error: ImageDecoder.DecodeException) {
+            signal.throwIfCanceled()
+            openFailure?.let { throw it }
+            if (error.error != ImageDecoder.DecodeException.SOURCE_EXCEPTION) throw error
+            // Some codecs cannot seek on an Android proxy descriptor. Retry small inputs in memory only.
+            open().use { reader ->
+                if (reader.length !in 1L..MAX_THUMBNAIL_FALLBACK_BYTES) throw error
+                val bytes = ByteArray(reader.length.toInt())
+                val fallback = MemoryTelemetry.open(MemoryResource.VAULT_THUMBNAIL_FALLBACK,
+                    allocatedBytes = bytes.size.toLong())
+                try {
+                    var copied = 0
+                    while (copied < bytes.size) {
+                        signal.throwIfCanceled()
+                        val count = reader.readAt(copied.toLong(), bytes, copied, bytes.size - copied)
+                        if (count <= 0) throw ThumbnailFailure(ThumbnailOutcome.TRUNCATED_IMAGE)
+                        copied += count
+                    }
+                    decode(ImageDecoder.createSource(ByteBuffer.wrap(bytes)))
+                } finally {
+                    bytes.fill(0)
+                    fallback?.close()
                 }
             }
         }
-        return bitmap?.apply { density = Bitmap.DENSITY_NONE }
     }
 
     private fun videoThumbnail(viewport: PhotoSize, signal: android.os.CancellationSignal,

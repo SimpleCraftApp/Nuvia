@@ -23,6 +23,7 @@ internal class RotatingVideoSurface(context: Context) : FrameLayout(context) {
     private val original = create(R.layout.viewer_video)
     private var rotated: PlayerView? = null
     private var output = original
+    private var bindingMemory: MemoryTelemetry.Lease? = null
     private var subtitlePadding = .08f
     private var transparentShutter = false
     var presentation = VideoPresentation()
@@ -32,7 +33,15 @@ internal class RotatingVideoSurface(context: Context) : FrameLayout(context) {
 
     var player: Player?
         get() = output.player
-        set(value) { output.player = value }
+        set(value) {
+            output.player = value
+            if (value == null) {
+                bindingMemory?.close()
+                bindingMemory = null
+            } else if (bindingMemory == null) {
+                bindingMemory = MemoryTelemetry.open(MemoryResource.VIDEO_VIEW_BINDING)
+            }
+        }
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS

@@ -21,7 +21,8 @@ internal data class PhotoFrame(
     val drawable: Drawable,
     val source: PhotoSize,
     val mime: String,
-    val previewOnly: Boolean = false
+    val previewOnly: Boolean = false,
+    val releaseSource: (() -> Unit)? = null,
 ) {
     val bitmap get() = (drawable as? BitmapDrawable)?.bitmap
     val raster get() = bitmap?.let { PhotoSize(it.width, it.height) }
@@ -31,6 +32,7 @@ internal data class PhotoFrame(
     // Only call before this frame has been attached to an ImageView or a cache.
     fun discardUnpublished() {
         (drawable as? AnimatedImageDrawable)?.stop()
+        releaseSource?.invoke()
         bitmap?.recycle()
     }
 }
@@ -41,23 +43,25 @@ internal class PhotoDecoder(private val resolver: ContentResolver, private val r
     fun frame(uri: Uri, viewport: PhotoSize, edge: Int, pixels: Int, signal: CancellationSignal,
         allowRawPreview: Boolean = true
     ): PhotoFrame? {
-        val frame = attempt {
-            var original: PhotoSize? = null
-            var mime = ""
-            val drawable = ImageDecoder.decodeDrawable(source(uri, signal)) { decoder, info, _ ->
-                signal.throwIfCanceled()
-                val size = PhotoSize(info.size.width, info.size.height)
-                val target = PhotoSampling.target(size, viewport, edge, pixels)
-                decoder.setTargetSize(target.width, target.height)
-                original = size
-                mime = info.mimeType
+        val frame = MemoryTelemetry.measure(MemoryResource.PUBLIC_PHOTO_DECODE) {
+            attempt {
+                var original: PhotoSize? = null
+                var mime = ""
+                val drawable = ImageDecoder.decodeDrawable(source(uri, signal)) { decoder, info, _ ->
+                    signal.throwIfCanceled()
+                    val size = PhotoSize(info.size.width, info.size.height)
+                    val target = PhotoSampling.target(size, viewport, edge, pixels)
+                    decoder.setTargetSize(target.width, target.height)
+                    original = size
+                    mime = info.mimeType
+                }
+                val decoded = PhotoFrame(drawable, requireNotNull(original), mime)
+                if (signal.isCanceled) {
+                    decoded.discardUnpublished()
+                    signal.throwIfCanceled()
+                }
+                decoded
             }
-            val decoded = PhotoFrame(drawable, requireNotNull(original), mime)
-            if (signal.isCanceled) {
-                decoded.discardUnpublished()
-                signal.throwIfCanceled()
-            }
-            decoded
         }
         if (frame != null || !allowRawPreview || signal.isCanceled) return frame
         return attempt {

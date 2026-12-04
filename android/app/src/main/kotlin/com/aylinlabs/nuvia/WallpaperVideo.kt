@@ -53,6 +53,7 @@ internal class WallpaperVideo(
     private val main = Handler(Looper.getMainLooper())
     private var closed = false
     private var player: ExoPlayer? = null
+    private var playerMemory: PlayerMemory? = null
     private val app = context.applicationContext
     private val output: WallpaperVideoOutput = WallpaperVideoOutput(surface, width, height, crop,
         surfaceReady = { input ->
@@ -65,6 +66,7 @@ internal class WallpaperVideo(
                     }
                     val playback = ExoPlayer.Builder(app, renderers).setLoadControl(localVideoBuffer(wallpaper = true)).build()
                     player = playback
+                    playerMemory = PlayerMemory.attach(playback, MemoryResource.WALLPAPER_PLAYER)
                     playback.trackSelectionParameters = playback.trackSelectionParameters.buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
                         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
@@ -109,6 +111,7 @@ internal class WallpaperVideo(
             }
         } finally {
             player = null
+            playerMemory?.close(); playerMemory = null
             output.close()
         }
     }
@@ -140,6 +143,7 @@ private class WallpaperVideoOutput(
     private val failed: () -> Unit,
 ) : AutoCloseable {
     private val handler = WallpaperRenderWorker.acquire()
+    private val outputMemory = MemoryTelemetry.open(MemoryResource.WALLPAPER_RENDER_OUTPUT)
     private var eglDisplay = EGL14.EGL_NO_DISPLAY
     private var eglSurface = EGL14.EGL_NO_SURFACE
     private var eglContext = EGL14.EGL_NO_CONTEXT
@@ -293,7 +297,10 @@ private class WallpaperVideoOutput(
                     EGL14.eglTerminate(eglDisplay)
                     EGL14.eglReleaseThread()
                 }
-            } finally { WallpaperRenderWorker.release() }
+            } finally {
+                outputMemory?.close()
+                WallpaperRenderWorker.release()
+            }
         }
     }
 

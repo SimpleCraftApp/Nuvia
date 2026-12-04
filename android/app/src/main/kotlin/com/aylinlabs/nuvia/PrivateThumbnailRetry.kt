@@ -8,7 +8,8 @@ internal class PrivateThumbnailRetry {
         private set
 
     fun nextDelay(outcome: ThumbnailOutcome): Long? {
-        if (outcome != ThumbnailOutcome.READER_BUSY && outcome != ThumbnailOutcome.QUEUE_FULL) return null
+        if (outcome != ThumbnailOutcome.READER_BUSY && outcome != ThumbnailOutcome.STORAGE_BUSY &&
+            outcome != ThumbnailOutcome.QUEUE_FULL) return null
         if (attempts >= DELAYS.size) return null
         return DELAYS[attempts++]
     }

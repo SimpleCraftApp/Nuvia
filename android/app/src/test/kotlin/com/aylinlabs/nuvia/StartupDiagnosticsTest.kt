@@ -53,4 +53,23 @@ class StartupDiagnosticsTest {
         assertEquals(2.0, background["meanCpuPercentOfOneCore"])
         assertEquals(800L, background["peakSampledManagedHeapBytes"])
     }
+
+    @Test fun boundedTimelineKeepsPeakAndSettledSampleOnTheSameClockAsEvents() {
+        val usage = ProcessResourceSamples(startedAt = 10_000)
+        usage.add(10_000, 5, 700, 100, true, mapOf("graphicsReportedKiB" to null),
+            mapOf("PUBLIC_STILL.count" to 1))
+        usage.mark(12_000, "PUBLIC_STILL_CLOSE")
+        repeat(600) { usage.add(12_000L + 2000L * it, 10L + it, 400, 50, true) }
+        val report = usage.report()
+        assertEquals(1, report["discardedSamples"])
+        val peak = report["peakPssSample"] as Map<*, *>
+        assertEquals(0L, peak["elapsedMs"])
+        assertEquals(700L, peak["pssKiB"])
+        assertEquals(mapOf("PUBLIC_STILL.count" to 1), peak["appResources"])
+        assertEquals(mapOf("graphicsReportedKiB" to null), peak["androidMemory"])
+        val last = (report["memoryTimeline"] as List<*>).last() as Map<*, *>
+        assertEquals(400L, last["pssKiB"])
+        assertEquals(listOf(mapOf("elapsedMs" to 2000L, "event" to "PUBLIC_STILL_CLOSE")),
+            report["memoryEvents"])
+    }
 }
