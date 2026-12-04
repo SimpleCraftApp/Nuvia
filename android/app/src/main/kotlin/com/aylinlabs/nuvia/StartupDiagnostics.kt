@@ -70,8 +70,10 @@ internal class ProcessResourceSamples(private val startedAt: Long = 0) {
     private var previous: Point? = null
     private val timeline = ArrayDeque<Map<String, Any?>>()
     private val events = ArrayDeque<Map<String, Any>>()
+    private val imageDecodes = ArrayDeque<Map<String, Any?>>()
     private var discardedSamples = 0
     private var discardedEvents = 0
+    private var discardedImageDecodes = 0
     private var peakSamplePss = 0L
     private var peakSample: Map<String, Any?>? = null
 
@@ -121,6 +123,19 @@ internal class ProcessResourceSamples(private val startedAt: Long = 0) {
         events.addLast(mapOf("elapsedMs" to now - startedAt, "event" to event))
     }
 
+    @Synchronized fun imageDecode(start: Long, header: Long?, end: Long, fields: Map<String, Any?>) {
+        if (start < startedAt) return
+        if (imageDecodes.size == 160) {
+            imageDecodes.removeFirst()
+            discardedImageDecodes++
+        }
+        imageDecodes.addLast(fields + mapOf(
+            "startElapsedMs" to start - startedAt,
+            "headerElapsedMs" to header?.minus(startedAt),
+            "endElapsedMs" to end - startedAt,
+        ))
+    }
+
     @Synchronized fun boundary() { previous = null }
 
     @Synchronized fun report(): Map<String, Any?> =
@@ -128,6 +143,8 @@ internal class ProcessResourceSamples(private val startedAt: Long = 0) {
             "sampleIntervalMs" to 2000, "foreground" to foreground.report(), "background" to background.report(),
             "memoryTimeline" to timeline.toList(), "memoryEvents" to events.sortedBy { it["elapsedMs"] as Long },
             "discardedSamples" to discardedSamples, "discardedEvents" to discardedEvents,
+            "imageDecodes" to imageDecodes.sortedBy { it["startElapsedMs"] as Long },
+            "discardedImageDecodes" to discardedImageDecodes,
             "peakPssSample" to peakSample,
         )
 }

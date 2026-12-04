@@ -10,6 +10,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import android.os.ProxyFileDescriptorCallback
 import android.os.storage.StorageManager
@@ -133,29 +134,49 @@ internal object PrivateDecoder {
         return AssetFileDescriptor(fd, 0, r.length)
     }
 
-    fun image(context: Context, open: () -> PrivateReader): PhotoFrame =
+    fun image(context: Context, cancel: CancellationSignal = CancellationSignal(), open: () -> PrivateReader): PhotoFrame =
         MemoryTelemetry.measure(MemoryResource.VAULT_PHOTO_DECODE) {
-            val reader = open()
-            var retained = false
+            val trace = ImageDecodeTrace.start("vault")
+            var frame: PhotoFrame? = null
             try {
-                var size = PhotoSize(1, 1)
-                var mime = ""
-                val source = ImageDecoder.createSource(Callable { descriptor(context, reader) })
-                val drawable = ImageDecoder.decodeDrawable(source) { decoder, info, _ ->
-                    size = PhotoSize(info.size.width, info.size.height)
-                    require(maxOf(size.width, size.height) <= 200_000)
-                    mime = info.mimeType
-                    val target = PrivatePhotoSampling.fullscreen(size, info.isAnimated)
-                    decoder.setTargetSize(target.width, target.height)
-                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                }
-                // AnimatedImageDrawable can continue reading after decodeDrawable returns.
-                val releaseSource = if (drawable is AnimatedImageDrawable) reader::revoke else null
-                PhotoFrame(drawable, size, mime, releaseSource = releaseSource).also {
-                    retained = releaseSource != null
+                cancel.throwIfCanceled()
+                val reader = open()
+                var retained = false
+                cancel.setOnCancelListener(reader::revoke)
+                try {
+                    if (trace != null) trace.encodedBytes = reader.length
+                    var size = PhotoSize(1, 1)
+                    var mime = ""
+                    val source = ImageDecoder.createSource(Callable {
+                        cancel.throwIfCanceled()
+                        descriptor(context, reader) { cancel.isCanceled }
+                    })
+                    val drawable = ImageDecoder.decodeDrawable(source) { decoder, info, _ ->
+                        cancel.throwIfCanceled()
+                        size = PhotoSize(info.size.width, info.size.height)
+                        require(maxOf(size.width, size.height) <= 200_000)
+                        mime = info.mimeType
+                        val target = PrivatePhotoSampling.fullscreen(size, info.isAnimated)
+                        trace?.header(mime, size, target, info.isAnimated)
+                        decoder.setTargetSize(target.width, target.height)
+                        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    }
+                    // An animation retains its authenticated source after decodeDrawable returns.
+                    val releaseSource = if (drawable is AnimatedImageDrawable) reader::revoke else null
+                    PhotoFrame(drawable, size, mime, releaseSource = releaseSource).also {
+                        if (cancel.isCanceled) {
+                            it.discardUnpublished()
+                            cancel.throwIfCanceled()
+                        }
+                        frame = it
+                        retained = releaseSource != null
+                    }
+                } finally {
+                    cancel.setOnCancelListener(null)
+                    if (!retained) reader.close()
                 }
             } finally {
-                if (!retained) reader.close()
+                trace?.finish(frame, cancel.isCanceled)
             }
         }
     /** Refine just the visible region. Codec construction can buffer encoded data on some devices. */

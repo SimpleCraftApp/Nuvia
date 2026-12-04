@@ -44,23 +44,31 @@ internal class PhotoDecoder(private val resolver: ContentResolver, private val r
         allowRawPreview: Boolean = true
     ): PhotoFrame? {
         val frame = MemoryTelemetry.measure(MemoryResource.PUBLIC_PHOTO_DECODE) {
-            attempt {
-                var original: PhotoSize? = null
-                var mime = ""
-                val drawable = ImageDecoder.decodeDrawable(source(uri, signal)) { decoder, info, _ ->
-                    signal.throwIfCanceled()
-                    val size = PhotoSize(info.size.width, info.size.height)
-                    val target = PhotoSampling.target(size, viewport, edge, pixels)
-                    decoder.setTargetSize(target.width, target.height)
-                    original = size
-                    mime = info.mimeType
+            val trace = ImageDecodeTrace.start("public")
+            var result: PhotoFrame? = null
+            try {
+                result = attempt {
+                    var original: PhotoSize? = null
+                    var mime = ""
+                    val drawable = ImageDecoder.decodeDrawable(source(uri, signal, trace)) { decoder, info, _ ->
+                        signal.throwIfCanceled()
+                        val size = PhotoSize(info.size.width, info.size.height)
+                        val target = PhotoSampling.target(size, viewport, edge, pixels)
+                        trace?.header(info.mimeType, size, target, info.isAnimated)
+                        decoder.setTargetSize(target.width, target.height)
+                        original = size
+                        mime = info.mimeType
+                    }
+                    val decoded = PhotoFrame(drawable, requireNotNull(original), mime)
+                    if (signal.isCanceled) {
+                        decoded.discardUnpublished()
+                        signal.throwIfCanceled()
+                    }
+                    decoded
                 }
-                val decoded = PhotoFrame(drawable, requireNotNull(original), mime)
-                if (signal.isCanceled) {
-                    decoded.discardUnpublished()
-                    signal.throwIfCanceled()
-                }
-                decoded
+                result
+            } finally {
+                trace?.finish(result, signal.isCanceled)
             }
         }
         if (frame != null || !allowRawPreview || signal.isCanceled) return frame
@@ -119,10 +127,12 @@ internal class PhotoDecoder(private val resolver: ContentResolver, private val r
         }
     }
 
-    private fun source(uri: Uri, signal: CancellationSignal): ImageDecoder.Source =
+    private fun source(uri: Uri, signal: CancellationSignal, trace: ImageDecodeTrace? = null): ImageDecoder.Source =
         ImageDecoder.createSource {
             signal.throwIfCanceled()
-            resolver.openAssetFileDescriptor(uri, "r", signal) ?: throw java.io.FileNotFoundException(uri.toString())
+            val descriptor = resolver.openAssetFileDescriptor(uri, "r", signal) ?: throw java.io.FileNotFoundException(uri.toString())
+            if (trace != null) trace.encodedBytes = runCatching { descriptor.length }.getOrNull()
+            descriptor
         }
 
     companion object {

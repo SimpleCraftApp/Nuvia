@@ -35,10 +35,6 @@ import android.widget.Toast
 import io.flutter.plugin.common.MethodChannel
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
-import java.util.concurrent.ArrayBlockingQueue
-import java.util.concurrent.Future
-import java.util.concurrent.ThreadPoolExecutor
-import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 @UnstableApi
@@ -58,17 +54,17 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private val main = Handler(Looper.getMainLooper())
     // Let decoded results drain after teardown so rejected, unpublished bitmaps are disposed.
     private val decoded = Handler(Looper.getMainLooper())
-    private val mediaJobs = LatestJob()
-    private val externalTypeJobs = LatestJob()
+    private val mediaJobs = LatestViewerJob()
+    private val externalTypeJobs = LatestViewerJob()
     private var resolvedExternalType: String? = null
     private var resolvingExternalType = false
-    private val neighborJobs = LatestJob()
-    private val videoNeighborJobs = LatestJob()
+    private val neighborJobs = LatestViewerJob()
+    private val videoNeighborJobs = LatestViewerJob()
     private var viewerScreen = ViewerScreen.AUTOMATIC
-    private val previewJobs = LatestJob()
-    private val favoriteJobs = LatestJob()
-    private val detailJobs = LatestJob()
-    private val metadataJobs = LatestJob()
+    private val previewJobs = LatestViewerJob()
+    private val favoriteJobs = LatestViewerJob()
+    private val detailJobs = LatestViewerJob()
+    private val metadataJobs = LatestViewerJob()
     private val metadata by lazy { MediaDetailsReader(this) }
     private var detailsSheet: MediaDetailsSheet? = null
     private var detailsSnapshot: DetailsSnapshot? = null
@@ -136,7 +132,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private var favoriteMarked = false
     private var savingFavorite = false
     private var video: LocalVideoPlayer? = null
-    private val subtitleJobs = LatestJob()
+    private val subtitleJobs = LatestViewerJob()
     private var subtitleFor: String? = null
     private var subtitle: SidecarSubtitle? = null
     private var subtitleRequestFor: String? = null
@@ -1765,33 +1761,5 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 
-    /** One pending job per worker, with stale results discarded even if decoding is already running. */
-    private class LatestJob {
-        private val executor = ThreadPoolExecutor(1, 1, 15L, TimeUnit.SECONDS, ArrayBlockingQueue(1)).apply {
-            allowCoreThreadTimeOut(true)
-        }
-        private var signal: CancellationSignal? = null
-        private var task: Future<*>? = null
 
-        fun run(action: (CancellationSignal) -> Unit) {
-            cancel()
-            val next = CancellationSignal()
-            signal = next
-            task = executor.submit { action(next) }
-        }
-
-        fun cancel() {
-            signal?.cancel()
-            signal = null
-            task?.cancel(false)
-            task = null
-            executor.purge()
-        }
-
-        fun close(cleanup: (() -> Unit)? = null) {
-            cancel()
-            if (cleanup != null) executor.execute { cleanup() }
-            executor.shutdown()
-        }
-    }
 }

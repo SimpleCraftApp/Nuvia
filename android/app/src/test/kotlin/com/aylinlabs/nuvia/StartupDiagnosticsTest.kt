@@ -72,4 +72,16 @@ class StartupDiagnosticsTest {
         assertEquals(listOf(mapOf("elapsedMs" to 2000L, "event" to "PUBLIC_STILL_CLOSE")),
             report["memoryEvents"])
     }
+
+    @Test fun imageTimingUsesTheSameClockAndLinuxMemoryCountersKeepTheirUnits() {
+        val usage = ProcessResourceSamples(startedAt = 1000)
+        usage.imageDecode(1100, 1150, 1230, mapOf("scope" to "vault", "encodedBytes" to 80L))
+        val decode = (usage.report()["imageDecodes"] as List<*>).single() as Map<*, *>
+        assertEquals(100L, decode["startElapsedMs"])
+        assertEquals(150L, decode["headerElapsedMs"])
+        assertEquals(230L, decode["endElapsedMs"])
+        assertEquals(2048L, parseProcessMemoryKiB("RssAnon:\t2048 kB"))
+        assertEquals(0L, parseProcessMemoryKiB("VmSwap:       0 kB"))
+        assertNull(parseProcessMemoryKiB("RssAnon: unavailable"))
+    }
 }

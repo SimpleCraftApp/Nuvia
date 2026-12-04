@@ -12,6 +12,32 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class PhotoResourceOwnershipTest {
+    @Test fun currentViewerRequestCancelsRunningInputAndSkipsTheQueuedObsoleteDecode() {
+        val job = LatestViewerJob()
+        val started = java.util.concurrent.CountDownLatch(1)
+        val cancelled = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val latest = java.util.concurrent.CountDownLatch(1)
+        val obsolete = java.util.concurrent.atomic.AtomicBoolean()
+        try {
+            job.run { signal ->
+                signal.setOnCancelListener { cancelled.countDown() }
+                started.countDown()
+                release.await(5, java.util.concurrent.TimeUnit.SECONDS)
+            }
+            assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            job.run { obsolete.set(true) }
+            job.run { latest.countDown() }
+            assertTrue(cancelled.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            release.countDown()
+            assertTrue(latest.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            assertFalse(obsolete.get())
+        } finally {
+            release.countDown()
+            job.close()
+        }
+    }
+
     @Test fun discardedTilesRecycleOnlyNeverDisplayedBitmaps() {
         val displayed = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
         val unpublished = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)

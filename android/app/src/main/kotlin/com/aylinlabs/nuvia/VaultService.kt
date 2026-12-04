@@ -47,7 +47,9 @@ internal class VaultService private constructor(context: Context, private val do
                 } finally {
                     secret?.fill('\u0000')
                 }
+                val dispatchTiming = VaultTiming.start()
                 main.post {
+                    dispatchTiming?.finish(VaultStage.AUTH_MAIN_DISPATCH, domain)
                     timing?.finish(VaultStage.AUTH_RESULT, domain)
                     deliver(reply)
                 }

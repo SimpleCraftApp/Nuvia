@@ -88,6 +88,66 @@ class PrivateBrowsingUiTest {
                     .filter { it.scaleType == android.widget.ImageView.ScaleType.CENTER_CROP &&
                         it.drawable is android.graphics.drawable.BitmapDrawable }.toList()
                 waitFor(scenario) { loadedImages(it).size == 3 }
+                // Use a different size bucket so the target needs a fresh decode. Hide it while
+                // the shared storage slot is held, then show it without a new adapter bind.
+                val firstVisible = java.util.concurrent.CountDownLatch(1)
+                val storageHeld = java.util.concurrent.CountDownLatch(1)
+                val releaseStorage = java.util.concurrent.CountDownLatch(1)
+                val gridAccess = vault.session.storageAccess()
+                val hold = java.util.concurrent.FutureTask {
+                    vault.storage.catalog(gridAccess) {
+                        storageHeld.countDown()
+                        releaseStorage.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                    }
+                }
+                val holdThread = Thread(hold).also { it.start() }
+                lateinit var overlay: android.widget.FrameLayout
+                lateinit var testCell: View
+                lateinit var thumb: PrivateThumbnailView
+                var overlayAttached = false
+                try {
+                    assertTrue(storageHeld.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                    scenario.onActivity { activity ->
+                        val grid = grid(activity)
+                        overlay = android.widget.FrameLayout(activity)
+                        val content = activity.findViewById<ViewGroup>(android.R.id.content)
+                        content.addView(overlay, android.widget.FrameLayout.LayoutParams(-1, -1))
+                        overlayAttached = true
+                        testCell = grid.adapter.getView(0, null, grid)
+                        thumb = tree(testCell).filterIsInstance<PrivateThumbnailView>().first()
+                        overlay.addView(testCell, android.widget.FrameLayout.LayoutParams(48, 64))
+                        thumb.viewTreeObserver.addOnGlobalLayoutListener(object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
+                            override fun onGlobalLayout() {
+                                if (thumb.width > 0) {
+                                    thumb.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                                    firstVisible.countDown()
+                                }
+                            }
+                        })
+                    }
+                    assertTrue(firstVisible.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                    scenario.onActivity { thumb.visibility = View.INVISIBLE }
+                    releaseStorage.countDown()
+                    hold.get(5, java.util.concurrent.TimeUnit.SECONDS)
+                    SystemClock.sleep(250)
+                    scenario.onActivity {
+                        assertNull(thumb.drawable)
+                        thumb.visibility = View.VISIBLE
+                    }
+                    waitFor(scenario) { thumb.drawable is android.graphics.drawable.BitmapDrawable &&
+                        thumb.getLocalVisibleRect(android.graphics.Rect()) }
+                    scenario.onActivity {
+                        overlay.removeView(testCell)
+                        assertNull(thumb.drawable)
+                        overlay.addView(testCell, android.widget.FrameLayout.LayoutParams(48, 64))
+                    }
+                    waitFor(scenario) { thumb.drawable is android.graphics.drawable.BitmapDrawable &&
+                        thumb.getLocalVisibleRect(android.graphics.Rect()) }
+                } finally {
+                    releaseStorage.countDown()
+                    holdThread.join(5_000)
+                    if (overlayAttached) scenario.onActivity { (overlay.parent as? ViewGroup)?.removeView(overlay) }
+                }
                 var finalColumns = 0
                 scenario.onActivity { activity ->
                     for (image in loadedImages(activity)) {

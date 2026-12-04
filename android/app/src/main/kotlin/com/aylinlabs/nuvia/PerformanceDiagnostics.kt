@@ -1,6 +1,7 @@
 package com.aylinlabs.nuvia
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.Application
 import android.os.Build
 import android.os.Bundle
@@ -55,7 +56,8 @@ internal class ThumbnailFailure(val outcome: ThumbnailOutcome, cause: Throwable?
 internal enum class VaultStage {
     AUTH_QUEUE, AUTH_RESULT, CREDENTIAL_READ, CREDENTIAL_KEYSTORE, PBKDF2, CREDENTIAL_COMPARE,
     RETRY_WRITE, PIN_OR_PATTERN, BIOMETRIC_PREPARE, BIOMETRIC_COMPLETE, SESSION_GRANT,
-    COLLECTION_KEYSTORE, CATALOG_OPEN, CATALOG_RECOVERY, FIRST_PAGE, FIRST_GALLERY_FRAME, FIRST_THUMBNAIL
+    COLLECTION_KEYSTORE, CATALOG_OPEN, CATALOG_RECOVERY, FIRST_PAGE, FIRST_GALLERY_FRAME, FIRST_THUMBNAIL,
+    STORAGE_WAIT, STORAGE_HELD, PIN_RESULT_DELIVERY, AUTH_MAIN_DISPATCH
 }
 
 internal class VaultTiming private constructor(private val run: PerformanceSample) {
@@ -172,6 +174,8 @@ internal class PerformanceSample {
     private val privateGallery = Thumbnails()
     private val vaultStages = linkedMapOf<String, TimingWindow>()
     private val privateBindings = IntArray(PrivateThumbnailState.entries.size)
+    private val privateVisible = TimingWindow()
+    private val privateAssignedToVisible = TimingWindow()
     private var privateDemand = 0
     private val frames = TimingWindow()
     private var deadlineSamples = 0
@@ -194,6 +198,11 @@ internal class PerformanceSample {
     @Synchronized fun privateThumbnailDemand() { if (collecting) privateDemand++ }
 
     @Synchronized fun privateThumbnailBinding(state: PrivateThumbnailState) { if (collecting) privateBindings[state.ordinal]++ }
+    @Synchronized fun privateThumbnailVisible(requestToCommit: Long, assignedToCommit: Long) {
+        if (!collecting) return
+        privateVisible.add(requestToCommit)
+        privateAssignedToVisible.add(assignedToCommit)
+    }
 
     @Synchronized fun frame(total: Long, deadline: Long, dropped: Int) {
         if (!collecting) return
@@ -226,7 +235,9 @@ internal class PerformanceSample {
             "privateThumbnailBindings" to mapOf("requested" to privateDemand,
                 "completedPercent" to privateDemand.takeIf { it > 0 }?.let {
                     100.0 * privateBindings[PrivateThumbnailState.READY.ordinal] / it
-                }, "outcomes" to PrivateThumbnailState.entries.associate { it.name to privateBindings[it.ordinal] })
+                }, "outcomes" to PrivateThumbnailState.entries.associate { it.name to privateBindings[it.ordinal] },
+                "requestToVisibleCommit" to privateVisible.summary(),
+                "assignmentToVisibleCommit" to privateAssignedToVisible.summary())
         )
     }
 }
@@ -238,6 +249,8 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
     @Volatile private var resources: ProcessResourceSamples? = null
     @Volatile private var resourceHandler: Handler? = null
     @Volatile private var visible = true
+    private val startedActivities = mutableSetOf<Activity>()
+    private var deviceMemory: Map<String, Any>? = null
     private val sampleResources = object : Runnable {
         override fun run() {
             val handler = resourceHandler ?: return
@@ -248,6 +261,7 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
             val appResources = MemoryTelemetry.snapshot()
             val memory = Debug.MemoryInfo()
             Debug.getMemoryInfo(memory)
+            val proc = readAnonymousMemory()
             val androidMemory = mapOf(
                 "dalvikPssKiB" to memory.dalvikPss.takeIf { it > 0 },
                 "nativePssKiB" to memory.nativePss.takeIf { it > 0 },
@@ -256,6 +270,10 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
                 "nativeHeapPrivateKiB" to memory.getMemoryStat("summary.native-heap")?.toLongOrNull(),
                 "graphicsReportedKiB" to memory.getMemoryStat("summary.graphics")?.toLongOrNull()?.takeIf { it > 0 },
                 "nativeAllocatorBytes" to Debug.getNativeHeapAllocatedSize(),
+                "anonymousRssKiB" to proc.first,
+                "processSwapKiB" to proc.second,
+                "anonymousRssPlusProcessSwapKiB" to
+                    proc.first?.let { anon -> proc.second?.let { anon + it } },
             )
             val runtime = Runtime.getRuntime()
             if (resourceHandler === handler && visible == markedVisible) {
@@ -304,6 +322,11 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
         val thread = HandlerThread("Nuvia window metrics").apply { start() }
         worker = thread
         visible = true
+        startedActivities.add(activity)
+        val manager = activity.getSystemService(ActivityManager::class.java)
+        val info = ActivityManager.MemoryInfo().also(manager::getMemoryInfo)
+        deviceMemory = mapOf("totalRamBytes" to info.totalMem, "memoryClassMiB" to manager.memoryClass,
+            "largeMemoryClassMiB" to manager.largeMemoryClass, "lowRamDevice" to manager.isLowRamDevice)
         resources = ProcessResourceSamples(SystemClock.elapsedRealtime()).also { MemoryTelemetry.recording = it }
         val sampler = HandlerThread("Nuvia process samples", Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
         samplingWorker = sampler
@@ -344,6 +367,7 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
         sample = null
         if (ThumbnailTelemetry.active === previous) ThumbnailTelemetry.active = null
         activity.application.unregisterActivityLifecycleCallbacks(this)
+        startedActivities.clear()
         detach()
         val handler = resourceHandler
         resourceHandler = null
@@ -357,7 +381,7 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
         samplingWorker = null
         return previous.finish() + mapOf(
             "versionCode" to BuildConfig.VERSION_CODE, "versionName" to BuildConfig.VERSION_NAME,
-            "processResources" to usage, "startup" to startup.report(),
+            "processResources" to usage, "deviceMemory" to deviceMemory, "startup" to startup.report(),
         )
     }
 
@@ -367,15 +391,11 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
     }
 
     override fun onActivityResumed(activity: Activity) {
-        if (!visible) resources?.boundary()
-        visible = true
         markActivity(activity, "RESUMED")
         sample?.let { attach(activity, it) }
     }
     override fun onActivityPaused(activity: Activity) {
         if (window === activity.window) {
-            visible = false
-            resources?.boundary()
             markActivity(activity, "PAUSED")
             detach()
         }
@@ -392,9 +412,50 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
         resources?.mark(SystemClock.elapsedRealtime(), "${surface}_$edge")
     }
     override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
-    override fun onActivityStarted(activity: Activity) = Unit
-    override fun onActivityStopped(activity: Activity) = Unit
+    override fun onActivityStarted(activity: Activity) {
+        startedActivities.add(activity)
+        updateVisibility()
+    }
+    override fun onActivityStopped(activity: Activity) {
+        startedActivities.remove(activity)
+        updateVisibility()
+    }
+
+    private fun updateVisibility() {
+        val next = startedActivities.isNotEmpty()
+        if (visible == next) return
+        resources?.boundary()
+        visible = next
+        resources?.mark(SystemClock.elapsedRealtime(), if (next) "APP_VISIBLE" else "APP_BACKGROUND")
+    }
     override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
     override fun onActivityDestroyed(activity: Activity) = Unit
 
+}
+
+/** Linux process counters may be absent on a particular Android build. */
+private fun readAnonymousMemory(): Pair<Long?, Long?> {
+    return try {
+        java.io.File("/proc/self/status").bufferedReader().use { reader ->
+            var anon: Long? = null
+            var swap: Long? = null
+            for (line in reader.lineSequence()) {
+                when {
+                    line.startsWith("RssAnon:") -> anon = parseProcessMemoryKiB(line)
+                    line.startsWith("VmSwap:") -> swap = parseProcessMemoryKiB(line)
+                }
+                if (anon != null && swap != null) break
+            }
+            anon to swap
+        }
+    } catch (_: java.io.IOException) {
+        null to null
+    } catch (_: SecurityException) {
+        null to null
+    }
+}
+
+internal fun parseProcessMemoryKiB(line: String): Long? {
+    val parts = line.substringAfter(':').trim().split(Regex("\\s+"))
+    return if (parts.size == 2 && parts[1] == "kB") parts[0].toLongOrNull()?.takeIf { it >= 0 } else null
 }

@@ -311,7 +311,9 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             val token = session.token()
             input?.clear()
             surface.checking(true)
+            val timing = VaultTiming.start()
             request(secret, { verify(secret, token) }) { reply ->
+                timing?.finish(VaultStage.PIN_RESULT_DELIVERY)
                 when (reply.outcome) {
                     VaultOutcome.ACCEPTED -> if (session.grant(token)) {
                         if (fresh == null) route() else fresh()

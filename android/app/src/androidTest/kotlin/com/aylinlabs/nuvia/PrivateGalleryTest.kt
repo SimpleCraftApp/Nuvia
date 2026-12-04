@@ -30,6 +30,33 @@ class PrivateGalleryTest {
         home.deleteRecursively()
     }
 
+    @Test fun encryptedAnimationReaderRemainsAuthorizedUntilDiscardAndRelock() {
+        val file = File.createTempFile("nuvia-synthetic-animation", ".gif", host.cacheDir)
+        try {
+            file.writeBytes(android.util.Base64.decode(
+                "R0lGODlhAwADAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQADAAAACwAAAAAAwADAAAIBwABCBw4MCAAIfkEAQwAAgAsAAAAAAEAAQCB/wAAAP8AAAAAAAAACAQAAwQEADs=",
+                android.util.Base64.DEFAULT))
+            val id = UUID.randomUUID()
+            val token = access
+            store.write(token, id, file, byteArrayOf(1))
+            for (relock in listOf(false, true)) {
+                lateinit var reader: PrivateReader
+                val frame = PrivateDecoder.image(host) { store.reader(token, id).also { reader = it } }
+                try {
+                    assertNotNull(frame.releaseSource)
+                    assertEquals(1, reader.readAt(0, ByteArray(1), 0, 1))
+                    if (relock) session.lock() else frame.discardUnpublished()
+                    assertThrows(java.io.IOException::class.java) { reader.readAt(0, ByteArray(1), 0, 1) }
+                } finally {
+                    frame.discardUnpublished()
+                    reader.close()
+                }
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test fun nestedAlbumsTransactionsAndRecovery() {
         val ids = store.catalog(access) { db ->
             val a=db.create("private canary folder",null)
