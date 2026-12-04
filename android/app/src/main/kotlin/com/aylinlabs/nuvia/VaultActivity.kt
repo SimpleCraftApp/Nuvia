@@ -46,7 +46,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         CredentialRecoveryFlow(this, style, biometric, { title, note, content -> credential(title, note).actions.content() },
             { secret, operation, result ->
                 val token = session.token()
-                request(secret, { operation(token) }, result)
+                request(secret, { operation(token) }, accept = result)
             },
             { message -> showUnlock(message) })
     }
@@ -234,6 +234,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     private fun request(
         secret: CharArray? = null,
         operation: VaultEngine.() -> VaultReply,
+        unlock: VaultUnlockTrace? = null,
         accept: (VaultReply) -> Unit
     ) {
         if (!active || busy || isFinishing) {
@@ -243,8 +244,12 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         busy = true
         val epoch = viewEpoch
         val token = session.token()
-        service.dispatch(secret, operation) { reply ->
-            if (!active || isFinishing || epoch != viewEpoch) return@dispatch
+        service.dispatch(secret, operation, unlock) { reply ->
+            unlock?.mark(UnlockStep.CALLBACK)
+            if (!active || isFinishing || epoch != viewEpoch) {
+                unlock?.mark(UnlockStep.ABANDONED)
+                return@dispatch
+            }
             busy = false
             if (reply.outcome == VaultOutcome.UNAVAILABLE) {
                 unavailable()
@@ -255,7 +260,8 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 
-    private fun route() {
+    private fun route(unlock: VaultUnlockTrace? = null) {
+        unlock?.mark(UnlockStep.ROUTE)
         if (profile.method == null) {
             if (target == Target.SETTINGS) showSettings() else chooseMethod()
         } else if (backup.resumeSelected()) {
@@ -267,7 +273,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         } else if (target == Target.SETTINGS) {
             showSettings()
         } else {
-            showVault()
+            showVault(unlock)
         }
     }
 
@@ -309,14 +315,17 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
                 return@appCredentialInput
             }
             val token = session.token()
+            val unlock = VaultUnlockTrace.start()
             input?.clear()
             surface.checking(true)
+            unlock?.mark(UnlockStep.CHECKING_SHOWN)
+            unlock?.committed(surface, UnlockStep.CHECKING_COMMITTED) { active && busy && session.accepts(token) }
             val timing = VaultTiming.start()
-            request(secret, { verify(secret, token) }) { reply ->
+            request(secret, { verify(secret, token) }, unlock) { reply ->
                 timing?.finish(VaultStage.PIN_RESULT_DELIVERY)
                 when (reply.outcome) {
                     VaultOutcome.ACCEPTED -> if (session.grant(token)) {
-                        if (fresh == null) route() else fresh()
+                        if (fresh == null) route(unlock) else fresh()
                     } else reload()
                     VaultOutcome.WRONG -> if (profile.waitMillis > 0) showUnlock(fresh = fresh) else {
                         surface.checking(false)
@@ -507,7 +516,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 
-    private fun showVault() {
+    private fun showVault(unlock: VaultUnlockTrace? = null) {
         if (!session.isUnlocked()) return showUnlock()
         clearGallery()
         setSecure(profile.options.protectScreens || Build.VERSION.SDK_INT < 33)
@@ -520,7 +529,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         expected = emptyMap()
         val moving = moveRequested
         moveRequested = false
-        ui.start {
+        ui.start(unlock) {
             val granted = moveGranted
             if (granted != null) {
                 val tickets = moveTickets

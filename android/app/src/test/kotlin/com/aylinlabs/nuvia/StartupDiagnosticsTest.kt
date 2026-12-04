@@ -84,4 +84,31 @@ class StartupDiagnosticsTest {
         assertEquals(0L, parseProcessMemoryKiB("VmSwap:       0 kB"))
         assertNull(parseProcessMemoryKiB("RssAnon: unavailable"))
     }
+
+    @Test fun unlockAttemptsUseOneOriginAndPeakOperationSurvivesDecodeRollover() {
+        val usage = ProcessResourceSamples(startedAt = 1000)
+        val attempt = usage.unlockAttempt(1_100_000_000L)
+        attempt.mark(UnlockStep.CHECKING_COMMITTED, 1_115_000_000L)
+        attempt.mark(UnlockStep.GALLERY_COMMITTED, 3_300_000_000L)
+        val id = java.util.UUID.randomUUID()
+        val token = usage.beginVaultDecode(id)
+        usage.add(1500, 0, 600, 100, true)
+        val decode = mapOf("operation" to token.operation, "sourceToken" to token.source, "decoderRoute" to "image_decoder")
+        usage.imageDecode(1400, null, 1600, decode)
+        usage.endVaultDecode(token)
+        val reopen = usage.beginVaultDecode(id)
+        assertEquals(token.source, reopen.source)
+        assertNotEquals(token.operation, reopen.operation)
+        usage.endVaultDecode(reopen)
+        repeat(160) { usage.imageDecode(1700, null, 1800, emptyMap()) }
+        val report = usage.report()
+        val unlock = (report["vaultUnlocks"] as List<*>).single() as Map<*, *>
+        assertEquals(100.0, unlock["submittedElapsedMs"])
+        assertEquals(mapOf("CHECKING_COMMITTED" to 15.0, "GALLERY_COMMITTED" to 2200.0),
+            unlock["elapsedFromSubmissionMs"])
+        val peak = report["peakPssSample"] as Map<*, *>
+        assertEquals(listOf(token.operation), peak["vaultDecodeOperations"])
+        assertEquals(token.operation, ((report["peakVaultDecodes"] as List<*>).single() as Map<*, *>)["operation"])
+        assertFalse(report.toString().contains(id.toString()))
+    }
 }

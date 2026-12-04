@@ -45,6 +45,7 @@ internal class LaunchTiming(
 
 /** Samples process CPU time and PSS while the tester explicitly records. */
 internal class ProcessResourceSamples(private val startedAt: Long = 0) {
+    data class DecodeToken(val operation: Int, val source: Int)
     private data class Point(val time: Long, val cpu: Long, val visible: Boolean)
     private class Window {
         var wall = 0L
@@ -71,11 +72,19 @@ internal class ProcessResourceSamples(private val startedAt: Long = 0) {
     private val timeline = ArrayDeque<Map<String, Any?>>()
     private val events = ArrayDeque<Map<String, Any>>()
     private val imageDecodes = ArrayDeque<Map<String, Any?>>()
+    private val unlocks = ArrayDeque<VaultUnlockTrace>()
+    private var nextUnlock = 0
+    private val activeVaultDecodes = linkedSetOf<Int>()
+    private val vaultSources = linkedMapOf<java.util.UUID, Int>()
+    private var nextVaultDecode = 0
+    private var nextVaultSource = 0
     private var discardedSamples = 0
     private var discardedEvents = 0
     private var discardedImageDecodes = 0
     private var peakSamplePss = 0L
     private var peakSample: Map<String, Any?>? = null
+    private var peakVaultOperations = emptySet<Int>()
+    private val peakVaultDecodes = linkedMapOf<Int, Map<String, Any?>>()
 
     @Synchronized fun add(
         now: Long, cpu: Long, pss: Long, heap: Long, visible: Boolean,
@@ -102,10 +111,13 @@ internal class ProcessResourceSamples(private val startedAt: Long = 0) {
             "managedHeapBytes" to heap,
             "androidMemory" to androidMemory,
             "appResources" to appResources,
+            "vaultDecodeOperations" to activeVaultDecodes.toList(),
         )
         if (pss > peakSamplePss) {
             peakSamplePss = pss
             peakSample = entry
+            peakVaultOperations = activeVaultDecodes.toSet()
+            peakVaultDecodes.keys.retainAll(peakVaultOperations)
         }
         if (timeline.size == 600) {
             timeline.removeFirst()
@@ -129,12 +141,29 @@ internal class ProcessResourceSamples(private val startedAt: Long = 0) {
             imageDecodes.removeFirst()
             discardedImageDecodes++
         }
-        imageDecodes.addLast(fields + mapOf(
+        val decode = fields + mapOf(
             "startElapsedMs" to start - startedAt,
             "headerElapsedMs" to header?.minus(startedAt),
             "endElapsedMs" to end - startedAt,
-        ))
+        )
+        imageDecodes.addLast(decode)
+        (fields["operation"] as? Int)?.takeIf { it in peakVaultOperations }?.let { peakVaultDecodes[it] = decode }
     }
+
+    @Synchronized fun unlockAttempt(nowNanos: Long): VaultUnlockTrace {
+        if (unlocks.size == 32) unlocks.removeFirst()
+        return VaultUnlockTrace(++nextUnlock, nowNanos).also(unlocks::addLast)
+    }
+
+    @Synchronized fun beginVaultDecode(item: java.util.UUID): DecodeToken {
+        val source = vaultSources[item] ?: run {
+            if (vaultSources.size == 512) vaultSources.remove(vaultSources.keys.first())
+            (++nextVaultSource).also { vaultSources[item] = it }
+        }
+        return DecodeToken(++nextVaultDecode, source).also { activeVaultDecodes.add(it.operation) }
+    }
+
+    @Synchronized fun endVaultDecode(token: DecodeToken) { activeVaultDecodes.remove(token.operation) }
 
     @Synchronized fun boundary() { previous = null }
 
@@ -145,6 +174,8 @@ internal class ProcessResourceSamples(private val startedAt: Long = 0) {
             "discardedSamples" to discardedSamples, "discardedEvents" to discardedEvents,
             "imageDecodes" to imageDecodes.sortedBy { it["startElapsedMs"] as Long },
             "discardedImageDecodes" to discardedImageDecodes,
+            "vaultUnlocks" to unlocks.map { it.report(startedAt * 1_000_000) },
+            "peakVaultDecodes" to peakVaultDecodes.values.toList(),
             "peakPssSample" to peakSample,
         )
 }
