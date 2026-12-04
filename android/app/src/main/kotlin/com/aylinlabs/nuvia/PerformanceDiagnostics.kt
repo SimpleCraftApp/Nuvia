@@ -1,6 +1,7 @@
 package com.aylinlabs.nuvia
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.Application
 import android.os.Build
 import android.os.Bundle
@@ -18,7 +19,7 @@ import kotlin.math.ceil
 internal enum class ThumbnailOutcome {
     COMPLETED, DECODE_FAILED, NO_PREVIEW, UNAVAILABLE, UNSUPPORTED, MEMORY_PRESSURE,
     SUPERSEDED, SESSION_ENDED, QUEUE_FULL, CANCELLED,
-    SOURCE_IO, INVALID_IMAGE, TRUNCATED_IMAGE, AUTHENTICATION, READER_BUSY, VIDEO_OPEN, VIDEO_FRAME;
+    SOURCE_IO, INVALID_IMAGE, TRUNCATED_IMAGE, AUTHENTICATION, READER_BUSY, VIDEO_OPEN, VIDEO_FRAME, STORAGE_BUSY;
 
     val cancellation get() = this in setOf(SUPERSEDED, SESSION_ENDED, QUEUE_FULL, CANCELLED)
 
@@ -39,7 +40,7 @@ internal enum class ThumbnailOutcome {
                 VaultFault.MISSING, VaultFault.KEY_UNAVAILABLE, VaultFault.ACCESS_DENIED -> UNAVAILABLE
                 VaultFault.UNSUPPORTED -> UNSUPPORTED
                 VaultFault.CORRUPT -> AUTHENTICATION
-                VaultFault.BUSY -> READER_BUSY
+                VaultFault.BUSY -> if (error.storageLockBusy) STORAGE_BUSY else READER_BUSY
                 VaultFault.IO -> SOURCE_IO
                 else -> DECODE_FAILED
             }
@@ -55,7 +56,8 @@ internal class ThumbnailFailure(val outcome: ThumbnailOutcome, cause: Throwable?
 internal enum class VaultStage {
     AUTH_QUEUE, AUTH_RESULT, CREDENTIAL_READ, CREDENTIAL_KEYSTORE, PBKDF2, CREDENTIAL_COMPARE,
     RETRY_WRITE, PIN_OR_PATTERN, BIOMETRIC_PREPARE, BIOMETRIC_COMPLETE, SESSION_GRANT,
-    COLLECTION_KEYSTORE, CATALOG_OPEN, CATALOG_RECOVERY, FIRST_PAGE, FIRST_GALLERY_FRAME, FIRST_THUMBNAIL
+    COLLECTION_KEYSTORE, CATALOG_OPEN, CATALOG_RECOVERY, FIRST_PAGE, FIRST_GALLERY_FRAME, FIRST_THUMBNAIL,
+    STORAGE_WAIT, STORAGE_HELD, PIN_RESULT_DELIVERY, AUTH_MAIN_DISPATCH
 }
 
 internal class VaultTiming private constructor(private val run: PerformanceSample) {
@@ -85,8 +87,10 @@ internal object ThumbnailTelemetry {
     class Ticket(private val run: PerformanceSample, private val privateMedia: Boolean) {
         private val queuedAt = System.nanoTime()
         fun queue(depth: Int) = run.update(privateMedia) { queuePeak = maxOf(queuePeak, depth) }
-        fun start(concurrency: Int) = run.update(privateMedia) {
-            queueWait.add(System.nanoTime() - queuedAt)
+        fun start(concurrency: Int, submittedAtNanos: Long = queuedAt) = run.update(privateMedia) {
+            val now = System.nanoTime()
+            queueWait.add(now - queuedAt)
+            attemptQueueWait.add(now - submittedAtNanos)
             decodePeak = maxOf(decodePeak, concurrency)
         }
         fun decode(nanos: Long) = run.update(privateMedia) { decodeTime.add(nanos) }
@@ -147,6 +151,7 @@ internal class PerformanceSample {
         var decodePeak = 0
         val latency = TimingWindow()
         val queueWait = TimingWindow()
+        val attemptQueueWait = TimingWindow()
         val decodeTime = TimingWindow()
         val retryReasons = IntArray(ThumbnailOutcome.entries.size)
         var recovered = 0
@@ -158,6 +163,7 @@ internal class PerformanceSample {
             "outcomes" to ThumbnailOutcome.entries.associate { it.name to outcomes[it.ordinal] },
             "peakQueued" to queuePeak, "peakConcurrent" to decodePeak,
             "requestToNativeResult" to latency.summary(), "queueWait" to queueWait.summary(),
+            "attemptQueueWait" to attemptQueueWait.summary(),
             "decodeWork" to decodeTime.summary(), "automaticRetries" to
                 ThumbnailOutcome.entries.filter { retryReasons[it.ordinal] > 0 }.associate { it.name to retryReasons[it.ordinal] },
             "recoveredAfterRetry" to recovered, "unresolvedAfterRetry" to exhausted
@@ -168,6 +174,8 @@ internal class PerformanceSample {
     private val privateGallery = Thumbnails()
     private val vaultStages = linkedMapOf<String, TimingWindow>()
     private val privateBindings = IntArray(PrivateThumbnailState.entries.size)
+    private val privateVisible = TimingWindow()
+    private val privateAssignedToVisible = TimingWindow()
     private var privateDemand = 0
     private val frames = TimingWindow()
     private var deadlineSamples = 0
@@ -190,6 +198,11 @@ internal class PerformanceSample {
     @Synchronized fun privateThumbnailDemand() { if (collecting) privateDemand++ }
 
     @Synchronized fun privateThumbnailBinding(state: PrivateThumbnailState) { if (collecting) privateBindings[state.ordinal]++ }
+    @Synchronized fun privateThumbnailVisible(requestToCommit: Long, assignedToCommit: Long) {
+        if (!collecting) return
+        privateVisible.add(requestToCommit)
+        privateAssignedToVisible.add(assignedToCommit)
+    }
 
     @Synchronized fun frame(total: Long, deadline: Long, dropped: Int) {
         if (!collecting) return
@@ -222,7 +235,9 @@ internal class PerformanceSample {
             "privateThumbnailBindings" to mapOf("requested" to privateDemand,
                 "completedPercent" to privateDemand.takeIf { it > 0 }?.let {
                     100.0 * privateBindings[PrivateThumbnailState.READY.ordinal] / it
-                }, "outcomes" to PrivateThumbnailState.entries.associate { it.name to privateBindings[it.ordinal] })
+                }, "outcomes" to PrivateThumbnailState.entries.associate { it.name to privateBindings[it.ordinal] },
+                "requestToVisibleCommit" to privateVisible.summary(),
+                "assignmentToVisibleCommit" to privateAssignedToVisible.summary())
         )
     }
 }
@@ -231,9 +246,11 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
     Application.ActivityLifecycleCallbacks {
     private val activity = owner
     private val channel = MethodChannel(messenger, "com.aylinlabs.nuvia/performance")
-    private var resources: ProcessResourceSamples? = null
+    @Volatile private var resources: ProcessResourceSamples? = null
     @Volatile private var resourceHandler: Handler? = null
     @Volatile private var visible = true
+    private val startedActivities = mutableSetOf<Activity>()
+    private var deviceMemory: Map<String, Any>? = null
     private val sampleResources = object : Runnable {
         override fun run() {
             val handler = resourceHandler ?: return
@@ -241,10 +258,29 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
             val markedVisible = visible
             val now = SystemClock.elapsedRealtime()
             val cpu = Process.getElapsedCpuTime()
-            val pss = Debug.getPss()
+            val appResources = MemoryTelemetry.snapshot()
+            val memory = Debug.MemoryInfo()
+            Debug.getMemoryInfo(memory)
+            val proc = readAnonymousMemory()
+            val androidMemory = mapOf(
+                "dalvikPssKiB" to memory.dalvikPss.takeIf { it > 0 },
+                "nativePssKiB" to memory.nativePss.takeIf { it > 0 },
+                "otherPssKiB" to memory.otherPss.takeIf { it > 0 },
+                "javaHeapPrivateKiB" to memory.getMemoryStat("summary.java-heap")?.toLongOrNull(),
+                "nativeHeapPrivateKiB" to memory.getMemoryStat("summary.native-heap")?.toLongOrNull(),
+                "graphicsReportedKiB" to memory.getMemoryStat("summary.graphics")?.toLongOrNull()?.takeIf { it > 0 },
+                "nativeAllocatorBytes" to Debug.getNativeHeapAllocatedSize(),
+                "anonymousRssKiB" to proc.first,
+                "processSwapKiB" to proc.second,
+                "anonymousRssPlusProcessSwapKiB" to
+                    proc.first?.let { anon -> proc.second?.let { anon + it } },
+            )
             val runtime = Runtime.getRuntime()
             if (resourceHandler === handler && visible == markedVisible) {
-                window.add(now, cpu, pss, runtime.totalMemory() - runtime.freeMemory(), markedVisible)
+                window.add(
+                    now, cpu, memory.totalPss.toLong(), runtime.totalMemory() - runtime.freeMemory(),
+                    markedVisible, androidMemory, appResources,
+                )
                 handler.postDelayed(this, 2000)
             } else if (resourceHandler === handler) handler.postDelayed(this, 2000)
         }
@@ -286,7 +322,12 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
         val thread = HandlerThread("Nuvia window metrics").apply { start() }
         worker = thread
         visible = true
-        resources = ProcessResourceSamples()
+        startedActivities.add(activity)
+        val manager = activity.getSystemService(ActivityManager::class.java)
+        val info = ActivityManager.MemoryInfo().also(manager::getMemoryInfo)
+        deviceMemory = mapOf("totalRamBytes" to info.totalMem, "memoryClassMiB" to manager.memoryClass,
+            "largeMemoryClassMiB" to manager.largeMemoryClass, "lowRamDevice" to manager.isLowRamDevice)
+        resources = ProcessResourceSamples(SystemClock.elapsedRealtime()).also { MemoryTelemetry.recording = it }
         val sampler = HandlerThread("Nuvia process samples", Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
         samplingWorker = sampler
         resourceHandler = Handler(sampler.looper).also { it.post(sampleResources) }
@@ -326,17 +367,22 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
         sample = null
         if (ThumbnailTelemetry.active === previous) ThumbnailTelemetry.active = null
         activity.application.unregisterActivityLifecycleCallbacks(this)
+        startedActivities.clear()
         detach()
         val handler = resourceHandler
         resourceHandler = null
         handler?.removeCallbacks(sampleResources)
+        if (MemoryTelemetry.recording === resources) MemoryTelemetry.recording = null
         val usage = resources?.report()
         resources = null
         worker?.quitSafely()
         worker = null
         samplingWorker?.quitSafely()
         samplingWorker = null
-        return previous.finish() + mapOf("processResources" to usage, "startup" to startup.report())
+        return previous.finish() + mapOf(
+            "versionCode" to BuildConfig.VERSION_CODE, "versionName" to BuildConfig.VERSION_NAME,
+            "processResources" to usage, "deviceMemory" to deviceMemory, "startup" to startup.report(),
+        )
     }
 
     fun close() {
@@ -345,21 +391,71 @@ internal class PerformanceDiagnostics(owner: Activity, messenger: BinaryMessenge
     }
 
     override fun onActivityResumed(activity: Activity) {
-        if (!visible) resources?.boundary()
-        visible = true
+        markActivity(activity, "RESUMED")
         sample?.let { attach(activity, it) }
     }
     override fun onActivityPaused(activity: Activity) {
         if (window === activity.window) {
-            visible = false
-            resources?.boundary()
+            markActivity(activity, "PAUSED")
             detach()
         }
     }
+
+    private fun markActivity(activity: Activity, edge: String) {
+        val surface = when (activity) {
+            is MainActivity -> "GALLERY"
+            is MediaViewerActivity -> "PUBLIC_VIEWER"
+            is VaultActivity -> "VAULT"
+            is WallpaperPreviewActivity -> "WALLPAPER_PREVIEW"
+            else -> "OTHER_ACTIVITY"
+        }
+        resources?.mark(SystemClock.elapsedRealtime(), "${surface}_$edge")
+    }
     override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
-    override fun onActivityStarted(activity: Activity) = Unit
-    override fun onActivityStopped(activity: Activity) = Unit
+    override fun onActivityStarted(activity: Activity) {
+        startedActivities.add(activity)
+        updateVisibility()
+    }
+    override fun onActivityStopped(activity: Activity) {
+        startedActivities.remove(activity)
+        updateVisibility()
+    }
+
+    private fun updateVisibility() {
+        val next = startedActivities.isNotEmpty()
+        if (visible == next) return
+        resources?.boundary()
+        visible = next
+        resources?.mark(SystemClock.elapsedRealtime(), if (next) "APP_VISIBLE" else "APP_BACKGROUND")
+    }
     override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
     override fun onActivityDestroyed(activity: Activity) = Unit
 
+}
+
+/** Linux process counters may be absent on a particular Android build. */
+private fun readAnonymousMemory(): Pair<Long?, Long?> {
+    return try {
+        java.io.File("/proc/self/status").bufferedReader().use { reader ->
+            var anon: Long? = null
+            var swap: Long? = null
+            for (line in reader.lineSequence()) {
+                when {
+                    line.startsWith("RssAnon:") -> anon = parseProcessMemoryKiB(line)
+                    line.startsWith("VmSwap:") -> swap = parseProcessMemoryKiB(line)
+                }
+                if (anon != null && swap != null) break
+            }
+            anon to swap
+        }
+    } catch (_: java.io.IOException) {
+        null to null
+    } catch (_: SecurityException) {
+        null to null
+    }
+}
+
+internal fun parseProcessMemoryKiB(line: String): Long? {
+    val parts = line.substringAfter(':').trim().split(Regex("\\s+"))
+    return if (parts.size == 2 && parts[1] == "kB") parts[0].toLongOrNull()?.takeIf { it >= 0 } else null
 }

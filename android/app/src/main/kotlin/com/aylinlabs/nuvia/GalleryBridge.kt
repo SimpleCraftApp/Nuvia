@@ -29,7 +29,11 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         allowCoreThreadTimeOut(true)
     }
     private val management = MediaManagement(activity, repository, access, workers, main, ::invalidate)
-    private val queries = mutableMapOf<Int, CancellationSignal>()
+    private class PendingQuery(val result: MethodChannel.Result) {
+        val signal = CancellationSignal()
+        var removableRead: Runnable? = null
+    }
+    private val queries = mutableMapOf<Int, PendingQuery>()
     private val methods = MethodChannel(messenger, "com.aylinlabs.nuvia/gallery")
     private val events = EventChannel(messenger, "com.aylinlabs.nuvia/gallery_changes")
     private var sink: EventChannel.EventSink? = null
@@ -156,7 +160,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         mediaRevision++
         albumSnapshot = null
         thumbnails.clear()
-        queries.values.forEach { it.cancel() }
+        queries.keys.toList().forEach(::cancelQuery)
     }
 
     fun close() {
@@ -173,7 +177,12 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         workers.shutdownNow()
     }
 
-    fun trim() = thumbnails.trim()
+    fun trim() {
+        // Do not let a scan started before memory pressure refill the retained album snapshot.
+        mediaRevision++
+        albumSnapshot = null
+        thumbnails.trim()
+    }
 
     fun trimForBackground() = thumbnails.trimForBackground()
 
@@ -189,7 +198,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
     }
 
     private fun libraryChanged() {
-        queries.values.forEach { it.cancel() }
+        queries.keys.toList().forEach(::cancelQuery)
         if (!authorized()) return
         if (foreground) sink?.success(true) else dirtyWhileStopped = true
     }
@@ -203,6 +212,15 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
 
     fun activityResult(requestCode: Int, resultCode: Int) =
         management.activityResult(requestCode, resultCode)
+
+    private fun cancelQuery(request: Int) {
+        val query = queries.remove(request) ?: return
+        query.signal.cancel()
+        // Running reads still own their callback. Obsolete queued reads can finish here.
+        if (query.removableRead?.let(workers::remove) == true) {
+            query.result.error("cancelled", "Query invalidated", null)
+        }
+    }
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
         if (!authorized()) {
@@ -259,7 +277,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
             "manageMedia" -> manageMedia(call, result)
             "cancelMediaAction" -> result.success(call.argument<Int>("request")?.let(management::cancel) == true)
             "cancelQuery" -> {
-                call.argument<Int>("request")?.let { queries.remove(it)?.cancel() }
+                call.argument<Int>("request")?.let(::cancelQuery)
                 result.success(null)
             }
             "thumbnail", "open" -> {
@@ -303,6 +321,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
 
     private fun loadQuery(call: MethodCall, result: MethodChannel.Result) {
         val request = call.argument<Int>("request") ?: return invalid(result)
+        if (request in queries) return invalid(result)
         val kinds = access.kinds()
         if (kinds.isEmpty()) {
             result.error("access", "Media permission is required", null)
@@ -312,7 +331,6 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
             access.status()["mode"] == LibraryAccess.FULL.wire
         if (fullAlbumQuery) albumSnapshot?.let { result.success(it); return }
         val albumRevision = mediaRevision
-        val signal = CancellationSignal()
         val selecting = call.method == "selectionPage"
         val sort = if (selecting) GallerySort.addedNewest else requestedSort(call)
         val value = call.argument<Any>("orderValue").let { if (it is Number) it.toLong() else it }
@@ -335,8 +353,9 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
             }
             SelectionDates(call.argument<Boolean>("sectionCapture") == true, from, until).selection()
         } else null
-        queries[request] = signal
-        workers.execute {
+        val query = PendingQuery(result)
+        val signal = query.signal
+        val task = Runnable {
             var scannedAlbums: List<Map<String, Any?>>? = null
             val response = runCatching {
                 if (reconcile) {
@@ -356,7 +375,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
                 }
             }
             main.post {
-                if (queries[request] === signal) queries.remove(request)
+                if (queries[request] === query) queries.remove(request)
                 if (fullAlbumQuery && authorized() && !signal.isCanceled && albumRevision == mediaRevision &&
                     access.status()["mode"] == LibraryAccess.FULL.wire) {
                     albumSnapshot = scannedAlbums?.takeIf { it.size <= 1024 }
@@ -369,6 +388,9 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
                 }
             }
         }
+        query.removableRead = task
+        queries[request] = query
+        workers.execute(task)
     }
 
     private fun markFavorites(rows: List<Map<String, Any?>>, all: Boolean): List<Map<String, Any?>> {
@@ -411,8 +433,9 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         if (rows.isEmpty() || rows.size > 2000 || request in queries) return invalid(result)
         val items = selectionIdentities(rows) ?: return invalid(result)
         val allowedKinds = access.kinds()
-        val signal = CancellationSignal()
-        queries[request] = signal
+        val query = PendingQuery(result)
+        val signal = query.signal
+        queries[request] = query
         workers.execute {
             val outcome = runCatching {
                 val verified = items.filter { identity ->
@@ -426,7 +449,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
                 mapOf("changed" to changed, "available" to verified.map { it.uri })
             }
             main.post {
-                if (queries[request] === signal) queries.remove(request)
+                if (queries[request] === query) queries.remove(request)
                 outcome.fold(onSuccess = { counts ->
                     result.success(counts)
                     if (counts["changed"] != 0) libraryChanged()

@@ -141,7 +141,10 @@ internal class VaultSession(private val domain: SecurityDomain = SecurityDomain.
     private val readers = mutableSetOf<PrivateReader>()
 
     @Synchronized fun attach(reader: PrivateReader, access: StorageAccess) = withStorageAccess(access) {
-        if (readers.size >= 8) throw VaultFailure(VaultFault.BUSY)
+        if (readers.size >= 8) {
+            MemoryTelemetry.readerLimitReached()
+            throw VaultFailure(VaultFault.BUSY)
+        }
         readers.add(reader)
     }
     @Synchronized fun detach(reader: PrivateReader) { readers.remove(reader) }

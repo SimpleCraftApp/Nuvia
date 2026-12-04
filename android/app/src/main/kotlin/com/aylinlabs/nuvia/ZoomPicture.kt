@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.drawable.AnimatedImageDrawable
 import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import android.widget.OverScroller
@@ -15,7 +16,8 @@ internal class ZoomPicture(
     context: Context,
     initial: PhotoFrame,
     zoom: PhotoZoom,
-    private val onViewportChanged: (ZoomPicture) -> Unit
+    private val privateMedia: Boolean = false,
+    private val onViewportChanged: (ZoomPicture) -> Unit,
 ) : ImageView(context) {
     private val transform = PhotoTransform(initial.source, zoom)
     private val scroller = OverScroller(context)
@@ -46,6 +48,15 @@ internal class ZoomPicture(
     private val tilePaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private var layer: PhotoLayer? = null
     private val original = initial
+    private val imageMemory = MemoryTelemetry.open(
+        when {
+            privateMedia && initial.drawable is AnimatedImageDrawable -> MemoryResource.VAULT_ANIMATION
+            privateMedia -> MemoryResource.VAULT_STILL
+            initial.drawable is AnimatedImageDrawable -> MemoryResource.PUBLIC_ANIMATION
+            else -> MemoryResource.PUBLIC_STILL
+        }, allocatedBytes = initial.bitmap?.allocationByteCount?.toLong() ?: 0L,
+    )
+    private val tileMemory = MemoryTelemetry.open(MemoryResource.DISPLAYED_ZOOM_TILES, count = 0)
     var frame = initial
         private set
     val state get() = transform.state
@@ -55,6 +66,8 @@ internal class ZoomPicture(
     var rendererEdge = 2048
         private set
     val tileCount get() = layer?.tiles?.size ?: 0
+    val displayedTiles get() = layer
+    val hasRefinedFrame get() = frame !== original
     val viewport get() = if (transform.ready) PhotoViewport(transform.visible(), transform.scale) else null
 
     init {
@@ -125,6 +138,7 @@ internal class ZoomPicture(
                 setImageDrawable(frame.drawable)
             }
         }
+        updateMemory()
         applyTransform(notify = false)
     }
 
@@ -134,7 +148,30 @@ internal class ZoomPicture(
             frame = original
             setImageDrawable(original.drawable)
         }
+        updateMemory()
         applyTransform(notify = false)
+    }
+
+    fun releaseMedia() {
+        stopMotion()
+        layer = null
+        frame = original
+        setImageDrawable(null)
+        original.releaseSource?.invoke()
+        imageMemory?.close()
+        tileMemory?.close()
+    }
+
+    private fun updateMemory() {
+        if (imageMemory != null) {
+            val base = original.bitmap?.allocationByteCount?.toLong() ?: 0L
+            val refined = frame.bitmap?.takeUnless { it === original.bitmap }?.allocationByteCount ?: 0
+            imageMemory.update(1, base + refined)
+        }
+        if (tileMemory != null) {
+            val tiles = layer?.tiles.orEmpty()
+            tileMemory.update(tiles.size, tiles.sumOf { it.bitmap.allocationByteCount.toLong() })
+        }
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {

@@ -113,7 +113,7 @@ internal object PhotoSampling {
 }
 
 /** EXIF orientation operates on normalized edge coordinates, including reflected rotations. */
-internal class PhotoOrientation(private val exif: Int) {
+internal data class PhotoOrientation(private val exif: Int) {
     fun orientedSize(raw: PhotoSize) = if (exif in 5..8) PhotoSize(raw.height, raw.width) else raw
     fun fromRaw(x: Double, y: Double) = when (exif) {
         2 -> PhotoPoint(1 - x, y)

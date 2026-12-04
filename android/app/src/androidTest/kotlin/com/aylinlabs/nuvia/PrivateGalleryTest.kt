@@ -30,6 +30,82 @@ class PrivateGalleryTest {
         home.deleteRecursively()
     }
 
+    @Test fun encryptedAnimationReaderRemainsAuthorizedUntilDiscardAndRelock() {
+        val file = File.createTempFile("nuvia-synthetic-animation", ".gif", host.cacheDir)
+        try {
+            file.writeBytes(android.util.Base64.decode(
+                "R0lGODlhAwADAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQADAAAACwAAAAAAwADAAAIBwABCBw4MCAAIfkEAQwAAgAsAAAAAAEAAQCB/wAAAP8AAAAAAAAACAQAAwQEADs=",
+                android.util.Base64.DEFAULT))
+            val id = UUID.randomUUID()
+            val token = access
+            store.write(token, id, file, byteArrayOf(1))
+            for (relock in listOf(false, true)) {
+                lateinit var reader: PrivateReader
+                val frame = PrivateDecoder.image(host) { store.reader(token, id).also { reader = it } }
+                try {
+                    assertNotNull(frame.releaseSource)
+                    assertEquals(1, reader.readAt(0, ByteArray(1), 0, 1))
+                    if (relock) session.lock() else frame.discardUnpublished()
+                    assertThrows(java.io.IOException::class.java) { reader.readAt(0, ByteArray(1), 0, 1) }
+                } finally {
+                    frame.discardUnpublished()
+                    reader.close()
+                }
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test fun imageLabelCannotSendAnAuthenticatedVideoIntoTheImageDecoder() {
+        val file = File.createTempFile("nuvia-synthetic-video-container", ".mkv", host.cacheDir)
+        try {
+            instrumentation.context.assets.open("nuvia-player-fixture.mkv").use { input ->
+                file.outputStream().use { input.copyTo(it) }
+            }
+            val id = UUID.randomUUID()
+            store.write(access, id, file, byteArrayOf(1))
+            assertThrows(VaultVideoDetected::class.java) {
+                PrivateDecoder.image(host) { store.reader(access, id) }
+            }
+            val bitmap = PrivateDecoder.thumbnail(host, false, PhotoSize(128, 128)) { store.reader(access, id) }
+            requireNotNull(bitmap).recycle()
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test fun oversizedEncryptedWebpThumbnailDecodesOnlyItsFirstFrame() {
+        val file = File.createTempFile("nuvia-synthetic-large-animation", ".webp", host.cacheDir)
+        try {
+            val small = android.util.Base64.decode(
+                "UklGRoQAAABXRUJQVlA4WAoAAAACAAAABwAABwAAQU5JTQYAAAAAAAAAAABBTk1GKAAAAAAAAAAAAAcAAAcAAJYAAAJWUDhMDwAAAC8HwAEABxD9j/4HIqL/AQBBTk1GKAAAAAAAAAAAAAcAAAcAAJYAAABWUDhMDwAAAC8HwAEABxDR//4HIqL/AQA=",
+                android.util.Base64.DEFAULT)
+            val payload = VaultImageInput.MAX_WEBP_THUMBNAIL_BYTES.toInt()
+            val length = small.size + 8 + payload
+            java.nio.ByteBuffer.wrap(small).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(4, length - 8)
+            java.io.RandomAccessFile(file, "rw").use { out ->
+                out.write(small)
+                out.write("JUNK".toByteArray())
+                out.write(java.nio.ByteBuffer.allocate(4).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(payload).array())
+                out.setLength(length.toLong())
+            }
+            val id = UUID.randomUUID()
+            store.write(access, id, file, byteArrayOf(1))
+            val thumb = requireNotNull(PrivateDecoder.thumbnail(host, false, PhotoSize(64, 64)) {
+                store.reader(access, id)
+            })
+            try {
+                assertEquals(8, thumb.width)
+                assertEquals(android.graphics.Color.RED, thumb.getPixel(0, 0))
+            } finally {
+                thumb.recycle()
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test fun nestedAlbumsTransactionsAndRecovery() {
         val ids = store.catalog(access) { db ->
             val a=db.create("private canary folder",null)

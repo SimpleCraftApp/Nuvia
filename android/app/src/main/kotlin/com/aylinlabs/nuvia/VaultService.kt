@@ -37,17 +37,22 @@ internal class VaultService private constructor(context: Context, private val do
             session, biometrics = BiometricKeys(domain), recoveryBiometrics = BiometricKeys(domain, recovery = true))
     }
 
-    fun dispatch(secret: CharArray? = null, operation: VaultEngine.() -> VaultReply, deliver: (VaultReply) -> Unit) {
+    fun dispatch(secret: CharArray? = null, operation: VaultEngine.() -> VaultReply,
+                 unlock: VaultUnlockTrace? = null, deliver: (VaultReply) -> Unit) {
         val timing = VaultTiming.start()
         try {
             executor.execute {
                 timing?.finish(VaultStage.AUTH_QUEUE, domain)
+                unlock?.mark(UnlockStep.VERIFY_STARTED)
                 val reply = try {
                     engine.operation()
                 } finally {
                     secret?.fill('\u0000')
+                    unlock?.mark(UnlockStep.VERIFY_FINISHED)
                 }
+                val dispatchTiming = VaultTiming.start()
                 main.post {
+                    dispatchTiming?.finish(VaultStage.AUTH_MAIN_DISPATCH, domain)
                     timing?.finish(VaultStage.AUTH_RESULT, domain)
                     deliver(reply)
                 }

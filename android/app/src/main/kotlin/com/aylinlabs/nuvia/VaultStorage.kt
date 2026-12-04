@@ -258,7 +258,11 @@ internal class VaultStorage(
     }
 
     fun <T> catalog(access: VaultSession.StorageAccess, action: (VaultCatalog) -> T): T =
-        run(access, CancellationSignal()) { op ->
+        catalog(access, CancellationSignal(), 0, action)
+
+    fun <T> catalog(access: VaultSession.StorageAccess, cancel: CancellationSignal, waitMillis: Long,
+                    action: (VaultCatalog) -> T): T =
+        run(access, cancel, waitMillis) { op ->
             withRoot(op, true) { master ->
                 VaultCatalog.open(home, master, op::check) { commit -> op.publish(commit) }.use { db ->
                     val result = action(db)
@@ -283,7 +287,8 @@ internal class VaultStorage(
         }
     }
 
-    fun reader(access: VaultSession.StorageAccess, id: UUID, cancel: CancellationSignal = CancellationSignal()): PrivateReader = run(access, cancel) { op ->
+    fun reader(access: VaultSession.StorageAccess, id: UUID, cancel: CancellationSignal = CancellationSignal(),
+               waitMillis: Long = 0): PrivateReader = run(access, cancel, waitMillis) { op ->
         withDescriptor(op, id) { master, item, d ->
             val media = File(item, "media")
             val cipher = VaultContainer.stream(master, id)
@@ -337,16 +342,38 @@ internal class VaultStorage(
         return try { op.check(); action(bytes) } finally { bytes.fill(0) }
     }
 
-    private fun <T> run(access: VaultSession.StorageAccess, cancel: CancellationSignal, action: (Operation) -> T): T {
+    private fun awaitStorage(op: Operation, waitMillis: Long): Boolean {
+        if (waitMillis == 0L) return capacity.tryAcquire()
+        val deadline = android.os.SystemClock.elapsedRealtime() + waitMillis
+        try {
+            while (true) {
+                op.check()
+                val left = deadline - android.os.SystemClock.elapsedRealtime()
+                if (left <= 0L) return false
+                if (capacity.tryAcquire(minOf(left, 15L), java.util.concurrent.TimeUnit.MILLISECONDS)) return true
+            }
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw VaultFailure(VaultFault.CANCELLED, e)
+        }
+    }
+
+    private fun <T> run(access: VaultSession.StorageAccess, cancel: CancellationSignal, waitMillis: Long = 0,
+                        action: (Operation) -> T): T {
         val op = Operation(access, cancel)
         op.check()
         check(Looper.myLooper() != Looper.getMainLooper()) { "Vault I/O requires a worker thread" }
-        if (!capacity.tryAcquire()) throw VaultFailure(VaultFault.BUSY)
+        val admitted = if (waitMillis > 0) VaultTiming.measure(VaultStage.STORAGE_WAIT) { awaitStorage(op, waitMillis) }
+            else capacity.tryAcquire()
+        if (!admitted) throw VaultFailure(VaultFault.BUSY, storageLockBusy = true)
+        val hold = VaultTiming.start()
+        val memory = MemoryTelemetry.open(MemoryResource.VAULT_STORAGE_OPERATION)
         try {
             directory(home)
             // Also serialize separate store instances/processes. Process death releases the OS lock.
             RandomAccessFile(File(home, "operation.lock"), "rw").use { lockFile ->
-                val lock = lockFile.channel.tryLock() ?: throw VaultFailure(VaultFault.BUSY)
+                val lock = lockFile.channel.tryLock()
+                    ?: throw VaultFailure(VaultFault.BUSY, storageLockBusy = true)
                 lock.use {
                     op.check()
                     if (File(home, VaultBackupFiles.JOURNAL).exists()) withRoot(op, false) { master ->
@@ -362,7 +389,7 @@ internal class VaultStorage(
         } catch (failure: BackupProblem) {
             throw failure
         } catch (failure: OverlappingFileLockException) {
-            throw VaultFailure(VaultFault.BUSY, failure)
+            throw VaultFailure(VaultFault.BUSY, failure, storageLockBusy = true)
         } catch (failure: SecurityException) {
             throw VaultFailure(VaultFault.ACCESS_DENIED, failure)
         } catch (failure: GeneralSecurityException) {
@@ -378,6 +405,10 @@ internal class VaultStorage(
                 else -> VaultFault.IO
             }
             throw VaultFailure(fault, failure)
-        } finally { capacity.release() }
+        } finally {
+            memory?.close()
+            capacity.release()
+            hold?.finish(VaultStage.STORAGE_HELD)
+        }
     }
 }

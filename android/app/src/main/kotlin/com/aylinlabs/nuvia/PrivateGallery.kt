@@ -35,6 +35,8 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 @UnstableApi
+private const val THUMBNAIL_STORAGE_WAIT_MS = 60L
+
 internal class PrivateGallery(private val host: VaultActivity, private val service: VaultService,
     private val style: VaultStyle) {
     private val access = service.session.storageAccess()
@@ -44,6 +46,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private val worker = ThreadPoolExecutor(1, 1, 10L, TimeUnit.SECONDS, ArrayBlockingQueue(80)).apply {
         allowCoreThreadTimeOut(true)
     }
+    private val imageJobs = LatestViewerJob()
     private val selected = linkedSetOf<UUID>()
     private val selectionBadge = Any()
     private data class Thumbnail(val id: UUID, val viewport: PhotoSize)
@@ -56,7 +59,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         val retry = PrivateThumbnailRetry()
         var scheduled: Runnable? = null
         var future: java.util.concurrent.Future<*>? = null
-        var video: Boolean? = null
+        var mime: String? = null
     }
     private val pendingThumbnails = mutableMapOf<Thumbnail, ThumbnailFlight>()
     private val thumbnailSlots =
@@ -65,11 +68,13 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         thumbnailSlots, thumbnailSlots, 10, TimeUnit.SECONDS, ArrayBlockingQueue(32)
     ).apply { allowCoreThreadTimeOut(true) }
     private val activeThumbnailWorkers = java.util.concurrent.atomic.AtomicInteger()
-    private class ThumbnailBinding(val id: UUID, image: ImageView) {
+    private class ThumbnailBinding(val id: UUID, image: PrivateThumbnailView) {
         val image = WeakReference(image)
         var key: Thumbnail? = null
         var state = PrivateThumbnailState.AWAITING_LAYOUT
         var sample: PerformanceSample? = null
+        var requestedAt = 0L
+        var requestGeneration = 0
         var attach: View.OnAttachStateChangeListener? = null
         var layout: View.OnLayoutChangeListener? = null
     }
@@ -136,7 +141,10 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
 
     private var cancelViewerCallbacks: (() -> Unit)? = null
     private var detailSignal: CancellationSignal? = null
+    private var detailFuture: java.util.concurrent.Future<*>? = null
     private var detailRequest: Runnable? = null
+    private var privatePicture: ZoomPicture? = null
+    private var playerMemory: PlayerMemory? = null
     private var signal: CancellationSignal? = null
     private var busy = false
     private lateinit var root: LinearLayout
@@ -148,6 +156,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private var pagingControls: View? = null
     private fun valid() = !closed && service.session.authorized(access.epoch)
     private fun reset() {
+        imageJobs.cancel()
         resizeId++
         previousGridViewport = null
         grid?.animate()?.cancel()
@@ -177,8 +186,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         immersiveRoot = null
         immersiveWindow?.let { it.restore(); style.applySystemBars(host.window) }
         immersiveWindow = null
-        detailRequest?.let(main::removeCallbacks); detailRequest=null
-        detailSignal?.cancel(); detailSignal=null
+        cancelPrivateDetail()
         version++
         worker.queue.clear()
         val outcome = if (valid()) ThumbnailOutcome.SUPERSEDED else ThumbnailOutcome.SESSION_ENDED
@@ -187,8 +195,12 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         dialog?.dismiss(); dialog = null
         privateDetails?.dismiss(); privateDetails = null
         animated?.stop(); animated = null
+        privatePicture?.releaseMedia(); privatePicture = null
         playerView?.player = null; playerView = null
-        player?.release(); player = null
+        try { player?.release() } finally {
+            player = null
+            playerMemory?.close(); playerMemory = null
+        }
         originalViewerOrientation?.let { requested ->
             runCatching { if (!host.isInMultiWindowMode) host.requestedOrientation = requested }
         }
@@ -197,6 +209,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     }
     fun close() {
         closed = true; signal?.cancel(); reset(); worker.shutdownNow(); cache.evictAll()
+        imageJobs.close()
         firstGallerySample = null
         firstThumbnailSample = null
         gridAnchors.clear()
@@ -223,14 +236,15 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         if (::root.isInitialized) root.removeAllViews()
     }
     fun trim() = cache.evictAll()
-    private fun <T> work(task: () -> T, done: (T) -> Unit, failed: (Exception) -> Unit = { error(it) }) {
+    private fun <T> work(task: () -> T, done: (T) -> Unit, failed: (Exception) -> Unit = { error(it) },
+                         discarded: (T) -> Unit = {}) {
         val stamp = version
         if (!valid()) return
         try { worker.execute {
             try {
                 service.session.withStorageAccess(access) { Unit }
                 val value = task()
-                main.post { if (stamp == version && valid()) done(value) }
+                main.post { if (stamp == version && valid()) done(value) else discarded(value) }
             } catch (_: OutOfMemoryError) {
                 main.post { if (stamp == version && valid()) { trim(); failed(java.io.IOException(host.getString(R.string.text_memory_limit))) } }
             } catch (e: Exception) { main.post { if (stamp == version && valid()) failed(e) } }
@@ -437,7 +451,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 row.setPaddingRelative(style.dp(7), style.dp(4), style.dp(6), style.dp(4))
                 if (item.detail == null) row.removeViewAt(row.childCount - 1)
                 item.cover?.let { id ->
-                    val cover = ImageView(host).apply {
+                    val cover = PrivateThumbnailView(host).apply {
                         scaleType = ImageView.ScaleType.CENTER_CROP
                         background = style.panel(style.recessed, 8)
                         clipToOutline = true
@@ -503,7 +517,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                         if (valid() && !busy) row.select()
                     }
                     row.cover?.let { id ->
-                        val image = ImageView(host).apply {
+                        val image = PrivateThumbnailView(host).apply {
                             scaleType = ImageView.ScaleType.CENTER_CROP
                             background = style.panel(style.recessed, 8)
                             clipToOutline = true
@@ -638,15 +652,15 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private fun change(update: (VaultCatalog) -> Unit) {
         busy = true; work({ store.catalog(access,update) }, { busy=false; selected.clear(); load() })
     }
-    fun start(after: () -> Unit) {
+    fun start(unlock: VaultUnlockTrace? = null, after: () -> Unit) {
         val sample = VaultTiming.start()
         firstGallerySample = sample
         firstThumbnailSample = sample
-        load(opening = true, after = after)
+        load(opening = true, unlock = unlock, after = after)
     }
 
     private fun load(keepGallery: Boolean = false, returning: Boolean = false, opening: Boolean = false,
-                     after: () -> Unit = {}) {
+                     unlock: VaultUnlockTrace? = null, after: () -> Unit = {}) {
         rootPages.clear()
         reset()
         if (!keepGallery || gallerySurface == null) {
@@ -656,6 +670,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         val album = parent?.id
         busy = true
         if (opening) status.text = host.getString(R.string.vault_opening_collection)
+        unlock?.mark(UnlockStep.COLLECTION_SURFACE)
         work({
             val query: (VaultCatalog) -> Pair<List<PrivateItem>, Map<UUID, Int>> = { catalog ->
                 val page = catalog.page(album, albums, sort, offset, !albums && album == null, search, favoritesOnly,
@@ -668,6 +683,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             rows = page
             albumCounts = counts
             drawGrid()
+            unlock?.mark(UnlockStep.COLLECTION_READY)
+            unlock?.committed(root, UnlockStep.GALLERY_COMMITTED) { valid() && !busy }
             if (keepGallery && valid() && !NuviaVisualTheme.reducedMotion(host)) gallerySurface?.let { surface ->
                 val direction = if (surface.layoutDirection == View.LAYOUT_DIRECTION_RTL) -1 else 1
                 root.translationX = style.dp(if (returning) -12 else 16).toFloat() * direction
@@ -686,7 +703,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             after()
         }, { failure ->
             error(failure)
-            if (opening) buttons(host.getString(R.string.copy_retry) to { start(after) }, host.getString(R.string.action_close) to { host.finish() })
+            if (opening) buttons(host.getString(R.string.copy_retry) to { start(after = after) }, host.getString(R.string.action_close) to { host.finish() })
         })
     }
     private fun rememberGrid() {
@@ -891,6 +908,9 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             }
 
             override fun onScroll(view: AbsListView, first: Int, visible: Int, count: Int) {
+                for (index in 0 until grid.childCount) {
+                    (grid.getChildAt(index) as? PrivateGridCell)?.refreshMissingThumbnail()
+                }
                 val cell = grid.getChildAt(0)
                 val top = cell?.top ?: 0
                 val columns = grid.numColumns.coerceAtLeast(1)
@@ -953,7 +973,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             background = style.flat(style.recessed, if (albumLayout) 8 else 4)
             clipToOutline = true
         }
-        val image = ImageView(host).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        val image = PrivateThumbnailView(host).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         private val empty = VaultGlyph.ALBUMS.view(host, style.secondary, 32)
         private val title = style.text("", if (albumLayout) 14f else 12f,
             if (albumLayout) style.ink else Color.WHITE, true).apply {
@@ -1010,8 +1030,12 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             val itemCount = albumCounts[item.id] ?: 0
             count?.text = resources.getQuantityString(R.plurals.private_album_item_count, itemCount, itemCount)
             if (id == null) releaseThumbnail(image)
-            else loadThumbnail(id, image, video = if (item.album) null else item.mime.startsWith("video/"))
+            else loadThumbnail(id, image, mime = if (item.album) null else item.mime)
             bindSelection(this, item)
+        }
+
+        fun refreshMissingThumbnail() {
+            if ((image.tag as? ThumbnailBinding)?.key == null) image.refreshThumbnail?.invoke()
         }
     }
 
@@ -1140,10 +1164,11 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         if (flight.targets.isEmpty()) cancelThumbnail(key, ThumbnailOutcome.SUPERSEDED)
     }
 
-    private fun releaseThumbnail(image: ImageView) {
+    private fun releaseThumbnail(image: PrivateThumbnailView) {
         val binding = image.tag as? ThumbnailBinding
         image.tag = null
         image.setImageDrawable(null)
+        image.refreshThumbnail = null
         binding ?: return
         binding.attach?.let(image::removeOnAttachStateChangeListener)
         binding.layout?.let(image::removeOnLayoutChangeListener)
@@ -1164,20 +1189,24 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         }
     }
 
-    private fun loadThumbnail(id: UUID, image: ImageView, video: Boolean? = null) {
+    private fun loadThumbnail(id: UUID, image: PrivateThumbnailView, mime: String? = null) {
         val previous = image.tag as? ThumbnailBinding
-        if (previous?.id == id && valid()) return
+        if (previous?.id == id && valid()) {
+            if (previous.key == null) image.refreshThumbnail?.invoke()
+            return
+        }
         releaseThumbnail(image)
         val binding = ThumbnailBinding(id, image)
         image.tag = binding
         fun request() {
-            if (image.tag !== binding || !valid() || !image.isAttachedToWindow || !image.isShown ||
-                image.width <= 0 || image.height <= 0) return
+            if (image.tag !== binding || !valid() || !image.canRequestThumbnail) return
             val key = Thumbnail(id, PrivatePhotoSampling.viewport(image.width, image.height))
             if (key == binding.key) return
             disconnectThumbnail(binding)
             binding.key = key
+            binding.requestGeneration++
             binding.sample = ThumbnailTelemetry.active
+            binding.requestedAt = if (binding.sample != null) System.nanoTime() else 0
             binding.sample?.privateThumbnailDemand()
             cache.get(key)?.let {
                 ThumbnailTelemetry.hit(privateMedia = true)
@@ -1187,16 +1216,22 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             if (image.drawable == null) previousGridViewport?.let { viewport ->
                 cache.get(Thumbnail(id, viewport))?.let(image::setImageBitmap)
             }
-            enqueueThumbnail(key, binding, video)
+            enqueueThumbnail(key, binding, mime)
         }
+        fun detach() {
+            if (image.tag === binding && (binding.key != null || image.drawable != null)) {
+                disconnectThumbnail(binding)
+                binding.state = PrivateThumbnailState.AWAITING_LAYOUT
+            }
+        }
+        image.refreshThumbnail = ::request
         binding.layout = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> request() }
             .also(image::addOnLayoutChangeListener)
         binding.attach = object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) { v.post { request() } }
             override fun onViewDetachedFromWindow(v: View) {
                 if (v.tag === binding) {
-                    disconnectThumbnail(binding)
-                    binding.state = PrivateThumbnailState.AWAITING_LAYOUT
+                    detach()
                     image.setImageDrawable(null)
                 }
             }
@@ -1205,62 +1240,77 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         else image.post { request() }
     }
 
-    private fun thumbnailTarget(key: Thumbnail, binding: ThumbnailBinding): ImageView? =
+    private fun thumbnailTarget(key: Thumbnail, binding: ThumbnailBinding): PrivateThumbnailView? =
         binding.image.get()?.takeIf { image ->
-            image.tag === binding && image.isAttachedToWindow && image.isShown && binding.key == key &&
-                image.width > 0 && image.height > 0 &&
+            image.tag === binding && image.canRequestThumbnail && binding.key == key &&
                 key.viewport == PrivatePhotoSampling.viewport(image.width, image.height)
         }
 
-    private fun showThumbnail(image: ImageView, binding: ThumbnailBinding, bitmap: Bitmap) {
+    private fun showThumbnail(image: PrivateThumbnailView, binding: ThumbnailBinding, bitmap: Bitmap) {
+        val recording = binding.sample
+        val requested = binding.requestedAt
+        val generation = binding.requestGeneration
+        val assigned = if (recording != null) System.nanoTime() else 0L
+        val key = binding.key ?: return
         image.setImageBitmap(bitmap)
         resolveThumbnail(binding, PrivateThumbnailState.READY)
-        val sample = firstThumbnailSample ?: return
-        firstThumbnailSample = null
+        if (recording == null && firstThumbnailSample == null) return
         image.doOnPreDraw { view ->
-            if (valid() && image.tag === binding && binding.state == PrivateThumbnailState.READY) {
-                view.viewTreeObserver.registerFrameCommitCallback {
-                    if (valid()) sample.finish(VaultStage.FIRST_THUMBNAIL)
+            val drawable = image.drawable
+            val visible = android.graphics.Rect()
+            if (!valid() || binding.requestGeneration != generation || thumbnailTarget(key, binding) !== image ||
+                (drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap !== bitmap ||
+                !image.getLocalVisibleRect(visible) || !view.isHardwareAccelerated) return@doOnPreDraw
+            view.viewTreeObserver.registerFrameCommitCallback {
+                if (valid() && binding.requestGeneration == generation &&
+                    thumbnailTarget(key, binding) === image && image.drawable === drawable &&
+                    image.getLocalVisibleRect(visible)) {
+                    val now = if (recording != null) System.nanoTime() else 0L
+                    recording?.privateThumbnailVisible(now - requested, now - assigned)
+                    firstThumbnailSample?.finish(VaultStage.FIRST_THUMBNAIL)
+                    firstThumbnailSample = null
                 }
-            } else if (valid() && firstThumbnailSample == null) {
-                firstThumbnailSample = sample
             }
         }
     }
 
-    private fun enqueueThumbnail(key: Thumbnail, binding: ThumbnailBinding, video: Boolean?) {
+    private fun enqueueThumbnail(key: Thumbnail, binding: ThumbnailBinding, mime: String?) {
         binding.state = PrivateThumbnailState.REQUESTED
         val existing = pendingThumbnails[key]
         if (existing != null) {
             existing.targets.add(binding)
-            if (existing.video == null) existing.video = video
+            if (existing.mime == null) existing.mime = mime
             ThumbnailTelemetry.coalesced(privateMedia = true)
             return
         }
         val flight = ThumbnailFlight(ThumbnailTelemetry.miss(privateMedia = true))
         flight.targets.add(binding)
-        flight.video = video
+        flight.mime = mime
         pendingThumbnails[key] = flight
         submitThumbnail(key, flight)
     }
 
     private fun submitThumbnail(key: Thumbnail, flight: ThumbnailFlight) {
         if (pendingThumbnails[key] !== flight || !valid()) return
-        val video = flight.video
+        val mime = flight.mime
         try {
             flight.ticket?.queue(thumbnailWorker.queue.size + 1)
+            val submittedAt = if (flight.ticket != null) System.nanoTime() else 0L
             flight.future = thumbnailWorker.submit {
-                flight.ticket?.let { it.start(activeThumbnailWorkers.incrementAndGet()) }
+                flight.ticket?.let { it.start(activeThumbnailWorkers.incrementAndGet(), submittedAt) }
                 val start = if (flight.ticket != null) System.nanoTime() else 0L
                 var outcome = ThumbnailOutcome.NO_PREVIEW
                 val bitmap = try {
                     flight.cancel.throwIfCanceled()
-                    val isVideo = video ?: store.catalog(access) { it.item(key.id)?.mime?.startsWith("video/") }
-                    if (isVideo == null) {
+                    val catalogMime = mime ?: store.catalog(access, flight.cancel, THUMBNAIL_STORAGE_WAIT_MS) {
+                        it.item(key.id)?.mime
+                    }
+                    if (catalogMime == null) {
                         outcome = ThumbnailOutcome.UNAVAILABLE
                         null
-                    } else PrivateDecoder.thumbnail(host, isVideo, key.viewport, flight.cancel) {
-                        store.reader(access, key.id, flight.cancel)
+                    } else PrivateDecoder.thumbnail(host, catalogMime, key.viewport, flight.cancel,
+                        ImageDecodeTrace.vault("vault_thumbnail", key.id, catalogMime)) {
+                        store.reader(access, key.id, flight.cancel, waitMillis = THUMBNAIL_STORAGE_WAIT_MS)
                     }
                 } catch (_: OutOfMemoryError) {
                     outcome = ThumbnailOutcome.MEMORY_PRESSURE
@@ -1282,15 +1332,23 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                         if (outcome == ThumbnailOutcome.MEMORY_PRESSURE) trim()
                         retryThumbnail(key, flight, outcome)
                     } else {
+                        val targets = flight.targets.mapNotNull { target ->
+                            val image = thumbnailTarget(key, target)
+                            if (image != null) image to target else {
+                                abandonThumbnailTarget(target)
+                                null
+                            }
+                        }
+                        if (targets.isEmpty()) {
+                            cancelThumbnail(key, ThumbnailOutcome.SUPERSEDED)
+                            bitmap.recycle()
+                            return@post
+                        }
                         pendingThumbnails.remove(key)
                         flight.ticket?.finish(ThumbnailOutcome.COMPLETED)
                         flight.ticket?.retryResult(flight.retry.attempts, success = true)
                         cache.put(key, bitmap)
-                        for (target in flight.targets) {
-                            val image = thumbnailTarget(key, target)
-                            if (image != null) showThumbnail(image, target, bitmap)
-                            else abandonThumbnailTarget(target)
-                        }
+                        for ((image, target) in targets) showThumbnail(image, target, bitmap)
                     }
                 }
             }
@@ -1302,6 +1360,9 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private fun abandonThumbnailTarget(target: ThumbnailBinding) {
         target.key = null
         resolveThumbnail(target, PrivateThumbnailState.SUPERSEDED)
+        target.image.get()?.let { image ->
+            image.post { if (image.tag === target) image.refreshThumbnail?.invoke() }
+        }
     }
 
     private fun retryThumbnail(key: Thumbnail, flight: ThumbnailFlight, outcome: ThumbnailOutcome) {
@@ -1335,7 +1396,13 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             ThumbnailOutcome.CANCELLED, ThumbnailOutcome.SUPERSEDED -> PrivateThumbnailState.SUPERSEDED
             else -> PrivateThumbnailState.FAILED
         }
-        for (target in flight.targets) resolveThumbnail(target, state)
+        for (target in flight.targets) {
+            resolveThumbnail(target, state)
+            // A transient exhaustion may be retried on a later visibility or bind event.
+            // Keep permanent outcomes bound so they do not decode on every scroll.
+            if (outcome == ThumbnailOutcome.STORAGE_BUSY || outcome == ThumbnailOutcome.READER_BUSY ||
+                outcome == ThumbnailOutcome.QUEUE_FULL) target.key = null
+        }
     }
 
     private fun preview(id: UUID): Bitmap? = cache.snapshot().entries
@@ -1659,13 +1726,14 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         main.post { cache.snapshot().keys.filter { it.id == id }.forEach(cache::remove) }
     })
 
-    private fun view(item: PrivateItem, origin: ViewerOrigin? = null, tilePreview: Bitmap? = null) {
+    private fun view(item: PrivateItem, origin: ViewerOrigin? = null, tilePreview: Bitmap? = null,
+                     verifiedVideo: Boolean = false) {
         if (!valid()) return
         if (viewing == null) viewerBrowsePage = BrowsePage(rows, albumCounts, offset)
         reset()
         viewing = item
         val index = rows.indexOfFirst { it.id == item.id }
-        val isVideo = item.mime.startsWith("video/")
+        val isVideo = verifiedVideo || item.mime.startsWith("video/")
         val reduced = NuviaVisualTheme.reducedMotion(host)
         val cover = tilePreview ?: preview(item.id)
         val transitionCover = cover?.takeIf { !reduced && it.allocationByteCount <= 3 * 1024 * 1024 }
@@ -1730,6 +1798,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         val morph = ViewerMorph(canvas).also { viewerMorph = it }
         fun dismiss() {
             if (!active() || closing) return
+            imageJobs.cancel()
             viewerLevels?.reset()
             if (origin != null && transitionCover != null && pager.picture?.zoomed != true &&
                 morph.start(origin, transitionCover, closing = true, active = ::active,
@@ -2009,6 +2078,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             val source = ProgressiveMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri("nuvia-private:/${item.id}"))
             val video = ExoPlayer.Builder(host).setLoadControl(localVideoBuffer()).build()
             player = video
+            playerMemory = PlayerMemory.attach(video, MemoryResource.VAULT_PLAYER)
             val surface = RotatingVideoSurface(host).apply {
                 transparentShutter(preview != null)
                 player = video
@@ -2040,21 +2110,11 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             video.playWhenReady = true
             update()
         } else {
-            work({ PrivateDecoder.image(host) { store.reader(access, item.id) } }, { frame ->
-                val picture = ZoomPicture(host, frame, PhotoZoom()) { zoom ->
-                    detailRequest?.let(main::removeCallbacks)
-                    detailSignal?.cancel()
-                    val viewport = zoom.viewport
-                    if (zoom.zoomed && viewport != null && frame.canRefine && frame.raster.pixels < frame.source.pixels) {
-                        val cancel = CancellationSignal()
-                        detailSignal = cancel
-                        detailRequest = Runnable {
-                            if (active() && !cancel.isCanceled) work({
-                                PrivateDecoder.detail(host, { store.reader(access, item.id) }, frame, viewport, cancel)
-                            }, { tiles -> if (tiles != null && !cancel.isCanceled) zoom.showDetail(tiles) }, {})
-                        }.also { main.postDelayed(it, 140L) }
-                    } else zoom.clearDetail(false)
+            loadViewerImage(item, { active() && !closing }, { frame ->
+                val picture = ZoomPicture(host, frame, PhotoZoom(), privateMedia = true) { zoom ->
+                    queuePrivateDetail(item.id, zoom, ::active)
                 }
+                privatePicture = picture
                 pager.picture = picture
                 pager.page.addView(picture, 0, FrameLayout.LayoutParams(-1, -1))
                 handoff(frame.bitmap)
@@ -2064,8 +2124,81 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             }, {
                 handoff()
                 status.text = host.getString(R.string.vault_image_unavailable)
-            })
+            }, videoDetected = { view(item, origin, tilePreview, verifiedVideo = true) })
         }
+    }
+
+    private fun loadViewerImage(item: PrivateItem, active: () -> Boolean, show: (PhotoFrame) -> Unit,
+                                failed: () -> Unit, videoDetected: () -> Unit) {
+        imageJobs.run { cancel ->
+            val frame = try {
+                PrivateDecoder.image(host, cancel, ImageDecodeTrace.vault("vault_viewer", item.id, item.mime)) {
+                    store.reader(access, item.id, cancel, waitMillis = 250)
+                }
+            } catch (_: VaultVideoDetected) {
+                main.post { if (active() && !cancel.isCanceled) videoDetected() }
+                return@run
+            } catch (_: OutOfMemoryError) {
+                main.post { if (active() && !cancel.isCanceled) { trim(); failed() } }
+                return@run
+            } catch (_: Exception) {
+                main.post { if (active() && !cancel.isCanceled) failed() }
+                return@run
+            }
+            main.post {
+                if (active() && !cancel.isCanceled) show(frame) else frame.discardUnpublished()
+            }
+        }
+    }
+
+    private fun cancelPrivateDetail() {
+        detailRequest?.let(main::removeCallbacks)
+        detailRequest = null
+        detailSignal?.cancel()
+        detailSignal = null
+        detailFuture?.cancel(false)
+        (detailFuture as? Runnable)?.let(worker::remove)
+        detailFuture = null
+    }
+
+    private fun queuePrivateDetail(id: UUID, picture: ZoomPicture, active: () -> Boolean) {
+        cancelPrivateDetail()
+        val viewport = picture.viewport
+        val frame = picture.frame
+        if (!picture.zoomed || viewport == null || !frame.canRefine || frame.raster.pixels >= frame.source.pixels) {
+            picture.clearDetail(false)
+            return
+        }
+        val cancel = CancellationSignal()
+        detailSignal = cancel
+        detailRequest = Runnable {
+            detailRequest = null
+            if (!active() || cancel.isCanceled) return@Runnable
+            val previous = picture.displayedTiles
+            try {
+                detailFuture = worker.submit {
+                    val tiles = try {
+                        PrivateDecoder.detail(host, { store.reader(access, id, cancel) }, frame, viewport, cancel, previous)
+                    } catch (_: OutOfMemoryError) {
+                        main.post { if (active() && !cancel.isCanceled) trim() }
+                        null
+                    } catch (_: Exception) {
+                        null
+                    }
+                    main.post {
+                        if (detailSignal === cancel) {
+                            detailFuture = null
+                            detailSignal = null
+                        }
+                        if (active() && !cancel.isCanceled && picture.zoomed) {
+                            tiles?.let(picture::showDetail)
+                        } else tiles?.discardUnpublished(previous)
+                    }
+                }
+            } catch (_: java.util.concurrent.RejectedExecutionException) {
+                detailSignal = null
+            }
+        }.also { main.postDelayed(it, 140L) }
     }
 
     private fun privateTracks(type: Int) {

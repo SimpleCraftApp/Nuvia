@@ -80,6 +80,7 @@ internal class LocalVideoPlayer(
         .setLoadControl(localVideoBuffer())
         .setMediaSourceFactory(DefaultMediaSourceFactory(DataSource.Factory { ContentDataSource(app) }))
         .build()
+    private val playerMemory = PlayerMemory.attach(player, MemoryResource.PUBLIC_PLAYER)
 
     private var settings = initial
     private var mediaUri: Uri? = null
@@ -420,7 +421,7 @@ internal class LocalVideoPlayer(
             player.removeAnalyticsListener(decoderListener)
             view.player = null
         } finally {
-            player.release()
+            try { player.release() } finally { playerMemory?.close() }
         }
     }
 }

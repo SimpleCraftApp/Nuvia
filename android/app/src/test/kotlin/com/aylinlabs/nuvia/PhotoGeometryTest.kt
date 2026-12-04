@@ -2,10 +2,17 @@ package com.aylinlabs.nuvia
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PhotoGeometryTest {
+    @Test
+    fun exifOrientationMatchesAcrossIndependentDecoderOpens() {
+        assertEquals(PhotoOrientation(6), PhotoOrientation(6))
+        assertNotEquals(PhotoOrientation(6), PhotoOrientation(8))
+    }
+
     @Test
     fun doubleTapKeepsTheFocalPointAndThenReturnsToFit() {
         val photo = PhotoTransform(PhotoSize(4000, 3000))

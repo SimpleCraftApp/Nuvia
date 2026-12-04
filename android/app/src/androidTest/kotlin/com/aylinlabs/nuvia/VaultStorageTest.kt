@@ -45,6 +45,34 @@ class VaultStorageTest {
         assertEquals(expected, assertThrows(VaultFailure::class.java) { action() }.fault)
     }
 
+    @Test fun sequentialImageThumbnailDecodesReturnTheirReaderSlot() {
+        val access = grant()
+        val bitmap = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888)
+        try {
+            source.outputStream().use {
+                assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it))
+            }
+        } finally {
+            bitmap.recycle()
+        }
+        store.write(access, id, source, meta)
+        val held = mutableListOf<PrivateReader>()
+        try {
+            repeat(7) { held.add(store.reader(access, id)) }
+            repeat(12) {
+                val decoded = PrivateDecoder.thumbnail(context, false, PhotoSize(32, 32)) {
+                    store.reader(access, id)
+                }
+                requireNotNull(decoded).recycle()
+            }
+            store.reader(access, id).use {
+                fault(VaultFault.BUSY) { store.reader(access, id).close() }
+            }
+        } finally {
+            held.forEach(PrivateReader::close)
+        }
+    }
+
     @Test fun androidRoundTripSeekCredentialContinuityAndDeviceKeyLoss() {
         val records = AndroidVaultRecords(context, SecurityDomain.PRIVATE_VAULT, File(sandbox, "auth"), authAlias)
         val engine = VaultEngine(records, { VaultClock(1, 0) }, session)
