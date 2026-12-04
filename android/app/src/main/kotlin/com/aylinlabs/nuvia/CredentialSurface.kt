@@ -8,7 +8,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
@@ -21,7 +20,7 @@ internal class CredentialSurface(
     instructions: String? = null,
     onBack: () -> Unit = activity::finish,
     compact: Boolean = false
-) : ScrollView(activity) {
+) : ReadableScrollView(activity, style.dp(520)) {
     val actions = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
@@ -71,7 +70,7 @@ internal class CredentialSurface(
             addView(feedback, LinearLayout.LayoutParams(-1, -2))
             addView(actions, LinearLayout.LayoutParams(-1, -2))
         }
-        addView(column, FrameLayout.LayoutParams(-1, -2))
+        addView(column, FrameLayout.LayoutParams(-1, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
     }
 
     fun message(text: String?, error: Boolean = false) {

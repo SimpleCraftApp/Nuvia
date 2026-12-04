@@ -145,7 +145,7 @@ internal class VideoViewerControls(
 
     private fun updateOrientationAction() {
         val target = ViewerScreen.opposite(resources.configuration.orientation)
-        val enabled = (context as? android.app.Activity)?.isInMultiWindowMode != true
+        val enabled = (context as? android.app.Activity)?.viewerCanRequestOrientation() != false
         if (orientationTarget != target) {
             orientationTarget = target
             val glyph = if (target == ViewerScreen.PORTRAIT) VaultGlyph.SCREEN_PORTRAIT else VaultGlyph.SCREEN_LANDSCAPE
@@ -177,6 +177,13 @@ internal class VideoViewerControls(
         addView(next, LinearLayout.LayoutParams(edge, edge))
     }
 
+    private val transportScroll = android.widget.HorizontalScrollView(context).apply {
+        layoutDirection = LAYOUT_DIRECTION_LTR
+        isHorizontalScrollBarEnabled = false
+        overScrollMode = OVER_SCROLL_NEVER
+        addView(centerTransport, FrameLayout.LayoutParams(-2, -2))
+    }
+
     private val tools = object : FrameLayout(context) {
         private val items = listOf(mute, speed, aspect, repeat, lock, orientation, options)
         var spread = false
@@ -185,23 +192,25 @@ internal class VideoViewerControls(
         override fun onMeasure(widthSpec: Int, heightSpec: Int) {
             val width = MeasureSpec.getSize(widthSpec)
             val edge = chrome.touchSize
+            val shown = items.filter { it.visibility != GONE }
             val columns = (width / edge).coerceIn(1, items.size)
-            val rows = (items.size + columns - 1) / columns
+            val rows = (shown.size + columns - 1) / columns
             val match = MeasureSpec.makeMeasureSpec(edge, MeasureSpec.EXACTLY)
-            items.forEach { it.measure(match, match) }
+            shown.forEach { it.measure(match, match) }
             setMeasuredDimension(width, rows * edge)
         }
 
         override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
             val edge = chrome.touchSize
-            val columns = (width / edge).coerceIn(1, items.size)
-            items.forEachIndexed { index, tool ->
+            val shown = items.filter { it.visibility != GONE }
+            val columns = (width / edge).coerceIn(1, shown.size.coerceAtLeast(1))
+            shown.forEachIndexed { index, tool ->
                 val row = index / columns
                 val col = index % columns
-                val count = minOf(columns, items.size - row * columns)
+                val count = minOf(columns, shown.size - row * columns)
                 val start = (width - count * edge) / 2
-                val logical = if (spread && columns == items.size && index >= 3)
-                    width - (items.size - index) * edge else if (spread && columns == items.size) col * edge
+                val logical = if (spread && columns == shown.size && index >= 3)
+                    width - (shown.size - index) * edge else if (spread && columns == shown.size) col * edge
                     else start + col * edge
                 val x = if (layoutDirection == LAYOUT_DIRECTION_RTL) width - logical - edge else logical
                 tool.layout(x, row * edge, x + edge, (row + 1) * edge)
@@ -230,7 +239,7 @@ internal class VideoViewerControls(
         play.imageTintList = ColorStateList.valueOf(0xff1b2028.toInt())
         addView(header, LayoutParams(-1, -2, Gravity.TOP))
         addView(rail, LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
-        addView(centerTransport, LayoutParams(-2, -2, Gravity.CENTER))
+        addView(transportScroll, LayoutParams(-2, -2, Gravity.CENTER))
         addView(unlock, LayoutParams(dp(248), chrome.touchSize + dp(8), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
             .apply { bottomMargin = dp(20) })
         visibility = GONE
@@ -242,6 +251,7 @@ internal class VideoViewerControls(
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        updateOrientationAction()
         val width = (MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight).coerceAtLeast(0)
         val height = MeasureSpec.getSize(heightMeasureSpec) - paddingTop - paddingBottom
         val landscape = width > height && width >= dp(430)
@@ -268,7 +278,7 @@ internal class VideoViewerControls(
         rail.layoutParams.width = width.coerceAtMost(dp(1050))
         unlock.layoutParams.width = width.coerceAtMost(dp(248))
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-        val slots = centerTransport.layoutParams as LayoutParams
+        val slots = transportScroll.layoutParams as LayoutParams
         slots.gravity = if (landscape || height < dp(520)) Gravity.CENTER else Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         slots.bottomMargin = if (slots.gravity == Gravity.CENTER) 0 else rail.measuredHeight + dp(18)
     }
@@ -298,7 +308,7 @@ internal class VideoViewerControls(
         if (videoPresent != present) {
             videoPresent = present
             rail.visibility = if (present) VISIBLE else GONE
-            centerTransport.visibility = if (present) VISIBLE else GONE
+            transportScroll.visibility = if (present) VISIBLE else GONE
             requestLayout()
         }
         revealViewerChrome(ordinary || unlocking, reducedMotion)

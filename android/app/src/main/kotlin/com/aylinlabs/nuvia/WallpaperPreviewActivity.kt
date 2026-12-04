@@ -247,7 +247,7 @@ class WallpaperPreviewActivity : FragmentActivity() {
                 sizePanel(right - left, bottom - top, safe)
             }
         }
-        setContentView(canvas)
+        setAdaptiveContentView(canvas)
     }
 
     private fun sizePanel(width: Int, height: Int, safe: androidx.core.graphics.Insets?) {

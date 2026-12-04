@@ -9,6 +9,23 @@ const galleryGutter = 3.0;
 int availableColumns(double width) =>
     ((width + galleryGutter) ~/ 74).clamp(2, 5);
 
+/// The compact preference remains 2–5. Wider panes fit more cells at that density.
+int effectiveGalleryColumns(double width, int preferred) {
+  final extra = width >= 600 ? ((width - 440) ~/ 160).clamp(0, 4) : 0;
+  final capacity = ((width + galleryGutter) ~/ 74).clamp(1, 9);
+  return (preferred.clamp(2, 5) + extra).clamp(1, capacity);
+}
+
+int pinchGalleryPreference(double width, int preferred, int step) {
+  assert(step == -1 || step == 1);
+  if (step == 0) return preferred;
+  final displayed = effectiveGalleryColumns(width, preferred);
+  for (var next = preferred + step; next >= 2 && next <= 5; next += step) {
+    if (effectiveGalleryColumns(width, next) != displayed) return next;
+  }
+  return preferred;
+}
+
 DateTime? galleryDate(MediaItem item, GallerySort order) {
   final taken = item.dateTaken;
   final added = item.added;

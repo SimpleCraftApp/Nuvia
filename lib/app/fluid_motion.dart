@@ -63,6 +63,14 @@ abstract final class NuviaFluidMotion {
   }) {
     NuviaHaptics.feedback(context);
     final navigator = Navigator.of(context, rootNavigator: true);
+    Rect? inOverlay(Rect? global) {
+      if (global == null) return null;
+      final overlay = navigator.overlay?.context.findRenderObject();
+      return overlay is RenderBox && overlay.attached
+          ? global.shift(overlay.globalToLocal(Offset.zero))
+          : global;
+    }
+
     final box =
         anchor?.findRenderObject() ??
         FocusManager.instance.primaryFocus?.context?.findRenderObject();
@@ -84,7 +92,7 @@ abstract final class NuviaFluidMotion {
     _recentOrigin = null;
     _pointerAt = null;
     final route = _FluidRoute<T>(
-      origin: origin,
+      origin: inOverlay(origin),
       kind: kind,
       label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       themes: InheritedTheme.capture(from: context, to: navigator.context),
@@ -98,7 +106,7 @@ abstract final class NuviaFluidMotion {
                 if (!anchor.mounted) return null;
                 final render = anchor.findRenderObject();
                 return render is RenderBox && render.attached && render.hasSize
-                    ? render.localToGlobal(Offset.zero) & render.size
+                    ? inOverlay(render.localToGlobal(Offset.zero) & render.size)
                     : null;
               },
       builder: builder,

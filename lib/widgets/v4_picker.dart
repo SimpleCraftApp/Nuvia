@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../app/fluid_motion.dart';
@@ -39,7 +41,24 @@ class V4Picker extends StatelessWidget {
   final bool dismiss;
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final floor = MediaQuery.textScalerOf(
+        context,
+      ).scale(actions.isEmpty ? 135 : 200);
+      return SingleChildScrollView(
+        primary: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: math.max(constraints.maxHeight, floor),
+          ),
+          child: _content(context),
+        ),
+      );
+    },
+  );
+
+  Widget _content(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -70,6 +89,7 @@ class V4Picker extends StatelessWidget {
       ),
       Flexible(
         child: SingleChildScrollView(
+          primary: false,
           padding: const EdgeInsets.fromLTRB(14, 2, 14, 14),
           child: child,
         ),

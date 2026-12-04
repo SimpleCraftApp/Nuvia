@@ -100,7 +100,7 @@ internal class MediaDetailsSheet(
 
     fun show() {
         dialog.show()
-        dialog.window?.setLayout(minOf(activity.resources.displayMetrics.widthPixels - dp(32), dp(520)), -2)
+        dialog.fitAdaptivePane(activity, motionFrame, dp(520), dp(32))
         motionFrame.revealFrom(anchor, reduceMotion)
         dialog.setOnKeyListener { _, key, event ->
             if (key == android.view.KeyEvent.KEYCODE_BACK && event.action == android.view.KeyEvent.ACTION_UP) {

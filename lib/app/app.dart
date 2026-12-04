@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'adaptive_window.dart';
 import 'package:flutter/foundation.dart' show kProfileMode;
 import 'package:flutter/services.dart';
 import '../l10n/localization.dart';
@@ -123,7 +124,7 @@ class _NuviaAppState extends State<NuviaApp> with WidgetsBindingObserver {
               enabled: preferences.hapticFeedback,
               child: Listener(
                 onPointerDown: NuviaFluidMotion.capture,
-                child: child!,
+                child: NuviaDisplayRegion(child: child!),
               ),
             ),
           );

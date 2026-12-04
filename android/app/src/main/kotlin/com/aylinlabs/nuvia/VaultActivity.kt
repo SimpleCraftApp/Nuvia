@@ -14,11 +14,9 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
-import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ScrollView
 
 class VaultActivity : androidx.fragment.app.FragmentActivity() {
     override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(GalleryPreferences.localized(base))
@@ -286,7 +284,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         setSecure(true)
         return CredentialSurface(this, style, SecurityDomain.PRIVATE_VAULT, title, instructions,
             onBack = onBack, compact = compact).also {
-            setContentView(it)
+            setAdaptiveContentView(it)
             appGate.contentChanged()
             it.requestApplyInsets()
         }
@@ -619,17 +617,11 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         countdown = null
         // Keep the secure window through authentication and settings; only the empty shell can opt out.
         setSecure(secure || !session.isUnlocked())
-        val root = ScrollView(this).apply {
+        val root = ReadableScrollView(this, style.dp(680)).apply {
             isFillViewport = true
             setBackgroundColor(style.surface)
             clipToPadding = false
-            setOnApplyWindowInsetsListener { view, insets ->
-                if (Build.VERSION.SDK_INT >= 30) {
-                    val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                    view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-                }
-                insets
-            }
+            applySecurityInsets()
         }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -643,7 +635,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             build()
         }
         root.addView(content, FrameLayout.LayoutParams(-1, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
-        setContentView(root)
+        setAdaptiveContentView(root)
         appGate.contentChanged()
         root.requestApplyInsets()
     }
@@ -673,9 +665,15 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         val pad = if (method == VaultMethod.PATTERN) VaultPatternPad(this@VaultActivity, style, hideTrail, submit)
         else VaultPinPad(this@VaultActivity, style, method.digits, submit)
         input = pad as VaultInput
-        val width = minOf(style.dp(330), (resources.displayMetrics.widthPixels - style.dp(48)).coerceAtLeast(1))
-        addView(pad, LinearLayout.LayoutParams(width, -2).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
+        val column = object : FrameLayout(this@VaultActivity) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                pad.layoutParams.width = minOf(style.dp(330), MeasureSpec.getSize(widthMeasureSpec))
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            }
+        }.apply {
+            addView(pad, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL))
+        }
+        addView(column, LinearLayout.LayoutParams(-1, -2).apply {
             topMargin = style.dp(14)
         })
     }

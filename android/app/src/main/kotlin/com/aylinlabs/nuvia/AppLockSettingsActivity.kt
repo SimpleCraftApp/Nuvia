@@ -8,7 +8,6 @@ import android.os.Looper
 import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import androidx.core.view.WindowCompat
 
 /** Settings challenges require the current credential even when the application is already unlocked. */
@@ -282,17 +281,17 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
             description?.let { addView(style.text(it,color=style.secondary)) }
             content()
         }
-        install(ScrollView(this).apply {
+        install(ReadableScrollView(this, style.dp(680)).apply {
             isFillViewport = true
             clipToPadding = false
             setBackgroundColor(style.surface)
             applySecurityInsets()
-            addView(column)
+            addView(column, android.widget.FrameLayout.LayoutParams(-1, -2, android.view.Gravity.CENTER_HORIZONTAL))
         })
     }
 
     private fun install(view: View) {
-        setContentView(view)
+        setAdaptiveContentView(view)
         gate.contentChanged()
         view.requestApplyInsets()
     }

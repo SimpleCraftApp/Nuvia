@@ -273,18 +273,18 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             orientation = LinearLayout.VERTICAL; setBackgroundColor(style.surface)
             val gutter = style.dp(if (browsing) 12 else NuviaVisualTheme.GUTTER)
             setPadding(gutter, style.dp(8), gutter, style.dp(8))
-            if (Build.VERSION.SDK_INT >= 30) setOnApplyWindowInsetsListener { v,insets ->
-                val bars=insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
+                val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                    androidx.core.view.WindowInsetsCompat.Type.displayCutout() or
+                    androidx.core.view.WindowInsetsCompat.Type.ime())
                 v.setPadding(bars.left + gutter, bars.top + style.dp(8), bars.right + gutter, bars.bottom + style.dp(8))
                 if (browsing) updateDockPlacement()
                 insets
             }
             val nested = browsing && this@PrivateGallery.parent != null
-            val oneRow = resources.configuration.screenWidthDp >= 350 &&
-                resources.configuration.fontScale * style.factor <= 1.12f
             val header = LinearLayout(host).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(LinearLayout(host).apply {
+                val titleRow = LinearLayout(host).apply {
                     gravity = Gravity.CENTER_VERTICAL
                     if (nested) addView(action(VaultGlyph.BACK, host.getString(R.string.action_back), onClick = ::up), actionSize())
                     addView(style.text(title, if (browsing) 19f else 24f, strong = true).apply {
@@ -295,16 +295,27 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     }, LinearLayout.LayoutParams(0, -2, 1f))
                     if (!nested) addView(action(VaultGlyph.LOCK, host.getString(R.string.text_lock_vault), allowBusy = true,
                         onClick = ::lockVault), actionSize())
-                    if (browsing && oneRow) addBrowseActions()
-                }, LinearLayout.LayoutParams(-1, -2))
-                if (browsing && !oneRow) {
-                    addView(LinearLayout(host).apply {
+                }
+                addView(titleRow, LinearLayout.LayoutParams(-1, -2))
+                if (browsing) {
+                    val actions = LinearLayout(host).apply {
                         gravity = Gravity.END or Gravity.CENTER_VERTICAL
                         addBrowseActions()
-                    }, LinearLayout.LayoutParams(-1, -2))
+                    }
+                    addView(actions, LinearLayout.LayoutParams(-1, -2))
+                    addOnLayoutChangeListener { view, left, _, right, _, _, _, _, _ ->
+                        val inline = right - left >= style.dp(326) &&
+                            resources.configuration.fontScale * style.factor <= 1.12f
+                        val target = if (inline) titleRow else view as LinearLayout
+                        if (actions.parent !== target) {
+                            (actions.parent as ViewGroup).removeView(actions)
+                            target.addView(actions, LinearLayout.LayoutParams(if (inline) -2 else -1, -2))
+                        }
+                    }
                 }
             }
             addView(header, LinearLayout.LayoutParams(-1, -2))
+            if (browsing) addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateDockPlacement() }
             if (browsing) browseHeader = header
         }
         status = style.text("", 13f, style.secondary).apply {
@@ -318,11 +329,11 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             }
             gallerySurface = surface
             galleryMenu = AnchoredViewerMenu(host, surface, NuviaVisualTheme.reducedMotion(host)) {}
-            host.setContentView(surface)
+            host.setAdaptiveContentView(surface)
         } else {
             gallerySurface = null
             galleryMenu = null
-            host.setContentView(root)
+            host.setAdaptiveContentView(root)
         }
         root.requestApplyInsets()
     }
@@ -356,7 +367,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     .withEndAction { host.finish() }
             }, FrameLayout.LayoutParams(size, size, Gravity.CENTER))
         }
-        host.setContentView(cover)
+        host.setAdaptiveContentView(cover)
     }
 
     private fun action(icon: VaultGlyph, label: String, allowBusy: Boolean = false,
@@ -532,7 +543,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             }
             addView(object : ScrollView(host) {
                 override fun onMeasure(width: Int, height: Int) {
-                    val cap = (resources.displayMetrics.heightPixels * .62f).toInt()
+                    val cap = (root.height * .62f).toInt().coerceAtLeast(style.dp(40))
                     val bounded = if (MeasureSpec.getMode(height) == MeasureSpec.UNSPECIFIED) cap
                         else minOf(cap, MeasureSpec.getSize(height))
                     super.onMeasure(width, MeasureSpec.makeMeasureSpec(bounded, MeasureSpec.AT_MOST))
@@ -559,8 +570,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             setWindowAnimations(0)
         }
         sheet.show()
-        sheet.window?.setLayout(minOf(style.dp(504),
-            (host.resources.displayMetrics.widthPixels - style.dp(28)).coerceAtLeast(1)), -2)
+        sheet.fitAdaptivePane(host, frame, style.dp(504), style.dp(28))
         frame.revealFrom(actionAnchor?.get(), NuviaVisualTheme.reducedMotion(host))
     }
     private fun form(title: String, description: String, label: String, danger: Boolean = false,
@@ -581,7 +591,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             })
             build()
             addView(LinearLayout(host).apply {
-                orientation = if (resources.configuration.fontScale > 1.25f || danger)
+                orientation = if (resources.configuration.fontScale > 1.25f || danger || root.width < style.dp(360))
                     LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
                 gravity = Gravity.END
                 addView(style.button(host.getString(R.string.action_cancel)) { frame.close(sheet::dismiss) })
@@ -607,8 +617,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             setWindowAnimations(0)
         }
         sheet.show()
-        sheet.window?.setLayout(minOf(style.dp(460),
-            (host.resources.displayMetrics.widthPixels - style.dp(32)).coerceAtLeast(1)), -2)
+        sheet.fitAdaptivePane(host, frame, style.dp(460), style.dp(32))
         frame.revealFrom(actionAnchor?.get(), NuviaVisualTheme.reducedMotion(host))
     }
 
@@ -732,7 +741,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         rows = page.rows
         albumCounts = page.counts
         offset = page.offset
-        host.setContentView(surface)
+        host.setAdaptiveContentView(surface)
         root.requestApplyInsets()
         if (changed) (grid?.adapter as? BaseAdapter)?.notifyDataSetChanged()
         gridAnchors[albums to parent?.id]?.let { anchor ->
@@ -766,13 +775,13 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             addView(action(VaultGlyph.MORE_VERTICAL, host.getString(R.string.copy_organize_selection), onClick = ::actions), actionSize(8))
         }.also { root.addView(it, LinearLayout.LayoutParams(-1, -2)) }
         val albumsLayout = albums
+        val default = if (host.resources.configuration.smallestScreenWidthDp >= 490) 4 else 3
+        var preference = GalleryPreferences.privateGridColumns(host, default)
         val grid = PrivateMediaGrid(host).apply {
-            val width = resources.configuration.screenWidthDp - 24
-            val maximum = privateMediaColumns(width)
-            val default = if (resources.configuration.screenWidthDp >= 490) 4 else 3
-            numColumns = if (albumsLayout) {
-                if (resources.configuration.screenWidthDp >= 540) 3 else 2
-            } else GalleryPreferences.privateGridColumns(host, default).coerceAtMost(maximum)
+            numColumns = if (albumsLayout) 2 else preference
+            columnsForWidth = { width ->
+                if (albumsLayout) privateAlbumColumns(width) else effectivePrivateColumns(width, preference)
+            }
             horizontalSpacing = style.dp(if (albumsLayout) 8 else 3)
             verticalSpacing = style.dp(if (albumsLayout) 12 else 3)
             clipToPadding = false
@@ -781,7 +790,10 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         }.also { this.grid = it }
         val showFilenames = host.getSharedPreferences("nuvia_preferences", android.content.Context.MODE_PRIVATE)
             .getBoolean("showFilenames", false)
-        configureGridInteraction(grid)
+        configureGridInteraction(grid, { preference }) {
+            preference = it
+            GalleryPreferences.savePrivateGridColumns(host, it)
+        }
         grid.setRecyclerListener { view -> (view as? PrivateGridCell)?.let { releaseThumbnail(it.image) } }
         grid.adapter = object : BaseAdapter() {
             override fun getCount() = rows.size
@@ -849,7 +861,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         val dock = navigationDock ?: return
         if (dock.parent !== gallerySurface) return
         val params = dock.layoutParams as? FrameLayout.LayoutParams ?: return
-        val available = (host.resources.displayMetrics.widthPixels - root.paddingLeft - root.paddingRight).coerceAtLeast(1)
+        val available = root.width - root.paddingLeft - root.paddingRight
+        if (available <= 0) return
         val width = dock.barWidth(available)
         dock.systemBottom = root.paddingBottom
         val bottom = dock.bottomSpace + dock.systemBottom
@@ -865,32 +878,36 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         navigationDock?.setScrollHidden(false, immediately)
     }
 
-    private fun configureGridInteraction(grid: PrivateMediaGrid) {
+    private fun configureGridInteraction(grid: PrivateMediaGrid, preference: () -> Int, save: (Int) -> Unit) {
         var pinch: PrivateGridPinch? = null
         var focusX = 0f
         var focusY = 0f
         var touched = false
         var lastPosition = 0
         var lastTop = 0
+        var gestureWidth = 0
         grid.onPinchStart = {
             resizeId++
             pinch = null
             touched = false
+            gestureWidth = grid.width
             dockTravel.reset()
         }
         grid.onPinchUpdate = { distance, x, y ->
             focusX = x
             focusY = y
-            val maximum = privateMediaColumns((grid.width / grid.resources.displayMetrics.density).toInt())
-            val active = pinch ?: PrivateGridPinch(distance, grid.numColumns).also { pinch = it }
-            active.update(distance, maximum)
+            val active = pinch ?: PrivateGridPinch(distance, preference()).also { pinch = it }
+            active.update(distance, 5)
         }
         grid.onPinchEnd = { commit ->
             val active = pinch
             pinch = null
-            if (commit && valid() && !busy && searchField == null &&
-                active != null && active.columns != grid.numColumns) {
-                resizeGrid(grid, active.columns, focusX, focusY)
+            if (commit && grid.width == gestureWidth && valid() && !busy && searchField == null &&
+                active != null && active.columns != preference()) {
+                val width = ((grid.width - grid.paddingLeft - grid.paddingRight) /
+                    grid.resources.displayMetrics.density).toInt()
+                val columns = effectivePrivateColumns(width, active.columns)
+                if (columns != grid.numColumns && resizeGrid(grid, columns, focusX, focusY)) save(active.columns)
             }
         }
         grid.setOnScrollListener(object : AbsListView.OnScrollListener {
@@ -930,18 +947,17 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         })
     }
 
-    private fun resizeGrid(grid: PrivateMediaGrid, columns: Int, x: Float, y: Float) {
+    private fun resizeGrid(grid: PrivateMediaGrid, columns: Int, x: Float, y: Float): Boolean {
         val selectedPosition = grid.pointToPosition(x.toInt(), y.toInt())
         val position = if (selectedPosition == AdapterView.INVALID_POSITION) grid.firstVisiblePosition else selectedPosition
-        val itemId = rows.getOrNull(position)?.id ?: return
-        val currentCell = grid.getChildAt(position - grid.firstVisiblePosition) ?: return
+        val itemId = rows.getOrNull(position)?.id ?: return false
+        val currentCell = grid.getChildAt(position - grid.firstVisiblePosition) ?: return false
         val oldColumns = grid.numColumns
         val oldWidth = grid.columnWidth
         val within = ((y - currentCell.top) / currentCell.height.coerceAtLeast(1)).coerceIn(0f, 1f)
         val newWidth = ((grid.width - grid.paddingLeft - grid.paddingRight -
             (columns - 1) * grid.horizontalSpacing) / columns).coerceAtLeast(1)
         previousGridViewport = PrivatePhotoSampling.viewport(oldWidth.coerceAtLeast(1), oldWidth.coerceAtLeast(1))
-        GalleryPreferences.savePrivateGridColumns(host, columns)
         grid.numColumns = columns
         val itemIndex = rows.indexOfFirst { it.id == itemId }
         if (itemIndex >= 0) grid.setSelectionFromTop(itemIndex, (y - within * newWidth).toInt() - grid.paddingTop)
@@ -960,6 +976,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     .setInterpolator(android.view.animation.PathInterpolator(.2f, .76f, .23f, 1f)).start()
             }
         }
+        return true
     }
 
     private inner class PrivateGridCell(private val albumLayout: Boolean) : LinearLayout(host) {
@@ -1793,6 +1810,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         }
         val canvas = FrameLayout(host).apply { setBackgroundColor(Color.BLACK) }
         val menu = AnchoredViewerMenu(host, canvas, reduced) { if (active()) update() }
+        var usableOrigin = origin
         viewerOverflow = menu
         immersiveRoot = canvas
         val morph = ViewerMorph(canvas).also { viewerMorph = it }
@@ -1800,8 +1818,9 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             if (!active() || closing) return
             imageJobs.cancel()
             viewerLevels?.reset()
-            if (origin != null && transitionCover != null && pager.picture?.zoomed != true &&
-                morph.start(origin, transitionCover, closing = true, active = ::active,
+            val source = usableOrigin
+            if (source != null && transitionCover != null && pager.picture?.zoomed != true &&
+                morph.start(source, transitionCover, closing = true, active = ::active,
                     shiftY = pager.dismissOffset, scale = pager.dismissScale, onEnd = ::returnToGrid)) {
                 closing = true
                 player?.pause()
@@ -1839,7 +1858,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 canvas.addView(it, FrameLayout.LayoutParams(-1, -1))
             } else null
         fun changeOrientation(mode: ViewerScreen) {
-            if (!active() || closing || playbackLocked || player == null || host.isInMultiWindowMode) return
+            if (!active() || closing || playbackLocked || player == null || !host.viewerCanRequestOrientation()) return
             if (originalViewerOrientation == null) originalViewerOrientation = host.requestedOrientation
             mode.applyTo(host)
         }
@@ -1952,7 +1971,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                             add("Brightness" to { options(host.getString(R.string.copy_brightness), levels.alternatives(VideoLevel.BRIGHTNESS)) })
                             add(host.getString(R.string.copy_media_volume) to { options(host.getString(R.string.copy_media_volume), levels.alternatives(VideoLevel.VOLUME)) })
                         }
-                        if (!host.isInMultiWindowMode) {
+                        if (host.viewerCanRequestOrientation()) {
                             add(host.getString(R.string.text_automatic_orientation) to { changeOrientation(ViewerScreen.AUTOMATIC) })
                         }
                         if (!controls.directTracks) {
@@ -2043,7 +2062,21 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         controls.caption(item.name, null)
         canvas.addView(controls, FrameLayout.LayoutParams(-1, -1))
         viewerWindow.configure(canvas, controls, levels)
-        host.setContentView(canvas)
+        canvas.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            if (oldRight > oldLeft && oldBottom > oldTop &&
+                (left != oldLeft || top != oldTop || right != oldRight || bottom != oldBottom)) {
+                usableOrigin = null
+                cancelEntrance = true
+                if (closing) canvas.post { if (active()) returnToGrid() } else {
+                    if (!host.viewerCanRequestOrientation()) ViewerScreen.AUTOMATIC.applyTo(host)
+                    morph.cancel()
+                    pager.cancelInteraction()
+                    menu.dismiss(animated = false)
+                    update()
+                }
+            }
+        }
+        host.setAdaptiveContentView(canvas)
         canvas.requestApplyInsets()
         visibility(visible)
         var rendererReady = false
@@ -2067,7 +2100,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         }
         if (origin != null && transitionCover != null) {
             canvas.post {
-                if (active() && !rendererReady && !cancelEntrance && !closing &&
+                if (active() && usableOrigin === origin && !rendererReady && !cancelEntrance && !closing &&
                     morph.start(origin, transitionCover, closing = false, active = ::active,
                         onEnd = { if (active()) update() })) update()
             }

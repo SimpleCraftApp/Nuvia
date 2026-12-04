@@ -12,9 +12,9 @@ class PrivateGridInteractionTest {
         assertEquals(3, gesture.update(125f, 4))
         assertEquals(4, gesture.update(95f, 4))
         assertEquals(4, gesture.update(70f, 4))
-        assertEquals(2, privateMediaColumns(160))
-        assertEquals(4, privateMediaColumns(330))
-        assertEquals(5, privateMediaColumns(600))
+        assertEquals(2, effectivePrivateColumns(160, 5))
+        assertEquals(4, effectivePrivateColumns(330, 5))
+        assertEquals(6, effectivePrivateColumns(600, 5))
     }
 
     @Test fun dockKeepsHysteresisAcrossSmallMovementAndRestoresAtTop() {

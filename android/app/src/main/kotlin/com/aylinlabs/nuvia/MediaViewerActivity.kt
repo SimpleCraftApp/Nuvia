@@ -286,15 +286,32 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         videoControls = createVideoControls()
         viewerRoot.addView(videoControls, FrameLayout.LayoutParams(-1, -1))
         systemBars.configure(viewerRoot, videoControls, videoLevels)
-        setContentView(viewerRoot)
+        viewerRoot.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            if (oldRight > oldLeft && oldBottom > oldTop &&
+                (left != oldLeft || top != oldTop || right != oldRight || bottom != oldBottom)) {
+                refreshViewerViewport()
+            }
+        }
+        setAdaptiveContentView(viewerRoot)
         viewerRoot.requestApplyInsets()
     }
 
     override fun onConfigurationChanged(configuration: Configuration) {
         super.onConfigurationChanged(configuration)
+        refreshViewerViewport()
+    }
+
+    override fun onMultiWindowModeChanged(inMultiWindow: Boolean, configuration: Configuration) {
+        super.onMultiWindowModeChanged(inMultiWindow, configuration)
+        if (inMultiWindow) ViewerScreen.AUTOMATIC.applyTo(this)
+        refreshViewerViewport()
+    }
+
+    private fun refreshViewerViewport() {
         if (!::pager.isInitialized) return
         cancelMorph()
         if (isFinishing) return
+        if (!viewerCanRequestOrientation()) ViewerScreen.AUTOMATIC.applyTo(this)
         overflow?.dismiss(animated = false)
         pager.cancelInteraction()
         viewerRoot.requestApplyInsets()
@@ -1466,7 +1483,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun changeViewerOrientation(mode: ViewerScreen) {
-        if (!canAdjustVideoLevels() || isInMultiWindowMode) return
+        if (!canAdjustVideoLevels() || !viewerCanRequestOrientation()) return
         viewerScreen = mode
         mode.applyTo(this)
     }
@@ -1492,7 +1509,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         val items = buildList<Pair<String, () -> Unit>> {
             add(getString(R.string.copy_brightness) to { showLevelOptions(player, VideoLevel.BRIGHTNESS) })
             add(getString(R.string.copy_media_volume) to { showLevelOptions(player, VideoLevel.VOLUME) })
-            if (!isInMultiWindowMode) add(getString(R.string.text_automatic_orientation) to { changeViewerOrientation(ViewerScreen.AUTOMATIC) })
+            if (viewerCanRequestOrientation()) add(getString(R.string.text_automatic_orientation) to { changeViewerOrientation(ViewerScreen.AUTOMATIC) })
             if (!videoControls.directTracks) {
                 add(getString(R.string.text_audio_tracks) to { showTracks(player, C.TRACK_TYPE_AUDIO) })
                 add(getString(R.string.text_subtitles) to { showTracks(player, C.TRACK_TYPE_TEXT) })
@@ -1647,6 +1664,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         }
         if (reducedMotion) dialog.window?.setWindowAnimations(0)
         dialog.show()
+        dialog.fitAdaptivePane(this, null, chrome.dp(520), chrome.dp(32))
         dialog.window?.decorView?.let { NuviaVisualTheme.applyDialogTypography(it) }
         val theme = NuviaVisualTheme(this)
         dialog.window?.setBackgroundDrawable(chrome.panel(color = theme.raised))
