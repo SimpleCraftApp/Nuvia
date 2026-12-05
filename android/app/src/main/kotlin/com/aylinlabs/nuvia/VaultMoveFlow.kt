@@ -1,12 +1,14 @@
 package com.aylinlabs.nuvia
 
 import android.net.Uri
+import android.os.Build
 import android.os.CancellationSignal
 import android.os.SystemClock
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.annotation.RequiresApi
 import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
@@ -93,8 +95,14 @@ internal class VaultMoveFlow(private val host: VaultActivity, private val servic
         val access = host.moveAccess() ?: return false
         when (op.phase) {
             Phase.READY -> {
-                displayProgress(op, R.string.text_verified_original_awaiting_android_consent)
-                if (host.hasWindowFocus()) requestConsent(op)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    displayProgress(op, R.string.text_verified_original_awaiting_android_consent)
+                    if (host.hasWindowFocus()) requestConsent(op)
+                } else {
+                    op.failure = VaultFault.ACCESS_DENIED
+                    op.phase = Phase.RESULT
+                    showResult(op)
+                }
             }
             Phase.CONSENT -> displayProgress(op, R.string.text_verified_original_awaiting_android_consent)
             Phase.GRANTED -> if (host.hasWindowFocus()) trash(op, access)
@@ -108,6 +116,7 @@ internal class VaultMoveFlow(private val host: VaultActivity, private val servic
         return true
     }
 
+    @RequiresApi(Build.VERSION_CODES.R)
     private fun requestConsent(op: Operation) {
         val uris = op.items.map { requireNotNull(it.ticket).uri }.distinct()
         op.request = nextRequest.getAndIncrement()

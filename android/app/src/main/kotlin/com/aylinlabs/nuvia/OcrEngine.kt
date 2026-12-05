@@ -12,7 +12,40 @@ import java.io.File
 internal object OcrEngine {
     private val languages = listOf("eng", "deu", "fra", "spa", "por", "ind")
 
+    /** Takes ownership of the unshared software bitmap, including on failure and cancellation. */
     fun recognize(app: Context, bitmap: Bitmap, signal: CancellationSignal): OcrDocument {
+        try {
+            signal.throwIfCanceled()
+            val home = prepareModels(app, signal)
+            val api = TessBaseAPI()
+            try {
+                check(api.init(home.path, languages.joinToString("+"), TessBaseAPI.OEM_LSTM_ONLY))
+                signal.throwIfCanceled()
+                api.pageSegMode = TessBaseAPI.PageSegMode.PSM_AUTO
+                val width = bitmap.width
+                val height = bitmap.height
+                api.setImage(bitmap)
+                // Tesseract4Android copies the pixels into a native Pix in setImage.
+                bitmap.recycle()
+                signal.throwIfCanceled()
+                signal.setOnCancelListener { api.stop() }
+                try {
+                    signal.throwIfCanceled()
+                    if (api.getUTF8Text().isNullOrBlank()) return OcrDocument(emptyList())
+                    signal.throwIfCanceled()
+                    return readLines(api, width, height, signal)
+                } finally {
+                    signal.setOnCancelListener(null)
+                }
+            } finally {
+                api.recycle()
+            }
+        } finally {
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
+    }
+
+    private fun prepareModels(app: Context, signal: CancellationSignal): File {
         val home = File(app.noBackupFilesDir, "ocr-benchmark-4.9.0-latin")
         val data = File(home, "tessdata").apply { check(isDirectory || mkdirs()) }
         for (lang in languages) {
@@ -29,25 +62,13 @@ internal object OcrEngine {
                 check(pending.renameTo(file))
             } finally { pending.delete() }
         }
-        val api = TessBaseAPI()
-        try {
-            check(api.init(home.path, languages.joinToString("+"), TessBaseAPI.OEM_LSTM_ONLY))
-            api.pageSegMode = TessBaseAPI.PageSegMode.PSM_AUTO
-            api.setImage(bitmap)
-            signal.throwIfCanceled()
-            signal.setOnCancelListener { api.stop() }
-            try {
-                if (api.getUTF8Text().isNullOrBlank()) return OcrDocument(emptyList())
-                signal.throwIfCanceled()
-                return readLines(api, bitmap, signal)
-            } finally { signal.setOnCancelListener(null) }
-        } finally { api.recycle() }
+        return home
     }
 
-    private fun readLines(api: TessBaseAPI, bitmap: Bitmap, signal: CancellationSignal): OcrDocument {
+    private fun readLines(api: TessBaseAPI, width: Int, height: Int, signal: CancellationSignal): OcrDocument {
         val iterator = api.resultIterator ?: return OcrDocument(emptyList())
         fun region(rect: Rect?) = rect?.let {
-            OcrRegion.fromPixels(it.left, it.top, it.right, it.bottom, bitmap.width, bitmap.height)
+            OcrRegion.fromPixels(it.left, it.top, it.right, it.bottom, width, height)
         }
         val lines = mutableListOf<OcrLine>()
         var block = -1

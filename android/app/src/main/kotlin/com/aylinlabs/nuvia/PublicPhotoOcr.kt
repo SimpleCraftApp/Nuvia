@@ -1,7 +1,6 @@
 package com.aylinlabs.nuvia
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.net.Uri
 import android.os.CancellationSignal
 import android.os.Handler
@@ -48,7 +47,7 @@ internal class PublicPhotoOcr(context: Context, private val photos: PhotoDecoder
         val token = requests.next()
         jobs.run { signal ->
             val result = if (!busy.compareAndSet(false, true)) Result(Status.UNAVAILABLE) else try {
-                process(photos.ocrBitmap(uri, signal), signal)
+                Result(Status.COMPLETE, OcrEngine.recognize(app, photos.ocrBitmap(uri, signal), signal))
             } catch (error: Exception) {
                 val unsupported = error is UnsupportedOcrImage || error.cause is UnsupportedOcrImage
                 Result(if (unsupported) Status.UNSUPPORTED else Status.UNAVAILABLE)
@@ -62,11 +61,6 @@ internal class PublicPhotoOcr(context: Context, private val photos: PhotoDecoder
             }
         }
     }
-
-    private fun process(bitmap: Bitmap, signal: CancellationSignal): Result = try {
-        signal.throwIfCanceled()
-        Result(Status.COMPLETE, OcrEngine.recognize(app, bitmap, signal))
-    } finally { bitmap.recycle() }
 
     fun cancel() { requests.cancel(); jobs.cancel() }
     fun close() { requests.cancel(); jobs.close() }

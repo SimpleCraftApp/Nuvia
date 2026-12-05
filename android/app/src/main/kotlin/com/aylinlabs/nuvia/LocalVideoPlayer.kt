@@ -419,9 +419,11 @@ internal class LocalVideoPlayer(
         try {
             player.removeListener(listener)
             player.removeAnalyticsListener(decoderListener)
-            view.player = null
+            traceVideoTeardown("Nuvia public video detach") { view.player = null }
         } finally {
-            try { player.release() } finally { playerMemory?.close() }
+            try {
+                traceVideoTeardown("Nuvia public player release") { player.release() }
+            } finally { playerMemory?.close() }
         }
     }
 }

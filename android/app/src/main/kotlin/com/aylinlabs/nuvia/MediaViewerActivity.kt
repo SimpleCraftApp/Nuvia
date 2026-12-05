@@ -443,6 +443,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         rememberZoom()
         releaseDetails()
         cancelPreviews()
+        videoNeighborJobs.cancel()
         video?.setForeground(false)
         animatedImage?.stop()
         main.removeCallbacks(tick)
@@ -837,7 +838,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun queuePhotoDetail(picture: ZoomPicture) {
         main.removeCallbacks(loadDetail)
-        val frame = picture.frame
+        val frame = picture.frame ?: return
         val viewport = picture.viewport
         if (!resumed || viewport == null || !picture.zoomed || !frame.canRefine || picture.hasRefinedFrame ||
             !PhotoSampling.needsDetail(frame.source, viewport.scale, frame.raster)) {
@@ -857,7 +858,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         if (!resumed || !work.accepts(pageToken)) return
         val generation = detailGeneration
         val uri = Uri.parse(navigation.current.uri)
-        val frame = picture.frame
+        val frame = picture.frame ?: return
         val limitMemory = constrained
         val rendererEdge = picture.rendererEdge
         val previous = picture.displayedTiles
@@ -1259,6 +1260,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun openOcr(item: FavoriteIdentity, point: PhotoPoint? = null): Boolean {
         val picture = pager.picture ?: return false
+        val frame = picture.frame ?: return false
         val page = token
         fun authorized() = !externallyOpened && !isFinishing && !isDestroyed &&
             token == page && pager.picture === picture && mayOpenPublicPhoto(item)
@@ -1277,7 +1279,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         pager.page.addView(overlay, FrameLayout.LayoutParams(-1, -1))
         overlay.requestApplyInsets()
         updatePlaybackControls()
-        if (picture.frame.drawable is AnimatedImageDrawable || picture.frame.previewOnly) {
+        if (frame.drawable is AnimatedImageDrawable || frame.previewOnly) {
             overlay.show(PublicPhotoOcr.Result(PublicPhotoOcr.Status.UNSUPPORTED))
             return true
         }
