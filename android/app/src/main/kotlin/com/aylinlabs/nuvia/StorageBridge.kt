@@ -35,7 +35,13 @@ internal class StorageBridge(
     private val signals = mutableSetOf<CancellationSignal>()
     private var scan: CancellationSignal? = null
     @Volatile private var checked = 0
-    private var groups = emptyList<List<StorageItem>>()
+    private var groups: DuplicateScan.Result? = null
+
+    private fun clearMatches() {
+        val previous = groups ?: return
+        groups = null
+        worker.execute { previous.close() }
+    }
     private var permission: MethodChannel.Result? = null
     private var pending: MethodChannel.Result? = null
     private data class MediaRequest(val sender: IntentSender, val items: List<FavoriteIdentity>,
@@ -53,7 +59,7 @@ internal class StorageBridge(
         visible = false
         accessOffer?.dismiss(animated = false)
         signals.forEach { it.cancel() }
-        groups = emptyList()
+        clearMatches()
         if (mediaResources.isInitialized()) media.invalidate()
     }
     fun close() {
@@ -65,7 +71,7 @@ internal class StorageBridge(
         submitted = null
         permission?.success(false)
         permission = null
-        worker.shutdownNow()
+        worker.shutdown()
     }
 
     private fun allowed() = !closed && visible && authorized()
@@ -99,17 +105,28 @@ internal class StorageBridge(
                 "scan" -> {
                     if (scan != null) { reply.error("busy", "A scan is already running.", null); return }
                     checked = 0
-                    groups = emptyList()
+                    clearMatches()
                     val signal = CancellationSignal()
                     scan = signal
-                    work(reply, signal, { result ->
-                        groups = result.groups
-                        mapOf("groups" to groups.map { group -> group.map { it.wire() } },
-                            "skipped" to result.skipped, "limited" to result.limited)
-                    }, { scan = null }) { detector.run(it) { n -> checked = n } }
+                    work(reply, signal, { (result, firstPage) ->
+                        groups = result
+                        firstPage
+                    }, { scan = null }, discarded = { it.first.close() }) {
+                        val result = detector.run(it) { n -> checked = n }
+                        try { result to result.page(0) }
+                        catch (failure: Exception) { result.close(); throw failure }
+                    }
+                }
+                "duplicatePage" -> {
+                    val result = requireNotNull(groups)
+                    val after = requireNotNull(call.argument<Number>("after")).toLong()
+                    require(after >= 0)
+                    work(reply, CancellationSignal(), { if (groups === result) it else null }, {}) {
+                        result.page(after)
+                    }
                 }
                 "progress" -> reply.success(checked)
-                "cancel" -> { scan?.cancel(); groups = emptyList(); reply.success(null) }
+                "cancel" -> { scan?.cancel(); clearMatches(); reply.success(null) }
                 "act" -> action(call, reply)
                 "mediaManagementAccess" -> reply.success(MediaManagementAccess.status(activity))
                 "openMediaManagementSettings" -> reply.success(MediaManagementAccess.openSettings(activity))
@@ -157,19 +174,22 @@ internal class StorageBridge(
     }
 
     private fun <T> work(reply: MethodChannel.Result, task: (CancellationSignal) -> T) =
-        work(reply, CancellationSignal(), { it }, {}, task)
+        work(reply, CancellationSignal(), { it }, {}, task = task)
 
     private fun <T> work(reply: MethodChannel.Result, signal: CancellationSignal, success: (T) -> Any?,
-                         finished: () -> Unit, task: (CancellationSignal) -> T) {
+                         finished: () -> Unit, discarded: (T) -> Unit = {}, task: (CancellationSignal) -> T) {
         signals += signal
         worker.execute {
             val outcome = runCatching { signal.throwIfCanceled(); task(signal) }
             main.post {
                 signals.remove(signal)
                 finished()
-                if (closed) return@post
-                if (signal.isCanceled || !allowed()) reply.error("cancelled", "Storage request cancelled.", null)
-                else outcome.fold({ reply.success(success(it)) }, {
+                if (closed || signal.isCanceled || !allowed()) {
+                    outcome.onSuccess(discarded)
+                    if (!closed) reply.error("cancelled", "Storage request cancelled.", null)
+                    return@post
+                }
+                outcome.fold({ reply.success(success(it)) }, {
                     reply.error(if (it is OperationCanceledException) "cancelled" else "unavailable",
                         "Android could not complete the storage request. Check media access and try again.", null)
                 })
@@ -200,8 +220,10 @@ internal class StorageBridge(
                     signal.throwIfCanceled()
                     require(media.current(item, trashed, signal) == item)
                     if (action == "duplicates") {
-                        val keeper = verifiedGroups.firstOrNull { item in it.drop(1) }?.first() ?: error("Scan expired")
-                        require(keeper !in selected && media.current(keeper, false, signal) == keeper && detector.same(keeper, item, signal))
+                        val keeper = verifiedGroups?.keeper(item) ?: error("Scan expired")
+                        require(selected.none { it.identity.uri == keeper.identity.uri })
+                        require(media.current(keeper, false, signal) == keeper && detector.same(keeper, item, signal))
+                        require(media.current(keeper, false, signal) == keeper && media.current(item, false, signal) == item)
                     }
                 }
                 val uris = items.map(StorageItem::uri)
@@ -215,7 +237,8 @@ internal class StorageBridge(
             main.post {
                 signals.remove(signal)
                 if (closed || pending !== reply) return@post
-                if (signal.isCanceled || !allowed() || outcome.isFailure || readAccess != access.readAccess()) {
+                if (signal.isCanceled || !allowed() || outcome.isFailure || readAccess != access.readAccess() ||
+                    (action == "duplicates" && groups !== verifiedGroups)) {
                     pending = null
                     reply.error("changed", "Media changed or is inaccessible. Refresh and review again.", null)
                 } else {
