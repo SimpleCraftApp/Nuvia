@@ -9,6 +9,52 @@ class AppLocalizationsId extends AppLocalizations {
   AppLocalizationsId([String locale = 'id']) : super(locale);
 
   @override
+  String get createDeviceAlbum => 'Buat album';
+
+  @override
+  String get renameDeviceAlbum => 'Ganti nama album';
+
+  @override
+  String get deviceAlbumName => 'Nama album';
+
+  @override
+  String get albumCreateLocation => 'Pilih folder induk di DCIM, Pictures, atau Movies.';
+
+  @override
+  String get albumRenameLocation => 'Pilih folder yang berisi album ini.';
+
+  @override
+  String get deviceAlbumCreated => 'Album dibuat.';
+
+  @override
+  String get deviceAlbumRenamed => 'Nama album diubah.';
+
+  @override
+  String get deviceAlbumConflict => 'Nama itu sudah digunakan.';
+
+  @override
+  String get deviceAlbumFailed => 'Periksa nama, folder, dan akses penyimpanan.';
+
+  @override
+  String get moveToDeviceAlbum => 'Pindahkan ke album';
+
+  @override
+  String get copyToDeviceAlbum => 'Salin ke album';
+
+  @override
+  String get searchDeviceAlbums => 'Cari album';
+
+  @override
+  String albumTransferProgress(int current, int total) {
+    return 'Memproses $current dari $total';
+  }
+
+  @override
+  String albumTransferResult(int done, int skipped, int failed, int remaining, int unknown) {
+    return 'Selesai $done · Dilewati $skipped · Gagal $failed · Belum diproses $remaining · Belum pasti $unknown';
+  }
+
+  @override
   String get language => 'Bahasa';
 
   @override

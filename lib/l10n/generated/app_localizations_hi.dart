@@ -9,6 +9,52 @@ class AppLocalizationsHi extends AppLocalizations {
   AppLocalizationsHi([String locale = 'hi']) : super(locale);
 
   @override
+  String get createDeviceAlbum => 'एल्बम बनाएँ';
+
+  @override
+  String get renameDeviceAlbum => 'एल्बम का नाम बदलें';
+
+  @override
+  String get deviceAlbumName => 'एल्बम का नाम';
+
+  @override
+  String get albumCreateLocation => 'DCIM, Pictures या Movies में कोई मुख्य फ़ोल्डर चुनें।';
+
+  @override
+  String get albumRenameLocation => 'वह फ़ोल्डर चुनें जिसमें यह एल्बम है।';
+
+  @override
+  String get deviceAlbumCreated => 'एल्बम बनाया गया।';
+
+  @override
+  String get deviceAlbumRenamed => 'एल्बम का नाम बदला गया।';
+
+  @override
+  String get deviceAlbumConflict => 'यह नाम पहले से मौजूद है।';
+
+  @override
+  String get deviceAlbumFailed => 'नाम, फ़ोल्डर और स्टोरेज की अनुमति जाँचें।';
+
+  @override
+  String get moveToDeviceAlbum => 'एल्बम में ले जाएँ';
+
+  @override
+  String get copyToDeviceAlbum => 'एल्बम में कॉपी करें';
+
+  @override
+  String get searchDeviceAlbums => 'एल्बम खोजें';
+
+  @override
+  String albumTransferProgress(int current, int total) {
+    return '$total में से $current पर काम जारी है';
+  }
+
+  @override
+  String albumTransferResult(int done, int skipped, int failed, int remaining, int unknown) {
+    return 'पूरे $done · छोड़े गए $skipped · विफल $failed · बाकी $remaining · अपुष्ट $unknown';
+  }
+
+  @override
   String get language => 'भाषा';
 
   @override

@@ -122,6 +122,90 @@ abstract class AppLocalizations {
     Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')
   ];
 
+  /// No description provided for @createDeviceAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Create album'**
+  String get createDeviceAlbum;
+
+  /// No description provided for @renameDeviceAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename album'**
+  String get renameDeviceAlbum;
+
+  /// No description provided for @deviceAlbumName.
+  ///
+  /// In en, this message translates to:
+  /// **'Album name'**
+  String get deviceAlbumName;
+
+  /// No description provided for @albumCreateLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a parent folder in DCIM, Pictures or Movies.'**
+  String get albumCreateLocation;
+
+  /// No description provided for @albumRenameLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the folder that contains this album.'**
+  String get albumRenameLocation;
+
+  /// No description provided for @deviceAlbumCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Album created.'**
+  String get deviceAlbumCreated;
+
+  /// No description provided for @deviceAlbumRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Album renamed.'**
+  String get deviceAlbumRenamed;
+
+  /// No description provided for @deviceAlbumConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'That name already exists.'**
+  String get deviceAlbumConflict;
+
+  /// No description provided for @deviceAlbumFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the name, folder and storage access.'**
+  String get deviceAlbumFailed;
+
+  /// No description provided for @moveToDeviceAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to album'**
+  String get moveToDeviceAlbum;
+
+  /// No description provided for @copyToDeviceAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy to album'**
+  String get copyToDeviceAlbum;
+
+  /// No description provided for @searchDeviceAlbums.
+  ///
+  /// In en, this message translates to:
+  /// **'Search albums'**
+  String get searchDeviceAlbums;
+
+  /// No description provided for @albumTransferProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing {current} of {total}'**
+  String albumTransferProgress(int current, int total);
+
+  /// No description provided for @albumTransferResult.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} completed · {skipped} skipped · {failed} failed · {remaining} unprocessed · {unknown} uncertain'**
+  String albumTransferResult(int done, int skipped, int failed, int remaining, int unknown);
+
   /// No description provided for @language.
   ///
   /// In en, this message translates to:

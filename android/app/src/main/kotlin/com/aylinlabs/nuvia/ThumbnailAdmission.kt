@@ -8,19 +8,21 @@ internal enum class ThumbnailPriority {
     }
 }
 
-internal data class ThumbnailDemand(val priority: ThumbnailPriority, val video: Boolean)
+internal data class ThumbnailDemand(val priority: ThumbnailPriority, val video: Boolean, val expensive: Boolean = false) {
+    val heavy get() = video || expensive
+}
 
 internal object ThumbnailAdmission {
     fun <T> next(waiting: Map<T, ThumbnailDemand>, running: Collection<ThumbnailDemand>, slots: Int): T? {
         if (running.size >= slots) return null
-        val hasVideo = running.any { it.video }
+        val hasHeavy = running.any { it.heavy }
         val hasPrefetch = running.any { it.priority != ThumbnailPriority.VISIBLE }
         return waiting.entries.asSequence()
             .filter { (_, item) ->
-                (!item.video || !hasVideo) &&
+                (!item.heavy || !hasHeavy) &&
                     (item.priority == ThumbnailPriority.VISIBLE || !hasPrefetch)
             }
-            .minByOrNull { it.value.priority }?.key
+            .minWithOrNull(compareBy({ it.value.priority }, { it.value.expensive }))?.key
     }
 
     fun <T> replaceFor(waiting: Map<T, ThumbnailDemand>, incoming: ThumbnailPriority): T? {

@@ -9,6 +9,52 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get createDeviceAlbum => '创建相册';
+
+  @override
+  String get renameDeviceAlbum => '重命名相册';
+
+  @override
+  String get deviceAlbumName => '相册名称';
+
+  @override
+  String get albumCreateLocation => '选择 DCIM、Pictures 或 Movies 下的上级文件夹。';
+
+  @override
+  String get albumRenameLocation => '选择包含此相册的上级文件夹。';
+
+  @override
+  String get deviceAlbumCreated => '已创建相册。';
+
+  @override
+  String get deviceAlbumRenamed => '已重命名相册。';
+
+  @override
+  String get deviceAlbumConflict => '此名称已存在。';
+
+  @override
+  String get deviceAlbumFailed => '请检查名称、文件夹和存储访问权限。';
+
+  @override
+  String get moveToDeviceAlbum => '移至相册';
+
+  @override
+  String get copyToDeviceAlbum => '复制到相册';
+
+  @override
+  String get searchDeviceAlbums => '搜索相册';
+
+  @override
+  String albumTransferProgress(int current, int total) {
+    return '正在处理第 $current 项，共 $total 项';
+  }
+
+  @override
+  String albumTransferResult(int done, int skipped, int failed, int remaining, int unknown) {
+    return '已完成 $done 项 · 已跳过 $skipped 项 · 失败 $failed 项 · 未处理 $remaining 项 · 未确认 $unknown 项';
+  }
+
+  @override
   String get language => '语言';
 
   @override
@@ -1392,6 +1438,52 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   AppLocalizationsZhHans(): super('zh_Hans');
 
   @override
+  String get createDeviceAlbum => '创建相册';
+
+  @override
+  String get renameDeviceAlbum => '重命名相册';
+
+  @override
+  String get deviceAlbumName => '相册名称';
+
+  @override
+  String get albumCreateLocation => '选择 DCIM、Pictures 或 Movies 下的上级文件夹。';
+
+  @override
+  String get albumRenameLocation => '选择包含此相册的上级文件夹。';
+
+  @override
+  String get deviceAlbumCreated => '已创建相册。';
+
+  @override
+  String get deviceAlbumRenamed => '已重命名相册。';
+
+  @override
+  String get deviceAlbumConflict => '此名称已存在。';
+
+  @override
+  String get deviceAlbumFailed => '请检查名称、文件夹和存储访问权限。';
+
+  @override
+  String get moveToDeviceAlbum => '移至相册';
+
+  @override
+  String get copyToDeviceAlbum => '复制到相册';
+
+  @override
+  String get searchDeviceAlbums => '搜索相册';
+
+  @override
+  String albumTransferProgress(int current, int total) {
+    return '正在处理第 $current 项，共 $total 项';
+  }
+
+  @override
+  String albumTransferResult(int done, int skipped, int failed, int remaining, int unknown) {
+    return '已完成 $done 项 · 已跳过 $skipped 项 · 失败 $failed 项 · 未处理 $remaining 项 · 未确认 $unknown 项';
+  }
+
+  @override
   String get language => '语言';
 
   @override
@@ -2773,6 +2865,52 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 /// The translations for Chinese, using the Han script (`zh_Hant`).
 class AppLocalizationsZhHant extends AppLocalizationsZh {
   AppLocalizationsZhHant(): super('zh_Hant');
+
+  @override
+  String get createDeviceAlbum => '建立相簿';
+
+  @override
+  String get renameDeviceAlbum => '重新命名相簿';
+
+  @override
+  String get deviceAlbumName => '相簿名稱';
+
+  @override
+  String get albumCreateLocation => '選擇 DCIM、Pictures 或 Movies 下的上層資料夾。';
+
+  @override
+  String get albumRenameLocation => '選擇包含此相簿的上層資料夾。';
+
+  @override
+  String get deviceAlbumCreated => '已建立相簿。';
+
+  @override
+  String get deviceAlbumRenamed => '已重新命名相簿。';
+
+  @override
+  String get deviceAlbumConflict => '已有同名項目。';
+
+  @override
+  String get deviceAlbumFailed => '請檢查名稱、資料夾和儲存空間存取權。';
+
+  @override
+  String get moveToDeviceAlbum => '移至相簿';
+
+  @override
+  String get copyToDeviceAlbum => '複製到相簿';
+
+  @override
+  String get searchDeviceAlbums => '搜尋相簿';
+
+  @override
+  String albumTransferProgress(int current, int total) {
+    return '正在處理第 $current 個項目，共 $total 個';
+  }
+
+  @override
+  String albumTransferResult(int done, int skipped, int failed, int remaining, int unknown) {
+    return '已完成 $done 個 · 略過 $skipped 個 · 失敗 $failed 個 · 未處理 $remaining 個 · 未確認 $unknown 個';
+  }
 
   @override
   String get language => '語言';

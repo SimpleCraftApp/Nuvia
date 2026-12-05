@@ -9,6 +9,52 @@ class AppLocalizationsTa extends AppLocalizations {
   AppLocalizationsTa([String locale = 'ta']) : super(locale);
 
   @override
+  String get createDeviceAlbum => 'ஆல்பம் உருவாக்கு';
+
+  @override
+  String get renameDeviceAlbum => 'ஆல்பத்தின் பெயரை மாற்று';
+
+  @override
+  String get deviceAlbumName => 'ஆல்பத்தின் பெயர்';
+
+  @override
+  String get albumCreateLocation => 'DCIM, Pictures அல்லது Movies பகுதியில் ஒரு மூலக் கோப்புறையைத் தேர்ந்தெடுக்கவும்.';
+
+  @override
+  String get albumRenameLocation => 'இந்த ஆல்பம் உள்ள கோப்புறையைத் தேர்ந்தெடுக்கவும்.';
+
+  @override
+  String get deviceAlbumCreated => 'ஆல்பம் உருவாக்கப்பட்டது.';
+
+  @override
+  String get deviceAlbumRenamed => 'ஆல்பத்தின் பெயர் மாற்றப்பட்டது.';
+
+  @override
+  String get deviceAlbumConflict => 'இந்தப் பெயர் ஏற்கெனவே உள்ளது.';
+
+  @override
+  String get deviceAlbumFailed => 'பெயர், கோப்புறை, சேமிப்பக அணுகலைச் சரிபார்க்கவும்.';
+
+  @override
+  String get moveToDeviceAlbum => 'ஆல்பத்துக்கு நகர்த்து';
+
+  @override
+  String get copyToDeviceAlbum => 'ஆல்பத்துக்கு நகலெடு';
+
+  @override
+  String get searchDeviceAlbums => 'ஆல்பங்களைத் தேடு';
+
+  @override
+  String albumTransferProgress(int current, int total) {
+    return '$total இல் $current செயலாக்கப்படுகிறது';
+  }
+
+  @override
+  String albumTransferResult(int done, int skipped, int failed, int remaining, int unknown) {
+    return 'முடிந்தவை $done · தவிர்த்தவை $skipped · தோல்வி $failed · மீதம் $remaining · உறுதியாகாதவை $unknown';
+  }
+
+  @override
   String get language => 'மொழி';
 
   @override

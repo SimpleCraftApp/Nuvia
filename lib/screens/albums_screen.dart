@@ -8,6 +8,7 @@ import '../app/fluid_motion.dart';
 import '../app/preferences.dart';
 import '../app/performance_diagnostics.dart';
 import '../app/theme.dart';
+import '../media/album_actions.dart';
 import '../media/gallery_client.dart';
 import '../media/gallery_session.dart';
 import '../media/gallery_options.dart';
@@ -168,7 +169,22 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
     bottom: false,
     child: Column(
       children: [
-        ScreenHeader(title: context.l10n.albums),
+        ScreenHeader(
+          title: context.l10n.albums,
+          actions: [
+            if (widget.session.allowed && !widget.session.checking)
+              IconButton(
+                tooltip: context.l10n.createDeviceAlbum,
+                onPressed:
+                    () => editDeviceAlbum(
+                      context,
+                      widget.session,
+                      reduced: widget.reducedMotion,
+                    ),
+                icon: const Icon(Icons.create_new_folder_outlined),
+              ),
+          ],
+        ),
         _collections(context),
         Expanded(child: GalleryGate(session: widget.session, child: _body())),
       ],
@@ -306,14 +322,17 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
                     title: album.name,
                     count: album.count,
                     onTap: () => _open(album),
-                    onLongPress: () => _open(album, select: true),
-                    thumbnail: MediaThumbnail(
-                      key: ValueKey(widget.session.permissionsRevision),
-                      session: widget.session,
-                      item: album.cover,
-                      edge: 320,
-                      active: widget.active,
-                    ),
+                    onLongPress: () => _albumMenu(album),
+                    thumbnail:
+                        album.cover == null
+                            ? const Center(child: Icon(Icons.folder_outlined))
+                            : MediaThumbnail(
+                              key: ValueKey(widget.session.permissionsRevision),
+                              session: widget.session,
+                              item: album.cover!,
+                              edge: 320,
+                              active: widget.active,
+                            ),
                   );
                 },
               ),
@@ -327,6 +346,43 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
         );
       },
     );
+  }
+
+  Future<void> _albumMenu(DeviceAlbum album) async {
+    final rename = await NuviaFluidMotion.show<bool>(
+      context: context,
+      reduced: NuviaMotion.reduced(context, widget.reducedMotion),
+      builder:
+          (sheet) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (album.path != null)
+                  ListTile(
+                    leading: const Icon(Icons.edit_outlined),
+                    title: Text(context.l10n.renameDeviceAlbum),
+                    onTap: () => Navigator.pop(sheet, true),
+                  ),
+                ListTile(
+                  leading: const Icon(Icons.checklist),
+                  title: Text(context.l10n.selectAllMatchingItems),
+                  onTap: () => Navigator.pop(sheet, false),
+                ),
+              ],
+            ),
+          ),
+    );
+    if (!mounted || rename == null || !widget.session.allowed) return;
+    if (rename) {
+      await editDeviceAlbum(
+        context,
+        widget.session,
+        album: album,
+        reduced: widget.reducedMotion,
+      );
+    } else {
+      _open(album, select: true);
+    }
   }
 }
 

@@ -16,3 +16,22 @@ internal data class ThumbnailMediaIdentity(val volume: String, val id: Long) {
         }
     }
 }
+
+/** Tracks a single bounded notification window. Null means the provider did not identify a row. */
+internal class ThumbnailChanges<T : Any>(private val limit: Int = 128) {
+    private val pending = linkedSetOf<T?>()
+
+    fun add(changes: Collection<T?>): Collection<T?> {
+        if (null in pending) return emptyList()
+        val fresh = changes.distinct().filterNot(pending::contains)
+        if (null in fresh || pending.size + fresh.size > limit) {
+            pending.clear()
+            pending.add(null)
+            return listOf(null)
+        }
+        pending.addAll(fresh)
+        return fresh
+    }
+
+    fun take(): List<T?> = pending.toList().also { pending.clear() }
+}

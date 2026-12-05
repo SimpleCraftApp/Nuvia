@@ -1,5 +1,6 @@
 import '../l10n/localization.dart';
 import 'media_confirmation.dart';
+import 'album_actions.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show PointerDeviceKind;
@@ -204,20 +205,25 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
   void didUpdateWidget(MediaThumbnail oldWidget) {
     super.didUpdateWidget(oldWidget);
     final revision = widget._session?.revision;
+    final refreshed = revision != _libraryRevision;
     final legacyChange =
         widget.item.generationModified == 0 && revision != _libraryRevision;
     _libraryRevision = revision;
     final sameMedia =
-        !legacyChange &&
         oldWidget.item.uri == widget.item.uri &&
         oldWidget.item.modified == widget.item.modified &&
         oldWidget.item.generationModified == widget.item.generationModified;
-    if (!sameMedia || oldWidget.edge != widget.edge) {
+    if (!sameMedia || legacyChange || oldWidget.edge != widget.edge) {
       _release(keepImage: sameMedia);
       _scheduleLoad();
     } else if (!widget.active && oldWidget.active) {
       _release(keepImage: true);
     } else if (widget.active && !oldWidget.active && _image == null) {
+      _scheduleLoad();
+    } else if (refreshed &&
+        _image == null &&
+        _request == null &&
+        _prefetch?.isActive != true) {
       _scheduleLoad();
     }
   }
@@ -488,6 +494,7 @@ class _MediaTimelineState extends State<MediaTimeline>
   final _selection = GallerySelection();
   int? _collectRequest;
   int? _actionRequest;
+  int? _albumRequest;
   GalleryVaultTransfer? _vaultTransfer;
   String? _actionProgress;
   int? _favoriteRequest;
@@ -584,6 +591,14 @@ class _MediaTimelineState extends State<MediaTimeline>
 
   void _clearSelection() {
     if (_vaultTransfer != null) return;
+    if (_albumRequest case final request?) {
+      unawaited(
+        widget.session.client
+            .albumOperation('cancelAlbum', request, const {})
+            .then<void>((_) {}, onError: (Object _, StackTrace __) {}),
+      );
+      return;
+    }
     widget.dockVisibility?.show();
     if (_favoriteRequest case final request?) {
       unawaited(ignoreGalleryError(widget.session.client.cancelQuery(request)));
@@ -1004,6 +1019,24 @@ class _MediaTimelineState extends State<MediaTimeline>
                     onTap:
                         canRange ? () => Navigator.pop(sheet, 'range') : null,
                   ),
+                  ListTile(
+                    leading: const Icon(Icons.drive_file_move_outline),
+                    title: Text(context.l10n.moveToDeviceAlbum),
+                    enabled: _selection.count <= 100,
+                    onTap:
+                        _selection.count > 100
+                            ? null
+                            : () => Navigator.pop(sheet, 'moveAlbum'),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.copy_outlined),
+                    title: Text(context.l10n.copyToDeviceAlbum),
+                    enabled: _selection.count <= 100,
+                    onTap:
+                        _selection.count > 100
+                            ? null
+                            : () => Navigator.pop(sheet, 'copyAlbum'),
+                  ),
                 ],
               ),
             ),
@@ -1018,12 +1051,169 @@ class _MediaTimelineState extends State<MediaTimeline>
       case 'vaultMove':
         if (_selection.count > 100) return;
         await _transferToVault(choice!);
+      case 'moveAlbum':
+      case 'copyAlbum':
+        if (_selection.count <= 100) {
+          await _transferToAlbum(move: choice == 'moveAlbum');
+        }
       case 'all':
         await _collect();
       case 'range':
         setState(() => _selectingRange = true);
       default:
         break;
+    }
+  }
+
+  Future<void> _transferToAlbum({required bool move}) async {
+    final origin = widget;
+    final session = origin.session;
+    final items = _selection.batch(100);
+    final target = await chooseDeviceAlbum(
+      context,
+      session,
+      move: move,
+      source: origin.album,
+      reduced: origin.reducedMotion,
+    );
+    if (!mounted ||
+        target == null ||
+        !identical(widget.session, session) ||
+        widget.album != origin.album ||
+        !_canSelect ||
+        !items.every(_selection.contains) ||
+        items.length != _selection.count) {
+      return;
+    }
+    if (!move) {
+      try {
+        final granted = await const MethodChannel(
+          'com.aylinlabs.nuvia/storage',
+        ).invokeMethod<bool>('originalAccess');
+        if (!mounted ||
+            !identical(widget.session, session) ||
+            widget.album != origin.album ||
+            !_canSelect ||
+            !items.every(_selection.contains) ||
+            items.length != _selection.count) {
+          return;
+        }
+        if (granted != true) {
+          _feedback(context.l10n.androidAccessToTheOriginalWasDeniedOriginals);
+          return;
+        }
+      } on Exception {
+        if (mounted) _feedback(context.l10n.deviceAlbumFailed);
+        return;
+      }
+    }
+    final request = session.requestId();
+    setState(() {
+      _albumRequest = request;
+      _actionRequest = request;
+      _actionProgress =
+          move
+              ? context.l10n.moveToDeviceAlbum
+              : context.l10n.copyToDeviceAlbum;
+    });
+    var polling = false;
+    final timer = Timer.periodic(const Duration(milliseconds: 500), (_) async {
+      if (polling || !mounted || _albumRequest != request) return;
+      polling = true;
+      try {
+        final state = await session.client.albumProgress(request);
+        if (mounted &&
+            _albumRequest == request &&
+            state != null &&
+            state[0] > 0) {
+          setState(
+            () =>
+                _actionProgress = context.l10n.albumTransferProgress(
+                  state[0],
+                  state[1],
+                ),
+          );
+        }
+      } on Exception {
+        /* The final result owns error reporting. */
+      } finally {
+        polling = false;
+      }
+    });
+    try {
+      final reply = await session.client.albumOperation(
+        move ? 'moveAlbumMedia' : 'copyAlbumMedia',
+        request,
+        {
+          'volume': target.key.volume,
+          'path': target.path,
+          'items': [
+            for (final item in items)
+              {
+                'uri': item.uri,
+                'added': item.added,
+                'generation': item.generation,
+              },
+          ],
+        },
+      );
+      if (!mounted ||
+          _albumRequest != request ||
+          !session.allowed ||
+          !identical(widget.session, session) ||
+          widget.album != origin.album ||
+          widget.filter != origin.filter ||
+          widget.sort != origin.sort) {
+        return;
+      }
+      final confirmed =
+          (reply?['confirmed'] as List?)?.whereType<String>().toSet() ??
+          const <String>{};
+      int tally(String key) => (reply?[key] as int?) ?? 0;
+      setState(() {
+        _selection.removeAll(
+          items
+              .where(
+                (item) =>
+                    confirmed.contains(item.uri) && _selection.contains(item),
+              )
+              .map((item) => item.uri)
+              .toList(),
+        );
+        _selectingRange = false;
+        _selectionFeedback = null;
+      });
+      if (_selection.isEmpty) widget.dockVisibility?.show();
+      final strings = context.l10n;
+      if (reply?['status'] == 'cancelled' &&
+          confirmed.isEmpty &&
+          tally('uncertain') == 0) {
+        return;
+      }
+      _feedback(
+        reply?['status'] == 'transfer' || reply?['status'] == 'cancelled'
+            ? strings.albumTransferResult(
+              confirmed.length,
+              tally('skipped'),
+              tally('failed'),
+              tally('unprocessed'),
+              tally('uncertain'),
+            )
+            : strings.deviceAlbumFailed,
+      );
+    } on Exception {
+      if (mounted && _albumRequest == request && session.allowed) {
+        _feedback(context.l10n.deviceAlbumFailed);
+      }
+    } finally {
+      timer.cancel();
+      if (mounted && _albumRequest == request) {
+        setState(() {
+          _albumRequest = null;
+          _actionRequest = null;
+          _actionProgress = null;
+        });
+      }
     }
   }
 

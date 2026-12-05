@@ -9,6 +9,52 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get createDeviceAlbum => 'Создать альбом';
+
+  @override
+  String get renameDeviceAlbum => 'Переименовать альбом';
+
+  @override
+  String get deviceAlbumName => 'Название альбома';
+
+  @override
+  String get albumCreateLocation => 'Выберите родительскую папку в DCIM, Pictures или Movies.';
+
+  @override
+  String get albumRenameLocation => 'Выберите папку, в которой находится этот альбом.';
+
+  @override
+  String get deviceAlbumCreated => 'Альбом создан.';
+
+  @override
+  String get deviceAlbumRenamed => 'Альбом переименован.';
+
+  @override
+  String get deviceAlbumConflict => 'Это имя уже используется.';
+
+  @override
+  String get deviceAlbumFailed => 'Проверьте имя, папку и доступ к хранилищу.';
+
+  @override
+  String get moveToDeviceAlbum => 'Переместить в альбом';
+
+  @override
+  String get copyToDeviceAlbum => 'Копировать в альбом';
+
+  @override
+  String get searchDeviceAlbums => 'Поиск альбомов';
+
+  @override
+  String albumTransferProgress(int current, int total) {
+    return 'Обработка $current из $total';
+  }
+
+  @override
+  String albumTransferResult(int done, int skipped, int failed, int remaining, int unknown) {
+    return 'Готово $done · Пропущено $skipped · Ошибки $failed · Без обработки $remaining · Не подтверждено $unknown';
+  }
+
+  @override
   String get language => 'Язык';
 
   @override

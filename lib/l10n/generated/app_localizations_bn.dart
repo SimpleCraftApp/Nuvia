@@ -9,6 +9,52 @@ class AppLocalizationsBn extends AppLocalizations {
   AppLocalizationsBn([String locale = 'bn']) : super(locale);
 
   @override
+  String get createDeviceAlbum => 'অ্যালবাম তৈরি করুন';
+
+  @override
+  String get renameDeviceAlbum => 'অ্যালবামের নাম বদলান';
+
+  @override
+  String get deviceAlbumName => 'অ্যালবামের নাম';
+
+  @override
+  String get albumCreateLocation => 'DCIM, Pictures বা Movies-এর মধ্যে একটি মূল ফোল্ডার বেছে নিন।';
+
+  @override
+  String get albumRenameLocation => 'অ্যালবামটি যে ফোল্ডারে আছে সেটি বেছে নিন।';
+
+  @override
+  String get deviceAlbumCreated => 'অ্যালবাম তৈরি হয়েছে।';
+
+  @override
+  String get deviceAlbumRenamed => 'অ্যালবামের নাম বদলানো হয়েছে।';
+
+  @override
+  String get deviceAlbumConflict => 'এই নামটি আগে থেকেই আছে।';
+
+  @override
+  String get deviceAlbumFailed => 'নাম, ফোল্ডার ও স্টোরেজ অ্যাক্সেস যাচাই করুন।';
+
+  @override
+  String get moveToDeviceAlbum => 'অ্যালবামে সরান';
+
+  @override
+  String get copyToDeviceAlbum => 'অ্যালবামে কপি করুন';
+
+  @override
+  String get searchDeviceAlbums => 'অ্যালবাম খুঁজুন';
+
+  @override
+  String albumTransferProgress(int current, int total) {
+    return '$totalটির মধ্যে $currentটি প্রক্রিয়াধীন';
+  }
+
+  @override
+  String albumTransferResult(int done, int skipped, int failed, int remaining, int unknown) {
+    return 'শেষ $done · বাদ $skipped · ব্যর্থ $failed · বাকি $remaining · অনিশ্চিত $unknown';
+  }
+
+  @override
   String get language => 'ভাষা';
 
   @override

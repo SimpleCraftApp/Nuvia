@@ -29,6 +29,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         allowCoreThreadTimeOut(true)
     }
     private val management = MediaManagement(activity, repository, access, workers, main, ::invalidate)
+    private val publicAlbums = PublicAlbums(activity, workers, main, authorized, ::recordChanges)
     private class PendingQuery(val result: MethodChannel.Result) {
         val signal = CancellationSignal()
         var removableRead: Runnable? = null
@@ -42,7 +43,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
     private var observing = false
     private var foreground = false
     private var dirtyWhileStopped = false
-    private val deferredChanges = linkedSetOf<Uri?>()
+    private val thumbnailChanges = ThumbnailChanges<ThumbnailMediaIdentity>()
     private var exposedAccess = false
     private var sharePruneScheduled = false
     private var sharePruned = false
@@ -56,24 +57,13 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
     }
     private var mediaRevision = 0
     private var albumSnapshot: List<Map<String, Any?>>? = null
-    private val changed = Runnable { libraryChanged() }
+    private val changed = Runnable {
+        thumbnailChanges.take()
+        libraryChanged()
+    }
     private val observer = object : ContentObserver(main) {
         override fun onChange(selfChange: Boolean, uri: Uri?) {
-            mediaRevision++
-            albumSnapshot = null
-            if (foreground) {
-                thumbnails.invalidate(uri)
-                main.removeCallbacks(changed)
-                main.postDelayed(changed, 200)
-            } else {
-                dirtyWhileStopped = true
-                // Bound the offscreen change set. Unknown or larger batches
-                // retain the safe full-invalidation fallback.
-                if (uri == null || deferredChanges.size >= 128) {
-                    deferredChanges.clear()
-                    deferredChanges.add(null)
-                } else if (null !in deferredChanges) deferredChanges.add(uri)
-            }
+            recordChanges(listOf(uri))
         }
     }
 
@@ -101,9 +91,8 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
     fun start() {
         if (!authorized()) return
         management.visible = true
+        if (!foreground) thumbnails.invalidateRows(thumbnailChanges.take())
         foreground = true
-        thumbnails.invalidate(deferredChanges)
-        deferredChanges.clear()
         thumbnails.setForeground(true)
         if (!sharePruned && !sharePruneScheduled) {
             sharePruneScheduled = true
@@ -151,7 +140,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         foreground = false
         cancelMaintenance()
         thumbnails.setForeground(false)
-        deferredChanges.clear()
+        thumbnailChanges.take()
         dirtyWhileStopped = false
         management.stop()
         if (observing) resolver.unregisterContentObserver(observer)
@@ -165,6 +154,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
 
     fun close() {
         stop()
+        publicAlbums.close()
         management.close()
         methods.setMethodCallHandler(null)
         events.setStreamHandler(null)
@@ -197,6 +187,18 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         libraryChanged()
     }
 
+    private fun recordChanges(uris: Collection<Uri?>) {
+        val newChanges = thumbnailChanges.add(uris.map { uri ->
+            uri?.let { ThumbnailMediaIdentity.fromPath(it.authority, it.pathSegments) }
+        })
+        mediaRevision++
+        albumSnapshot = null
+        if (foreground) {
+            thumbnails.invalidateRows(newChanges)
+            if (!main.hasCallbacks(changed)) main.postDelayed(changed, 200)
+        } else dirtyWhileStopped = true
+    }
+
     private fun libraryChanged() {
         queries.keys.toList().forEach(::cancelQuery)
         if (!authorized()) return
@@ -210,8 +212,10 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         permissionReply = null
     }
 
-    fun activityResult(requestCode: Int, resultCode: Int) =
+    fun activityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        publicAlbums.activityResult(requestCode, resultCode, data)
         management.activityResult(requestCode, resultCode)
+    }
 
     private fun cancelQuery(request: Int) {
         val query = queries.remove(request) ?: return
@@ -273,6 +277,8 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
                 result.success(null)
             }
             "page", "window", "albums", "selectionPage" -> loadQuery(call, result)
+            "createAlbum", "renameAlbum", "moveAlbumMedia", "copyAlbumMedia",
+            "albumProgress", "cancelAlbum" -> publicAlbums.handle(call, result)
             "mediaActions" -> result.success(mapOf("trash" to (android.os.Build.VERSION.SDK_INT >= 30)))
             "manageMedia" -> manageMedia(call, result)
             "cancelMediaAction" -> result.success(call.argument<Int>("request")?.let(management::cancel) == true)
@@ -293,7 +299,12 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
                     val modified = call.argument<Number>("modified")?.toLong() ?: 0
                     val generation = call.argument<Number>("generationModified")?.toLong() ?: 0
                     val priority = ThumbnailPriority.fromWire(call.argument<Int>("priority"))
-                    thumbnails.load(request, ThumbnailLoader.Key(uri, modified, edge, generation), priority, kind.video, result)
+                    val size = call.argument<Number>("size")?.toLong()
+                    val webp = call.argument<String>("mime") == "image/webp"
+                    val probe = !kind.video && (webp || size == null || size > VaultImageInput.MAX_WEBP_THUMBNAIL_BYTES)
+                    val expensive = probe && (size == null || size > VaultImageInput.MAX_WEBP_THUMBNAIL_BYTES)
+                    thumbnails.load(request, ThumbnailLoader.Key(uri, modified, edge, generation), priority,
+                        kind.video, result, probe, expensive)
                 } else {
                     val sort = requestedSort(call)
                     val item = ViewerMedia.parse(uri.toString(), call.argument<Any>("orderValue"), sort)
@@ -363,6 +374,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
                 }
                 when (call.method) {
                     "albums" -> repository.albums(kinds, signal, activity.getString(R.string.other_media_album))
+                        .let { publicAlbums.includeEmpty(it, signal) }
                         .also { scannedAlbums = it }
                     "window" -> repository.window(kinds, limit,
                         requireNotNull(after), album, signal, sort, filter).mapValues { (_, rows) ->
