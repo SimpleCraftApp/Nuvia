@@ -45,6 +45,8 @@ android {
         buildConfigField("String", "ONEDRIVE_CLIENT_ID", "\"$oneDriveClient\"")
     }
 
+    buildTypes.getByName("release").proguardFile("ocr-jni.pro")
+
     if (developmentSigningRequired) {
         val development = signingConfigs.create("development") {
             storeFile = file(developmentSigningValue("NUVIA_DEV_KEYSTORE_PATH"))
@@ -60,42 +62,18 @@ flutter {
     source = "../.."
 }
 
-val latinOcr = "com.google.mlkit:text-recognition:16.0.1"
-val experiment = providers.environmentVariable("NUVIA_TESSERACT_MODE").orNull
-require(experiment == null || experiment in setOf("english", "latin"))
-val experimentDir = experiment?.let {
-    file(requireNotNull(providers.environmentVariable("NUVIA_TESSERACT_INPUTS").orNull) {
-        "Set NUVIA_TESSERACT_INPUTS to the prepared, verified benchmark inputs"
-    })
+val ocrInputs = providers.environmentVariable("NUVIA_TESSERACT_INPUTS").orNull
+    ?.let(::file) ?: rootProject.file("../.dart_tool/nuvia-ocr")
+val ocrAar = ocrInputs.resolve("tesseract4android-4.9.0.aar")
+val ocrAssets = ocrInputs.resolve("latin")
+val ocrLanguages = setOf("eng", "deu", "fra", "spa", "por", "ind")
+val ocrNotices = setOf("wrapper", "tesseract", "tessdata_fast", "leptonica", "libjpeg", "libpng")
+require(ocrAar.isFile &&
+    ocrAssets.resolve("tessdata").list()?.toSet() == ocrLanguages.map { "$it.traineddata" }.toSet() &&
+    ocrAssets.resolve("licenses/tesseract").list()?.toSet() == ocrNotices.map { "$it.txt" }.toSet()) {
+    "Prepare the pinned OCR inputs with python tools/prepare_ocr_benchmark.py <inputs directory>"
 }
-android.sourceSets.getByName("main").java.srcDir(
-    if (experiment == null) "src/mlkit/kotlin" else "src/tesseract/kotlin"
-)
-if (experiment != null) {
-    require(gradle.startParameter.taskNames.none { it.contains("release", ignoreCase = true) }) {
-        "Experimental OCR cannot be packaged with a release task"
-    }
-    androidComponents.beforeVariants(androidComponents.selector().withBuildType("release")) { it.enable = false }
-    android.defaultConfig.buildConfigField("String", "TESSERACT_MODE", "\"$experiment\"")
-    android.sourceSets.getByName("main").assets.srcDir(experimentDir!!.resolve(experiment))
-}
-val latinOcrNotices by configurations.creating {
-    isCanBeConsumed = false
-    isTransitive = false
-}
-val bundleLatinOcrNotices by tasks.registering(Sync::class) {
-    from({ zipTree(latinOcrNotices.singleFile) }) {
-        include("third_party_licenses.json", "third_party_licenses.txt")
-        into("licenses/ml-kit-ocr")
-    }
-    into(layout.buildDirectory.dir("generated/ocrNotices"))
-}
-if (experiment == null) {
-    android.sourceSets.getByName("main").assets.srcDir(bundleLatinOcrNotices.map { it.destinationDir })
-    tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
-        dependsOn(bundleLatinOcrNotices)
-    }
-}
+android.sourceSets.getByName("main").assets.srcDir(ocrAssets)
 
 dependencies {
     constraints {
@@ -113,12 +91,7 @@ dependencies {
     implementation("androidx.media3:media3-ui:$media3Version")
     implementation("androidx.exifinterface:exifinterface:1.4.2")
     implementation("com.google.android.gms:play-services-auth:22.0.0")
-    if (experimentDir == null) {
-        implementation(latinOcr)
-        add(latinOcrNotices.name, "$latinOcr@aar")
-    } else {
-        implementation(files(experimentDir.resolve("tesseract4android-4.9.0.aar")))
-    }
+    implementation(files(ocrAar))
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation("junit:junit:4.13.2")

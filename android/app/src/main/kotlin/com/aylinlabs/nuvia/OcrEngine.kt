@@ -8,13 +8,12 @@ import com.googlecode.tesseract.android.TessBaseAPI
 import com.googlecode.tesseract.android.TessBaseAPI.PageIteratorLevel.*
 import java.io.File
 
-/** Only compiled for the opt-in benchmark build. The viewer still owns its OCR job and document. */
+/** On-device recognition. The viewer owns the OCR job, access checks and selection document. */
 internal object OcrEngine {
-    private val languages = if (BuildConfig.TESSERACT_MODE == "english") listOf("eng")
-        else listOf("eng", "deu", "fra", "spa", "por", "ind")
+    private val languages = listOf("eng", "deu", "fra", "spa", "por", "ind")
 
     fun recognize(app: Context, bitmap: Bitmap, signal: CancellationSignal): OcrDocument {
-        val home = File(app.noBackupFilesDir, "ocr-benchmark-4.9.0-${BuildConfig.TESSERACT_MODE}")
+        val home = File(app.noBackupFilesDir, "ocr-benchmark-4.9.0-latin")
         val data = File(home, "tessdata").apply { check(isDirectory || mkdirs()) }
         for (lang in languages) {
             signal.throwIfCanceled()
