@@ -1,0 +1,17 @@
+<resources>
+    <string name="backup_check">فحص النسخة الاحتياطية</string>
+    <string name="backup_created">تم إنشاء النسخة الاحتياطية</string>
+    <string name="backup_checked">تم فحص النسخة الاحتياطية</string>
+    <string name="backup_restored_to_vault">تمت الاستعادة إلى الخزنة الخاصة</string>
+    <string name="backup_last_created_here">آخر نسخة احتياطية من هذه الخزنة</string>
+    <string name="backup_checking">جارٍ فحص النسخة الاحتياطية…</string>
+    <string name="backup_publishing">جارٍ حفظ العناصر المستعادة في الخزنة الخاصة…</string>
+    <string name="backup_cancelling">جارٍ الإلغاء…</string>
+    <string name="backup_nothing_restored">لم تتم استعادة أي وسائط.</string>
+    <string name="backup_items_in_vault">العناصر المستعادة موجودة في الخزنة الخاصة.</string>
+    <string name="backup_restore_uncertain">تحقّق من نتيجة الاستعادة</string>
+    <string name="backup_contents">الوسائط: %1$d · الألبومات: %2$d</string>
+    <string name="backup_format">إصدار التنسيق %1$d</string>
+    <string name="backup_hide_details">إخفاء التفاصيل</string>
+    <string name="backup_secret_distinction">يتيح رقم التعريف أو النمط الوصول إلى الخزنة. وتفتح عبارة مرور النسخة الاحتياطية أو مفتاح الاسترداد الأرشيف.</string>
+</resources>

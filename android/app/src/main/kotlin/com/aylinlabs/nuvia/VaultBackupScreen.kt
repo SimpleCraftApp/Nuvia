@@ -8,21 +8,47 @@ import android.os.ParcelFileDescriptor
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.OpenableColumns
 import android.text.InputFilter
 import android.text.InputType
+import android.text.BidiFormatter
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
+import androidx.core.widget.doAfterTextChanged
 import java.io.IOException
 import java.text.DateFormat
 import java.util.Date
 import java.util.concurrent.Executors
 
-internal enum class BackupAction(val title: Int) {
-    CREATE(R.string.copy_create_encrypted_backup), VERIFY(R.string.text_verify_encrypted_backup), RESTORE(R.string.text_restore_encrypted_backup)
+internal enum class BackupAction(val title: Int, val submit: Int, val completed: Int) {
+    CREATE(R.string.copy_create_encrypted_backup, R.string.copy_create_encrypted_backup, R.string.backup_created),
+    VERIFY(R.string.backup_check, R.string.backup_check, R.string.backup_checked),
+    RESTORE(R.string.text_restore_encrypted_backup, R.string.text_restore, R.string.backup_restored_to_vault)
+}
+
+internal sealed interface BackupOutcome {
+    data class Complete(val media: Int, val albums: Int, val version: Int, val repeated: Int,
+                        val name: String? = null, val provider: String? = null) : BackupOutcome
+    data class Failed(val message: Int) : BackupOutcome
+    data object Cancelled : BackupOutcome
+    data object PublicationUncertain : BackupOutcome
+}
+
+internal fun backupFailure(action: BackupAction, error: Exception, cancelled: Boolean): BackupOutcome {
+    if ((error as? VaultFailure)?.fault == VaultFault.COMMIT_UNCERTAIN) return BackupOutcome.PublicationUncertain
+    if (cancelled || (error as? VaultFailure)?.fault == VaultFault.CANCELLED) return BackupOutcome.Cancelled
+    return BackupOutcome.Failed(when {
+        error is BackupProblem -> error.messageResource
+        (error as? VaultFailure)?.fault == VaultFault.NO_SPACE -> R.string.text_there_is_insufficient_storage
+        (error as? VaultFailure)?.fault == VaultFault.BUSY -> R.string.text_the_vault_is_busy_try_again
+        action == BackupAction.CREATE -> R.string.text_backup_could_not_be_verified_the_destination_may
+        else -> R.string.text_couldn_t_verify_the_recovery_secret_file_integrity
+    })
 }
 
 internal class VaultBackupScreen(private val host: VaultActivity, private val service: VaultService,
@@ -41,6 +67,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
     private var keyReveal: android.widget.Button? = null
     private var keyExpiry: Runnable? = null
     private var fields = emptyList<EditText>()
+    private var progressUi: ProgressUi? = null
 
     fun pick(action: BackupAction, newKey: Boolean = false) {
         picking = action to newKey
@@ -97,7 +124,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                 if (!service.session.authorized(access.epoch) || host.isFinishing) return@runOnUiThread
                 val status = result.getOrNull()
                 host.backupPage(host.getString(R.string.text_encrypted_backup), message) {
-                    addView(style.groupHeading(host.getString(R.string.text_backup_status)))
+                    addView(style.groupHeading(host.getString(R.string.backup_last_created_here)))
                     val label = when {
                         status == null -> host.getString(R.string.text_backup_history_unavailable)
                         status.first == 0L -> host.getString(R.string.text_no_verified_backup_yet)
@@ -112,7 +139,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                         host.freshVault { pick(BackupAction.CREATE) }
                     })
                     addView(style.setting(host.getString(R.string.text_recovery_key), host.getString(R.string.text_generate_a_key_for_a_new_encrypted_backup), VaultGlyph.KEY, ::keyOverview))
-                    addView(style.setting(host.getString(R.string.text_verify_backup), host.getString(R.string.text_check_a_saved_backup_and_its_contents), VaultGlyph.CHECK) {
+                    addView(style.setting(host.getString(BackupAction.VERIFY.title), host.getString(R.string.text_check_a_saved_backup_and_its_contents), VaultGlyph.CHECK) {
                         host.freshVault { pick(BackupAction.VERIFY) }
                     })
                     addView(style.setting(host.getString(R.string.text_restore_encrypted_backup), host.getString(R.string.text_recover_into_an_initialized_empty_vault), VaultGlyph.DOWNLOAD) {
@@ -197,8 +224,8 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                 execute(BackupAction.CREATE, uri, operatingCopy, access, BackupUnlock.RECOVERY_KEY)
             }.apply { isEnabled = false }
             saved.setOnCheckedChangeListener { _, checked -> create.isEnabled = checked }
-            addView(create)
-            addView(style.button(host.getString(R.string.action_cancel)) { clearKey(); status() })
+            action(create, primary = true)
+            action(style.button(host.getString(R.string.action_cancel)) { clearKey(); status() })
         }
         keyExpiry = Runnable {
             if (key === secret) {
@@ -256,8 +283,8 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                 }
             }.apply { isEnabled = false }
             saved.setOnCheckedChangeListener { _, checked -> create.isEnabled = checked }
-            addView(create)
-            addView(style.button(host.getString(R.string.action_cancel)) { clearFields(); status() })
+            action(create, primary = true)
+            action(style.button(host.getString(R.string.action_cancel)) { clearFields(); status() })
         }
     }
 
@@ -294,21 +321,26 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
     private fun identify(selection: Selection, access: VaultSession.StorageAccess) {
         val cancel = CancellationSignal()
         val document = BackupDocument(host, selection.uri, cancel)
-        doc = document
-        signal = cancel
-        host.backupPage(host.getString(selection.action.title), host.getString(R.string.text_reading_backup_format)) {
-            addView(style.button(host.getString(R.string.action_cancel)) { cancelWork(); status() })
-        }
+        beginProgress(selection.action, document, cancel, R.string.text_reading_backup_format)
         worker.execute {
-            val unlock = try { document.input().use(PortableBackup::inspect) }
-                catch (_: Exception) { null } finally { document.close() }
+            val inspection = runCatching {
+                if (selection.action == BackupAction.RESTORE) {
+                    service.storage.portable(access, cancel) { it.requireRestoreDestination() }
+                }
+                document.input().use(PortableBackup::inspect)
+            }
+            document.close()
             main.post {
-                if (signal !== cancel) return@post
-                signal = null
-                doc = null
-                if (!service.session.authorized(access.epoch) || cancel.isCanceled || host.isFinishing) return@post
-                if (unlock == null) status(host.getString(R.string.text_this_backup_format_is_unavailable_or_unsupported))
-                else passphrase(selection.action, selection.uri, access, unlock)
+                if (!finishProgress(cancel, access)) return@post
+                val unlock = inspection.getOrNull()
+                if (cancel.isCanceled) showOutcome(selection.action, BackupOutcome.Cancelled)
+                else if (unlock != null) passphrase(selection.action, selection.uri, access, unlock)
+                else {
+                    val failure = inspection.exceptionOrNull()
+                    showOutcome(selection.action, if (failure is VaultFailure || failure is BackupProblem)
+                        backupFailure(selection.action, failure, cancelled = false)
+                    else BackupOutcome.Failed(R.string.text_this_backup_format_is_unavailable_or_unsupported))
+                }
             }
         }
     }
@@ -322,11 +354,17 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
             else if (unlock == BackupUnlock.RECOVERY_KEY) host.getString(R.string.text_enter_the_recovery_key_saved_for_this_backup)
             else if (action == BackupAction.RESTORE) host.getString(R.string.text_enter_the_backup_passphrase_restore_requires_an_empty)
             else host.getString(R.string.text_enter_the_passphrase_to_authenticate_every_item_in)) {
+            addView(style.text(host.getString(R.string.backup_secret_distinction), 13f, style.secondary).apply {
+                setPadding(0, 0, 0, style.dp(12))
+            })
             val pass = secretField(if (unlock == BackupUnlock.RECOVERY_KEY) host.getString(R.string.text_recovery_key) else host.getString(R.string.text_backup_passphrase))
                 .also { addView(it) }
             val again = if (create) secretField(host.getString(R.string.text_confirm_passphrase)).also { addView(it) } else null
             fields = listOfNotNull(pass, again)
-            addView(style.button(host.getString(action.title)) {
+            if (action == BackupAction.RESTORE && unlock == BackupUnlock.RECOVERY_KEY) {
+                addView(style.text(host.getString(R.string.text_recover_into_an_initialized_empty_vault), 14f, style.secondary))
+            }
+            val submit = style.button(host.getString(action.submit), emphasized = true) {
                 if (SystemClock.elapsedRealtime() >= deadline) {
                     clearFields()
                     host.freshVault { host.authorizeBackup { renewed -> passphrase(action, uri, renewed, unlock) } }
@@ -344,8 +382,12 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                     clearFields()
                     execute(action, uri, secret, access, unlock)
                 }
-            })
-            addView(style.button(host.getString(R.string.action_cancel)) { clearFields(); host.backupHome(null) })
+            }.apply { isEnabled = false }
+            fun update() { submit.isEnabled = pass.length() > 0 && (again == null || again.length() > 0) }
+            pass.doAfterTextChanged { update() }
+            again?.doAfterTextChanged { update() }
+            action(submit, primary = true)
+            action(style.button(host.getString(R.string.action_cancel)) { clearFields(); host.backupHome(null) })
         }
     }
 
@@ -353,62 +395,158 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
         if (!service.session.authorized(access.epoch)) { secret.fill('\u0000'); return }
         val cancel = CancellationSignal()
         val document = BackupDocument(host, uri, cancel)
-        doc = document
-        signal = cancel
-        lateinit var label: android.widget.TextView
-        host.backupPage(host.getString(action.title), null) {
-            label = style.text(host.getString(R.string.copy_preparing))
-            addView(label)
-            addView(style.button(host.getString(R.string.action_cancel)) { cancelWork() })
-        }
+        beginProgress(action, document, cancel, if (action == BackupAction.VERIFY) R.string.backup_checking else R.string.copy_preparing)
         worker.execute {
             var lastUpdate = 0L
+            var lastStage = 0
             val progress: (BackupProgress) -> Unit = { message ->
                 val now = SystemClock.elapsedRealtime()
-                if (now - lastUpdate >= 200) {
+                val stageChange = message.resource != lastStage &&
+                    (message.resource == R.string.backup_verifying || message.resource == R.string.backup_publishing)
+                if (stageChange || now - lastUpdate >= 200) {
                     lastUpdate = now
-                    host.runOnUiThread {
-                        if (service.session.authorized(access.epoch) && !cancel.isCanceled) {
-                            label.text = host.getString(message.resource, *message.arguments)
+                    lastStage = message.resource
+                    main.post {
+                        if (signal === cancel && service.session.authorized(access.epoch) && !cancel.isCanceled) {
+                            progressUi?.update(message)
                         }
                     }
                 }
             }
             val result = try {
-                val m = service.storage.portable(access, cancel) { backup ->
+                val name = if (action == BackupAction.CREATE) document.displayName() else null
+                val provider = if (name != null) document.providerName() else null
+                val manifest = service.storage.portable(access, cancel) { backup ->
                     when (action) {
                         BackupAction.CREATE -> backup.create(secret, document::output, document::input, unlock, progress)
                         BackupAction.VERIFY -> backup.verify(secret, document::input)
                         BackupAction.RESTORE -> backup.restore(secret, document::input, progress)
                     }
                 }
-                val outcome = when (action) {
-                    BackupAction.CREATE -> host.getString(R.string.text_created_and_verified)
-                    BackupAction.VERIFY -> host.getString(R.string.text_verified)
-                    BackupAction.RESTORE -> host.getString(R.string.text_restored_and_verified)
-                }
-                host.getString(R.string.backup_result, outcome, m.version, date(m.date), m.media, m.albums) +
-                    if (m.duplicateMedia > 0) " " + host.getString(R.string.backup_duplicate_entries, m.duplicateMedia) else ""
+                BackupOutcome.Complete(manifest.media, manifest.albums, manifest.version, manifest.duplicateMedia, name, provider)
             } catch (e: Exception) {
-                when {
-                    e is VaultFailure && e.fault == VaultFault.COMMIT_UNCERTAIN ->
-                        host.getString(R.string.text_restore_may_have_committed_reopen_the_private_gallery)
-                    cancel.isCanceled -> host.getString(R.string.text_operation_cancelled)
-                    e is BackupProblem -> host.getString(e.messageResource)
-                    e is VaultFailure && e.fault == VaultFault.NO_SPACE -> host.getString(R.string.text_there_is_insufficient_storage)
-                    action == BackupAction.CREATE -> host.getString(R.string.text_backup_could_not_be_verified_the_destination_may)
-                    else -> host.getString(R.string.text_couldn_t_verify_the_recovery_secret_file_integrity)
-                } + if (action == BackupAction.CREATE && cancel.isCanceled) " " + host.getString(R.string.backup_partial_destination) else ""
-            } finally { secret.fill('\u0000'); document.close() }
-            host.runOnUiThread {
-                if (signal !== cancel) return@runOnUiThread
-                signal = null
-                doc = null
-                if (service.session.authorized(access.epoch) && !host.isFinishing) host.backupHome(result)
+                backupFailure(action, e, cancel.isCanceled)
+            } finally {
+                secret.fill('\u0000')
+                document.close()
+            }
+            main.post { if (finishProgress(cancel, access)) showOutcome(action, result) }
+        }
+    }
+
+    private inner class ProgressUi(val label: TextView, val bar: ProgressBar, val cancel: View) {
+        fun update(message: BackupProgress) {
+            label.text = host.getString(message.resource, *message.arguments)
+            val total = message.total
+            if (total != null && total > 0) {
+                bar.isIndeterminate = false
+                bar.max = total
+                bar.progress = message.completed ?: 0
+            } else if (message.resource == R.string.backup_verifying || message.resource == R.string.backup_publishing) {
+                bar.isIndeterminate = true
             }
         }
     }
 
+    private fun beginProgress(action: BackupAction, document: BackupDocument, cancel: CancellationSignal, stage: Int) {
+        doc = document
+        signal = cancel
+        host.backupPage(host.getString(action.title), null) {
+            val label = style.text(host.getString(stage), 15f, strong = true).apply {
+                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            }
+            addView(label)
+            val bar = ProgressBar(host, null, android.R.attr.progressBarStyleHorizontal).apply {
+                isIndeterminate = true
+                val color = android.content.res.ColorStateList.valueOf(style.accent)
+                indeterminateTintList = color
+                progressTintList = color
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            addView(bar, LinearLayout.LayoutParams(-1, style.dp(12)).apply { topMargin = style.dp(10) })
+            val button = style.button(host.getString(R.string.action_cancel)) { cancelOnBack() }
+            action(button)
+            progressUi = ProgressUi(label, bar, button)
+        }
+    }
+
+    private fun finishProgress(cancel: CancellationSignal, access: VaultSession.StorageAccess): Boolean {
+        if (signal !== cancel) return false
+        signal = null
+        doc = null
+        progressUi = null
+        return service.session.authorized(access.epoch) && !host.isFinishing
+    }
+
+    fun cancelOnBack(): Boolean {
+        if (signal == null) return false
+        progressUi?.let {
+            it.label.setText(R.string.backup_cancelling)
+            it.bar.isIndeterminate = true
+            it.cancel.isEnabled = false
+        }
+        cancelWork()
+        return true
+    }
+
+    private fun showOutcome(operation: BackupAction, outcome: BackupOutcome) {
+        val success = outcome as? BackupOutcome.Complete
+        val message = when (outcome) {
+            is BackupOutcome.Complete -> when (operation) {
+                BackupAction.CREATE -> R.string.text_created_and_verified
+                BackupAction.VERIFY -> R.string.backup_nothing_restored
+                BackupAction.RESTORE -> R.string.backup_items_in_vault
+            }
+            is BackupOutcome.Failed -> outcome.message
+            BackupOutcome.Cancelled -> if (operation == BackupAction.CREATE) R.string.backup_partial_destination
+                else R.string.text_operation_cancelled
+            BackupOutcome.PublicationUncertain -> R.string.text_restore_may_have_committed_reopen_the_private_gallery
+        }
+        val title = when (outcome) {
+            is BackupOutcome.Complete -> operation.completed
+            BackupOutcome.Cancelled -> R.string.text_operation_cancelled
+            BackupOutcome.PublicationUncertain -> R.string.backup_restore_uncertain
+            is BackupOutcome.Failed -> operation.title
+        }
+        val openVault = outcome == BackupOutcome.PublicationUncertain ||
+            (success != null && operation == BackupAction.RESTORE)
+        host.backupPage(host.getString(title), if (title == message) null else host.getString(message)) {
+            if (success != null) {
+                addView(style.text(host.getString(R.string.backup_contents, success.media, success.albums), 18f, strong = true).apply {
+                    setPadding(0, style.dp(18), 0, style.dp(4))
+                })
+                success.name?.let { name ->
+                    addView(style.text(BidiFormatter.getInstance().unicodeWrap(name), 15f, strong = true))
+                }
+                success.provider?.let { addView(style.text(it, 14f, style.secondary)) }
+            }
+            if (openVault) action(style.button(host.getString(R.string.text_open_private_vault), true, host::openVaultFromBackup), primary = true)
+            action(style.button(host.getString(R.string.text_done), emphasized = !openVault) { status() }, primary = !openVault)
+            if (success != null && operation == BackupAction.VERIFY) {
+                val details = LinearLayout(host).apply {
+                    orientation = LinearLayout.VERTICAL
+                    visibility = View.GONE
+                    addView(style.text(host.getString(R.string.backup_format, success.version), 14f, style.secondary))
+                    addView(style.text(host.getString(R.string.backup_duplicate_entries, success.repeated), 14f, style.secondary))
+                }
+                val toggle = style.button(host.getString(R.string.text_details)) {}.apply { setOnClickListener {
+                    val expanding = details.visibility != View.VISIBLE
+                    details.visibility = if (expanding) View.VISIBLE else View.GONE
+                    val label = host.getString(if (expanding) R.string.backup_hide_details else R.string.text_details)
+                    text = label
+                } }
+                action(toggle)
+                addView(details)
+            }
+        }
+    }
+
+    private fun LinearLayout.action(button: View, primary: Boolean = false) {
+        button.minimumHeight = maxOf(style.dp(48), button.minimumHeight)
+        addView(button, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = style.dp(if (primary) 18 else 10)
+        })
+    }
     private fun clearFields() { fields.forEach { it.text.clear() }; fields = emptyList() }
     private fun cancelWork() {
         val open = doc ?: return
@@ -440,6 +578,22 @@ private class BackupDocument(private val host: Activity, private val uri: Uri, p
     }
     fun input() = ParcelFileDescriptor.AutoCloseInputStream(open("r"))
     fun output() = emptyBackupOutput(open("rw"))
+    fun displayName(): String? = runCatching {
+        host.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null, signal)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0)?.let(::readableLabel) else null
+        }
+    }.getOrNull()
+
+    fun providerName(): String? = runCatching {
+        val authority = uri.authority ?: return null
+        val manager = host.packageManager
+        val provider = manager.resolveContentProvider(authority, 0) ?: return null
+        provider.loadLabel(manager).toString().takeUnless { it == provider.packageName }?.let(::readableLabel)
+    }.getOrNull()
+
+    private fun readableLabel(raw: String): String? = raw.take(255).filterNot {
+        Character.isISOControl(it) || Character.getType(it) == Character.FORMAT.toInt()
+    }.trim().takeIf { it.isNotEmpty() && "://" !in it && '/' !in it && '\\' !in it }
     @Synchronized fun cancelAsync() {
         if (closing) return
         closing = true

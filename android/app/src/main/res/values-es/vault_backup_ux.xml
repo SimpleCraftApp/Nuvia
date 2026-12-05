@@ -1,0 +1,17 @@
+<resources>
+    <string name="backup_check">Comprobar copia de seguridad</string>
+    <string name="backup_created">Copia de seguridad creada</string>
+    <string name="backup_checked">Copia de seguridad comprobada</string>
+    <string name="backup_restored_to_vault">Restaurado en la Bóveda privada</string>
+    <string name="backup_last_created_here">Última copia creada desde esta bóveda</string>
+    <string name="backup_checking">Comprobando la copia de seguridad…</string>
+    <string name="backup_publishing">Guardando elementos restaurados en la Bóveda privada…</string>
+    <string name="backup_cancelling">Cancelando…</string>
+    <string name="backup_nothing_restored">No se restauró ningún archivo multimedia.</string>
+    <string name="backup_items_in_vault">Los elementos recuperados están en la Bóveda privada.</string>
+    <string name="backup_restore_uncertain">Comprueba el resultado de la restauración</string>
+    <string name="backup_contents">Archivos multimedia: %1$d · Álbumes: %2$d</string>
+    <string name="backup_format">Versión del formato %1$d</string>
+    <string name="backup_hide_details">Ocultar detalles</string>
+    <string name="backup_secret_distinction">El PIN o patrón permite acceder a la bóveda. La frase de contraseña o la clave de recuperación abre la copia.</string>
+</resources>

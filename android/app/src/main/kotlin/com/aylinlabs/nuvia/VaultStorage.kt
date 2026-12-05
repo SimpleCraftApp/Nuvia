@@ -272,8 +272,8 @@ internal class VaultStorage(
             }
         }
 
-    fun portable(access: VaultSession.StorageAccess, cancel: CancellationSignal,
-                 action: (VaultBackupFiles) -> PortableBackup.Manifest): PortableBackup.Manifest = run(access, cancel) { op ->
+    fun <T> portable(access: VaultSession.StorageAccess, cancel: CancellationSignal,
+                     action: (VaultBackupFiles) -> T): T = run(access, cancel) { op ->
         withRoot(op, true) { master ->
             VaultCatalog.open(home, master, op::check) { commit -> op.publish(commit) }.use { db ->
                 val backup = VaultBackupFiles(home, master, db, op::check, available)

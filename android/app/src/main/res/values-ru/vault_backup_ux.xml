@@ -1,0 +1,17 @@
+<resources>
+    <string name="backup_check">Проверить резервную копию</string>
+    <string name="backup_created">Резервная копия создана</string>
+    <string name="backup_checked">Резервная копия проверена</string>
+    <string name="backup_restored_to_vault">Восстановлено в закрытое хранилище</string>
+    <string name="backup_last_created_here">Последняя копия этого хранилища</string>
+    <string name="backup_checking">Проверяем резервную копию…</string>
+    <string name="backup_publishing">Сохраняем восстановленные файлы в закрытое хранилище…</string>
+    <string name="backup_cancelling">Отмена…</string>
+    <string name="backup_nothing_restored">Медиафайлы не восстановлены.</string>
+    <string name="backup_items_in_vault">Восстановленные файлы находятся в закрытом хранилище.</string>
+    <string name="backup_restore_uncertain">Проверьте результат восстановления</string>
+    <string name="backup_contents">Медиафайлы: %1$d · Альбомы: %2$d</string>
+    <string name="backup_format">Версия формата %1$d</string>
+    <string name="backup_hide_details">Скрыть подробности</string>
+    <string name="backup_secret_distinction">ПИН-код или графический ключ даёт доступ к хранилищу. Парольная фраза или ключ восстановления открывает резервную копию.</string>
+</resources>

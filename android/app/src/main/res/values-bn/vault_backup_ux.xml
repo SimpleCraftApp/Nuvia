@@ -1,0 +1,17 @@
+<resources>
+    <string name="backup_check">ব্যাকআপ পরীক্ষা করুন</string>
+    <string name="backup_created">ব্যাকআপ তৈরি হয়েছে</string>
+    <string name="backup_checked">ব্যাকআপ পরীক্ষা করা হয়েছে</string>
+    <string name="backup_restored_to_vault">প্রাইভেট ভল্টে পুনরুদ্ধার করা হয়েছে</string>
+    <string name="backup_last_created_here">এই ভল্ট থেকে তৈরি সর্বশেষ ব্যাকআপ</string>
+    <string name="backup_checking">ব্যাকআপ পরীক্ষা করা হচ্ছে…</string>
+    <string name="backup_publishing">পুনরুদ্ধার করা আইটেম প্রাইভেট ভল্টে সংরক্ষণ করা হচ্ছে…</string>
+    <string name="backup_cancelling">বাতিল করা হচ্ছে…</string>
+    <string name="backup_nothing_restored">কোনো মিডিয়া পুনরুদ্ধার করা হয়নি।</string>
+    <string name="backup_items_in_vault">পুনরুদ্ধার করা আইটেম প্রাইভেট ভল্টে আছে।</string>
+    <string name="backup_restore_uncertain">পুনরুদ্ধারের ফল পরীক্ষা করুন</string>
+    <string name="backup_contents">মিডিয়া: %1$d · অ্যালবাম: %2$d</string>
+    <string name="backup_format">ফরম্যাটের সংস্করণ %1$d</string>
+    <string name="backup_hide_details">বিবরণ লুকান</string>
+    <string name="backup_secret_distinction">ভল্টে প্রবেশের জন্য পিন বা প্যাটার্ন লাগে। ব্যাকআপ খুলতে পাসফ্রেজ বা পুনরুদ্ধার কী লাগে।</string>
+</resources>

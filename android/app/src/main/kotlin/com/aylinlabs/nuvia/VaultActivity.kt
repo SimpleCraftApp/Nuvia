@@ -101,7 +101,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         if (NuviaVisualTheme.reducedMotion(this)) window.setWindowAnimations(0)
         style.applySystemBars(window)
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(
-            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { if (!appGate.consumeBack() && !biometricFlow.dismiss() && gallery?.back() != true) finish() }
+            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { if (!appGate.consumeBack() && !biometricFlow.dismiss() && !backup.cancelOnBack() && gallery?.back() != true) finish() }
         val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screen, filter, Context.RECEIVER_NOT_EXPORTED)
         else registerReceiver(screen, filter)
@@ -476,6 +476,11 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     internal fun backupPage(title: String, message: String?, content: LinearLayout.() -> Unit) =
         screen(title, message, true, content)
 
+    internal fun openVaultFromBackup() {
+        target = Target.SHELL
+        if (active && appAuthorized) route()
+    }
+
     private fun chooseEntrance() {
         if (!session.isUnlocked()) return showUnlock()
         screen(getString(R.string.copy_vault_entry_method), getString(R.string.text_privacy_security_settings_can_also_open_the_vault)) {
@@ -593,7 +598,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     @Deprecated("Native vault navigation")
-    override fun onBackPressed() { if (!appGate.consumeBack() && !biometricFlow.dismiss() && gallery?.back() != true) super.onBackPressed() }
+    override fun onBackPressed() { if (!appGate.consumeBack() && !biometricFlow.dismiss() && !backup.cancelOnBack() && gallery?.back() != true) super.onBackPressed() }
     override fun onTrimMemory(level: Int) { super.onTrimMemory(level); gallery?.trim() }
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)

@@ -1,0 +1,17 @@
+<resources>
+    <string name="backup_check">检查备份</string>
+    <string name="backup_created">已创建备份</string>
+    <string name="backup_checked">已检查备份</string>
+    <string name="backup_restored_to_vault">已恢复到私密保险库</string>
+    <string name="backup_last_created_here">从此保险库创建的最近一次备份</string>
+    <string name="backup_checking">正在检查备份…</string>
+    <string name="backup_publishing">正在将恢复的项目保存到私密保险库…</string>
+    <string name="backup_cancelling">正在取消…</string>
+    <string name="backup_nothing_restored">未恢复任何媒体。</string>
+    <string name="backup_items_in_vault">恢复的项目已存入私密保险库。</string>
+    <string name="backup_restore_uncertain">请检查恢复结果</string>
+    <string name="backup_contents">媒体：%1$d · 相册：%2$d</string>
+    <string name="backup_format">格式版本 %1$d</string>
+    <string name="backup_hide_details">隐藏详情</string>
+    <string name="backup_secret_distinction">使用 PIN 码或图案访问保险库。使用备份密码短语或恢复密钥打开备份。</string>
+</resources>

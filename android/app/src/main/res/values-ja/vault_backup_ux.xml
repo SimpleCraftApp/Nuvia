@@ -1,0 +1,17 @@
+<resources>
+    <string name="backup_check">バックアップを確認</string>
+    <string name="backup_created">バックアップを作成しました</string>
+    <string name="backup_checked">バックアップを確認しました</string>
+    <string name="backup_restored_to_vault">プライベート保管庫に復元しました</string>
+    <string name="backup_last_created_here">この保管庫から作成した最新のバックアップ</string>
+    <string name="backup_checking">バックアップを確認中…</string>
+    <string name="backup_publishing">復元した項目をプライベート保管庫に保存中…</string>
+    <string name="backup_cancelling">キャンセル中…</string>
+    <string name="backup_nothing_restored">メディアは復元されていません。</string>
+    <string name="backup_items_in_vault">復元した項目はプライベート保管庫にあります。</string>
+    <string name="backup_restore_uncertain">復元結果を確認してください</string>
+    <string name="backup_contents">メディア：%1$d · アルバム：%2$d</string>
+    <string name="backup_format">形式のバージョン %1$d</string>
+    <string name="backup_hide_details">詳細を非表示</string>
+    <string name="backup_secret_distinction">保管庫へのアクセスには PIN またはパターンを使います。バックアップを開くにはパスフレーズまたは復旧キーが必要です。</string>
+</resources>
