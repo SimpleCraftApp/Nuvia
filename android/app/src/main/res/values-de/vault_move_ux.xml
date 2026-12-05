@@ -1,0 +1,11 @@
+<resources>
+    <string name="vault_move_action">In den Tresor verschieben</string>
+    <string name="vault_move_selection">Ausgewählte Elemente: %1$d</string>
+    <string name="vault_move_encrypting">Element %1$d von %2$d wird verschlüsselt</string>
+    <string name="vault_move_verifying">Element %1$d von %2$d wird überprüft</string>
+    <string name="vault_move_trashing">Original %1$d von %2$d wird in den Papierkorb verschoben</string>
+    <string name="vault_move_declined">Die Android-Bestätigung wurde abgelehnt oder abgebrochen.</string>
+    <string name="vault_move_success">In den privaten Tresor verschoben\nOriginale im Papierkorb: %1$d</string>
+    <string name="vault_move_summary">Bestätigte verschlüsselte Kopien: %1$d\nOriginale im Papierkorb: %2$d\nBehaltene Originale: %3$d\nNicht verarbeitete Elemente: %4$d\nElemente mit unklarem Ergebnis: %5$d</string>
+    <string name="vault_move_confirmation_recoverable">Die ausgewählten Elemente werden verschlüsselt und im privaten Tresor gespeichert. Die Originale landen im Papierkorb des Systems und können wiederhergestellt werden, bis sie endgültig gelöscht oder automatisch entfernt werden.</string>
+</resources>

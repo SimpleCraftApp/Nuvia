@@ -617,7 +617,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get copyToPrivateVault => 'தனிப்பட்ட பெட்டகத்துக்கு நகலெடு';
 
   @override
-  String get createVerifiedEncryptedCopiesOriginalsStayInYour => 'ஆங்கிலத்தில் இதை Single Orgasm, Multiple Orgasm என்றும் கூறுகிறார்கள்.';
+  String get createVerifiedEncryptedCopiesOriginalsStayInYour => 'சரிபார்க்கப்பட்ட மறைகுறியாக்கப்பட்ட நகல்களை உருவாக்குங்கள். அசல் கோப்புகள் உங்கள் கேலரியில் இருக்கும்.';
 
   @override
   String get moveToPrivateVault => 'தனிப்பட்ட பெட்டகத்துக்கு நகர்த்து';

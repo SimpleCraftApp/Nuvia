@@ -1,0 +1,11 @@
+<resources>
+    <string name="vault_move_action">Déplacer dans le coffre</string>
+    <string name="vault_move_selection">Éléments sélectionnés : %1$d</string>
+    <string name="vault_move_encrypting">Chiffrement de %1$d sur %2$d</string>
+    <string name="vault_move_verifying">Vérification de %1$d sur %2$d</string>
+    <string name="vault_move_trashing">Déplacement de l’original %1$d sur %2$d vers la corbeille</string>
+    <string name="vault_move_declined">La confirmation Android a été refusée ou annulée.</string>
+    <string name="vault_move_success">Déplacement vers le coffre privé terminé\nOriginaux déplacés vers la corbeille : %1$d</string>
+    <string name="vault_move_summary">Copies chiffrées confirmées : %1$d\nOriginaux dans la corbeille : %2$d\nOriginaux conservés : %3$d\nÉléments non traités : %4$d\nRésultats incertains : %5$d</string>
+    <string name="vault_move_confirmation_recoverable">Les éléments sélectionnés seront chiffrés et placés dans le coffre privé. Les originaux seront déplacés vers la corbeille du système et resteront récupérables jusqu’à leur suppression définitive ou automatique.</string>
+</resources>

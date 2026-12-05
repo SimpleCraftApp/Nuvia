@@ -1,0 +1,11 @@
+<resources>
+    <string name="vault_move_action">保管庫に移動</string>
+    <string name="vault_move_selection">選択した項目：%1$d</string>
+    <string name="vault_move_encrypting">暗号化中：%2$d 件中 %1$d 件目</string>
+    <string name="vault_move_verifying">確認中：%2$d 件中 %1$d 件目</string>
+    <string name="vault_move_trashing">元のファイルをごみ箱に移動中：%2$d 件中 %1$d 件目</string>
+    <string name="vault_move_declined">Android の確認が拒否またはキャンセルされました。</string>
+    <string name="vault_move_success">プライベート保管庫に移動しました\nごみ箱に移動した元のファイル：%1$d</string>
+    <string name="vault_move_summary">確認済みの暗号化コピー：%1$d\nごみ箱に移動した元のファイル：%2$d\n保持された元のファイル：%3$d\n未処理の項目：%4$d\n結果を確認できなかった項目：%5$d</string>
+    <string name="vault_move_confirmation_recoverable">選択した項目を暗号化してプライベート保管庫に保存します。元のファイルはシステムのごみ箱に移動し、完全に削除されるか自動で取り除かれるまでは復元できます。</string>
+</resources>

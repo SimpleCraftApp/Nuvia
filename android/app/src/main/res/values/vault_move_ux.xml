@@ -1,0 +1,11 @@
+<resources>
+    <string name="vault_move_action">Move to Vault</string>
+    <string name="vault_move_selection">Selected items: %1$d</string>
+    <string name="vault_move_encrypting">Encrypting %1$d of %2$d</string>
+    <string name="vault_move_verifying">Verifying %1$d of %2$d</string>
+    <string name="vault_move_trashing">Moving original %1$d of %2$d to the Recycle Bin</string>
+    <string name="vault_move_declined">Android confirmation was declined or cancelled.</string>
+    <string name="vault_move_success">Moved to Private Vault\nOriginals moved to the Recycle Bin: %1$d</string>
+    <string name="vault_move_summary">Confirmed encrypted copies: %1$d\nOriginals moved to the Recycle Bin: %2$d\nOriginals retained: %3$d\nItems not processed: %4$d\nItems with an uncertain outcome: %5$d</string>
+    <string name="vault_move_confirmation_recoverable">Selected items will be encrypted and stored in Private Vault. The originals will be moved to the system Recycle Bin, where they remain recoverable until permanently deleted or automatically removed.</string>
+</resources>

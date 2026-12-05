@@ -1,0 +1,11 @@
+<resources>
+    <string name="vault_move_action">移入保險庫</string>
+    <string name="vault_move_selection">已選取：%1$d 項</string>
+    <string name="vault_move_encrypting">正在加密第 %1$d 項，共 %2$d 項</string>
+    <string name="vault_move_verifying">正在驗證第 %1$d 項，共 %2$d 項</string>
+    <string name="vault_move_trashing">正在將原始檔移入資源回收筒：%1$d/%2$d</string>
+    <string name="vault_move_declined">Android 確認已遭拒絕或取消。</string>
+    <string name="vault_move_success">已移入私人保險庫\n已移入資源回收筒的原始檔：%1$d</string>
+    <string name="vault_move_summary">已確認的加密副本：%1$d\n已移入資源回收筒的原始檔：%2$d\n保留的原始檔：%3$d\n未處理的項目：%4$d\n結果不確定的項目：%5$d</string>
+    <string name="vault_move_confirmation_recoverable">選取的項目將加密並存入私人保險庫。原始檔會移至系統資源回收筒，在永久刪除或自動移除前可以還原。</string>
+</resources>

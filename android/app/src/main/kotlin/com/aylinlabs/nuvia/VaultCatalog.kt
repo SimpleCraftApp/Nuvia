@@ -59,7 +59,12 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
     }
     fun page(parent: UUID?, albums: Boolean, sort: PrivateSort, offset: Int, global: Boolean = false,
              search: String = "", favorites: Boolean = false, includeChildAlbums: Boolean = false,
-             cancel: android.os.CancellationSignal? = null): List<PrivateItem> {
+             cancel: android.os.CancellationSignal? = null): List<PrivateItem> =
+        browsePage(parent, albums, sort, offset, global, search, favorites, includeChildAlbums, cancel).items
+
+    fun browsePage(parent: UUID?, albums: Boolean, sort: PrivateSort, offset: Int, global: Boolean = false,
+                   search: String = "", favorites: Boolean = false, includeChildAlbums: Boolean = false,
+                   cancel: android.os.CancellationSignal? = null): VaultCatalogPage {
         checkAccess()
         cancel?.throwIfCanceled()
         require(offset >= 0)
@@ -80,13 +85,13 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
             if (query.isNotEmpty()) add("%$escaped%")
         }.toTypedArray()
         val result = mutableListOf<PrivateItem>()
-        db.rawQuery("SELECT * FROM item WHERE state='ready' AND $kind $scope $nameFilter $favoriteFilter ORDER BY $folderOrder ${sort.order},id ${if (sort == PrivateSort.NEWEST || sort == PrivateSort.SIZE) "DESC" else "ASC"} LIMIT 48 OFFSET $offset", args, cancel).use {
-            while (it.moveToNext()) {
+        return db.rawQuery("SELECT * FROM item WHERE state='ready' AND $kind $scope $nameFilter $favoriteFilter ORDER BY $folderOrder ${sort.order},id ${if (sort == PrivateSort.NEWEST || sort == PrivateSort.SIZE) "DESC" else "ASC"} LIMIT 49 OFFSET $offset", args, cancel).use {
+            while (result.size < VAULT_PAGE_SIZE && it.moveToNext()) {
                 cancel?.throwIfCanceled()
                 result.add(row(it))
             }
+            VaultCatalogPage(result, result.size == VAULT_PAGE_SIZE && it.moveToNext())
         }
-        return result
     }
     fun albumCounts(ids: List<UUID>): Map<UUID, Int> {
         checkAccess()

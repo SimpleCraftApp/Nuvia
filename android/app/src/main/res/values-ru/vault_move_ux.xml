@@ -1,0 +1,11 @@
+<resources>
+    <string name="vault_move_action">Переместить в сейф</string>
+    <string name="vault_move_selection">Выбрано: %1$d</string>
+    <string name="vault_move_encrypting">Шифрование: %1$d из %2$d</string>
+    <string name="vault_move_verifying">Проверка: %1$d из %2$d</string>
+    <string name="vault_move_trashing">Перемещение оригинала в корзину: %1$d из %2$d</string>
+    <string name="vault_move_declined">Подтверждение Android отклонено или отменено.</string>
+    <string name="vault_move_success">Перемещено в закрытое хранилище\nОригиналов в корзине: %1$d</string>
+    <string name="vault_move_summary">Подтверждено зашифрованных копий: %1$d\nОригиналов в корзине: %2$d\nСохранено оригиналов: %3$d\nНе обработано: %4$d\nРезультат неизвестен: %5$d</string>
+    <string name="vault_move_confirmation_recoverable">Выбранные файлы будут зашифрованы и сохранены в закрытом хранилище. Оригиналы будут перемещены в системную корзину. Их можно восстановить до окончательного или автоматического удаления.</string>
+</resources>

@@ -1,0 +1,11 @@
+<resources>
+    <string name="vault_move_action">移入保险库</string>
+    <string name="vault_move_selection">已选择：%1$d 项</string>
+    <string name="vault_move_encrypting">正在加密第 %1$d 项，共 %2$d 项</string>
+    <string name="vault_move_verifying">正在验证第 %1$d 项，共 %2$d 项</string>
+    <string name="vault_move_trashing">正在将原件移入回收站：%1$d/%2$d</string>
+    <string name="vault_move_declined">Android 确认已被拒绝或取消。</string>
+    <string name="vault_move_success">已移入私密保险库\n已移入回收站的原件：%1$d</string>
+    <string name="vault_move_summary">已确认的加密副本：%1$d\n已移入回收站的原件：%2$d\n保留的原件：%3$d\n未处理的项目：%4$d\n结果不确定的项目：%5$d</string>
+    <string name="vault_move_confirmation_recoverable">选定项目将加密并存入私密保险库。原件将移入系统回收站，在永久删除或自动移除之前可以恢复。</string>
+</resources>

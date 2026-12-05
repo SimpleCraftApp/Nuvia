@@ -1,0 +1,11 @@
+<resources>
+    <string name="vault_move_action">Mover para o cofre</string>
+    <string name="vault_move_selection">Itens selecionados: %1$d</string>
+    <string name="vault_move_encrypting">Criptografando %1$d de %2$d</string>
+    <string name="vault_move_verifying">Verificando %1$d de %2$d</string>
+    <string name="vault_move_trashing">Movendo o original %1$d de %2$d para a lixeira</string>
+    <string name="vault_move_declined">A confirmação do Android foi recusada ou cancelada.</string>
+    <string name="vault_move_success">Movido para o cofre privado\nOriginais movidos para a lixeira: %1$d</string>
+    <string name="vault_move_summary">Cópias criptografadas confirmadas: %1$d\nOriginais na lixeira: %2$d\nOriginais mantidos: %3$d\nItens não processados: %4$d\nResultados incertos: %5$d</string>
+    <string name="vault_move_confirmation_recoverable">Os itens selecionados serão criptografados e guardados no cofre privado. Os originais irão para a lixeira do sistema e poderão ser recuperados até serem excluídos definitivamente ou de forma automática.</string>
+</resources>

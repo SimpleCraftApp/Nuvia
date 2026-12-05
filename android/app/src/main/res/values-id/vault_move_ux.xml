@@ -1,0 +1,11 @@
+<resources>
+    <string name="vault_move_action">Pindahkan ke brankas</string>
+    <string name="vault_move_selection">Item dipilih: %1$d</string>
+    <string name="vault_move_encrypting">Mengenkripsi %1$d dari %2$d</string>
+    <string name="vault_move_verifying">Memverifikasi %1$d dari %2$d</string>
+    <string name="vault_move_trashing">Memindahkan file asli %1$d dari %2$d ke Sampah</string>
+    <string name="vault_move_declined">Konfirmasi Android ditolak atau dibatalkan.</string>
+    <string name="vault_move_success">Dipindahkan ke Brankas Pribadi\nFile asli yang dipindahkan ke Sampah: %1$d</string>
+    <string name="vault_move_summary">Salinan terenkripsi terkonfirmasi: %1$d\nFile asli di Sampah: %2$d\nFile asli yang tetap disimpan: %3$d\nItem belum diproses: %4$d\nHasil yang belum pasti: %5$d</string>
+    <string name="vault_move_confirmation_recoverable">Item yang dipilih akan dienkripsi dan disimpan di Brankas Pribadi. File asli akan dipindahkan ke Sampah sistem dan dapat dipulihkan sampai dihapus secara permanen atau otomatis.</string>
+</resources>

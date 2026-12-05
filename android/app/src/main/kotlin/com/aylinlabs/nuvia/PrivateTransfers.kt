@@ -34,7 +34,8 @@ internal class PrivateTransfers(private val context: Context, private val storag
         }
     }
     fun copy(a: VaultSession.StorageAccess, uri: Uri, album: UUID?, cancel: CancellationSignal,
-             expectedGen: Long? = null, expectedAdded: Long? = null, exactOriginal: Boolean = false, progress: (Long, Long) -> Unit = { _, _ -> }): UUID {
+             expectedGen: Long? = null, expectedAdded: Long? = null, exactOriginal: Boolean = false,
+             published: (UUID) -> Unit = {}, progress: (Long, Long) -> Unit = { _, _ -> }): UUID {
         check(a, cancel)
         require(uri.scheme == "content" && uri.authority != null)
         val candidate = if (Build.VERSION.SDK_INT >= 30 && android.provider.DocumentsContract.isDocumentUri(context,uri))
@@ -109,6 +110,7 @@ internal class PrivateTransfers(private val context: Context, private val storag
             storage.importItem(a, row, input, cancel, progress) {
                 if (stamp != null && stamp != fingerprint(candidate)) throw VaultFailure(VaultFault.SOURCE_CHANGED)
             }
+            published(id)
         }
         return id
     }
