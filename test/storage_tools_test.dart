@@ -6,6 +6,96 @@ import 'package:nuvia/media/gallery_client.dart';
 import 'package:nuvia/screens/storage_widgets.dart';
 
 void main() {
+  testWidgets(
+    'duplicate pages retain one video and send only selected copies',
+    (tester) async {
+      const channel = MethodChannel('com.aylinlabs.nuvia/storage');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final actions = <Map>[];
+      Map<String, Object?> item(int id, String name) => {
+        'uri': 'content://media/external_primary/video/media/$id',
+        'name': name,
+        'size': 1048576,
+        'folder': 'Movies/test/',
+        'volume': 'external_primary',
+        'video': true,
+        'duration': 3500,
+        'width': 1920,
+        'height': 1080,
+      };
+      final keeper = item(11, 'Retained.mp4');
+      final first = item(12, 'First copy.mp4');
+      final second = item(13, 'Second copy.mp4');
+      Map<String, Object?> page(Map<String, Object?> copy, int next) => {
+        'groups': [
+          [keeper, copy],
+        ],
+        'next': next,
+        'more': next == 1,
+        'copies': 2,
+        'bytes': 2097152,
+        'skipped': 0,
+      };
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        switch (call.method) {
+          case 'binSupported':
+          case 'originalAccess':
+            return true;
+          case 'scan':
+            return page(first, 1);
+          case 'duplicatePage':
+            expect((call.arguments as Map)['after'], 1);
+            return page(second, 2);
+          case 'act':
+            actions.add(call.arguments as Map);
+            return false;
+          default:
+            return null;
+        }
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder:
+                  (context) => TextButton(
+                    onPressed: () => StorageTools.openDuplicates(context),
+                    child: const Text('Open duplicates'),
+                  ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open duplicates'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find duplicates'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Scan files'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Load more'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Match 1'));
+      await tester.pumpAndSettle();
+      expect(find.text('Retained.mp4'), findsOneWidget);
+      expect(find.textContaining('1920 × 1080'), findsWidgets);
+      expect(find.byType(CheckboxListTile), findsNWidgets(2));
+      await tester.ensureVisible(find.text('First copy.mp4'));
+      await tester.tap(find.text('First copy.mp4'));
+      await tester.ensureVisible(find.text('Second copy.mp4'));
+      await tester.tap(find.text('Second copy.mp4'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Move to Recycle Bin'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Move to bin'));
+      await tester.pumpAndSettle();
+      expect(actions.single['action'], 'duplicates');
+      expect(actions.single['items'], [first, second]);
+      expect(find.text('No changes made.'), findsOneWidget);
+    },
+  );
+
   test('removal copy names singular, multiple and mixed media accurately', () {
     expect(selectedMediaLabel(AppLocalizationsEn(), [false]), '1 photo');
     expect(selectedMediaLabel(AppLocalizationsEn(), [true]), '1 video');

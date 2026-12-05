@@ -22,6 +22,49 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class StorageToolsInstrumentedTest {
+    @Test fun scansBeyond256CopiesAndPreservesVideoSnapshotAcrossPages() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val scratch = File(context.cacheDir, "duplicate-benchmark-${UUID.randomUUID()}")
+        val photo = ByteArray(4096) { 1 }
+        val video = ByteArray(12288) { 2 }
+        val input = (0 until 5000).map { i ->
+            val isVideo = i < 320
+            val kind = if (isVideo) "video" else "images"
+            val size = if (isVideo) video.size else if (i < 640) photo.size else 2048 - i / 8
+            StorageItem(FavoriteIdentity("content://media/external_primary/$kind/media/$i", 1, 2),
+                "fixture-$i", size.toLong(), 3, null, "Pictures/Test/", if (isVideo) 3500 else null, 16, 12)
+        }
+        val detector = DuplicateScan({ _, visit -> input.forEach { visit(it) } }, scratch) { item, _ ->
+            val id = item.name.substringAfter('-').toInt()
+            when {
+                id < 320 -> video.inputStream()
+                id < 640 -> photo.inputStream()
+                else -> throw java.io.FileNotFoundException()
+            }
+        }
+        val start = SystemClock.elapsedRealtimeNanos()
+        val result = detector.run(CancellationSignal()) {}
+        try {
+            assertEquals(638, result.copies)
+            assertEquals(319L * (photo.size + video.size), result.bytes)
+            assertEquals(input.first(), result.keeper(input[319]))
+            assertNull(result.keeper(input[319].copy(duration = null)))
+            assertNull(result.keeper(input.first()))
+            var count = 0
+            var end = 0L
+            do {
+                val page = result.page(end)
+                end = page["next"] as Long
+                count += (page["groups"] as List<*>).sumOf { (it as List<*>).size - 1 }
+            } while (page["more"] == true)
+            assertEquals(638, count)
+            Log.i("NuviaSettingsTest", "duplicateMixed5000Us=${(SystemClock.elapsedRealtimeNanos() - start) / 1000}")
+        } finally {
+            result.close()
+            scratch.delete()
+        }
+    }
+
     @Test fun readsDeviceCapacityAndVerifiesOnlyDisposableMedia() {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val context = instrument.targetContext
@@ -67,7 +110,9 @@ class StorageToolsInstrumentedTest {
             val before = SystemClock.elapsedRealtimeNanos()
             val matches = detector.run(signal) {}
             val elapsed = SystemClock.elapsedRealtimeNanos() - before
-            assertEquals(listOf(rows), matches.groups)
+            assertEquals(rows.first(), matches.keeper(rows.last()))
+            assertEquals(1, matches.copies)
+            matches.close()
             assertTrue(scratch.listFiles().orEmpty().isEmpty())
             Log.i("NuviaSettingsTest", "api=${Build.VERSION.SDK_INT} statsColdUs=${cold / 1000} statsWarmUs=${warm / 1000} duplicatePairUs=${elapsed / 1000} fixtureBytes=${bytes.size}")
             if (Build.VERSION.SDK_INT >= 30) {

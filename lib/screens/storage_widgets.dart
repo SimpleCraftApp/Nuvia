@@ -314,7 +314,12 @@ class _StoragePageState extends State<_StoragePage>
   bool _more = false;
   bool _bin = false;
   bool _scanned = false;
-  bool _limited = false;
+  bool _duplicateMore = false;
+  bool _paging = false;
+  bool _refreshDuplicatesOnResume = false;
+  int _duplicateOffset = 0;
+  int _duplicateCount = 0;
+  int _duplicateBytes = 0;
   bool _scanning = false;
   int _progress = 0;
   int _skipped = 0;
@@ -353,7 +358,12 @@ class _StoragePageState extends State<_StoragePage>
       });
       if (_scanning) unawaited(_cancel());
     } else if (state == AppLifecycleState.resumed && !_busy) {
-      unawaited(_load());
+      if (_refreshDuplicatesOnResume) {
+        _refreshDuplicatesOnResume = false;
+        unawaited(_scan(confirm: false));
+      } else {
+        unawaited(_load());
+      }
     }
   }
 
@@ -416,13 +426,16 @@ class _StoragePageState extends State<_StoragePage>
     }
   }
 
-  Future<void> _scan() async {
-    final proceed = await _confirm(
-      context,
-      context.l10n.compareOriginalFiles,
-      context.l10n.nuviaReadsOriginalBytesIncludingEmbeddedLocationWhen,
-      context.l10n.scanFiles,
-    );
+  Future<void> _scan({bool confirm = true}) async {
+    if (_busy) return;
+    final proceed =
+        !confirm ||
+        await _confirm(
+          context,
+          context.l10n.compareOriginalFiles,
+          context.l10n.nuviaReadsOriginalBytesIncludingEmbeddedLocationWhen,
+          context.l10n.scanFiles,
+        );
     if (!mounted || !proceed) return;
     setState(() {
       _busy = true;
@@ -453,13 +466,11 @@ class _StoragePageState extends State<_StoragePage>
           /* Cancellation and backgrounding can overlap a progress update. */
         }
       });
+      final request = _request;
       final result = await _channel.invokeMapMethod<Object?, Object?>('scan');
-      if (mounted && result != null) {
+      if (mounted && request == _request && result != null) {
         setState(() {
-          final groups = result['groups'] as List;
-          _groups.addAll(groups.map((g) => (g as List).cast<_Row>().toList()));
-          _skipped = result['skipped'] as int;
-          _limited = result['limited'] == true;
+          _appendMatches(result);
           _scanned = true;
         });
       }
@@ -514,6 +525,48 @@ class _StoragePageState extends State<_StoragePage>
     }
   }
 
+  void _appendMatches(Map<Object?, Object?> page) {
+    final byKeeper = {for (final group in _groups) group.first['uri']: group};
+    for (final entry in page['groups'] as List) {
+      final group = (entry as List).cast<_Row>();
+      final existing = byKeeper[group.first['uri']];
+      if (existing == null) {
+        _groups.add(group.toList());
+      } else {
+        existing.addAll(group.skip(1));
+      }
+    }
+    _duplicateOffset = page['next'] as int;
+    _duplicateMore = page['more'] == true;
+    _duplicateCount = page['copies'] as int;
+    _duplicateBytes = page['bytes'] as int;
+    _skipped = page['skipped'] as int;
+  }
+
+  Future<void> _nextMatches() async {
+    if (_paging || _busy) return;
+    final request = _request;
+    setState(() => _paging = true);
+    try {
+      final page = await _channel.invokeMapMethod<Object?, Object?>(
+        'duplicatePage',
+        {'after': _duplicateOffset},
+      );
+      if (mounted && request == _request && page != null) {
+        setState(() => _appendMatches(page));
+      }
+    } on PlatformException {
+      if (mounted && request == _request) {
+        _message(
+          context,
+          context.l10n.couldNotCompareTheseFilesCheckMediaAccess,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _paging = false);
+    }
+  }
+
   Iterable<_Row> get _items =>
       widget.view == _View.duplicates
           ? _groups.expand((group) => group.skip(1))
@@ -550,7 +603,7 @@ class _StoragePageState extends State<_StoragePage>
         previews: [
           for (final row in items.take(4))
             mediaConfirmationTile(
-              MediaThumbnail.recycleBin(item: _mediaItem(row), edge: 128),
+              MediaThumbnail.storage(item: _mediaItem(row), edge: 128),
               video: row['video'] == true,
             ),
         ],
@@ -584,8 +637,15 @@ class _StoragePageState extends State<_StoragePage>
         );
       }
     } on PlatformException catch (error) {
-      refresh = error.code == 'incomplete';
-      if (mounted) _message(context, mediaChangeError(context, change));
+      refresh = error.code == 'incomplete' || error.code == 'changed';
+      if (mounted) {
+        _message(
+          context,
+          action == 'duplicates' && refresh
+              ? context.l10n.couldNotCompareTheseFilesCheckMediaAccess
+              : mediaChangeError(context, change),
+        );
+      }
     } on Exception {
       if (mounted) _message(context, mediaChangeError(context, change));
     } finally {
@@ -594,13 +654,20 @@ class _StoragePageState extends State<_StoragePage>
         setState(() {
           _busy = false;
           _mediaProgress = null;
-          if (changed) {
+          if (changed || (action == 'duplicates' && refresh)) {
             _selected.clear();
             _groups.clear();
             _scanned = false;
           }
         });
-        if (changed ||
+        if (action == 'duplicates' && changed) {
+          if (WidgetsBinding.instance.lifecycleState ==
+              AppLifecycleState.resumed) {
+            await _scan(confirm: false);
+          } else {
+            _refreshDuplicatesOnResume = true;
+          }
+        } else if (changed ||
             refresh ||
             (request != _request &&
                 WidgetsBinding.instance.lifecycleState ==
@@ -629,28 +696,75 @@ class _StoragePageState extends State<_StoragePage>
         expiry == null || expiry <= 0
             ? null
             : DateTime.fromMillisecondsSinceEpoch(expiry * 1000);
+    final duration = Duration(milliseconds: row['duration'] as int? ?? 0);
+    final width = row['width'] as int?;
+    final height = row['height'] as int?;
+    final duplicate = widget.view == _View.duplicates;
     final subtitle = [
       size,
+      if (duplicate && width != null && height != null) '$width × $height',
+      if (duplicate && duration > Duration.zero)
+        '${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}',
       if (keep) context.l10n.keepOriginal,
       if (date != null)
         context.l10n.expiresOn(
           MaterialLocalizations.of(context).formatCompactDate(date),
         ),
-      path,
+      if (!duplicate || (row['folder'] as String? ?? '').isNotEmpty)
+        duplicate ? (row['folder'] as String) : path,
     ].join(' · ');
     final title = Text(
       row['name'] as String,
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
     );
+    final thumbnail =
+        duplicate
+            ? SizedBox.square(
+              dimension: 52,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: InkWell(
+                  onTap:
+                      () => showDialog<void>(
+                        context: context,
+                        builder:
+                            (context) => AlertDialog(
+                              title: title,
+                              content: AspectRatio(
+                                aspectRatio: 1,
+                                child: MediaThumbnail.storage(
+                                  item: _mediaItem(row),
+                                  edge: 512,
+                                ),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(context),
+                                  child: Text(context.l10n.close),
+                                ),
+                              ],
+                            ),
+                      ),
+                  child: MediaThumbnail.storage(
+                    item: _mediaItem(row),
+                    edge: 112,
+                  ),
+                ),
+              ),
+            )
+            : null;
     if (keep || !_bin) {
       return ListTile(
-        leading: Icon(keep ? Icons.verified_outlined : Icons.photo_outlined),
+        leading:
+            thumbnail ??
+            Icon(keep ? Icons.verified_outlined : Icons.photo_outlined),
         title: title,
         subtitle: Text(subtitle),
       );
     }
     return CheckboxListTile(
+      secondary: thumbnail,
       title: title,
       subtitle: Text(subtitle),
       value: _selected.contains(uri),
@@ -772,7 +886,7 @@ class _StoragePageState extends State<_StoragePage>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            MediaThumbnail.recycleBin(item: item, edge: 192),
+            MediaThumbnail.storage(item: item, edge: 192),
             if (item.video)
               PositionedDirectional(
                 top: 6,
@@ -1189,6 +1303,7 @@ class _StoragePageState extends State<_StoragePage>
           );
         }
         if (_scanning) {
+          tiles.add(const LinearProgressIndicator());
           tiles.add(
             TextButton(
               onPressed: _cancel,
@@ -1197,27 +1312,20 @@ class _StoragePageState extends State<_StoragePage>
           );
         }
         if (_scanned) {
-          final duplicates = _items.toList();
-          final reclaimable = duplicates.fold<int>(
-            0,
-            (n, item) => n + (item['size'] as int),
-          );
           tiles.add(
             ListTile(
               title: Text(
-                duplicates.isEmpty
+                _duplicateCount == 0
                     ? context.l10n.noExactDuplicatesFound
                     : context.l10n.verifiedCopiesSize(
-                      storageBytes(context, reclaimable),
+                      storageBytes(context, _duplicateBytes),
                     ),
               ),
               subtitle: Text(
                 [
                   if (_skipped > 0) context.l10n.scanUnreadable(_skipped),
-                  if (_limited)
-                    context.l10n.showing256CopiesReviewTheseThenScanAgain,
                   if (!_bin) context.l10n.recycleBinRequiresAndroid11OrLater,
-                  if (duplicates.isNotEmpty)
+                  if (_duplicateCount > 0)
                     context.l10n.reclaimableAfterPermanentRemoval,
                 ].join(' '),
               ),
@@ -1230,15 +1338,20 @@ class _StoragePageState extends State<_StoragePage>
                 key: PageStorageKey(group.first['uri']),
                 title: Text(context.l10n.duplicateMatch(i + 1)),
                 subtitle: Text(
-                  context.l10n.duplicateGroupSize(
-                    group.length,
-                    storageBytes(context, group.first['size'] as int),
-                  ),
+                  storageBytes(context, group.first['size'] as int),
                 ),
                 children: [
                   _file(group.first, keep: true),
                   for (final row in group.skip(1)) _file(row),
                 ],
+              ),
+            );
+          }
+          if (_duplicateMore) {
+            tiles.add(
+              TextButton(
+                onPressed: _paging || _busy ? null : _nextMatches,
+                child: Text(context.l10n.loadMore),
               ),
             );
           }

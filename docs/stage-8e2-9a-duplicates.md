@@ -1,0 +1,21 @@
+# Stage 8E.2.9A Duplicate Finder reliability
+
+The scanner used to reconstruct a retained candidate from a subset of its MediaStore columns. It supplied a null duration even for a video. Removal compared that reconstructed record with a fresh MediaStore snapshot using full equality. A real video with a positive duration therefore failed validation before Android consent. The scan now stores and reads the same complete snapshot used by removal, including duration, dimensions, generation and modified date.
+
+The scan still groups by byte size, hashes the first 8 KiB with SHA-256, hashes matching candidates in full and confirms equality byte for byte. Spurious zero-byte stream reads now fail instead of potentially looping. Scan state is held in a private cache SQLite database. The per-size candidate table is cleared on bucket changes. Verified rows are indexed by URI and paged by an ascending match ID, 80 copies per request. A large duplicate group may span pages. The page stays grouped by retained URI. The total recoverable bytes and copy count are calculated once across all verified rows. The app discards its result session on cancellation, a new scan or backgrounding.
+
+Removal resolves each submitted full snapshot against the current native scan, rejects attempts to select the retained URI, checks both fresh rows and repeats exact byte comparison. It checks both snapshots again after the comparison and checks authorization before handing the request to Android. It uses the existing MediaStore trash request, consent handling and post-operation checks. A verified successful action starts a refresh once the page is foregrounded. Pending selections are cleared if the verified results change. No media is removed during a scan. [Android MediaStore trash requests](https://developer.android.com/reference/android/provider/MediaStore#createTrashRequest(android.content.ContentResolver,java.util.Collection%3Candroid.net.Uri%3E,boolean))
+
+The review includes retained-copy identification, native thumbnail requests, larger still previews, dimensions, video duration, folders and the eventual recoverable size. Moving a file to Recycle Bin does not free those bytes immediately. Existing localized interface strings and theme primitives are reused.
+
+## Validation
+
+- Flutter analysis passed and all 80 Flutter tests passed. The duplicate widget test loads two pages, merges the same group, keeps one retained video, confirms a two-item selection and checks the cancelled system outcome.
+- All 149 Android JVM tests passed. The synthetic stream benchmark processed 600 photo/video stand-ins totaling 125,337,600 bytes of inputs in 108.9 ms on the Windows host. Each item used the actual prefix hash, full hash and byte comparison code. This excludes MediaStore and SQLite costs and is not a device throughput measurement.
+- Android instrumentation compiled. The mixed 5,000-row fixture exercises 638 copies across pages and checks that the retained video's duration survives lookup while a changed snapshot is rejected. No Android instrumentation ran because no device was attached.
+- All 15 locale catalogs passed verification. The UI previews use Flutter-rendered synthetic fixture data and fallback thumbnails.
+- The signed ARM64 profile APK is version 51, 70,277,260 bytes, equal in size to the last default-engine testing APK. Package identity, the existing certificate, APK Signature Scheme v2, ZIP alignment and all five 16 KB native ELF alignments were verified. SHA-256 is `42259d33405c431a87982cd5e814083063e7d73c694a3dd175203f37d5016336`.
+
+## Device checks
+
+Use a disposable app install and public fixture files. Run the instrumented 5,000-record mixed fixture and compare elapsed times on matched runs. Validate actual provider reads with two or more identical long videos, duplicate photos, mixed selections, partial media access, original-byte access revocation, cancelled Android consent, modifications to a selected or retained file after scanning, and background or screen lock during an operation. Confirm retained copies remain playable, Recycle Bin contains only approved copies, and any refresh excludes successfully moved files. Inspect Android 10's scan/view experience separately from Android 11 and later trash support. Instrumentation compilation and widget previews are independent of these device checks.

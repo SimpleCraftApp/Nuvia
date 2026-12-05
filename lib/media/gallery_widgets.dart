@@ -168,7 +168,7 @@ class MediaThumbnail extends StatefulWidget {
     this.active = true,
   }) : _session = session;
 
-  const MediaThumbnail.recycleBin({
+  const MediaThumbnail.storage({
     super.key,
     required this.item,
     required this.edge,
