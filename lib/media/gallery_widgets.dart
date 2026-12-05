@@ -488,6 +488,7 @@ class _MediaTimelineState extends State<MediaTimeline>
   final _selection = GallerySelection();
   int? _collectRequest;
   int? _actionRequest;
+  GalleryVaultTransfer? _vaultTransfer;
   String? _actionProgress;
   int? _favoriteRequest;
   int? _favoriteRevision;
@@ -495,7 +496,10 @@ class _MediaTimelineState extends State<MediaTimeline>
   int _scanned = 0;
   bool _selectingRange = false;
   String? _selectionFeedback;
-  bool get _busy => _collectRequest != null || _actionRequest != null;
+  bool get _busy =>
+      _collectRequest != null ||
+      _actionRequest != null ||
+      _vaultTransfer != null;
   bool get _inSelection => !_selection.isEmpty || _busy;
   bool get _canSelect =>
       widget.session.allowed && !widget.session.checking && !_busy;
@@ -579,6 +583,7 @@ class _MediaTimelineState extends State<MediaTimeline>
   }
 
   void _clearSelection() {
+    if (_vaultTransfer != null) return;
     widget.dockVisibility?.show();
     if (_favoriteRequest case final request?) {
       unawaited(ignoreGalleryError(widget.session.client.cancelQuery(request)));
@@ -1012,44 +1017,87 @@ class _MediaTimelineState extends State<MediaTimeline>
       case 'vault':
       case 'vaultMove':
         if (_selection.count > 100) return;
-        final batch = _selection.batch(100);
-        const channel = MethodChannel('com.aylinlabs.nuvia/privacy');
-        try {
-          if (choice == 'vaultMove') {
-            const storage = MethodChannel('com.aylinlabs.nuvia/storage');
-            final authorized = await storage.invokeMethod<bool>(
-              'originalAccess',
-            );
-            if (!mounted) return;
-            if (authorized != true) {
-              _feedback(
-                context.l10n.androidAccessToTheOriginalWasDeniedOriginals,
-              );
-              return;
-            }
-            if (!_canSelect ||
-                batch.length != _selection.count ||
-                !batch.every(_selection.contains)) {
-              return;
-            }
-          }
-          await channel.invokeMethod<void>(choice!, [
-            for (final item in batch)
-              {
-                'uri': item.uri,
-                'generation': item.generation,
-                'added': item.added,
-              },
-          ]);
-        } on Exception {
-          if (mounted) _feedback(context.l10n.privateVaultCouldNotOpenTryAgain);
-        }
+        await _transferToVault(choice!);
       case 'all':
         await _collect();
       case 'range':
         setState(() => _selectingRange = true);
       default:
         break;
+    }
+  }
+
+  Future<void> _transferToVault(String operation) async {
+    final origin = widget;
+    final session = origin.session;
+    final transfer = GalleryVaultTransfer(
+      session.requestId(),
+      operation,
+      _selection.batch(100),
+    );
+    final move = operation == 'vaultMove';
+    bool ownsSelection() =>
+        mounted &&
+        identical(_vaultTransfer, transfer) &&
+        identical(widget.session, session) &&
+        widget.album == origin.album &&
+        widget.sort == origin.sort &&
+        widget.filter == origin.filter &&
+        session.allowed;
+    setState(() => _vaultTransfer = transfer);
+    try {
+      if (move) {
+        const storage = MethodChannel('com.aylinlabs.nuvia/storage');
+        final authorized = await storage.invokeMethod<bool>('originalAccess');
+        if (!mounted || !ownsSelection()) return;
+        if (authorized != true) {
+          _feedback(context.l10n.androidAccessToTheOriginalWasDeniedOriginals);
+          return;
+        }
+        if (transfer.items.length != _selection.count ||
+            !transfer.items.every(_selection.contains)) {
+          return;
+        }
+      }
+      const channel = MethodChannel('com.aylinlabs.nuvia/privacy');
+      final result = await channel.invokeMethod<Object?>(operation, {
+        'request': transfer.request,
+        'sources': [
+          for (final item in transfer.items)
+            {
+              'uri': item.uri,
+              'generation': item.generation,
+              'added': item.added,
+            },
+        ],
+      });
+      if (!mounted || !ownsSelection()) return;
+      final status =
+          transfer.matches(result) ? (result as Map)['status'] : null;
+      if (status == 'launchFailed') {
+        _feedback(context.l10n.privateVaultCouldNotOpenTryAgain);
+        return;
+      }
+      final before = _selection.count;
+      setState(() {
+        transfer.reconcile(_selection, result);
+        if (before != _selection.count) {
+          _selectingRange = false;
+          _selectionFeedback = null;
+          if (_selection.isEmpty) widget.dockVisibility?.show();
+        }
+      });
+      if (move && (status != 'cancelled' || _selection.count != before)) {
+        unawaited(session.refresh());
+      }
+    } on Exception {
+      if (mounted && ownsSelection()) {
+        _feedback(context.l10n.privateVaultCouldNotOpenTryAgain);
+      }
+    } finally {
+      if (mounted && identical(_vaultTransfer, transfer)) {
+        setState(() => _vaultTransfer = null);
+      }
     }
   }
 

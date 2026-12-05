@@ -197,7 +197,7 @@ class MainActivity : FlutterFragmentActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         gallery?.activityResult(requestCode, resultCode)
         storage?.activityResult(requestCode, resultCode)
-        privacy?.activityResult(requestCode)
+        privacy?.activityResult(requestCode, data)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {

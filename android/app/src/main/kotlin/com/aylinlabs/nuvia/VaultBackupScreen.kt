@@ -70,6 +70,8 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
     private var keyExpiry: Runnable? = null
     private var fields = emptyList<EditText>()
     private var progressUi: ProgressUi? = null
+    private data class Result(val action: BackupAction, val outcome: BackupOutcome)
+    private var result: Result? = null
 
     fun pick(action: BackupAction, newKey: Boolean = false) {
         if (hasSelection || signal != null) return
@@ -118,6 +120,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
     }
 
     fun status(message: String? = null) {
+        discardOutcome()
         discardSelection()
         val history = LinearLayout(host).apply { orientation = LinearLayout.VERTICAL }
         host.backupPage(host.getString(R.string.text_encrypted_backup), message) {
@@ -497,8 +500,27 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
         return true
     }
 
+    fun discardOutcome() {
+        result = null
+    }
+
+    fun resumeOutcome(): Boolean {
+        val receipt = result ?: return false
+        if (!service.session.isUnlocked()) {
+            discardOutcome()
+            return false
+        }
+        renderOutcome(receipt.action, receipt.outcome, animate = false)
+        return true
+    }
+
     private fun showOutcome(operation: BackupAction, outcome: BackupOutcome) {
         discardSelection()
+        result = Result(operation, outcome)
+        renderOutcome(operation, outcome, animate = true)
+    }
+
+    private fun renderOutcome(operation: BackupAction, outcome: BackupOutcome, animate: Boolean) {
         val success = outcome as? BackupOutcome.Complete
         val message = when (outcome) {
             is BackupOutcome.Complete -> when (operation) {
@@ -521,6 +543,15 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
             (success != null && operation == BackupAction.RESTORE)
         host.backupPage(host.getString(title), if (title == message) null else host.getString(message)) {
             if (success != null) {
+                val art = when (operation) {
+                    BackupAction.CREATE -> VaultCompletionArt.Kind.CREATE
+                    BackupAction.RESTORE -> VaultCompletionArt.Kind.RESTORE
+                    BackupAction.VERIFY -> null
+                }
+                if (art != null) {
+                    addView(VaultCompletionArt(host, art, animate), LinearLayout.LayoutParams(-1, style.dp(100)))
+                    if (animate) NuviaHaptics.perform(host.window.decorView, "confirm")
+                }
                 addView(style.text(host.getString(R.string.backup_contents, success.media, success.albums), 18f, strong = true).apply {
                     setPadding(0, style.dp(18), 0, style.dp(4))
                 })
@@ -529,7 +560,10 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                 }
                 success.provider?.let { addView(style.text(it, 14f, style.secondary)) }
             }
-            if (openVault) action(style.button(host.getString(R.string.text_open_private_vault), true, host::openVaultFromBackup), primary = true)
+            if (openVault) action(style.button(host.getString(R.string.text_open_private_vault), true) {
+                discardOutcome()
+                host.openVaultFromBackup()
+            }, primary = true)
             action(style.button(host.getString(R.string.text_done), emphasized = !openVault) { status() }, primary = !openVault)
             if (success != null && operation == BackupAction.VERIFY) {
                 val details = LinearLayout(host).apply {
@@ -568,7 +602,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
         clearKey()
         cancelWork()
     }
-    fun close() { pause(); discardSelection(); worker.shutdown() }
+    fun close() { pause(); discardOutcome(); discardSelection(); worker.shutdown() }
 
     private fun date(time: Long) = DateFormat.getDateTimeInstance().format(Date(time))
     companion object {

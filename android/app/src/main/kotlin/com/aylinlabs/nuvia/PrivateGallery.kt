@@ -152,6 +152,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private var busy = false
     private lateinit var root: LinearLayout
     private lateinit var status: TextView
+    private var completionNotice: View? = null
     private var browseHeader: LinearLayout? = null
     private var selectionHeader: LinearLayout? = null
     private var selectionCount: TextView? = null
@@ -159,6 +160,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private var pagingControls: View? = null
     private fun valid() = !closed && service.session.authorized(access.epoch)
     private fun reset() {
+        completionNotice?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
+        completionNotice = null
         imageJobs.cancel()
         resizeId++
         previousGridViewport = null
@@ -577,6 +580,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         frame.revealFrom(actionAnchor?.get(), NuviaVisualTheme.reducedMotion(host))
     }
     private fun form(title: String, description: String, label: String, danger: Boolean = false,
+                     transferActions: Boolean = false,
                      build: LinearLayout.() -> Unit = {}, accept: () -> Boolean) {
         if (!valid()) return
         dialog?.dismiss()
@@ -598,7 +602,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
                 gravity = Gravity.END
                 addView(style.button(host.getString(R.string.action_cancel)) { frame.close(sheet::dismiss) })
-                val spaced = label == host.getString(R.string.vault_move_action)
+                val spaced = transferActions || label == host.getString(R.string.vault_move_action)
                 if (spaced) orientation = LinearLayout.VERTICAL
                 addView(style.button(label, emphasized = !danger) {
                     if (valid() && accept()) sheet.dismiss()
@@ -1710,10 +1714,20 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     }
 
     private fun <T> batch(title:String, inputs:List<T>, action:(T,CancellationSignal,(String)->Unit)->Unit,
-                          success: String = host.getString(R.string.text_complete), finish:(Boolean)->Unit = {}) {
+                          success: String = host.getString(R.string.text_complete), finish:(Boolean)->Unit = {},
+                          transferFeedback: Boolean = false,
+                          settled: (Int, Boolean) -> Unit = { _, _ -> }) {
         reset(); layout(title); busy=true
         val cancel=CancellationSignal(); signal=cancel
-        root.addView(style.button(host.getString(R.string.action_cancel)){cancel.cancel()})
+        val cancelAction = style.button(host.getString(R.string.action_cancel)) { cancel.cancel() }
+        if (transferFeedback) cancelAction.setOnClickListener {
+            cancelAction.isEnabled = false
+            status.setText(R.string.backup_cancelling)
+            cancel.cancel()
+        }
+        root.addView(cancelAction, LinearLayout.LayoutParams(-1, -2).apply {
+            if (transferFeedback) topMargin = style.dp(8)
+        })
         val stamp=version
         work({
             val reports=ArrayList<String>()
@@ -1721,7 +1735,11 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             for ((i,v) in inputs.withIndex()) {
                 if(cancel.isCanceled) break
                 val prefix=host.getString(R.string.vault_item_progress, i + 1, inputs.size)
-                fun progress(text:String) { main.post { if(valid() && version==stamp) status.text = host.getString(R.string.vault_operation_progress, prefix, text) } }
+                fun progress(text:String) { main.post {
+                    if (valid() && version == stamp && (!transferFeedback || !cancel.isCanceled)) {
+                        status.text = host.getString(R.string.vault_operation_progress, prefix, text)
+                    }
+                } }
                 progress(title)
                 try {
                     action(v, cancel, ::progress)
@@ -1745,6 +1763,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 }
             }
             if(reports.size<inputs.size) reports.add(host.getString(R.string.vault_items_unprocessed, inputs.size - reports.size))
+            settled(completed, cancel.isCanceled)
             reports.joinToString("\n") to completed
         },{ (report, completed) ->
             busy=false; signal=null; selected.clear()
@@ -1758,12 +1777,52 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
 
     fun announceCompletedMove(message: String) {
         if (!valid()) return
+        completionNotice?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
+        val notice = object : LinearLayout(host) {
+            private val hide = Runnable {
+                if (completionNotice === this) completionNotice = null
+                (parent as? android.view.ViewGroup)?.removeView(this)
+            }
+
+            override fun onAttachedToWindow() {
+                super.onAttachedToWindow()
+                val manager = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+                val timeout = if (Build.VERSION.SDK_INT >= 29) {
+                    manager?.getRecommendedTimeoutMillis(3600,
+                        android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT or
+                            android.view.accessibility.AccessibilityManager.FLAG_CONTENT_ICONS) ?: 3600
+                } else 3600
+                postDelayed(hide, timeout.toLong())
+            }
+
+            override fun onDetachedFromWindow() {
+                removeCallbacks(hide)
+                if (completionNotice === this) completionNotice = null
+                super.onDetachedFromWindow()
+            }
+        }.apply {
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = style.dp(16).toFloat()
+                setColor(NuviaVisualTheme(host).raised)
+            }
+            setPaddingRelative(style.dp(8), style.dp(4), style.dp(12), style.dp(4))
+            addView(VaultCompletionArt(host, VaultCompletionArt.Kind.MOVE),
+                LinearLayout.LayoutParams(style.dp(52), style.dp(52)).apply { marginEnd = style.dp(8) })
+            addView(style.text(message, 14f, strong = true), LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        completionNotice = notice
+        root.addView(notice, root.indexOfChild(status) + 1, LinearLayout.LayoutParams(-1, -2).apply {
+            marginStart = style.dp(12)
+            marginEnd = style.dp(12)
+            bottomMargin = style.dp(6)
+        })
         NuviaHaptics.perform(host.window.decorView, "confirm")
-        status.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        status.text = message
     }
 
-    fun confirmMove(sources: List<String>, album: UUID?, expected: Map<String, Pair<Long?, Long?>>) {
+    fun confirmMove(sources: List<String>, album: UUID?, expected: Map<String, Pair<Long?, Long?>>,
+                    receipt: VaultTransferReceipt?) {
         if (Build.VERSION.SDK_INT < 30) {
             moveNotice(host.getString(R.string.text_secure_moves_require_android_11_or_later_your))
             return
@@ -1772,18 +1831,31 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         confirm(host.getString(R.string.copy_move_to_private_vault_2),
             "$count\n\n" + host.getString(R.string.vault_move_confirmation_recoverable),
             host.getString(R.string.vault_move_action)) {
-            host.startMove(sources, album, expected)
+            host.startMove(sources, album, expected, receipt)
         }
     }
 
-    fun confirmImport(sources:List<String>, album:UUID?, expected:Map<String,Pair<Long?,Long?>>) {
-        confirm(host.getString(R.string.vault_copy_title_count, sources.size),host.getString(R.string.text_nuvia_will_verify_the_encrypted_copies_the_originals),host.getString(R.string.text_copy)) {
+    fun confirmImport(sources:List<String>, album:UUID?, expected:Map<String,Pair<Long?,Long?>>,
+                      receipt: VaultTransferReceipt?) {
+        form(host.getString(R.string.vault_copy_title_count, sources.size),
+            host.getString(R.string.text_nuvia_will_verify_the_encrypted_copies_the_originals),
+            host.getString(R.string.text_copy), transferActions = true) {
+            receipt?.started(false)
             batch(host.getString(R.string.text_copy_to_private_vault),sources,{ u,c,report ->
                 val fp=expected[u]
-                transfers.copy(access, Uri.parse(u), album,c,fp?.first,fp?.second){written,total ->
-                    report(if(written==total) host.getString(R.string.vault_verifying_copy) else "${written*100/total.coerceAtLeast(1)}%")
+                try {
+                    transfers.copy(access, Uri.parse(u), album, c, fp?.first, fp?.second,
+                        published = { receipt?.confirmed(false, u) }) { written, total ->
+                        report(if(written==total) host.getString(R.string.vault_verifying_copy) else "${written*100/total.coerceAtLeast(1)}%")
+                    }
+                } catch (failure: VaultFailure) {
+                    if (failure.fault == VaultFault.COMMIT_UNCERTAIN) receipt?.markUncertain(false)
+                    throw failure
                 }
-            }, success = host.getString(R.string.text_encrypted_copy_verified_original_kept))
+            }, success = host.getString(R.string.text_encrypted_copy_verified_original_kept), transferFeedback = true, settled = { completed, cancelled ->
+                receipt?.settled(false, if (cancelled) "cancelled" else if (completed == sources.size) "complete" else "partial")
+            })
+            true
         }
     }
     private fun export(ids:List<UUID>,downloads:Boolean) = confirm(host.getString(R.string.copy_export_unencrypted_copies),
