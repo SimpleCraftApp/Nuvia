@@ -233,6 +233,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         secret: CharArray? = null,
         operation: VaultEngine.() -> VaultReply,
         unlock: VaultUnlockTrace? = null,
+        receiveUnavailable: Boolean = false,
         accept: (VaultReply) -> Unit
     ) {
         if (!active || busy || isFinishing) {
@@ -249,7 +250,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
                 return@dispatch
             }
             busy = false
-            if (reply.outcome == VaultOutcome.UNAVAILABLE) {
+            if (reply.outcome == VaultOutcome.UNAVAILABLE && !receiveUnavailable) {
                 unavailable()
             } else if (session.accepts(token)) {
                 profile = reply.profile
@@ -260,14 +261,14 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun route(unlock: VaultUnlockTrace? = null) {
         unlock?.mark(UnlockStep.ROUTE)
-        if (profile.method == null) {
+        if (target == Target.BACKUPS) {
+            if (backup.hasSelection && profile.method == null) chooseMethod()
+            else if (backup.hasSelection && !session.isUnlocked()) showUnlock()
+            else if (!backup.resumeSelected()) backup.status()
+        } else if (profile.method == null) {
             if (target == Target.SETTINGS) showSettings() else chooseMethod()
-        } else if (backup.resumeSelected()) {
-            return
         } else if (!session.isUnlocked()) {
             showUnlock()
-        } else if (target == Target.BACKUPS) {
-            backup.status()
         } else if (target == Target.SETTINGS) {
             showSettings()
         } else {
@@ -461,17 +462,20 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     internal fun freshVault(action: () -> Unit) = showUnlock(fresh = action)
-    internal fun authorizeBackup(next: (VaultSession.StorageAccess) -> Unit) {
+    internal fun authorizeBackup(next: (VaultSession.StorageAccess?) -> Unit) {
         val token = session.token()
-        request(operation = { authorizeBackup(token) }) { reply ->
-            val access = reply.backupAccess
-            if (access != null) next(access) else backupHome(getString(R.string.text_verify_the_vault_credential_again_to_continue))
+        request(operation = { authorizeBackup(token) }, receiveUnavailable = true) { reply ->
+            next(reply.backupAccess)
         }
+    }
+
+    internal fun resumeBackupContinuation() {
+        if (active && appAuthorized && !busy && !isFinishing && target == Target.BACKUPS) route()
     }
 
     internal fun backupHome(message: String?) {
         target = Target.BACKUPS
-        if (session.isUnlocked()) backup.status(message) else showUnlock(message)
+        backup.status(message)
     }
     internal fun backupPage(title: String, message: String?, content: LinearLayout.() -> Unit) =
         screen(title, message, true, content)
@@ -580,7 +584,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     @Deprecated("Legacy native activity result")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode,resultCode,data)
-        if (requestCode == VaultBackupScreen.REQUEST) backup.result(resultCode, data)
+        if (backup.result(requestCode, resultCode, data)) resumeBackupContinuation()
         if (requestCode == 7402 && moveTickets.isNotEmpty()) {
             moveGranted = resultCode == RESULT_OK
             if (active && session.isUnlocked()) showVault()

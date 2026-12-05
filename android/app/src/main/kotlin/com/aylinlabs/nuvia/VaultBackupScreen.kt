@@ -57,8 +57,10 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
     private var signal: CancellationSignal? = null
     private var doc: BackupDocument? = null
     private data class Selection(val action: BackupAction, val uri: Uri, val newKey: Boolean)
-    private var picking: Pair<BackupAction, Boolean>? = null
+    private val picker = BackupPicker<Pair<BackupAction, Boolean>>()
     private var selected: Selection? = null
+    private var deliveredEpoch: Long? = null
+    val hasSelection get() = selected != null
     private val main = Handler(Looper.getMainLooper())
     private data class PendingKey(val uri: Uri, val digest: ByteArray, val expires: Long)
     private var pendingKey: PendingKey? = null
@@ -70,7 +72,8 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
     private var progressUi: ProgressUi? = null
 
     fun pick(action: BackupAction, newKey: Boolean = false) {
-        picking = action to newKey
+        if (hasSelection || signal != null) return
+        val request = picker.begin(action to newKey) ?: return
         val create = action == BackupAction.CREATE
         val intent = Intent(if (create) Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -78,91 +81,109 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
             type = if (create) "application/octet-stream" else "*/*"
             if (create) putExtra(Intent.EXTRA_TITLE, "Nuvia.nvb")
         }
-        try { host.startActivityForResult(intent, REQUEST) }
-        catch (_: Exception) { picking = null; host.backupHome(host.getString(R.string.text_the_document_picker_is_unavailable)) }
+        try { host.startActivityForResult(intent, request) }
+        catch (_: Exception) { picker.take(request); host.backupHome(host.getString(R.string.text_the_document_picker_is_unavailable)) }
     }
 
-    fun result(code: Int, data: Intent?) {
-        val action = picking
-        picking = null
+    fun result(request: Int, code: Int, data: Intent?): Boolean {
+        val action = picker.take(request) ?: return false
         val uri = data?.data
-        if (code == Activity.RESULT_OK && action != null && uri?.scheme == "content") selected = Selection(action.first, uri, action.second)
+        if (code == Activity.RESULT_OK && uri?.scheme == "content") {
+            selected = Selection(action.first, uri, action.second)
+        }
+        return true
     }
 
     fun resumeSelected(): Boolean {
-        val selection = selected
-        if (selection == null) {
-            val pending = pendingKey ?: return false
-            if (SystemClock.elapsedRealtime() >= pending.expires) {
-                clearPendingKey()
-                return false
+        val selection = selected ?: return false
+        val epoch = service.session.token()
+        if (!service.session.authorized(epoch) || deliveredEpoch == epoch || signal != null) return true
+        deliveredEpoch = epoch
+        host.authorizeBackup { access ->
+            if (selected !== selection || deliveredEpoch != epoch) return@authorizeBackup
+            if (access == null) {
+                status(host.getString(R.string.text_verify_the_vault_credential_again_to_continue))
+                return@authorizeBackup
             }
-            authorizeResume(pending)
-            return true
-        }
-        selected = null
-        host.freshVault {
-            host.authorizeBackup { access ->
-                when {
-                    selection.newKey -> freshKey(selection.uri, access)
-                    selection.action == BackupAction.CREATE -> passphrase(selection.action, selection.uri, access)
-                    else -> identify(selection, access)
-                }
+            if (!service.session.authorized(access.epoch)) return@authorizeBackup
+            val pending = pendingKey
+            when {
+                pending != null -> resumeKeyPage(pending, access)
+                selection.newKey -> freshKey(selection.uri, access)
+                selection.action == BackupAction.CREATE -> passphrase(selection.action, selection.uri, access)
+                else -> identify(selection, access)
             }
         }
         return true
     }
 
     fun status(message: String? = null) {
-        clearKey()
-        clearPendingKey()
-        val access = service.session.storageAccess()
-        host.backupPage(host.getString(R.string.text_encrypted_backup), host.getString(R.string.text_checking_backup_history)) {}
-        worker.execute {
-            val result = runCatching { service.storage.catalog(access) { it.backupStatus() } }
-            host.runOnUiThread {
-                if (!service.session.authorized(access.epoch) || host.isFinishing) return@runOnUiThread
-                val status = result.getOrNull()
-                host.backupPage(host.getString(R.string.text_encrypted_backup), message) {
-                    addView(style.groupHeading(host.getString(R.string.backup_last_created_here)))
+        discardSelection()
+        val history = LinearLayout(host).apply { orientation = LinearLayout.VERTICAL }
+        host.backupPage(host.getString(R.string.text_encrypted_backup), message) {
+            addView(history)
+            addView(style.groupHeading(host.getString(R.string.text_backup_transfer)))
+            addView(style.setting(host.getString(BackupAction.CREATE.title), host.getString(R.string.text_protect_a_new_file_with_a_passphrase), VaultGlyph.UPLOAD) {
+                pick(BackupAction.CREATE)
+            })
+            addView(style.setting(host.getString(R.string.text_recovery_key), host.getString(R.string.text_generate_a_key_for_a_new_encrypted_backup), VaultGlyph.KEY, ::keyOverview))
+            addView(style.setting(host.getString(BackupAction.VERIFY.title), host.getString(R.string.text_check_a_saved_backup_and_its_contents), VaultGlyph.CHECK) {
+                pick(BackupAction.VERIFY)
+            })
+            addView(style.setting(host.getString(BackupAction.RESTORE.title), host.getString(R.string.text_recover_into_an_initialized_empty_vault), VaultGlyph.DOWNLOAD) {
+                pick(BackupAction.RESTORE)
+            })
+            addView(style.setting(host.getString(R.string.text_transfer_to_another_device), null, VaultGlyph.ARROW, ::transfer))
+            addView(style.groupHeading(host.getString(R.string.copy_important_information)))
+            addView(style.infoPanel(host.getString(R.string.text_keep_the_file_and_its_key_separate),
+                host.getString(R.string.text_store_the_encrypted_backup_and_its_key_or)))
+        }
+        if (!service.session.isUnlocked()) return
+        host.authorizeBackup { access ->
+            if (hasSelection) {
+                host.resumeBackupContinuation()
+                return@authorizeBackup
+            }
+            if (access == null) return@authorizeBackup
+            worker.execute {
+                val result = runCatching { service.storage.catalog(access) { it.backupStatus() } }
+                main.post {
+                    if (!history.isAttachedToWindow || !service.session.authorized(access.epoch) || host.isFinishing) return@post
+                    val status = result.getOrNull()
+                    history.addView(style.groupHeading(host.getString(R.string.backup_last_created_here)))
                     val label = when {
-                        status == null -> host.getString(R.string.text_backup_history_unavailable)
-                        status.first == 0L -> host.getString(R.string.text_no_verified_backup_yet)
-                        else -> host.getString(R.string.text_created_and_verified)
+                        status == null -> R.string.text_backup_history_unavailable
+                        status.first == 0L -> R.string.text_no_verified_backup_yet
+                        else -> R.string.text_created_and_verified
                     }
                     val description = status?.takeIf { it.first != 0L }?.let {
-                        date(it.first) + "\n" + (if (it.second) host.getString(R.string.text_vault_changed_since_this_backup) else host.getString(R.string.text_no_vault_changes_recorded))
+                        date(it.first) + "\n" + host.getString(if (it.second) R.string.text_vault_changed_since_this_backup
+                        else R.string.text_no_vault_changes_recorded)
                     }
-                    addView(style.infoPanel(label, description ?: host.getString(R.string.text_after_creation_nuvia_rereads_and_verifies_the_new)))
-                    addView(style.groupHeading(host.getString(R.string.text_backup_transfer)))
-                    addView(style.setting(host.getString(R.string.copy_create_encrypted_backup), host.getString(R.string.text_protect_a_new_file_with_a_passphrase), VaultGlyph.UPLOAD) {
-                        host.freshVault { pick(BackupAction.CREATE) }
-                    })
-                    addView(style.setting(host.getString(R.string.text_recovery_key), host.getString(R.string.text_generate_a_key_for_a_new_encrypted_backup), VaultGlyph.KEY, ::keyOverview))
-                    addView(style.setting(host.getString(BackupAction.VERIFY.title), host.getString(R.string.text_check_a_saved_backup_and_its_contents), VaultGlyph.CHECK) {
-                        host.freshVault { pick(BackupAction.VERIFY) }
-                    })
-                    addView(style.setting(host.getString(R.string.text_restore_encrypted_backup), host.getString(R.string.text_recover_into_an_initialized_empty_vault), VaultGlyph.DOWNLOAD) {
-                        host.freshVault { pick(BackupAction.RESTORE) }
-                    })
-                    addView(style.setting(host.getString(R.string.text_transfer_to_another_device), null, VaultGlyph.ARROW, ::transfer))
-                    addView(style.groupHeading(host.getString(R.string.copy_important_information)))
-                    addView(style.infoPanel(host.getString(R.string.text_keep_the_file_and_its_key_separate),
-                        host.getString(R.string.text_store_the_encrypted_backup_and_its_key_or)))
+                    history.addView(style.infoPanel(host.getString(label), description
+                        ?: host.getString(R.string.text_after_creation_nuvia_rereads_and_verifies_the_new)))
                 }
             }
         }
     }
 
+    private fun discardSelection() {
+        selected = null
+        deliveredEpoch = null
+        clearFields()
+        clearKey()
+        clearPendingKey()
+    }
+
     private fun transfer() = host.backupPage(host.getString(R.string.text_transfer_to_another_device),
         host.getString(R.string.text_copy_the_encrypted_file_to_the_new_device)) {
-        addView(style.button(host.getString(R.string.copy_create_encrypted_backup), true) { host.freshVault { pick(BackupAction.CREATE) } })
+        addView(style.button(host.getString(R.string.copy_create_encrypted_backup), true) { pick(BackupAction.CREATE) })
         addView(style.button(host.getString(R.string.copy_back_to_encrypted_backup)) { status() })
     }
 
     private fun keyOverview() = host.backupPage(host.getString(R.string.text_recovery_key),
         host.getString(R.string.text_generate_a_one_time_key_for_a_new)) {
-        addView(style.button(host.getString(R.string.copy_generate_for_a_new_backup), true) { host.freshVault { pick(BackupAction.CREATE, newKey = true) } })
+        addView(style.button(host.getString(R.string.copy_generate_for_a_new_backup), true) { pick(BackupAction.CREATE, newKey = true) })
         addView(style.button(host.getString(R.string.copy_back_to_encrypted_backup)) { status() })
     }
 
@@ -232,23 +253,16 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                 clearKey()
                 val pending = pendingKey
                 if (pending != null && service.session.authorized(access.epoch) && !host.isFinishing)
-                    authorizeResume(pending)
+                    resumeKeyPage(pending, access)
             }
         }.also { main.postDelayed(it, 120_000L) }
     }
 
-    private fun authorizeResume(pending: PendingKey) {
-        host.freshVault {
-            host.authorizeBackup { access ->
-                if (pendingKey !== pending || SystemClock.elapsedRealtime() >= pending.expires) {
-                    status(host.getString(R.string.text_the_recovery_session_expired_choose_a_new_backup))
-                } else resumeKeyPage(pending, access)
-            }
-        }
-    }
-
     private fun resumeKeyPage(pending: PendingKey, access: VaultSession.StorageAccess) {
-        val reauthorizeAt = SystemClock.elapsedRealtime() + 120_000L
+        if (SystemClock.elapsedRealtime() >= pending.expires) {
+            status(host.getString(R.string.text_the_recovery_session_expired_choose_a_new_backup))
+            return
+        }
         host.backupPage(host.getString(R.string.text_resume_keyed_backup),
             host.getString(R.string.text_enter_the_key_you_just_saved_nuvia_cleared)) {
             val field = secretField(host.getString(R.string.text_saved_recovery_key)).also { addView(it) }
@@ -262,11 +276,6 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                 if (now >= pending.expires) {
                     clearFields()
                     status(host.getString(R.string.text_the_recovery_session_expired_choose_a_new_backup))
-                    return@button
-                }
-                if (now >= reauthorizeAt) {
-                    clearFields()
-                    authorizeResume(pending)
                     return@button
                 }
                 val text = CharArray(field.length()).also { field.text.getChars(0, it.size, it, 0) }
@@ -348,7 +357,6 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
     private fun passphrase(action: BackupAction, uri: Uri, access: VaultSession.StorageAccess,
                            unlock: BackupUnlock = BackupUnlock.PASSPHRASE) {
         val create = action == BackupAction.CREATE
-        val deadline = SystemClock.elapsedRealtime() + 120_000L
         host.backupPage(host.getString(action.title), if (create)
             host.getString(R.string.text_use_at_least_14_non_space_characters_with)
             else if (unlock == BackupUnlock.RECOVERY_KEY) host.getString(R.string.text_enter_the_recovery_key_saved_for_this_backup)
@@ -365,11 +373,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                 addView(style.text(host.getString(R.string.text_recover_into_an_initialized_empty_vault), 14f, style.secondary))
             }
             val submit = style.button(host.getString(action.submit), emphasized = true) {
-                if (SystemClock.elapsedRealtime() >= deadline) {
-                    clearFields()
-                    host.freshVault { host.authorizeBackup { renewed -> passphrase(action, uri, renewed, unlock) } }
-                    return@button
-                }
+                if (!service.session.authorized(access.epoch) || signal != null) return@button
                 val secret = CharArray(pass.length()).also { pass.text.getChars(0, it.size, it, 0) }
                 val confirm = again?.let { value -> CharArray(value.length()).also { value.text.getChars(0, it.size, it, 0) } }
                 val valid = secret.isNotEmpty() && (!create || (PortableBackup.acceptsPassphrase(secret) &&
@@ -392,7 +396,8 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
     }
 
     private fun execute(action: BackupAction, uri: Uri, secret: CharArray, access: VaultSession.StorageAccess, unlock: BackupUnlock) {
-        if (!service.session.authorized(access.epoch)) { secret.fill('\u0000'); return }
+        if (!service.session.authorized(access.epoch) || signal != null) { secret.fill('\u0000'); return }
+        discardSelection()
         val cancel = CancellationSignal()
         val document = BackupDocument(host, uri, cancel)
         beginProgress(action, document, cancel, if (action == BackupAction.VERIFY) R.string.backup_checking else R.string.copy_preparing)
@@ -475,11 +480,14 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
         signal = null
         doc = null
         progressUi = null
-        return service.session.authorized(access.epoch) && !host.isFinishing
+        val stillAuthorized = service.session.authorized(access.epoch) && !host.isFinishing
+        if (!stillAuthorized && hasSelection) host.resumeBackupContinuation()
+        return stillAuthorized
     }
 
     fun cancelOnBack(): Boolean {
         if (signal == null) return false
+        discardSelection()
         progressUi?.let {
             it.label.setText(R.string.backup_cancelling)
             it.bar.isIndeterminate = true
@@ -490,6 +498,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
     }
 
     private fun showOutcome(operation: BackupAction, outcome: BackupOutcome) {
+        discardSelection()
         val success = outcome as? BackupOutcome.Complete
         val message = when (outcome) {
             is BackupOutcome.Complete -> when (operation) {
@@ -553,12 +562,16 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
         // Closing a remote provider or cancelling a Binder operation can block.
         open.cancelAsync()
     }
-    fun pause() { clearFields(); clearKey(); cancelWork() }
-    fun close() { pause(); clearPendingKey(); worker.shutdown() }
+    fun pause() {
+        deliveredEpoch = null
+        clearFields()
+        clearKey()
+        cancelWork()
+    }
+    fun close() { pause(); discardSelection(); worker.shutdown() }
 
     private fun date(time: Long) = DateFormat.getDateTimeInstance().format(Date(time))
     companion object {
-        const val REQUEST = 7453
         private const val MASKED_KEY = "•••• •••••••• ••••••••"
     }
 }
