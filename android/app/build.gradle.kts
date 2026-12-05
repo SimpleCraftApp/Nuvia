@@ -40,6 +40,8 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        buildConfigField("boolean", "GOOGLE_DRIVE_CONFIGURED",
+            (providers.environmentVariable("NUVIA_GOOGLE_DRIVE_CONFIGURED").orNull == "1").toString())
         buildConfigField("String", "ONEDRIVE_CLIENT_ID", "\"$oneDriveClient\"")
     }
 

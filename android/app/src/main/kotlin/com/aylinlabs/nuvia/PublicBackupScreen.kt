@@ -39,10 +39,13 @@ internal class PublicBackupScreen(private val host: PublicBackupActivity) {
         addView(style.groupHeading(string(R.string.public_backup_last)))
         if (date == 0L) note(string(R.string.text_no_verified_backup_yet))
         else note(listOfNotNull(date(date), name?.let(::safeLabel)).joinToString("\n"))
-        action(R.string.copy_create_encrypted_backup, true, create)
-        addView(style.setting(string(R.string.backup_check), null, VaultGlyph.CHECK, check))
-        addView(style.setting(string(R.string.text_restore_encrypted_backup), null, VaultGlyph.DOWNLOAD, restore))
+        action(R.string.backup_create_gallery, true, create)
+        addView(style.setting(string(R.string.backup_verify_gallery), null, VaultGlyph.CHECK, check))
+        addView(style.setting(string(R.string.backup_restore_gallery), null, VaultGlyph.DOWNLOAD, restore))
         addView(style.setting(string(R.string.cloud_backup), null, VaultGlyph.ARROW, cloud))
+        addView(style.text(string(R.string.backup_privacy_title), 14f, strong = true)
+            .apply { setPadding(0, style.dp(12), 0, style.dp(4)) })
+        note(string(R.string.backup_privacy_body))
         addView(style.groupHeading(string(R.string.backup_faq_title)))
         faq()
     }
@@ -50,7 +53,7 @@ internal class PublicBackupScreen(private val host: PublicBackupActivity) {
     fun scope(inventory: PublicBackupMedia.Inventory, selected: PublicBackupMedia.Selection,
               cancel: () -> Unit, remember: (PublicBackupMedia.Selection) -> Unit, next: () -> Unit) {
         var selection = selected
-        page(R.string.copy_create_encrypted_backup, cancel) {
+        page(R.string.backup_create_gallery, cancel) {
             note(string(R.string.public_backup_access))
             if (inventory.unsupported > 0) note(string(R.string.public_backup_excluded, inventory.unsupported))
             option(R.string.public_backup_media, selection.media) {
@@ -115,7 +118,7 @@ internal class PublicBackupScreen(private val host: PublicBackupActivity) {
     }
 
     fun reviewCreate(manifest: PublicBackupArchive.Manifest, permission: Boolean, cancel: () -> Unit, next: () -> Unit) =
-        page(R.string.copy_create_encrypted_backup, cancel) {
+        page(R.string.backup_create_gallery, cancel) {
             summary(manifest)
             note(string(R.string.public_backup_estimate))
             note(string(R.string.public_backup_same_device))
@@ -130,7 +133,7 @@ internal class PublicBackupScreen(private val host: PublicBackupActivity) {
 
     fun chooseSecret(cancel: () -> Unit, submit: (CharArray, BackupUnlock) -> Unit) {
         val returnToChoice = { chooseSecret(cancel, submit) }
-        page(R.string.copy_create_encrypted_backup, cancel) {
+        page(R.string.backup_create_gallery, cancel) {
             addView(style.setting(string(R.string.text_backup_passphrase), string(R.string.text_protect_a_new_file_with_a_passphrase),
                 VaultGlyph.LOCK) { password(returnToChoice, submit) })
             addView(style.setting(string(R.string.text_recovery_key), string(R.string.text_generate_a_key_for_a_new_encrypted_backup),
@@ -143,7 +146,7 @@ internal class PublicBackupScreen(private val host: PublicBackupActivity) {
         page(R.string.text_backup_passphrase, cancel) {
             val first = secretField(R.string.text_backup_passphrase)
             val confirm = secretField(R.string.text_confirm_passphrase)
-            action(R.string.copy_create_encrypted_backup, true) {
+            action(R.string.backup_create_gallery, true) {
                 val pass = extract(first)
                 val second = extract(confirm)
                 val valid = PortableBackup.acceptsPassphrase(pass) && pass.contentEquals(second)
@@ -169,7 +172,7 @@ internal class PublicBackupScreen(private val host: PublicBackupActivity) {
             })
             lateinit var go: View
             val saved = option(R.string.backup_key_saved, false) { go.isEnabled = it && recoveryKey === key }
-            go = action(R.string.copy_create_encrypted_backup, true) {
+            go = action(R.string.backup_create_gallery, true) {
                 if (recoveryKey === key && saved.isChecked) submit(key.copyOf(), BackupUnlock.RECOVERY_KEY)
                 else cancel()
             }
@@ -178,10 +181,10 @@ internal class PublicBackupScreen(private val host: PublicBackupActivity) {
         }
 
     fun askSecret(action: BackupAction, mode: BackupUnlock, cancel: () -> Unit, submit: (CharArray) -> Unit) =
-        page(action.title, cancel) {
+        page(action.galleryTitle, cancel) {
             val label = if (mode == BackupUnlock.PASSPHRASE) R.string.text_backup_passphrase else R.string.text_recovery_key
             val field = secretField(label)
-            action(R.string.backup_check, true) {
+            action(R.string.backup_verify_gallery, true) {
                 val secret = extract(field)
                 if (secret.isEmpty()) field.error = string(label) else submit(secret)
             }
@@ -189,7 +192,7 @@ internal class PublicBackupScreen(private val host: PublicBackupActivity) {
         }
 
     fun restoreReview(manifest: PublicBackupArchive.Manifest, names: Pair<String?, String?>,
-                      cancel: () -> Unit, submit: (Int) -> Unit) = page(R.string.text_restore_encrypted_backup, cancel) {
+                      cancel: () -> Unit, submit: (Int) -> Unit) = page(R.string.backup_restore_gallery, cancel) {
         summary(manifest)
         names.first?.let { note(safeLabel(it)) }
         note(string(R.string.public_backup_restore_target))
@@ -200,7 +203,7 @@ internal class PublicBackupScreen(private val host: PublicBackupActivity) {
             }
         }
         val problem = status()
-        action(R.string.text_restore, true) {
+        action(R.string.backup_restore_gallery, true) {
             if (scope == 0) problem.text = string(R.string.public_backup_choose_scope) else submit(scope)
         }
         action(R.string.action_cancel, false, cancel)
@@ -208,6 +211,7 @@ internal class PublicBackupScreen(private val host: PublicBackupActivity) {
 
     fun created(manifest: PublicBackupArchive.Manifest, names: Pair<String?, String?>, done: () -> Unit) =
         page(R.string.backup_created, done) {
+            addView(style.groupHeading(string(R.string.public_backup_title)))
             summary(manifest)
             note(listOfNotNull(names.first, names.second).joinToString("\n", transform = ::safeLabel)
                 .ifBlank { string(R.string.public_backup_saved_provider) })
@@ -216,12 +220,14 @@ internal class PublicBackupScreen(private val host: PublicBackupActivity) {
         }
 
     fun checked(manifest: PublicBackupArchive.Manifest, done: () -> Unit) = page(R.string.backup_checked, done) {
+        addView(style.groupHeading(string(R.string.public_backup_title)))
         summary(manifest)
         note(string(R.string.public_backup_integrity))
         action(R.string.text_done, true, done)
     }
 
     fun restored(counts: PublicBackupOperation.Receipt, title: Int, done: () -> Unit) = page(title, done) {
+        addView(style.groupHeading(string(R.string.public_backup_title)))
         note(string(R.string.public_backup_media_result, counts.published, counts.identical))
         if (counts.favorites + counts.unmatched + counts.ambiguous > 0)
             note(string(R.string.public_backup_favorite_result, counts.favorites, counts.unmatched, counts.ambiguous))
@@ -232,7 +238,7 @@ internal class PublicBackupScreen(private val host: PublicBackupActivity) {
     }
 
     fun progress(action: BackupAction, cancel: () -> Unit) {
-        page(action.title, cancel) {
+        page(action.galleryTitle, cancel) {
             val label = style.text(string(if (action == BackupAction.CREATE) R.string.public_backup_preparing
                 else R.string.backup_checking), strong = true).apply {
                 accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -314,6 +320,19 @@ internal class PublicBackupScreen(private val host: PublicBackupActivity) {
         scroll.requestApplyInsets()
     }
 
+    fun wrongType(kind: CloudArchiveKind, cancel: () -> Unit, choose: () -> Unit) =
+        page(kind.wrongTitle, cancel) {
+            note(string(kind.wrongBody))
+            action(R.string.backup_choose_another, true, choose)
+            action(R.string.action_cancel, false, cancel)
+        }
+
+    private val BackupAction.galleryTitle: Int get() = when (this) {
+        BackupAction.CREATE -> R.string.backup_create_gallery
+        BackupAction.VERIFY -> R.string.backup_verify_gallery
+        BackupAction.RESTORE -> R.string.backup_restore_gallery
+    }
+
     private fun LinearLayout.summary(manifest: PublicBackupArchive.Manifest) {
         val totals = string(R.string.backup_contents, manifest.mediaCount, manifest.albums.size)
         val breakdown = string(R.string.public_backup_summary, date(manifest.date),
@@ -344,9 +363,10 @@ internal class PublicBackupScreen(private val host: PublicBackupActivity) {
     private fun LinearLayout.faq() {
         var opened: Pair<View, View>? = null
         for ((q, a) in listOf(
-            R.string.backup_faq_q2 to R.string.backup_faq_a2,
-            R.string.backup_faq_q6 to R.string.public_backup_keep_body,
-            R.string.backup_faq_q8 to R.string.public_backup_snapshot,
+            R.string.backup_gallery_q1 to R.string.backup_gallery_a1,
+            R.string.backup_gallery_q2 to R.string.backup_gallery_a2,
+            R.string.backup_gallery_q3 to R.string.backup_gallery_a3,
+            R.string.backup_gallery_q4 to R.string.backup_privacy_body,
         )) {
             addView(View(host).apply { setBackgroundColor(style.outline) }, -1, style.dp(1))
             val text = style.text(string(a), 14f, style.secondary).apply {

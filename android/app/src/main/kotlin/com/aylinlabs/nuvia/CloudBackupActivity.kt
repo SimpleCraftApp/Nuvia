@@ -2,6 +2,8 @@ package com.aylinlabs.nuvia
 
 import android.app.Activity
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -63,17 +65,29 @@ class CloudBackupActivity : FragmentActivity() {
         }
     }
 
-    private val gate by lazy { AppLockGate(this, ::route, ::revoke) }
+    private val gate by lazy { AppLockGate(this, ::route, ::appLockRevoked) }
     private val style by lazy { VaultStyle(this) }
     private lateinit var kind: CloudArchiveKind
     private var account: Account? = null
     private var attempt: MicrosoftCloudAttempt? = null
     private var picker: Picker? = null
+    private val handoff = CloudHandoff()
+    private var googleRequest: Int? = null
+    private var vaultContinuation: (() -> Unit)? = null
     private var picked: (() -> Unit)? = null
     private var job: Job? = null
     private var action: () -> Unit = ::finish
     private var input: EditText? = null
     @Volatile private var resumed = false
+    private var listeningForLock = false
+    private val screenLock = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                revoke()
+                finish()
+            }
+        }
+    }
 
     override fun attachBaseContext(base: Context) = super.attachBaseContext(GalleryPreferences.localized(base))
 
@@ -89,6 +103,9 @@ class CloudBackupActivity : FragmentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { if (!gate.consumeBack()) action() }
         })
+        androidx.core.content.ContextCompat.registerReceiver(this, screenLock,
+            IntentFilter(Intent.ACTION_SCREEN_OFF), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        listeningForLock = true
         gate.create()
     }
 
@@ -104,7 +121,7 @@ class CloudBackupActivity : FragmentActivity() {
         resumed = false
         job?.stop()
         clearInput()
-        if (picker == null && attempt == null) account = null
+        if (picker == null && attempt == null && vaultContinuation == null) account = null
         if (::kind.isInitialized) gate.pause()
         super.onPause()
     }
@@ -112,6 +129,7 @@ class CloudBackupActivity : FragmentActivity() {
     override fun onStop() { if (::kind.isInitialized) gate.stop(); super.onStop() }
 
     override fun onDestroy() {
+        if (listeningForLock) unregisterReceiver(screenLock)
         revoke()
         if (::kind.isInitialized) gate.destroy()
         super.onDestroy()
@@ -124,40 +142,68 @@ class CloudBackupActivity : FragmentActivity() {
 
     private fun route() {
         if (!resumed || !gate.allowed || isFinishing || job != null) return
-        picked?.let { next -> picked = null; next(); return }
+        if (handoff.expired(SystemClock.elapsedRealtime())) {
+            revoke()
+            home(R.string.cloud_sign_in_cancelled)
+            return
+        }
+        picked?.let { next ->
+            picked = null
+            handoff.clear()
+            next()
+            return
+        }
         val pending = attempt
         if (pending != null) {
             val result = MicrosoftCloudCallback.take()
             if (result == null) return
             attempt = null
+            handoff.clear()
             result.fold({ code ->
                 work(R.string.cloud_connecting, task = { current, _ ->
                     pending.exchange(code, CloudHttp(current.signal))
                 }) { token -> connected(Provider.MICROSOFT, token) }
             }, { home(R.string.cloud_sign_in_cancelled) })
-        } else if (picker == null) home()
+        } else if (picker == null && vaultContinuation == null) home()
+    }
+
+    private fun appLockRevoked() {
+        clearInput()
+        if (job != null || !handoff.active(SystemClock.elapsedRealtime())) revoke()
     }
 
     private fun revoke() {
+        handoff.clear()
         job?.stop()
         account = null
         attempt = null
         MicrosoftCloudCallback.clear()
         picker = null
+        googleRequest = null
         picked = null
         selectedRemote = null
+        vaultContinuation = null
         clearInput()
     }
 
-    private fun home(message: Int? = null): Unit = page(R.string.cloud_backup, ::finish) {
+    private fun home(message: Int? = null): Unit = page(
+        if (kind == CloudArchiveKind.VAULT) R.string.backup_vault_cloud else R.string.backup_gallery_cloud, ::finish) {
         if (message != null) note(message)
         addView(style.groupHeading(getString(
-            if (kind == CloudArchiveKind.GALLERY) R.string.public_backup_title else R.string.text_encrypted_backup)))
+            kind.backupTitle)))
         note(R.string.cloud_archive_only)
         val current = account
         if (current == null) {
             for (provider in Provider.entries) {
-                addView(style.setting(getString(provider.nameResource), null, VaultGlyph.LOCK) {
+                val unavailable = when (provider) {
+                    Provider.GOOGLE -> if (!BuildConfig.GOOGLE_DRIVE_CONFIGURED) R.string.backup_google_unavailable
+                        else if (com.google.android.gms.common.GoogleApiAvailability.getInstance()
+                            .isGooglePlayServicesAvailable(this@CloudBackupActivity) != com.google.android.gms.common.ConnectionResult.SUCCESS)
+                            R.string.backup_play_unavailable else null
+                    Provider.MICROSOFT -> if (BuildConfig.ONEDRIVE_CLIENT_ID.isBlank()) R.string.cloud_onedrive_setup else null
+                }
+                addView(style.setting(getString(provider.nameResource), unavailable?.let(::getString), VaultGlyph.LOCK) {
+                    if (unavailable != null) { home(unavailable); return@setting }
                     when (provider) {
                         Provider.GOOGLE -> connectGoogle()
                         Provider.MICROSOFT -> connectMicrosoft()
@@ -174,27 +220,33 @@ class CloudBackupActivity : FragmentActivity() {
 
     private fun connectGoogle() {
         if (picker != null) return
+        val requestCode = nextGoogle.getAndIncrement()
+        if (requestCode > 0xffff) return home(R.string.cloud_sign_in_failed)
+        googleRequest = requestCode
         val client = Identity.getAuthorizationClient(this)
         picker = Picker.GOOGLE
+        handoff.begin(SystemClock.elapsedRealtime())
         page(R.string.cloud_connecting, ::cancelSignIn) { button(R.string.action_cancel, false, ::cancelSignIn) }
         val request = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(GOOGLE_SCOPE))).build()
         client.authorize(request).addOnSuccessListener(this) { result ->
-            if (picker != Picker.GOOGLE) return@addOnSuccessListener
+            if (picker != Picker.GOOGLE || googleRequest != requestCode) return@addOnSuccessListener
             try {
                 if (result.hasResolution()) {
                     startIntentSenderForResult(requireNotNull(result.pendingIntent).intentSender,
-                        GOOGLE_REQUEST, null, 0, 0, 0)
+                        requestCode, null, 0, 0, 0)
                 } else {
                     picker = null
+                    googleRequest = null
                     acceptGoogle(result)
                 }
             } catch (_: Exception) { cancelSignIn(R.string.cloud_sign_in_failed) }
         }.addOnFailureListener(this) {
-            if (picker == Picker.GOOGLE) cancelSignIn(R.string.cloud_sign_in_failed)
+            if (picker == Picker.GOOGLE && googleRequest == requestCode) cancelSignIn(R.string.cloud_sign_in_failed)
         }
     }
 
     private fun acceptGoogle(result: AuthorizationResult) {
+        if (handoff.expired(SystemClock.elapsedRealtime())) return cancelSignIn()
         val token = result.accessToken
         if (token == null || GOOGLE_SCOPE !in result.grantedScopes) {
             cancelSignIn(R.string.cloud_sign_in_failed)
@@ -207,6 +259,7 @@ class CloudBackupActivity : FragmentActivity() {
         try {
             val request = MicrosoftCloudAttempt.start(client, microsoftCloudRedirect(), SystemClock.elapsedRealtime())
             attempt = request
+            handoff.begin(SystemClock.elapsedRealtime())
             MicrosoftCloudCallback.register(request)
             page(R.string.cloud_connecting, ::cancelSignIn) { button(R.string.action_cancel, false, ::cancelSignIn) }
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(request.url.toString())).addCategory(Intent.CATEGORY_BROWSABLE))
@@ -217,15 +270,17 @@ class CloudBackupActivity : FragmentActivity() {
 
     private fun cancelSignIn(message: Int) {
         picker = null
+        googleRequest = null
         attempt = null
         MicrosoftCloudCallback.clear()
         if (gate.allowed && resumed) home(message) else picked = { home(message) }
     }
 
     private fun connected(provider: Provider, token: String) {
-        if (!gate.allowed || isFinishing) return
+        if (isFinishing) return
         if (runCatching { validateCloudToken(token) }.isFailure) return cancelSignIn(R.string.cloud_sign_in_failed)
-        if (!resumed) { picked = { connected(provider, token) }; return }
+        if (!resumed || !gate.allowed) { picked = { connected(provider, token) }; return }
+        handoff.clear()
         account = Account(provider, token)
         home()
     }
@@ -243,14 +298,23 @@ class CloudBackupActivity : FragmentActivity() {
             if (filename != null) putExtra(Intent.EXTRA_TITLE, filename)
         }
         picker = type
+        handoff.begin(SystemClock.elapsedRealtime())
         try { startActivityForResult(intent, FILE_REQUEST) }
         catch (_: RuntimeException) { picker = null; home(R.string.text_the_document_picker_is_unavailable) }
     }
 
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         super.onActivityResult(code, result, data)
-        if (code == GOOGLE_REQUEST && picker == Picker.GOOGLE) {
+        if (code == VAULT_REQUEST) {
+            val next = vaultContinuation
+            vaultContinuation = null
+            picked = if (result == Activity.RESULT_OK && next != null) next else ::homePage
+            if (resumed && gate.allowed) route()
+            return
+        }
+        if (code == googleRequest && picker == Picker.GOOGLE) {
             picker = null
+            googleRequest = null
             if (result == Activity.RESULT_OK && data != null) {
                 try { acceptGoogle(Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data)) }
                 catch (_: Exception) { cancelSignIn(R.string.cloud_sign_in_failed) }
@@ -264,11 +328,28 @@ class CloudBackupActivity : FragmentActivity() {
         selectedRemote = null
         picked = when {
             result != Activity.RESULT_OK || uri == null -> ({ home() })
-            type == Picker.UPLOAD -> ({ inspect(uri) })
-            type == Picker.SAVE && remote != null -> ({ download(remote, uri) })
+            type == Picker.UPLOAD -> ({ authorizeTransfer { inspect(uri) } })
+            type == Picker.SAVE && remote != null -> ({ authorizeTransfer { download(remote, uri) } })
             else -> ({ home(R.string.cloud_transfer_failed) })
         }
         if (resumed && gate.allowed) route()
+    }
+
+    private fun authorizeTransfer(next: () -> Unit) {
+        if (kind == CloudArchiveKind.GALLERY) {
+            next()
+            return
+        }
+        if (account == null || vaultContinuation != null) return homePage()
+        vaultContinuation = next
+        handoff.begin(SystemClock.elapsedRealtime())
+        try {
+            startActivityForResult(Intent(this, VaultActivity::class.java)
+                .putExtra(VaultActivity.EXTRAS_CLOUD_AUTH, true), VAULT_REQUEST)
+        } catch (_: RuntimeException) {
+            vaultContinuation = null
+            home(R.string.cloud_transfer_failed)
+        }
     }
 
     private fun inspect(uri: Uri) = work(R.string.backup_checking, task = { current, _ ->
@@ -312,8 +393,9 @@ class CloudBackupActivity : FragmentActivity() {
                     document(uri, job).use { source ->
                         kind.authenticate(DigestInputStream(source, fingerprint), secret) { check(job) }
                     }
-                } catch (_: Exception) {
+                } catch (failure: Exception) {
                     check(job)
+                    if (failure is WrongBackupType) throw failure
                     throw CloudArchiveRejected()
                 } finally { secret.fill('\u0000') }
                 val hash = document(uri, job).use { source ->
@@ -442,6 +524,7 @@ class CloudBackupActivity : FragmentActivity() {
         task: (Job, (Int, Long, Long) -> Unit) -> T, complete: (T) -> Unit,
     ) {
         if (!resumed || !gate.allowed || job != null) { secret?.fill('\u0000'); return }
+        handoff.clear()
         val current = Job()
         job = current
         lateinit var label: TextView
@@ -493,6 +576,16 @@ class CloudBackupActivity : FragmentActivity() {
                 if (!resumed || !gate.allowed || isFinishing || isDestroyed) return@runOnUiThread
                 result.fold(complete, { failure ->
                     if (failure is CloudHttpFailure && (failure.status == 401 || failure.status == 403)) account = null
+                    if (failure is WrongBackupType) {
+                        page(failure.actual.wrongTitle, ::homePage) {
+                            note(failure.actual.wrongBody)
+                            button(R.string.backup_choose_another, true) {
+                                if (save) list() else chooseUpload()
+                            }
+                            button(R.string.action_cancel, false, ::homePage)
+                        }
+                        return@fold
+                    }
                     val message = when {
                         failure is BackupNoSpace -> R.string.text_there_is_insufficient_storage
                         save -> R.string.cloud_download_failed
@@ -552,7 +645,8 @@ class CloudBackupActivity : FragmentActivity() {
     companion object {
         internal const val ARG_KIND = "backupKind"
         private const val FILE_REQUEST = 645
-        private const val GOOGLE_REQUEST = 646
+        private val nextGoogle = java.util.concurrent.atomic.AtomicInteger(980)
+        private const val VAULT_REQUEST = 647
         private const val GOOGLE_SCOPE = "https://www.googleapis.com/auth/drive.file"
         private val worker = ThreadPoolExecutor(1, 1, 15, TimeUnit.SECONDS, LinkedBlockingQueue()).apply {
             allowCoreThreadTimeOut(true)

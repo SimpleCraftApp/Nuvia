@@ -88,14 +88,14 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 if (onBackup != null)
                   SettingsRow(
-                    icon: Icons.enhanced_encryption_outlined,
+                    icon: Icons.lock_outline_rounded,
                     title: context.l10n.encryptedBackup,
                     subtitle: context.l10n.backupVaultMedia,
                     onTap: onBackup,
                   ),
                 if (onGalleryBackup != null)
                   SettingsRow(
-                    icon: Icons.backup_outlined,
+                    icon: Icons.photo_library_outlined,
                     title: context.l10n.galleryBackupRestore,
                     subtitle: context.l10n.backupGalleryMedia,
                     onTap: onGalleryBackup,

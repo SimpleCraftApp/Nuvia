@@ -106,16 +106,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get compareExactFiles => 'مقارنة الملفات للحصول على المباريات الدقيقة';
 
   @override
-  String get encryptedBackup => 'نسخة احتياطية مشفّرة';
+  String get encryptedBackup => 'نسخ الخزنة الخاصة احتياطيًا واستعادتها';
 
   @override
-  String get backupVaultMedia => 'استرداد أو التحقق أو تحويل الورق الخاص بك';
+  String get backupVaultMedia => 'احتفظ بنسخة آمنة من صورك وفيديوهاتك الخاصة.';
 
   @override
   String get galleryBackupRestore => 'النسخ الاحتياطي للمعرض واستعادته';
 
   @override
-  String get backupGalleryMedia => 'انسخ الصور والفيديوهات والمفضلة وتفضيلات التطبيق احتياطيًا';
+  String get backupGalleryMedia => 'انسخ وسائط المعرض والمفضلة والإعدادات المدعومة احتياطيًا.';
 
   @override
   String get preferences => 'تفضيلات';

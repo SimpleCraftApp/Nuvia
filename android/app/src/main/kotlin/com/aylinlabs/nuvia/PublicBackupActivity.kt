@@ -229,9 +229,10 @@ class PublicBackupActivity : FragmentActivity() {
 
     private fun inspect(action: BackupAction, uri: Uri) {
         execute(action, task = { signal, _, _ ->
-            SafPublicBackupDocument(this, uri, signal).read().use(PublicBackupArchive::inspect)
+            SafPublicBackupDocument(this, uri, signal).read().use(CloudArchiveKind.GALLERY::inspect)
         }, failure = {
-            home(if (it is IllegalArgumentException) R.string.public_backup_format_hint else errorLabel(action, it))
+            if (it is WrongBackupType) screen.wrongType(it.actual, ::homePage) { pick(Request(action)) }
+            else home(if (it is IllegalArgumentException) R.string.public_backup_format_hint else errorLabel(action, it))
         }, success = { mode ->
             screen.askSecret(action, mode, ::homePage) { secret ->
                 execute(action, secret = secret, retain = action == BackupAction.RESTORE,

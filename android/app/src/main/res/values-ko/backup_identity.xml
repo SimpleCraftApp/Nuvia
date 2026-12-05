@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_vault_title">개인 보관함 백업 및 복원</string>
+    <string name="backup_vault_subtitle">개인 사진과 동영상을 안전하게 백업합니다.</string>
+    <string name="backup_gallery_subtitle">갤러리 미디어, 즐겨찾기 및 지원되는 설정을 백업합니다.</string>
+    <string name="backup_vault_cloud">클라우드 백업</string>
+    <string name="backup_gallery_cloud">갤러리 클라우드 백업</string>
+    <string name="backup_create_vault">보관함 백업 만들기</string>
+    <string name="backup_verify_vault">보관함 백업 확인</string>
+    <string name="backup_restore_vault">보관함 백업 복원</string>
+    <string name="backup_create_gallery">갤러리 백업 만들기</string>
+    <string name="backup_verify_gallery">갤러리 백업 확인</string>
+    <string name="backup_restore_gallery">갤러리 백업 복원</string>
+    <string name="backup_privacy_title">데이터는 언제나 내 것입니다.</string>
+    <string name="backup_privacy_body">백업은 기기에서 암호화됩니다. 클라우드 저장소는 선택 사항이며 요청할 때만 업로드됩니다.</string>
+    <string name="backup_vault_q1">Vault 백업에는 무엇이 포함되어 있습니까?</string>
+    <string name="backup_vault_q2">다른 장치로 복구할 수 있나요?</string>
+    <string name="backup_cloud_q">클라우드 백업은 어떻게 보호되나요?</string>
+    <string name="backup_gallery_q1">갤러리 백업은 무엇을 포함합니까?</string>
+    <string name="backup_gallery_a1">선택된 갤러리 미디어, 앨범, 좋아하는 것 및 지원된 선호도.</string>
+    <string name="backup_gallery_q2">그것은 내 개인 Vault를 포함합니까?</string>
+    <string name="backup_gallery_a2">Private Vault는 자신의 별도의 백업을 가지고 있습니다.</string>
+    <string name="backup_gallery_q3">복구가 내 기존 사진을 대체 할 것인가?</string>
+    <string name="backup_gallery_a3">Nuvia는 동일한 콘텐츠를 가진 파일을 스키합니다.이 이름이 이미 다른 콘텐츠를 가진 경우, 두 파일 모두 저장됩니다.</string>
+    <string name="backup_gallery_q4">내 사진이 자동으로 업로드되나요?</string>
+    <string name="backup_wrong_vault">개인 보관함 백업입니다</string>
+    <string name="backup_wrong_gallery">갤러리 백업입니다</string>
+    <string name="backup_use_vault">개인 보관함 백업 및 복원에서 이 파일을 여세요.</string>
+    <string name="backup_use_gallery">갤러리 백업 및 복원에서 이 파일을 여세요.</string>
+    <string name="backup_choose_another">다른 파일을 선택합니다.</string>
+    <string name="backup_google_unavailable">이 구축에서 Google 드라이브가 사용할 수 없습니다.Local 백업은 사용할 수 있습니다.</string>
+    <string name="backup_play_unavailable">Google Play 서비스는 Google 드라이브에 필요합니다.</string>
+</resources>

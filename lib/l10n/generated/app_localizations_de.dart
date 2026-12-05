@@ -106,16 +106,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get compareExactFiles => 'Vergleichen Sie Dateien für exakte Übereinstimmungen';
 
   @override
-  String get encryptedBackup => 'Verschlüsselte Sicherung';
+  String get encryptedBackup => 'Privaten Tresor sichern und wiederherstellen';
 
   @override
-  String get backupVaultMedia => 'Sichern, verifizieren oder übertragen Sie Ihren Tresor';
+  String get backupVaultMedia => 'Sichere deine privaten Fotos und Videos.';
 
   @override
   String get galleryBackupRestore => 'Galerie sichern und wiederherstellen';
 
   @override
-  String get backupGalleryMedia => 'Fotos, Videos, Favoriten und App-Einstellungen sichern';
+  String get backupGalleryMedia => 'Sichere Galeriedateien, Favoriten und unterstützte Einstellungen.';
 
   @override
   String get preferences => 'Präferenzen';

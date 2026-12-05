@@ -121,6 +121,33 @@ class CloudBackupTest {
         assertThrows(IOException::class.java) { CloudUrls.googleUpload(URI("https://www.googleapis.com/other")) }
     }
 
+    @Test fun validatesArchiveIdentityBeforeReadingTheRestOfTheHeader() {
+        for (magic in listOf("NVB1", "NVB2")) {
+            val wrong = assertThrows(WrongBackupType::class.java) {
+                CloudArchiveKind.GALLERY.inspect(magic.byteInputStream())
+            }
+            assertEquals(CloudArchiveKind.VAULT, wrong.actual)
+        }
+        val wrong = assertThrows(WrongBackupType::class.java) {
+            CloudArchiveKind.VAULT.inspect("NPB1".byteInputStream())
+        }
+        assertEquals(CloudArchiveKind.GALLERY, wrong.actual)
+        assertNull(CloudArchiveKind.fromMagic("NVB3"))
+        assertThrows(java.io.EOFException::class.java) {
+            CloudArchiveKind.GALLERY.inspect("NPB1".byteInputStream())
+        }
+    }
+
+    @Test fun externalHandoffExpiresAndRevocationClearsIt() {
+        val handoff = CloudHandoff()
+        assertFalse(handoff.active(100L))
+        handoff.begin(100L)
+        assertTrue(handoff.active(300_099L))
+        assertTrue(handoff.expired(300_100L))
+        handoff.clear()
+        assertFalse(handoff.active(101L))
+    }
+
     private open class Fixture(
         val payload: ByteArray,
         val failFirstUpload: Boolean = false,

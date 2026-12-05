@@ -133,21 +133,26 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('dock-Settings')));
     await tester.pumpAndSettle();
 
-    await tapSetting(tester, 'Encrypted backup');
+    await tapSetting(tester, 'Private Vault backup & restore');
     expect(routes, ['vaultBackups']);
     final vaultRow = tester.widget<SettingsRow>(
       find.ancestor(
-        of: find.text('Encrypted backup'),
+        of: find.text('Private Vault backup & restore'),
         matching: find.byType(SettingsRow),
       ),
     );
-    expect(vaultRow.subtitle, 'Back up, verify or transfer your vault');
-    expect(vaultRow.icon, Icons.enhanced_encryption_outlined);
+    expect(
+      vaultRow.subtitle,
+      'Securely back up your private photos and videos.',
+    );
+    expect(vaultRow.icon, Icons.lock_outline_rounded);
 
     await tapSetting(tester, 'Gallery backup & restore');
     expect(routes, ['vaultBackups', 'openLocalBackup']);
     expect(
-      find.text('Back up photos, videos, Favorites and app preferences'),
+      find.text(
+        'Back up your gallery media, Favorites and supported settings.',
+      ),
       findsOneWidget,
     );
   });

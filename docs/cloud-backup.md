@@ -104,3 +104,49 @@ types to the correct workflow. Run the offline regression cases with cloud
 accounts unavailable. Review the published privacy policy and Google Play
 Data safety declaration for optional cloud transfer and SDK behavior before
 production.
+
+## Stage 8E.2.7.1 authorization and device setup
+
+For a testing build, start in Google Cloud Console. Enable Drive, configure
+the consent screen, add your test Google account, and create an Android
+OAuth client for com.aylinlabs.nuvia. Enter the SHA-1 printed by
+apksigner verify --print-certs for the installed APK. The testing signing
+certificate SHA-1 is 471aaed4930da799c3e9bcf67985a861391d4679. After
+registration, set NUVIA_GOOGLE_DRIVE_CONFIGURED=1 when building. Nuvia uses
+Google Play services to authorize drive.file.
+
+In the Entra portal, register the intended personal or organizational account
+types. Add an Android platform for com.aylinlabs.nuvia with the Base64 SHA-1
+signature printed by the signing tool or computed from the same certificate.
+Copy the redirect displayed by Entra to confirm it matches the app's msauth
+scheme, package and signature path. Add the delegated Microsoft Graph
+Files.ReadWrite.AppFolder permission and enable public client flows. Copy
+the application client ID (a UUID) into NUVIA_ONEDRIVE_CLIENT_ID at build
+time. The testing build defaults to unavailable for both providers pending
+configuration. No client secret is needed.
+
+The provider or Android document picker may temporarily put Nuvia in the
+background. Only an explicit, five-minute, in-memory handoff can survive
+App Lock prompting on return. The app does not start work while App Lock is
+closed. Private Vault cloud entry checks the Vault session independently.
+After choosing a file or destination, a dedicated Vault credential screen
+verifies the enrolled PIN or pattern before the cloud operation continues.
+Restore then re-enters the existing Vault authorization and archive-secret
+flow. Turning the screen off clears the handoff and tokens and cancels work.
+An ordinary background transition cancels active transfers. New Google
+attempts use different request codes so late results cannot complete another
+attempt.
+
+Routing inspects NPB1, NVB1 and NVB2 magic before password entry or writing
+a downloaded archive into the chosen document. A recognized archive from the
+other workflow gives the corresponding corrective message and a new selection
+action. The matching archive codec still authenticates the actual bytes.
+Gallery and Vault keys, credential derivation, codecs, and the Vault's
+empty-destination rule retain their existing implementations.
+
+On a signed physical device, exercise both OAuth providers, App Lock with
+immediate locking, each Vault auto-lock setting, backgrounding while the
+picker is open, locking during transfer, redirected auth after cancellation,
+and cross-type restores with renamed files. Check the UI with TalkBack and
+large text. Unit tests exercise the archive routing and handoff deadlines;
+they cannot substitute for the Android lifecycle or provider tests.

@@ -3,6 +3,7 @@ package com.aylinlabs.nuvia
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.io.PushbackInputStream
 import java.io.RandomAccessFile
 import java.net.URI
 import java.security.MessageDigest
@@ -21,17 +22,35 @@ internal enum class CloudArchiveKind(val extension: String) {
         name.length in 5..255 && name.endsWith(".$extension", ignoreCase = true) &&
             name.none { it.isISOControl() || it == '/' || it == '\\' }
 
+    private fun validateType(input: InputStream): InputStream {
+        val stream = PushbackInputStream(input, 4)
+        val magic = ByteArray(4)
+        java.io.DataInputStream(stream).readFully(magic)
+        val actual = fromMagic(String(magic, Charsets.US_ASCII))
+        if (actual != null && actual != this) throw WrongBackupType(actual)
+        stream.unread(magic)
+        return stream
+    }
+
     fun inspect(input: InputStream): BackupUnlock = when (this) {
-        GALLERY -> PublicBackupArchive.inspect(input)
-        VAULT -> PortableBackup.inspect(input)
+        GALLERY -> PublicBackupArchive.inspect(validateType(input))
+        VAULT -> PortableBackup.inspect(validateType(input))
+    }
+
+    companion object {
+        fun fromMagic(magic: String): CloudArchiveKind? = when (magic) {
+            "NPB1" -> GALLERY
+            "NVB1", "NVB2" -> VAULT
+            else -> null
+        }
     }
 
     fun authenticate(input: InputStream, secret: CharArray, check: () -> Unit) {
         when (this) {
-            GALLERY -> PublicBackupArchive.read(input, secret, check, prepare = {
+            GALLERY -> PublicBackupArchive.read(validateType(input), secret, check, prepare = {
                 PublicBackupPreferences.validate(it.preferences)
             })
-            VAULT -> PortableBackup.read(input, secret, check)
+            VAULT -> PortableBackup.read(validateType(input), secret, check)
         }
     }
 }
@@ -229,3 +248,14 @@ internal object CloudRanges {
 internal fun pauseCloud(attempt: Int) = Thread.sleep(300L shl (attempt - 1).coerceIn(0, 3))
 
 internal class CloudArchiveRejected : IOException()
+
+internal class WrongBackupType(val actual: CloudArchiveKind) : IOException()
+
+internal val CloudArchiveKind.wrongTitle get() =
+    if (this == CloudArchiveKind.VAULT) R.string.backup_wrong_vault else R.string.backup_wrong_gallery
+
+internal val CloudArchiveKind.wrongBody get() =
+    if (this == CloudArchiveKind.VAULT) R.string.backup_use_vault else R.string.backup_use_gallery
+
+internal val CloudArchiveKind.backupTitle get() =
+    if (this == CloudArchiveKind.VAULT) R.string.backup_vault_title else R.string.public_backup_title

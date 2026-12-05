@@ -120,3 +120,12 @@ class CloudBackupRedirectActivity : Activity() {
         finish()
     }
 }
+
+/** A bounded UI handoff, never an authorization to run an operation. */
+internal class CloudHandoff {
+    private var deadline: Long? = null
+    fun begin(now: Long) { deadline = now + 5 * 60_000L }
+    fun clear() { deadline = null }
+    fun active(now: Long): Boolean = deadline?.let { now < it } == true
+    fun expired(now: Long): Boolean = deadline?.let { now >= it } == true
+}
