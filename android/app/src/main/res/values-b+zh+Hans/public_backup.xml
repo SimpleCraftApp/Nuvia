@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="public_backup_title">图库备份与恢复</string>
+    <string name="public_backup_last">最近一次成功的图库备份</string>
+    <string name="public_backup_access">仅备份 Android 允许 Nuvia 访问的照片和视频。回收站中的项目不会纳入备份。</string>
+    <string name="public_backup_excluded">已跳过不支持或无法访问的媒体：%1$d 项</string>
+    <string name="public_backup_media">图库中的照片和视频</string>
+    <string name="public_backup_albums">选择相册</string>
+    <string name="public_backup_all">所有可访问的相册</string>
+    <string name="public_backup_selected">已选择 %1$d 个相册</string>
+    <string name="public_backup_preferences">应用偏好设置</string>
+    <string name="public_backup_choose_scope">请选择要包含的内容。</string>
+    <string name="public_backup_estimate">此处显示源文件大小。最终的加密备份可能占用更多空间。</string>
+    <string name="public_backup_same_device">请在本设备之外保留一份副本。恢复出厂设置、设备丢失或存储故障可能导致原件和本地备份一并丢失。</string>
+    <string name="public_backup_original_access">请允许访问原始文件，以完整保留照片和视频，包括嵌入的位置信息。</string>
+    <string name="public_backup_destination">选择保存位置</string>
+    <string name="public_backup_empty_document">备份已取消。所选位置可能留有空文件。</string>
+    <string name="public_backup_keep_body">请保留加密备份文件，并单独存放备份密码或恢复密钥。恢复时两者都需要。</string>
+    <string name="public_backup_saved_provider">已保存到你选择的位置。</string>
+    <string name="public_backup_format_hint">不支持此图库备份格式。要打开私密保险库备份（.nvb），请使用设置中的加密备份。</string>
+    <string name="public_backup_integrity">图库备份已验证。未恢复媒体、收藏或偏好设置。</string>
+    <string name="public_backup_restore_target">媒体将恢复到此设备的内部共享存储。内容相同的文件可以跳过。文件同名但内容不同时，两者都会保留。备份中列出的空文件夹可能无法重建。</string>
+    <string name="public_backup_partial">恢复未完成</string>
+    <string name="public_backup_media_result">已恢复媒体：%1$d 项 · 已跳过相同文件：%2$d 个</string>
+    <string name="public_backup_favorite_result">已恢复收藏：%1$d 项 · 未匹配：%2$d 项 · 无法唯一匹配：%3$d 项</string>
+    <string name="public_backup_preferences_result">已应用偏好设置：%1$d 项</string>
+    <string name="public_backup_empty_albums">未重建的空相册：%1$d 个</string>
+    <string name="public_backup_interrupted">恢复已中断。重试之前，请先在图库中查看已经恢复的内容。</string>
+    <string name="public_backup_changed">源文件在备份期间发生变化，可能留有不完整的备份。请在文件不再变动时重试。</string>
+    <string name="public_backup_limit">图库超出备份上限。请选择更少的相册。</string>
+    <string name="public_backup_access_error">访问权限已丢失。请检查所选文档和 Android 媒体访问权限。</string>
+    <string name="public_backup_preparing">正在准备备份…</string>
+    <string name="public_backup_encrypting">正在加密媒体…</string>
+    <string name="public_backup_writing">正在写入备份…</string>
+    <string name="public_backup_preparing_destination">正在准备保存位置…</string>
+    <string name="public_backup_restoring">正在恢复媒体…</string>
+    <string name="public_backup_applying">正在恢复收藏和偏好设置…</string>
+    <string name="public_backup_finalizing">正在完成…</string>
+    <string name="public_backup_back">返回</string>
+    <string name="public_backup_summary">%1$s · 媒体大小：%2$s · 收藏：%3$d 项</string>
+    <string name="public_backup_progress">%1$d / %2$d 项 · %3$s / %4$s</string>
+    <string name="public_backup_snapshot">每份备份都记录当时的内容。发生重要变更后，请创建新的备份。</string>
+    <string name="public_backup_expanded">已展开</string>
+    <string name="public_backup_collapsed">已收起</string>
+</resources>

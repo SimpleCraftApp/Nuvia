@@ -21,7 +21,7 @@ import android.widget.LinearLayout
 class VaultActivity : androidx.fragment.app.FragmentActivity() {
     override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(GalleryPreferences.localized(base))
 
-    private enum class Target { SHELL, SETTINGS, BACKUPS }
+    private enum class Target { SHELL, SETTINGS, BACKUPS, CLOUD_AUTH }
 
     private var appAuthorized = false
     private val appGate by lazy { AppLockGate(this, ::resumeVault, ::revokeVault) }
@@ -95,6 +95,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             expected = picked.mapIndexed { index, uri -> uri to (gen?.getOrNull(index)?.takeIf { it >= 0 } to added?.getOrNull(index)?.takeIf { it >= 0 }) }.toMap()
         }
         target = when {
+            intent.getBooleanExtra(EXTRAS_CLOUD_AUTH, false) -> Target.CLOUD_AUTH
             intent.getBooleanExtra(EXTRAS_BACKUPS, false) -> Target.BACKUPS
             intent.getBooleanExtra(EXTRAS_SETTINGS, false) -> Target.SETTINGS
             else -> Target.SHELL
@@ -274,7 +275,15 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun route(unlock: VaultUnlockTrace? = null) {
         unlock?.mark(UnlockStep.ROUTE)
-        if (target == Target.BACKUPS) {
+        if (target == Target.CLOUD_AUTH) {
+            if (profile.method == null) finish()
+            else showUnlock(fresh = {
+                authorizeBackup { access ->
+                    if (access != null && active && appAuthorized && session.authorized(access.epoch)) setResult(RESULT_OK)
+                    finish()
+                }
+            })
+        } else if (target == Target.BACKUPS) {
             if (backup.hasSelection && profile.method == null) chooseMethod()
             else if (backup.hasSelection && !session.isUnlocked()) showUnlock()
             else if (!backup.resumeSelected() && !backup.resumeOutcome()) backup.status()
@@ -469,7 +478,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
                 getString(R.string.text_without_previously_enabled_biometric_recovery_a_forgotten_pin)))
             addView(style.groupHeading(getString(R.string.text_keep_your_memories_protected)))
             note(getString(R.string.text_create_encrypted_backups_regularly_to_protect_private_media))
-            addView(style.setting(getString(R.string.text_go_to_encrypted_backup), null, VaultGlyph.VAULT) {
+            addView(style.setting(getString(R.string.backup_vault_title), null, VaultGlyph.VAULT) {
                 target = Target.BACKUPS
                 backup.status()
             })
@@ -701,6 +710,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     internal companion object {
+        const val EXTRAS_CLOUD_AUTH = "verifyVaultCloudOperation"
         const val EXTRAS_BACKUPS = "showVaultBackups"
         const val EXTRAS_SETTINGS = "showPrivacySettings"
     }

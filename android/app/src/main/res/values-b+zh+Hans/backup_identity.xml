@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_vault_title">私密保险库备份与恢复</string>
+    <string name="backup_vault_subtitle">安全备份私密照片和视频。</string>
+    <string name="backup_gallery_subtitle">备份图库媒体、收藏夹和受支持的设置。</string>
+    <string name="backup_vault_cloud">Vault Cloud 备份</string>
+    <string name="backup_gallery_cloud">谷歌云备份</string>
+    <string name="backup_create_vault">创建保险库备份</string>
+    <string name="backup_verify_vault">验证保险库备份</string>
+    <string name="backup_restore_vault">恢复保险库备份</string>
+    <string name="backup_create_gallery">创建图库备份</string>
+    <string name="backup_verify_gallery">验证图库备份</string>
+    <string name="backup_restore_gallery">恢复图库备份</string>
+    <string name="backup_privacy_title">你的数据由你掌控。</string>
+    <string name="backup_privacy_body">备份会在设备上加密。云存储为可选功能，仅在你主动操作时上传。</string>
+    <string name="backup_vault_q1">Vault 备份包含什么?</string>
+    <string name="backup_vault_q2">我可以重新安装到另一个设备吗?</string>
+    <string name="backup_cloud_q">云备份如何保护?</string>
+    <string name="backup_gallery_q1">画廊备份包含什么?</string>
+    <string name="backup_gallery_a1">选择的画廊媒体,专辑,喜爱和支持的偏好。</string>
+    <string name="backup_gallery_q2">它是否包括我的私人瓦尔特?</string>
+    <string name="backup_gallery_a2">Private Vault 有自己的独立备份。</string>
+    <string name="backup_gallery_q3">恢复会取代我现有的照片吗?</string>
+    <string name="backup_gallery_a3">Nuvia skips 具有相同内容的文件. 如果一个名称已经存在与不同的内容,则两个文件都保存。</string>
+    <string name="backup_gallery_q4">我的照片会自动上传吗?</string>
+    <string name="backup_wrong_vault">这是私密保险库备份</string>
+    <string name="backup_wrong_gallery">这是图库备份</string>
+    <string name="backup_use_vault">请通过「私密保险库备份与恢复」打开此文件。</string>
+    <string name="backup_use_gallery">请通过「图库备份与恢复」打开此文件。</string>
+    <string name="backup_choose_another">选择另一个文件</string>
+    <string name="backup_google_unavailable">Google Drive 在此构建中不可用,本地备份可用。</string>
+    <string name="backup_play_unavailable">Google Play 服务需要 Google Drive。</string>
+</resources>

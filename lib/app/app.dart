@@ -178,6 +178,22 @@ class _NuviaShellState extends State<NuviaShell>
   );
   double _direction = 1;
   final _dockVisibility = GalleryDockVisibility();
+  int _backupRevision = 0;
+
+  Future<void> _openLocalBackup() async {
+    try {
+      const platform = MethodChannel('com.aylinlabs.nuvia/platform');
+      final changed = await platform.invokeMethod<bool>('openLocalBackup');
+      if (!mounted || changed != true) return;
+      await widget.preferences.load();
+      if (mounted) setState(() => _backupRevision++);
+    } on PlatformException {
+      // The existing gallery and preferences remain available.
+    } on MissingPluginException {
+      // Desktop previews have no Android backup screen.
+    }
+  }
+
   late int selected = widget.preferences.startupIndex;
   late final _visited = <int>{selected};
   late final _library = GallerySession(widget.gallery);
@@ -280,6 +296,8 @@ class _NuviaShellState extends State<NuviaShell>
                       SettingsScreen(
                         active: selected == 2,
                         onBackup: () => unawaited(widget.privacy.backups()),
+                        onGalleryBackup: () => unawaited(_openLocalBackup()),
+                        backupRevision: _backupRevision,
                         preferences: widget.preferences,
                         onAppLockSettings:
                             () => unawaited(widget.privacy.appLockSettings()),

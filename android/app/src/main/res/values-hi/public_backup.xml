@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="public_backup_title">गैलरी का बैकअप और बहाली</string>
+    <string name="public_backup_last">गैलरी का पिछला सफल बैकअप</string>
+    <string name="public_backup_access">केवल वे फ़ोटो और वीडियो शामिल होते हैं जिन्हें देखने की अनुमति Android ने Nuvia को दी है। रीसायकल बिन के आइटम शामिल नहीं होते।</string>
+    <string name="public_backup_excluded">छोड़ी गई अनुपलब्ध या असमर्थित मीडिया फ़ाइलें: %1$d</string>
+    <string name="public_backup_media">गैलरी की फ़ोटो और वीडियो</string>
+    <string name="public_backup_albums">एल्बम चुनें</string>
+    <string name="public_backup_all">सभी उपलब्ध एल्बम</string>
+    <string name="public_backup_selected">चुने गए एल्बम: %1$d</string>
+    <string name="public_backup_preferences">ऐप की प्राथमिकताएँ</string>
+    <string name="public_backup_choose_scope">चुनें कि बैकअप में क्या शामिल करना है।</string>
+    <string name="public_backup_estimate">यह मूल फ़ाइलों का आकार है। एन्क्रिप्ट की गई बैकअप फ़ाइल बड़ी हो सकती है।</string>
+    <string name="public_backup_same_device">एक कॉपी इस डिवाइस से अलग रखें। फ़ैक्टरी रीसेट, डिवाइस खोने या स्टोरेज में खराबी से मूल फ़ाइलें और स्थानीय बैकअप दोनों मिट सकते हैं।</string>
+    <string name="public_backup_original_access">फ़ोटो और वीडियो को उनके भीतर सहेजी गई लोकेशन जानकारी समेत ज्यों का त्यों रखने के लिए मूल फ़ाइलों का ऐक्सेस दें।</string>
+    <string name="public_backup_destination">सहेजने की जगह चुनें</string>
+    <string name="public_backup_empty_document">बैकअप रद्द कर दिया गया। चुनी गई जगह पर एक खाली फ़ाइल रह सकती है।</string>
+    <string name="public_backup_keep_body">एन्क्रिप्ट की गई बैकअप फ़ाइल रखें और उसका पासवर्ड या रिकवरी कुंजी अलग से सहेजें। बहाली के लिए दोनों चाहिए।</string>
+    <string name="public_backup_saved_provider">चुनी गई जगह पर सहेजा गया।</string>
+    <string name="public_backup_format_hint">गैलरी बैकअप का यह फ़ॉर्मैट समर्थित नहीं है। निजी तिजोरी का बैकअप (.nvb) खोलने के लिए सेटिंग में एन्क्रिप्ट किया गया बैकअप चुनें।</string>
+    <string name="public_backup_integrity">गैलरी का बैकअप सत्यापित किया गया। कोई मीडिया, पसंदीदा आइटम या प्राथमिकता बहाल नहीं हुई।</string>
+    <string name="public_backup_restore_target">मीडिया डिवाइस के अंदरूनी साझा स्टोरेज में बहाल होगा। हूबहू समान फ़ाइलें छोड़ी जा सकती हैं। समान नाम वाली अलग फ़ाइलें दोनों रखी जाएँगी। बैकअप में दर्ज खाली फ़ोल्डर शायद दोबारा न बनें।</string>
+    <string name="public_backup_partial">बहाली अधूरी है</string>
+    <string name="public_backup_media_result">बहाल की गई मीडिया फ़ाइलें: %1$d · समान होने के कारण छोड़ी गईं: %2$d</string>
+    <string name="public_backup_favorite_result">बहाल किए गए पसंदीदा आइटम: %1$d · कोई मिलान नहीं: %2$d · एकमात्र मिलान नहीं मिला: %3$d</string>
+    <string name="public_backup_preferences_result">लागू की गई प्राथमिकताएँ: %1$d</string>
+    <string name="public_backup_empty_albums">दोबारा न बनाए गए खाली एल्बम: %1$d</string>
+    <string name="public_backup_interrupted">बहाली बीच में रुक गई। दोबारा कोशिश करने से पहले गैलरी में पहले से बहाल किए गए आइटम देखें।</string>
+    <string name="public_backup_changed">बैकअप के दौरान मूल फ़ाइलें बदल गईं। अधूरी फ़ाइल रह सकती है। फ़ाइलों में बदलाव रुकने के बाद दोबारा कोशिश करें।</string>
+    <string name="public_backup_limit">गैलरी बैकअप की सीमा से बड़ी है। कम एल्बम चुनें।</string>
+    <string name="public_backup_access_error">ऐक्सेस खत्म हो गया। चुनी गई फ़ाइल और Android की मीडिया अनुमतियाँ जाँचें।</string>
+    <string name="public_backup_preparing">बैकअप तैयार किया जा रहा है…</string>
+    <string name="public_backup_encrypting">मीडिया एन्क्रिप्ट किया जा रहा है…</string>
+    <string name="public_backup_writing">बैकअप फ़ाइल लिखी जा रही है…</string>
+    <string name="public_backup_preparing_destination">गंतव्य तैयार किया जा रहा है…</string>
+    <string name="public_backup_restoring">मीडिया बहाल किया जा रहा है…</string>
+    <string name="public_backup_applying">पसंदीदा आइटम और प्राथमिकताएँ बहाल की जा रही हैं…</string>
+    <string name="public_backup_finalizing">काम पूरा किया जा रहा है…</string>
+    <string name="public_backup_back">वापस</string>
+    <string name="public_backup_summary">%1$s · मीडिया का आकार: %2$s · पसंदीदा: %3$d</string>
+    <string name="public_backup_progress">%1$d / %2$d आइटम · %3$s / %4$s</string>
+    <string name="public_backup_snapshot">हर बैकअप बनाते समय की स्थिति को सहेजता है। बड़े बदलावों के बाद नया बैकअप बनाएँ।</string>
+    <string name="public_backup_expanded">खोला गया</string>
+    <string name="public_backup_collapsed">बंद किया गया</string>
+</resources>

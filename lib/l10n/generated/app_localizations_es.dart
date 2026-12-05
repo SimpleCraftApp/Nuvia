@@ -106,10 +106,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String get compareExactFiles => 'Compare archivos para coincidencias exactas';
 
   @override
-  String get encryptedBackup => 'Copia de seguridad cifrada';
+  String get encryptedBackup => 'Copia y restauración de la bóveda privada';
 
   @override
-  String get backupVaultMedia => 'Atrás, verifique o transfiera su bóveda';
+  String get backupVaultMedia => 'Guarda una copia segura de tus fotos y videos privados.';
+
+  @override
+  String get galleryBackupRestore => 'Copia y restauración de la galería';
+
+  @override
+  String get backupGalleryMedia => 'Crea una copia de los archivos de tu galería, tus favoritos y los ajustes compatibles.';
 
   @override
   String get preferences => 'Preferencias';

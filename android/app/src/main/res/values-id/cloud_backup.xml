@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cloud_backup">Cadangan cloud</string>
+    <string name="cloud_archive_only">Buat cadangan terenkripsi di perangkat sebelum mengunggahnya. Untuk memulihkan, simpan salinan terenkripsi di perangkat ini dan buka dengan kata sandi atau kunci pemulihannya.</string>
+    <string name="cloud_upload">Unggah cadangan terenkripsi</string>
+    <string name="cloud_restore">Pulihkan dari cloud</string>
+    <string name="cloud_disconnect">Akhiri sesi cloud</string>
+    <string name="cloud_connecting">Menghubungkan…</string>
+    <string name="cloud_sign_in_failed">Tidak dapat terhubung. Periksa akses ke penyedia dan koneksi Anda.</string>
+    <string name="cloud_sign_in_cancelled">Login dibatalkan.</string>
+    <string name="cloud_onedrive_setup">OneDrive tidak tersedia pada build ini. Cadangan lokal tetap dapat digunakan.</string>
+    <string name="cloud_loading">Mencari cadangan…</string>
+    <string name="cloud_empty">Tidak ada cadangan jenis ini.</string>
+    <string name="cloud_transfer_failed">Transfer cloud tidak selesai. Periksa koneksi dan penyedia sebelum mencoba lagi.</string>
+    <string name="cloud_uploading">Mengunggah cadangan terenkripsi…</string>
+    <string name="cloud_uploaded">Cadangan cloud terverifikasi</string>
+    <string name="cloud_downloading">Mengunduh cadangan terenkripsi…</string>
+    <string name="cloud_download_failed">Cadangan yang diunduh tidak dapat disimpan. Berkas yang belum lengkap mungkin tertinggal di lokasi yang dipilih.</string>
+    <string name="cloud_archive_rejected">Arsip tidak dapat diverifikasi. Periksa jenis cadangan dan kata sandi atau kunci pemulihannya.</string>
+</resources>

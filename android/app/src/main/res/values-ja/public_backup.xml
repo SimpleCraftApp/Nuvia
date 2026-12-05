@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="public_backup_title">ギャラリーのバックアップと復元</string>
+    <string name="public_backup_last">ギャラリーの最終バックアップ</string>
+    <string name="public_backup_access">Android が Nuvia にアクセスを許可した写真と動画のみが対象です。ごみ箱の項目は含まれません。</string>
+    <string name="public_backup_excluded">未対応またはアクセスできないため除外したメディア：%1$d 件</string>
+    <string name="public_backup_media">ギャラリーの写真と動画</string>
+    <string name="public_backup_albums">アルバムを選択</string>
+    <string name="public_backup_all">アクセス可能なすべてのアルバム</string>
+    <string name="public_backup_selected">選択したアルバム：%1$d 件</string>
+    <string name="public_backup_preferences">アプリの設定</string>
+    <string name="public_backup_choose_scope">バックアップする内容を選んでください。</string>
+    <string name="public_backup_estimate">元のファイルのサイズです。暗号化バックアップはこれより大きくなる場合があります。</string>
+    <string name="public_backup_same_device">この端末以外にもコピーを保管してください。端末の初期化や紛失、ストレージの故障で、元のデータも端末内のバックアップも失われることがあります。</string>
+    <string name="public_backup_original_access">写真や動画を、埋め込まれた位置情報も含めてそのまま保存できるように、元のファイルへのアクセスを許可してください。</string>
+    <string name="public_backup_destination">保存先を選択</string>
+    <string name="public_backup_empty_document">バックアップをキャンセルしました。保存先に空のファイルが残っている場合があります。</string>
+    <string name="public_backup_keep_body">暗号化バックアップファイルと、そのパスワードまたは復旧キーは別々に保管してください。復元にはファイルと秘密情報の両方が必要です。</string>
+    <string name="public_backup_saved_provider">選択した場所に保存しました。</string>
+    <string name="public_backup_format_hint">ギャラリーのバックアップでは扱えない形式です。プライベート保管庫のバックアップ（.nvb）は、設定の暗号化バックアップから開いてください。</string>
+    <string name="public_backup_integrity">ギャラリーのバックアップを確認しました。メディア、お気に入り、設定は復元していません。</string>
+    <string name="public_backup_restore_target">端末の内部共有ストレージに復元します。同じ内容のファイルはスキップできます。名前だけが同じ場合は両方を残します。記録されている空のフォルダは再作成されない場合があります。</string>
+    <string name="public_backup_partial">復元は未完了です</string>
+    <string name="public_backup_media_result">復元したメディア：%1$d 件 · 同じ内容のためスキップ：%2$d 件</string>
+    <string name="public_backup_favorite_result">復元したお気に入り：%1$d 件 · 一致なし：%2$d 件 · 特定不可：%3$d 件</string>
+    <string name="public_backup_preferences_result">適用した設定：%1$d 件</string>
+    <string name="public_backup_empty_albums">再作成されなかった空のアルバム：%1$d 件</string>
+    <string name="public_backup_interrupted">復元が中断されました。やり直す前に、ギャラリーで復元済みの項目を確認してください。</string>
+    <string name="public_backup_changed">バックアップ中に元のファイルが変更されました。不完全なファイルが残っている場合があります。元のファイルが変わっていない状態でやり直してください。</string>
+    <string name="public_backup_limit">ギャラリーがバックアップの上限を超えています。対象のアルバムを減らしてください。</string>
+    <string name="public_backup_access_error">アクセスできなくなりました。選択したファイルと Android のメディア権限を確認してください。</string>
+    <string name="public_backup_preparing">バックアップを準備しています…</string>
+    <string name="public_backup_encrypting">メディアを暗号化しています…</string>
+    <string name="public_backup_writing">バックアップを書き込んでいます…</string>
+    <string name="public_backup_preparing_destination">復元先を準備しています…</string>
+    <string name="public_backup_restoring">メディアを復元しています…</string>
+    <string name="public_backup_applying">お気に入りと設定を復元しています…</string>
+    <string name="public_backup_finalizing">処理を完了しています…</string>
+    <string name="public_backup_back">戻る</string>
+    <string name="public_backup_summary">%1$s · メディアのサイズ：%2$s · お気に入り：%3$d 件</string>
+    <string name="public_backup_progress">%1$d / %2$d 件 · %3$s / %4$s</string>
+    <string name="public_backup_snapshot">バックアップには作成時点の内容が保存されます。大切な変更を加えた後は新しく作成してください。</string>
+    <string name="public_backup_expanded">展開済み</string>
+    <string name="public_backup_collapsed">折りたたみ済み</string>
+</resources>

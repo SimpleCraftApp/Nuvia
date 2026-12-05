@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cloud_backup">Cloud-Sicherung</string>
+    <string name="cloud_archive_only">Erstelle vor dem Hochladen eine verschlüsselte lokale Sicherung. Speichere zum Wiederherstellen eine verschlüsselte Kopie auf diesem Gerät und öffne sie mit ihrem Passwort oder Wiederherstellungsschlüssel.</string>
+    <string name="cloud_upload">Verschlüsselte Sicherung hochladen</string>
+    <string name="cloud_restore">Aus der Cloud wiederherstellen</string>
+    <string name="cloud_disconnect">Cloud-Sitzung beenden</string>
+    <string name="cloud_connecting">Verbindung wird hergestellt…</string>
+    <string name="cloud_sign_in_failed">Verbindung fehlgeschlagen. Prüfe den Zugriff auf den Anbieter und deine Internetverbindung.</string>
+    <string name="cloud_sign_in_cancelled">Anmeldung abgebrochen.</string>
+    <string name="cloud_onedrive_setup">OneDrive ist in diesem Build nicht verfügbar. Die lokale Sicherung ist weiterhin verfügbar.</string>
+    <string name="cloud_loading">Sicherungen werden gesucht…</string>
+    <string name="cloud_empty">Es wurden keine Sicherungen dieses Typs gefunden.</string>
+    <string name="cloud_transfer_failed">Die Cloud-Übertragung ist fehlgeschlagen. Prüfe Verbindung und Anbieter, bevor du es erneut versuchst.</string>
+    <string name="cloud_uploading">Verschlüsselte Sicherung wird hochgeladen…</string>
+    <string name="cloud_uploaded">Cloud-Sicherung geprüft</string>
+    <string name="cloud_downloading">Verschlüsselte Sicherung wird heruntergeladen…</string>
+    <string name="cloud_download_failed">Die heruntergeladene Sicherung konnte nicht gespeichert werden. Am gewählten Speicherort kann eine unvollständige Datei verbleiben.</string>
+    <string name="cloud_archive_rejected">Das Archiv konnte nicht geprüft werden. Prüfe den Sicherungstyp und das Passwort oder den Wiederherstellungsschlüssel.</string>
+</resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cloud_backup">النسخ الاحتياطي السحابي</string>
+    <string name="cloud_archive_only">أنشئ نسخة مشفّرة محليًا قبل رفعها. للاستعادة، احفظ نسخة مشفّرة على هذا الجهاز وافتحها بكلمة مرورها أو مفتاح استردادها.</string>
+    <string name="cloud_upload">رفع نسخة احتياطية مشفّرة</string>
+    <string name="cloud_restore">الاستعادة من السحابة</string>
+    <string name="cloud_disconnect">إنهاء الجلسة السحابية</string>
+    <string name="cloud_connecting">جارٍ الاتصال…</string>
+    <string name="cloud_sign_in_failed">تعذّر الاتصال. تحقّق من صلاحية الوصول إلى الخدمة ومن اتصالك.</string>
+    <string name="cloud_sign_in_cancelled">أُلغي تسجيل الدخول.</string>
+    <string name="cloud_onedrive_setup">OneDrive غير متاح في هذا الإصدار. لا يزال النسخ الاحتياطي المحلي متاحًا.</string>
+    <string name="cloud_loading">جارٍ البحث عن النسخ الاحتياطية…</string>
+    <string name="cloud_empty">لم يُعثر على نسخ احتياطية من هذا النوع.</string>
+    <string name="cloud_transfer_failed">تعذّر إكمال النقل السحابي. تحقّق من الاتصال والخدمة قبل إعادة المحاولة.</string>
+    <string name="cloud_uploading">جارٍ رفع النسخة المشفّرة…</string>
+    <string name="cloud_uploaded">تم التحقّق من النسخة السحابية</string>
+    <string name="cloud_downloading">جارٍ تنزيل النسخة المشفّرة…</string>
+    <string name="cloud_download_failed">تعذّر حفظ النسخة المنزّلة. قد يبقى ملف غير مكتمل في المكان المحدد.</string>
+    <string name="cloud_archive_rejected">تعذّر التحقّق من الأرشيف. تحقّق من نوع النسخة وكلمة مرورها أو مفتاح استردادها.</string>
+</resources>

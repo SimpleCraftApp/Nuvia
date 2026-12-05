@@ -106,10 +106,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get compareExactFiles => '정확한 경기에 대한 파일 비교';
 
   @override
-  String get encryptedBackup => '암호화 백업';
+  String get encryptedBackup => '개인 보관함 백업 및 복원';
 
   @override
-  String get backupVaultMedia => '백업, 확인 또는 귀하의 vault 전송';
+  String get backupVaultMedia => '개인 사진과 동영상을 안전하게 백업합니다.';
+
+  @override
+  String get galleryBackupRestore => '갤러리 백업 및 복원';
+
+  @override
+  String get backupGalleryMedia => '갤러리 미디어, 즐겨찾기 및 지원되는 설정을 백업합니다.';
 
   @override
   String get preferences => '우선순위';

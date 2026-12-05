@@ -12,10 +12,12 @@ import io.flutter.embedding.engine.renderer.FlutterUiDisplayListener
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
+    private companion object { const val LOCAL_BACKUP = 769 }
     private val gate by lazy {
         AppLockGate(this, { startup?.mark("galleryAuthorized"); gallery?.unlock(); storage?.start() },
             { gallery?.stop(); storage?.stop() })
     }
+    private var backupResult: MethodChannel.Result? = null
     private var storage: StorageBridge? = null
     private var gallery: GalleryBridge? = null
     private var privacy: PrivacyBridge? = null
@@ -105,6 +107,19 @@ class MainActivity : FlutterFragmentActivity() {
                         if (!gate.allowed || isFinishing || icon == null) result.success(false)
                         else if (LauncherIcons.selected(this) == icon) result.success(true)
                         else LauncherIcons.select(this, icon) { result.success(it) }
+                    }
+                    "openLocalBackup" -> {
+                        if (!gate.allowed || isFinishing || !hasWindowFocus() || backupResult != null) {
+                            result.success(false)
+                        } else {
+                            try {
+                                backupResult = result
+                                startActivityForResult(Intent(this, PublicBackupActivity::class.java), LOCAL_BACKUP)
+                            } catch (_: RuntimeException) {
+                                backupResult = null
+                                result.success(false)
+                            }
+                        }
                     }
                     "loadPreferences" -> result.success(GalleryPreferences.load(this))
                     "languagePreference" -> result.success(GalleryPreferences.language(this))
@@ -198,6 +213,16 @@ class MainActivity : FlutterFragmentActivity() {
         gallery?.activityResult(requestCode, resultCode, data)
         storage?.activityResult(requestCode, resultCode)
         privacy?.activityResult(requestCode, data)
+        if (requestCode == LOCAL_BACKUP) {
+            val changed = resultCode == RESULT_OK
+            if (changed) {
+                gallery?.backupRestored()
+                refreshLocaleResources()
+            }
+            val reply = backupResult
+            backupResult = null
+            reply?.success(changed)
+        }
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
@@ -207,6 +232,8 @@ class MainActivity : FlutterFragmentActivity() {
         performance = null
         storage?.close()
         storage = null
+        backupResult?.success(false)
+        backupResult = null
         gallery?.close()
         gallery = null
         privacy?.close()

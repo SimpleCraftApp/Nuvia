@@ -26,9 +26,9 @@ import java.util.Date
 import java.util.concurrent.Executors
 
 internal enum class BackupAction(val title: Int, val submit: Int, val completed: Int) {
-    CREATE(R.string.copy_create_encrypted_backup, R.string.copy_create_encrypted_backup, R.string.backup_created),
-    VERIFY(R.string.backup_check, R.string.backup_check, R.string.backup_checked),
-    RESTORE(R.string.text_restore_encrypted_backup, R.string.text_restore, R.string.backup_restored_to_vault)
+    CREATE(R.string.backup_create_vault, R.string.backup_create_vault, R.string.backup_created),
+    VERIFY(R.string.backup_verify_vault, R.string.backup_verify_vault, R.string.backup_checked),
+    RESTORE(R.string.backup_restore_vault, R.string.backup_restore_vault, R.string.backup_restored_to_vault)
 }
 
 internal sealed interface BackupOutcome {
@@ -87,6 +87,25 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
         catch (_: Exception) { picker.take(request); host.backupHome(host.getString(R.string.text_the_document_picker_is_unavailable)) }
     }
 
+    private fun openCloud() {
+        if (hasSelection || signal != null) return
+        if (!service.session.isUnlocked()) {
+            host.freshVault(::openCloud)
+            return
+        }
+        host.authorizeBackup { access ->
+            if (access == null || !service.session.authorized(access.epoch) || host.isFinishing) return@authorizeBackup
+            val request = picker.begin(BackupAction.RESTORE to false) ?: return@authorizeBackup
+            try {
+                host.startActivityForResult(Intent(host, CloudBackupActivity::class.java)
+                    .putExtra(CloudBackupActivity.ARG_KIND, CloudArchiveKind.VAULT.name), request)
+            } catch (_: RuntimeException) {
+                picker.take(request)
+                host.backupHome(host.getString(R.string.cloud_transfer_failed))
+            }
+        }
+    }
+
     fun result(request: Int, code: Int, data: Intent?): Boolean {
         val action = picker.take(request) ?: return false
         val uri = data?.data
@@ -123,7 +142,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
         discardOutcome()
         discardSelection()
         val history = LinearLayout(host).apply { orientation = LinearLayout.VERTICAL }
-        host.backupPage(host.getString(R.string.text_encrypted_backup), message) {
+        host.backupPage(host.getString(R.string.backup_vault_title), message) {
             addView(history)
             addView(style.groupHeading(host.getString(R.string.text_backup_transfer)))
             addView(style.setting(host.getString(BackupAction.CREATE.title), host.getString(R.string.text_protect_a_new_file_with_a_passphrase), VaultGlyph.UPLOAD) {
@@ -137,6 +156,10 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                 pick(BackupAction.RESTORE)
             })
             addView(style.setting(host.getString(R.string.text_transfer_to_another_device), null, VaultGlyph.ARROW, ::transfer))
+            addView(style.setting(host.getString(R.string.cloud_backup), null, VaultGlyph.ARROW, ::openCloud))
+            addView(style.text(host.getString(R.string.backup_privacy_title), 14f, strong = true)
+                .apply { setPadding(0, style.dp(12), 0, style.dp(4)) })
+            addView(style.text(host.getString(R.string.backup_privacy_body), 13f, style.secondary))
             addView(style.groupHeading(host.getString(R.string.backup_faq_title)))
             addView(faq())
         }
@@ -172,14 +195,10 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
     private fun faq() = LinearLayout(host).apply {
         orientation = LinearLayout.VERTICAL
         val entries = listOf(
-            R.string.backup_faq_q1 to R.string.backup_faq_a1,
-            R.string.backup_faq_q2 to R.string.backup_faq_a2,
-            R.string.backup_faq_q3 to R.string.backup_faq_a3,
-            R.string.backup_faq_q4 to R.string.backup_faq_a4,
-            R.string.backup_faq_q5 to R.string.backup_faq_a5,
+            R.string.backup_vault_q1 to R.string.backup_faq_a1,
+            R.string.backup_vault_q2 to R.string.text_copy_the_encrypted_file_to_the_new_device,
             R.string.backup_faq_q6 to R.string.backup_faq_a6,
-            R.string.backup_faq_q7 to R.string.backup_faq_a7,
-            R.string.backup_faq_q8 to R.string.backup_faq_a8,
+            R.string.backup_cloud_q to R.string.backup_privacy_body,
         )
         var collapse: (() -> Unit)? = null
         entries.forEachIndexed { index, (question, explanation) ->
@@ -249,14 +268,16 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
 
     private fun transfer() = host.backupPage(host.getString(R.string.text_transfer_to_another_device),
         host.getString(R.string.text_copy_the_encrypted_file_to_the_new_device)) {
-        addView(style.button(host.getString(R.string.copy_create_encrypted_backup), true) { pick(BackupAction.CREATE) })
-        addView(style.button(host.getString(R.string.copy_back_to_encrypted_backup)) { status() })
+        addView(style.text(host.getString(R.string.backup_faq_a2), 13f, style.secondary))
+        addView(style.text(host.getString(R.string.backup_faq_a7), 13f, style.secondary))
+        addView(style.button(host.getString(R.string.backup_create_vault), true) { pick(BackupAction.CREATE) })
+        addView(style.button(host.getString(R.string.backup_vault_title)) { status() })
     }
 
     private fun keyOverview() = host.backupPage(host.getString(R.string.text_recovery_key),
         host.getString(R.string.text_generate_a_one_time_key_for_a_new)) {
         addView(style.button(host.getString(R.string.copy_generate_for_a_new_backup), true) { pick(BackupAction.CREATE, newKey = true) })
-        addView(style.button(host.getString(R.string.copy_back_to_encrypted_backup)) { status() })
+        addView(style.button(host.getString(R.string.backup_vault_title)) { status() })
     }
 
     private fun freshKey(uri: Uri, access: VaultSession.StorageAccess) {
@@ -309,7 +330,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
             })
             val saved = CheckBox(host).apply { setText(R.string.backup_key_saved); setTextColor(style.ink) }
             addView(saved)
-            val create = style.button(host.getString(R.string.copy_create_encrypted_backup), true) {
+            val create = style.button(host.getString(R.string.backup_create_vault), true) {
                 if (!authorized() || !saved.isChecked) return@button
                 val operatingCopy = secret.copyOf()
                 clearKey()
@@ -341,7 +362,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
             fields = listOf(field)
             val saved = CheckBox(host).apply { setText(R.string.backup_key_saved); setTextColor(style.ink) }
             addView(saved)
-            val create = style.button(host.getString(R.string.copy_create_encrypted_backup), true) {
+            val create = style.button(host.getString(R.string.backup_create_vault), true) {
                 val now = SystemClock.elapsedRealtime()
                 if (pendingKey !== pending || !saved.isChecked || !host.hasWindowFocus() ||
                     !service.session.authorized(access.epoch)) return@button
@@ -405,10 +426,11 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
         beginProgress(selection.action, document, cancel, R.string.text_reading_backup_format)
         worker.execute {
             val inspection = runCatching {
+                val mode = document.input().use(CloudArchiveKind.VAULT::inspect)
                 if (selection.action == BackupAction.RESTORE) {
                     service.storage.portable(access, cancel) { it.requireRestoreDestination() }
                 }
-                document.input().use(PortableBackup::inspect)
+                mode
             }
             document.close()
             main.post {
@@ -418,6 +440,16 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                 else if (unlock != null) passphrase(selection.action, selection.uri, access, unlock)
                 else {
                     val failure = inspection.exceptionOrNull()
+                    if (failure is WrongBackupType) {
+                        discardSelection()
+                        host.backupPage(host.getString(failure.actual.wrongTitle), host.getString(failure.actual.wrongBody)) {
+                            action(style.button(host.getString(R.string.backup_choose_another), true) {
+                                pick(selection.action)
+                            }, primary = true)
+                            action(style.button(host.getString(R.string.action_cancel)) { status() })
+                        }
+                        return@post
+                    }
                     showOutcome(selection.action, if (failure is VaultFailure || failure is BackupProblem)
                         backupFailure(selection.action, failure, cancelled = false)
                     else BackupOutcome.Failed(R.string.text_this_backup_format_is_unavailable_or_unsupported))
@@ -439,6 +471,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
             })
             val pass = secretField(if (unlock == BackupUnlock.RECOVERY_KEY) host.getString(R.string.text_recovery_key) else host.getString(R.string.text_backup_passphrase))
                 .also { addView(it) }
+            if (create) addView(style.text(host.getString(R.string.backup_faq_a8), 13f, style.secondary))
             val again = if (create) secretField(host.getString(R.string.text_confirm_passphrase)).also { addView(it) } else null
             fields = listOfNotNull(pass, again)
             if (action == BackupAction.RESTORE && unlock == BackupUnlock.RECOVERY_KEY) {
@@ -612,6 +645,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
             (success != null && operation == BackupAction.RESTORE)
         host.backupPage(host.getString(title), if (title == message) null else host.getString(message)) {
             if (success != null) {
+                addView(style.groupHeading(host.getString(R.string.backup_vault_title)))
                 val art = when (operation) {
                     BackupAction.CREATE -> VaultCompletionArt.Kind.CREATE
                     BackupAction.RESTORE -> VaultCompletionArt.Kind.RESTORE

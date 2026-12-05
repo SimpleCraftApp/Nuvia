@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_vault_title">نسخ الخزنة الخاصة احتياطيًا واستعادتها</string>
+    <string name="backup_vault_subtitle">احتفظ بنسخة آمنة من صورك وفيديوهاتك الخاصة.</string>
+    <string name="backup_gallery_subtitle">انسخ وسائط المعرض والمفضلة والإعدادات المدعومة احتياطيًا.</string>
+    <string name="backup_vault_cloud">سحابة النسخ الاحتياطي</string>
+    <string name="backup_gallery_cloud">معرض سحابة النسخ الاحتياطي</string>
+    <string name="backup_create_vault">إنشاء نسخة للخزنة</string>
+    <string name="backup_verify_vault">التحقق من نسخة الخزنة</string>
+    <string name="backup_restore_vault">استعادة نسخة الخزنة</string>
+    <string name="backup_create_gallery">إنشاء نسخة للمعرض</string>
+    <string name="backup_verify_gallery">التحقق من نسخة المعرض</string>
+    <string name="backup_restore_gallery">استعادة نسخة المعرض</string>
+    <string name="backup_privacy_title">بياناتك تبقى ملكك.</string>
+    <string name="backup_privacy_body">تُشفّر النسخ الاحتياطية على جهازك. التخزين السحابي اختياري ولا يُرفع شيء تلقائيًا.</string>
+    <string name="backup_vault_q1">ما الذي يحتوي على نسخة احتياطية Vault؟</string>
+    <string name="backup_vault_q2">هل يمكنني استردادها إلى جهاز آخر؟</string>
+    <string name="backup_cloud_q">كيف يتم حماية النسخ الاحتياطي السحابية؟</string>
+    <string name="backup_gallery_q1">ما الذي يحتوي على النسخ الاحتياطي في معرض؟</string>
+    <string name="backup_gallery_a1">وسائل الإعلام المختارة والألبومات والمفضلة والاحتياجات التي تم دعمها.</string>
+    <string name="backup_gallery_q2">هل يتضمن هذا الفوركس الخاص الخاص بي؟</string>
+    <string name="backup_gallery_a2">Private Vault لديه نسخة احتياطية منفصلة.</string>
+    <string name="backup_gallery_q3">هل ستستبدل إعادة التدوير صوري الموجودة؟</string>
+    <string name="backup_gallery_a3">إذا كان الاسم موجودًا بالفعل مع محتوى مختلف ، يتم حفظ كلا الملفين.</string>
+    <string name="backup_gallery_q4">هل يتم تحميل الصور تلقائيًا؟</string>
+    <string name="backup_wrong_vault">هذه نسخة احتياطية للخزنة الخاصة</string>
+    <string name="backup_wrong_gallery">هذه نسخة احتياطية للمعرض</string>
+    <string name="backup_use_vault">افتح هذا الملف من شاشة نسخ الخزنة الخاصة احتياطيًا واستعادتها.</string>
+    <string name="backup_use_gallery">افتح هذا الملف من شاشة النسخ الاحتياطي للمعرض واستعادته.</string>
+    <string name="backup_choose_another">اختيار ملف آخر</string>
+    <string name="backup_google_unavailable">Google Drive غير متوفر في هذا البناء.النسخ الاحتياطي المحلي متوفر.</string>
+    <string name="backup_play_unavailable">خدمة Google Play مطلوبة لـ Google Drive.</string>
+</resources>

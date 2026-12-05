@@ -13,6 +13,7 @@ import 'package:nuvia/media/gallery_options.dart';
 import 'package:nuvia/media/gallery_session.dart';
 import 'package:nuvia/media/gallery_selection.dart';
 import 'package:nuvia/media/vault_pull.dart';
+import 'package:nuvia/widgets/common.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -104,6 +105,57 @@ void main() {
       expect(find.text(address), findsOneWidget);
     },
   );
+
+  testWidgets('Vault and gallery backups open their own native routes', (
+    tester,
+  ) async {
+    const privacy = MethodChannel('com.aylinlabs.nuvia/privacy');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final routes = <String>[];
+    messenger.setMockMethodCallHandler(privacy, (call) async {
+      if (call.method == 'vaultBackups') routes.add(call.method);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(privacy, null));
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'openLocalBackup') {
+        routes.add(call.method);
+        return false;
+      }
+      return null;
+    });
+
+    await tester.pumpWidget(
+      NuviaApp(preferences: PreferencesController(), gallery: FakeGallery()),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('dock-Settings')));
+    await tester.pumpAndSettle();
+
+    await tapSetting(tester, 'Private Vault backup & restore');
+    expect(routes, ['vaultBackups']);
+    final vaultRow = tester.widget<SettingsRow>(
+      find.ancestor(
+        of: find.text('Private Vault backup & restore'),
+        matching: find.byType(SettingsRow),
+      ),
+    );
+    expect(
+      vaultRow.subtitle,
+      'Securely back up your private photos and videos.',
+    );
+    expect(vaultRow.icon, Icons.lock_outline_rounded);
+
+    await tapSetting(tester, 'Gallery backup & restore');
+    expect(routes, ['vaultBackups', 'openLocalBackup']);
+    expect(
+      find.text(
+        'Back up your gallery media, Favorites and supported settings.',
+      ),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('navigation, theme and preferences persist', (tester) async {
     final semantics = tester.ensureSemantics();

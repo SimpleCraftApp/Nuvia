@@ -106,10 +106,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get compareExactFiles => 'Bandingkan file untuk pertandingan yang tepat';
 
   @override
-  String get encryptedBackup => 'Cadangan terenkripsi';
+  String get encryptedBackup => 'Pencadangan dan pemulihan Brankas pribadi';
 
   @override
-  String get backupVaultMedia => 'Backup, verify atau transfer vault Anda';
+  String get backupVaultMedia => 'Cadangkan foto dan video pribadi dengan aman.';
+
+  @override
+  String get galleryBackupRestore => 'Pencadangan & pemulihan galeri';
+
+  @override
+  String get backupGalleryMedia => 'Cadangkan media galeri, Favorit, dan setelan yang didukung.';
 
   @override
   String get preferences => 'preferensi';

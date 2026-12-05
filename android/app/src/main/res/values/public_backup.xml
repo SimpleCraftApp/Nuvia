@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="public_backup_title">Gallery backup &amp; restore</string>
+    <string name="public_backup_last">Last successful public backup</string>
+    <string name="public_backup_access">Only photos and videos Android lets Nuvia access are included. Recycle Bin items are excluded.</string>
+    <string name="public_backup_excluded">Unsupported or unavailable media skipped: %1$d</string>
+    <string name="public_backup_media">Public photos and videos</string>
+    <string name="public_backup_albums">Choose albums</string>
+    <string name="public_backup_all">All accessible albums</string>
+    <string name="public_backup_selected">Selected albums: %1$d</string>
+    <string name="public_backup_preferences">App preferences</string>
+    <string name="public_backup_choose_scope">Choose something to include.</string>
+    <string name="public_backup_estimate">This is the source size. The final encrypted file may be larger.</string>
+    <string name="public_backup_same_device">Keep a copy off this device. A factory reset, device loss or storage failure can erase both your originals and a local backup.</string>
+    <string name="public_backup_original_access">Allow access to original photos and videos to preserve their exact bytes, including embedded location information.</string>
+    <string name="public_backup_destination">Choose where to save</string>
+    <string name="public_backup_empty_document">The backup was cancelled. An empty file may remain at the selected location.</string>
+    <string name="public_backup_keep_body">Keep the encrypted backup file and store its backup password or recovery key separately. Both are needed for future recovery.</string>
+    <string name="public_backup_saved_provider">Saved in the location you selected.</string>
+    <string name="public_backup_format_hint">Unsupported gallery backup format. To open a Private Vault backup (.nvb), use Encrypted backup in Settings.</string>
+    <string name="public_backup_integrity">Public backup verified. No media, Favorites or preferences were restored.</string>
+    <string name="public_backup_restore_target">Media will be restored to this device’s internal shared storage. Identical files can be skipped. Other name conflicts keep both files. Empty folders are listed in the archive but may not be recreated.</string>
+    <string name="public_backup_partial">Restore incomplete</string>
+    <string name="public_backup_media_result">Media restored: %1$d · Identical files skipped: %2$d</string>
+    <string name="public_backup_favorite_result">Favorites restored: %1$d · Unmatched: %2$d · Ambiguous: %3$d</string>
+    <string name="public_backup_preferences_result">Preferences applied: %1$d</string>
+    <string name="public_backup_empty_albums">Empty albums not recreated: %1$d</string>
+    <string name="public_backup_interrupted">Restore was interrupted. Check your gallery for items already restored before trying again.</string>
+    <string name="public_backup_changed">The source changed during the backup. An incomplete file may remain. Try again when your media is stable.</string>
+    <string name="public_backup_limit">This library exceeds the backup limit. Choose fewer albums.</string>
+    <string name="public_backup_access_error">Access was lost. Check the selected document and your Android media permissions.</string>
+    <string name="public_backup_preparing">Preparing backup…</string>
+    <string name="public_backup_encrypting">Encrypting media…</string>
+    <string name="public_backup_writing">Writing archive…</string>
+    <string name="public_backup_preparing_destination">Preparing destination…</string>
+    <string name="public_backup_restoring">Restoring media…</string>
+    <string name="public_backup_applying">Restoring Favorites and preferences…</string>
+    <string name="public_backup_finalizing">Finalizing…</string>
+    <string name="public_backup_back">Back</string>
+    <string name="public_backup_summary">%1$s · Media size: %2$s · Favorites: %3$d</string>
+    <string name="public_backup_progress">%1$d / %2$d items · %3$s / %4$s</string>
+    <string name="public_backup_snapshot">Each backup is a snapshot. Create a new one after important changes.</string>
+    <string name="public_backup_expanded">Expanded</string>
+    <string name="public_backup_collapsed">Collapsed</string>
+</resources>

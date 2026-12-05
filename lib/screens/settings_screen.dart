@@ -17,12 +17,16 @@ class SettingsScreen extends StatelessWidget {
     required this.preferences,
     this.active = true,
     this.onBackup,
+    this.onGalleryBackup,
+    this.backupRevision = 0,
     this.onPrivacySettings,
     this.onAppLockSettings,
   });
   final PreferencesController preferences;
   final bool active;
   final VoidCallback? onBackup;
+  final VoidCallback? onGalleryBackup;
+  final int backupRevision;
   final VoidCallback? onPrivacySettings;
   final VoidCallback? onAppLockSettings;
 
@@ -44,7 +48,7 @@ class SettingsScreen extends StatelessWidget {
             GalleryPreferencesSection(preferences: preferences),
             SettingsSection(
               title: context.l10n.videoPlayback,
-              children: const [PlaybackPreferences()],
+              children: [PlaybackPreferences(key: ValueKey(backupRevision))],
             ),
             SettingsSection(
               title: context.l10n.privacySecurity,
@@ -84,10 +88,17 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 if (onBackup != null)
                   SettingsRow(
-                    icon: Icons.enhanced_encryption_outlined,
+                    icon: Icons.lock_outline_rounded,
                     title: context.l10n.encryptedBackup,
                     subtitle: context.l10n.backupVaultMedia,
                     onTap: onBackup,
+                  ),
+                if (onGalleryBackup != null)
+                  SettingsRow(
+                    icon: Icons.photo_library_outlined,
+                    title: context.l10n.galleryBackupRestore,
+                    subtitle: context.l10n.backupGalleryMedia,
+                    onTap: onGalleryBackup,
                   ),
               ],
             ),
