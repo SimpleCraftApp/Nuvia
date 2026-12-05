@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="public_backup_title">النسخ الاحتياطي والاستعادة</string>
+    <string name="public_backup_title">النسخ الاحتياطي للمعرض واستعادته</string>
     <string name="public_backup_last">آخر نسخة احتياطية ناجحة للمعرض</string>
-    <string name="public_backup_vault">نسخة احتياطية للخزنة الخاصة</string>
-    <string name="public_backup_vault_body">أنشئ نسخة مشفّرة مستقلة للخزنة الخاصة أو افحصها أو استعد محتوياتها.</string>
     <string name="public_backup_access">يشمل النسخ الاحتياطي الصور والفيديوهات التي يسمح Android لتطبيق Nuvia بالوصول إليها فقط. تُستبعد عناصر سلة المحذوفات.</string>
     <string name="public_backup_excluded">الوسائط غير المدعومة أو غير المتاحة التي تم تخطيها: %1$d</string>
     <string name="public_backup_media">صور المعرض وفيديوهاته</string>
@@ -19,7 +17,7 @@
     <string name="public_backup_empty_document">أُلغي النسخ الاحتياطي. قد يبقى ملف فارغ في المكان المحدد.</string>
     <string name="public_backup_keep_body">احتفظ بملف النسخة المشفّرة واحفظ كلمة مروره أو مفتاح استرداده في مكان منفصل. ستحتاج إلى الملف وإلى سر فتحه عند الاستعادة.</string>
     <string name="public_backup_saved_provider">حُفظت النسخة في المكان الذي حددته.</string>
-    <string name="public_backup_format_hint">هذا التنسيق غير مدعوم للنسخ الاحتياطي للمعرض. لفتح ملف .nvb، استخدم النسخ الاحتياطي للخزنة الخاصة.</string>
+    <string name="public_backup_format_hint">تنسيق النسخة الاحتياطية للمعرض غير مدعوم. لفتح نسخة من الخزنة الخاصة (.nvb)، استخدم النسخ الاحتياطي المشفّر في الإعدادات.</string>
     <string name="public_backup_integrity">تم التحقق من نسخة المعرض. لم تُستعد أي وسائط أو عناصر مفضلة أو تفضيلات.</string>
     <string name="public_backup_restore_target">تُستعاد الوسائط في مساحة التخزين الداخلية المشتركة. يمكن تخطي الملفات المتطابقة. عند تشابه الأسماء واختلاف المحتوى، يُحتفظ بالملفين. قد لا يُعاد إنشاء المجلدات الفارغة المسجلة في النسخة.</string>
     <string name="public_backup_partial">الاستعادة غير مكتملة</string>
@@ -44,5 +42,4 @@
     <string name="public_backup_snapshot">تسجل كل نسخة المحتوى وقت إنشائها. أنشئ نسخة جديدة بعد التغييرات المهمة.</string>
     <string name="public_backup_expanded">موسّع</string>
     <string name="public_backup_collapsed">مطوي</string>
-    <string name="public_backup_settings_subtitle">انسخ وسائط المعرض والمفضلة والتفضيلات والخزنة الخاصة احتياطيًا.</string>
 </resources>

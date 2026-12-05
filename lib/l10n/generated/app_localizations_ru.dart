@@ -106,10 +106,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get compareExactFiles => 'Сравнение файлов для точных совпадений';
 
   @override
-  String get encryptedBackup => 'Резервное копирование и восстановление';
+  String get encryptedBackup => 'Зашифрованная резервная копия';
 
   @override
-  String get backupVaultMedia => 'Резервные копии галереи, избранного, настроек и личного хранилища.';
+  String get backupVaultMedia => 'Резервное копирование, проверка или передача вашего хранилища';
+
+  @override
+  String get galleryBackupRestore => 'Резервное копирование и восстановление галереи';
+
+  @override
+  String get backupGalleryMedia => 'Сохраняйте фото, видео, избранное и настройки приложения';
 
   @override
   String get preferences => 'Предпочтения';

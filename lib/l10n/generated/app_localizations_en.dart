@@ -106,10 +106,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get compareExactFiles => 'Compare files for exact matches';
 
   @override
-  String get encryptedBackup => 'Backup & Restore';
+  String get encryptedBackup => 'Encrypted backup';
 
   @override
-  String get backupVaultMedia => 'Back up gallery media, Favorites, preferences and Private Vault.';
+  String get backupVaultMedia => 'Back up, verify or transfer your vault';
+
+  @override
+  String get galleryBackupRestore => 'Gallery backup & restore';
+
+  @override
+  String get backupGalleryMedia => 'Back up photos, videos, Favorites and app preferences';
 
   @override
   String get preferences => 'Preferences';

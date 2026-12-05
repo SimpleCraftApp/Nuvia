@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="public_backup_title">备份与恢复</string>
+    <string name="public_backup_title">图库备份与恢复</string>
     <string name="public_backup_last">最近一次成功的图库备份</string>
-    <string name="public_backup_vault">私密保险库备份</string>
-    <string name="public_backup_vault_body">创建、检查或恢复独立加密的私密保险库备份。</string>
     <string name="public_backup_access">仅备份 Android 允许 Nuvia 访问的照片和视频。回收站中的项目不会纳入备份。</string>
     <string name="public_backup_excluded">已跳过不支持或无法访问的媒体：%1$d 项</string>
     <string name="public_backup_media">图库中的照片和视频</string>
@@ -19,7 +17,7 @@
     <string name="public_backup_empty_document">备份已取消。所选位置可能留有空文件。</string>
     <string name="public_backup_keep_body">请保留加密备份文件，并单独存放备份密码或恢复密钥。恢复时两者都需要。</string>
     <string name="public_backup_saved_provider">已保存到你选择的位置。</string>
-    <string name="public_backup_format_hint">图库备份不支持此格式。请通过私密保险库备份打开 .nvb 文件。</string>
+    <string name="public_backup_format_hint">不支持此图库备份格式。要打开私密保险库备份（.nvb），请使用设置中的加密备份。</string>
     <string name="public_backup_integrity">图库备份已验证。未恢复媒体、收藏或偏好设置。</string>
     <string name="public_backup_restore_target">媒体将恢复到此设备的内部共享存储。内容相同的文件可以跳过。文件同名但内容不同时，两者都会保留。备份中列出的空文件夹可能无法重建。</string>
     <string name="public_backup_partial">恢复未完成</string>
@@ -44,5 +42,4 @@
     <string name="public_backup_snapshot">每份备份都记录当时的内容。发生重要变更后，请创建新的备份。</string>
     <string name="public_backup_expanded">已展开</string>
     <string name="public_backup_collapsed">已收起</string>
-    <string name="public_backup_settings_subtitle">备份图库媒体、收藏、偏好设置和私密保险库。</string>
 </resources>

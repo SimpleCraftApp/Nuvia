@@ -106,10 +106,16 @@ class AppLocalizationsHi extends AppLocalizations {
   String get compareExactFiles => 'बिल्कुल एक जैसी फ़ाइलें ढूँढें';
 
   @override
-  String get encryptedBackup => 'बैकअप और बहाली';
+  String get encryptedBackup => 'एन्क्रिप्ट किया गया बैकअप';
 
   @override
-  String get backupVaultMedia => 'गैलरी की फ़ाइलों, पसंदीदा आइटम, ऐप की प्राथमिकताओं और निजी तिजोरी का बैकअप लें।';
+  String get backupVaultMedia => 'तिजोरी का बैकअप लें, जाँचें या दूसरी जगह ले जाएँ';
+
+  @override
+  String get galleryBackupRestore => 'गैलरी का बैकअप और बहाली';
+
+  @override
+  String get backupGalleryMedia => 'फ़ोटो, वीडियो, पसंदीदा आइटम और ऐप की प्राथमिकताओं का बैकअप लें';
 
   @override
   String get preferences => 'पसंद';

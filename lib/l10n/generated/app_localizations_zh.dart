@@ -106,10 +106,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get compareExactFiles => '比较准确比赛的文件';
 
   @override
-  String get encryptedBackup => '备份与恢复';
+  String get encryptedBackup => '加密备份';
 
   @override
-  String get backupVaultMedia => '备份图库媒体、收藏、偏好设置和私密保险库。';
+  String get backupVaultMedia => '备份、验证或转让您的货币';
+
+  @override
+  String get galleryBackupRestore => '图库备份与恢复';
+
+  @override
+  String get backupGalleryMedia => '备份照片、视频、收藏夹和应用偏好设置';
 
   @override
   String get preferences => '偏好';
@@ -1535,10 +1541,16 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get compareExactFiles => '比较准确比赛的文件';
 
   @override
-  String get encryptedBackup => '备份与恢复';
+  String get encryptedBackup => '加密备份';
 
   @override
-  String get backupVaultMedia => '备份图库媒体、收藏、偏好设置和私密保险库。';
+  String get backupVaultMedia => '备份、验证或转让您的货币';
+
+  @override
+  String get galleryBackupRestore => '图库备份与恢复';
+
+  @override
+  String get backupGalleryMedia => '备份照片、视频、收藏夹和应用偏好设置';
 
   @override
   String get preferences => '偏好';
@@ -2964,10 +2976,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get compareExactFiles => '比較準確比賽的檔案';
 
   @override
-  String get encryptedBackup => '備份與還原';
+  String get encryptedBackup => '加密備份';
 
   @override
-  String get backupVaultMedia => '備份相簿媒體、最愛、偏好設定和私密保險庫。';
+  String get backupVaultMedia => '備份、驗證或轉讓您的貨幣';
+
+  @override
+  String get galleryBackupRestore => '相簿備份與還原';
+
+  @override
+  String get backupGalleryMedia => '備份相片、影片、喜好項目和應用程式偏好設定';
 
   @override
   String get preferences => '偏好';

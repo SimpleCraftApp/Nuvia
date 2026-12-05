@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="public_backup_title">備份與還原</string>
+    <string name="public_backup_title">相簿備份與還原</string>
     <string name="public_backup_last">上次成功的相簿備份</string>
-    <string name="public_backup_vault">私密保險庫備份</string>
-    <string name="public_backup_vault_body">建立、檢查或還原獨立的加密保險庫備份。</string>
     <string name="public_backup_access">只會備份 Android 允許 Nuvia 存取的相片和影片。垃圾桶內的項目不會納入備份。</string>
     <string name="public_backup_excluded">已略過不支援或無法存取的媒體：%1$d 個</string>
     <string name="public_backup_media">相簿中的相片和影片</string>
@@ -19,7 +17,7 @@
     <string name="public_backup_empty_document">備份已取消。選取的位置可能留有空白檔案。</string>
     <string name="public_backup_keep_body">請保留加密備份檔，並將備份密碼或復原金鑰分開保存。還原時兩者都需要。</string>
     <string name="public_backup_saved_provider">已儲存到選取的位置。</string>
-    <string name="public_backup_format_hint">相簿備份不支援此格式。請透過私密保險庫備份開啟 .nvb 檔案。</string>
+    <string name="public_backup_format_hint">不支援此相簿備份格式。若要開啟私密保險庫備份（.nvb），請使用設定中的加密備份。</string>
     <string name="public_backup_integrity">相簿備份已驗證。未還原媒體、最愛或偏好設定。</string>
     <string name="public_backup_restore_target">媒體將還原至此裝置的內部共用儲存空間。可略過內容相同的檔案。檔名相同但內容不同時，兩個檔案都會保留。備份中列出的空白資料夾可能無法重建。</string>
     <string name="public_backup_partial">還原未完成</string>
@@ -44,5 +42,4 @@
     <string name="public_backup_snapshot">每份備份都記錄當時的內容。發生重要變更後，請建立新備份。</string>
     <string name="public_backup_expanded">已展開</string>
     <string name="public_backup_collapsed">已收合</string>
-    <string name="public_backup_settings_subtitle">備份相簿媒體、最愛、偏好設定和私密保險庫。</string>
 </resources>

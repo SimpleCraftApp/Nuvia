@@ -139,9 +139,7 @@ class PublicBackupActivity : FragmentActivity() {
         clearHeld()
         inventory = null
         screen.home(message, history.getLong("date", 0), history.getString("name", null), ::loadInventory,
-            { pick(Request(BackupAction.VERIFY)) }, { pick(Request(BackupAction.RESTORE)) }) {
-            startActivity(Intent(this, VaultActivity::class.java).putExtra(VaultActivity.EXTRAS_BACKUPS, true))
-        }
+            { pick(Request(BackupAction.VERIFY)) }, { pick(Request(BackupAction.RESTORE)) })
     }
 
     private fun loadInventory() {

@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="public_backup_title">Sicherung &amp; Wiederherstellung</string>
+    <string name="public_backup_title">Galerie sichern und wiederherstellen</string>
     <string name="public_backup_last">Letzte erfolgreiche Sicherung der Galerie</string>
-    <string name="public_backup_vault">Sicherung des privaten Tresors</string>
-    <string name="public_backup_vault_body">Erstelle, prüfe oder stelle eine separate verschlüsselte Tresor-Sicherung wieder her.</string>
     <string name="public_backup_access">Enthalten sind nur Fotos und Videos, auf die Nuvia über Android zugreifen darf. Der Papierkorb bleibt ausgeschlossen.</string>
     <string name="public_backup_excluded">Übersprungene, nicht unterstützte oder nicht verfügbare Dateien: %1$d</string>
     <string name="public_backup_media">Fotos und Videos der Galerie</string>
@@ -19,7 +17,7 @@
     <string name="public_backup_empty_document">Die Sicherung wurde abgebrochen. Am ausgewählten Speicherort kann eine leere Datei verbleiben.</string>
     <string name="public_backup_keep_body">Bewahre die verschlüsselte Sicherung und das Passwort oder den Wiederherstellungsschlüssel getrennt auf. Für die Wiederherstellung brauchst du beides.</string>
     <string name="public_backup_saved_provider">Am gewählten Speicherort gespeichert.</string>
-    <string name="public_backup_format_hint">Dieses Format wird für Galeriesicherungen nicht unterstützt. Öffne .nvb-Dateien über die Sicherung des privaten Tresors.</string>
+    <string name="public_backup_format_hint">Dieses Format wird für Galeriesicherungen nicht unterstützt. Öffne Tresor-Sicherungen (.nvb) über Verschlüsselte Sicherung in den Einstellungen.</string>
     <string name="public_backup_integrity">Galeriesicherung geprüft. Es wurden keine Medien, Favoriten oder Einstellungen wiederhergestellt.</string>
     <string name="public_backup_restore_target">Medien werden im internen gemeinsamen Speicher wiederhergestellt. Identische Dateien können übersprungen werden. Bei anderen Namenskonflikten bleiben beide Dateien erhalten. Leere Ordner werden aufgeführt und eventuell nicht neu angelegt.</string>
     <string name="public_backup_partial">Wiederherstellung unvollständig</string>
@@ -44,5 +42,4 @@
     <string name="public_backup_snapshot">Jede Sicherung ist eine Momentaufnahme. Erstelle nach wichtigen Änderungen eine neue.</string>
     <string name="public_backup_expanded">Ausgeklappt</string>
     <string name="public_backup_collapsed">Eingeklappt</string>
-    <string name="public_backup_settings_subtitle">Sichere Galeriemedien, Favoriten, Einstellungen und den privaten Tresor.</string>
 </resources>

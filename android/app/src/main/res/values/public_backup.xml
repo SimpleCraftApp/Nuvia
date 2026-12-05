@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="public_backup_title">Backup &amp; Restore</string>
+    <string name="public_backup_title">Gallery backup &amp; restore</string>
     <string name="public_backup_last">Last successful public backup</string>
-    <string name="public_backup_vault">Private Vault backup</string>
-    <string name="public_backup_vault_body">Create, check or restore a separate encrypted Vault backup.</string>
     <string name="public_backup_access">Only photos and videos Android lets Nuvia access are included. Recycle Bin items are excluded.</string>
     <string name="public_backup_excluded">Unsupported or unavailable media skipped: %1$d</string>
     <string name="public_backup_media">Public photos and videos</string>
@@ -19,7 +17,7 @@
     <string name="public_backup_empty_document">The backup was cancelled. An empty file may remain at the selected location.</string>
     <string name="public_backup_keep_body">Keep the encrypted backup file and store its backup password or recovery key separately. Both are needed for future recovery.</string>
     <string name="public_backup_saved_provider">Saved in the location you selected.</string>
-    <string name="public_backup_format_hint">Unsupported public backup format. To open a Private Vault backup (.nvb), use Private Vault backup.</string>
+    <string name="public_backup_format_hint">Unsupported gallery backup format. To open a Private Vault backup (.nvb), use Encrypted backup in Settings.</string>
     <string name="public_backup_integrity">Public backup verified. No media, Favorites or preferences were restored.</string>
     <string name="public_backup_restore_target">Media will be restored to this device’s internal shared storage. Identical files can be skipped. Other name conflicts keep both files. Empty folders are listed in the archive but may not be recreated.</string>
     <string name="public_backup_partial">Restore incomplete</string>
@@ -44,5 +42,4 @@
     <string name="public_backup_snapshot">Each backup is a snapshot. Create a new one after important changes.</string>
     <string name="public_backup_expanded">Expanded</string>
     <string name="public_backup_collapsed">Collapsed</string>
-    <string name="public_backup_settings_subtitle">Back up gallery media, Favorites, preferences and Private Vault.</string>
 </resources>

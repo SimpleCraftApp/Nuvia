@@ -34,7 +34,7 @@ internal class PublicBackupScreen(private val host: PublicBackupActivity) {
         if (args.isEmpty()) host.getString(resource) else host.getString(resource, *args)
 
     fun home(message: Int?, date: Long, name: String?, create: () -> Unit, check: () -> Unit,
-             restore: () -> Unit, vault: () -> Unit) = page(R.string.public_backup_title, host::finish) {
+             restore: () -> Unit) = page(R.string.public_backup_title, host::finish) {
         if (message != null) note(string(message))
         addView(style.groupHeading(string(R.string.public_backup_last)))
         if (date == 0L) note(string(R.string.text_no_verified_backup_yet))
@@ -42,7 +42,6 @@ internal class PublicBackupScreen(private val host: PublicBackupActivity) {
         action(R.string.copy_create_encrypted_backup, true, create)
         addView(style.setting(string(R.string.backup_check), null, VaultGlyph.CHECK, check))
         addView(style.setting(string(R.string.text_restore_encrypted_backup), null, VaultGlyph.DOWNLOAD, restore))
-        addView(style.setting(string(R.string.public_backup_vault), string(R.string.public_backup_vault_body), VaultGlyph.VAULT, vault))
         addView(style.groupHeading(string(R.string.backup_faq_title)))
         faq()
     }

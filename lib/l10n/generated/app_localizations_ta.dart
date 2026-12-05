@@ -106,10 +106,16 @@ class AppLocalizationsTa extends AppLocalizations {
   String get compareExactFiles => 'முகப்பு குறிச்சொற்கள் Compare files for exact matches';
 
   @override
-  String get encryptedBackup => 'காப்புப்பிரதியும் மீட்டெடுப்பும்';
+  String get encryptedBackup => 'மறையாக்கப்பட்ட காப்புப்பிரதி';
 
   @override
-  String get backupVaultMedia => 'காட்சியகக் கோப்புகள், பிடித்தவை, விருப்ப அமைப்புகள், தனிப்பட்ட பெட்டகம் ஆகியவற்றைக் காப்புப் பிரதி எடுக்கவும்.';
+  String get backupVaultMedia => 'பதிவிறக்க, சரிபார்க்க அல்லது உங்கள் கோப்பை மாற்ற';
+
+  @override
+  String get galleryBackupRestore => 'காட்சியகக் காப்புப்பிரதியும் மீட்டெடுப்பும்';
+
+  @override
+  String get backupGalleryMedia => 'படங்கள், வீடியோக்கள், பிடித்தவை, செயலியின் விருப்ப அமைப்புகள் ஆகியவற்றைக் காப்பெடுக்கவும்';
 
   @override
   String get preferences => 'preference விருப்பங்கள்';

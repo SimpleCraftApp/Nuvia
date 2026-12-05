@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="public_backup_title">Резервное копирование и восстановление</string>
+    <string name="public_backup_title">Резервное копирование и восстановление галереи</string>
     <string name="public_backup_last">Последняя успешная копия галереи</string>
-    <string name="public_backup_vault">Резервная копия личного хранилища</string>
-    <string name="public_backup_vault_body">Создайте, проверьте или восстановите отдельную зашифрованную копию личного хранилища.</string>
     <string name="public_backup_access">В копию входят только фото и видео, к которым Android предоставил Nuvia доступ. Файлы из корзины исключены.</string>
     <string name="public_backup_excluded">Пропущено недоступных или неподдерживаемых файлов: %1$d</string>
     <string name="public_backup_media">Фото и видео из галереи</string>
@@ -19,7 +17,7 @@
     <string name="public_backup_empty_document">Создание копии отменено. В выбранном месте мог остаться пустой файл.</string>
     <string name="public_backup_keep_body">Храните зашифрованную копию отдельно от её пароля или ключа восстановления. Для восстановления понадобятся и файл, и секрет.</string>
     <string name="public_backup_saved_provider">Сохранено в выбранном месте.</string>
-    <string name="public_backup_format_hint">Формат не поддерживается для копий галереи. Файлы .nvb открываются в разделе резервного копирования личного хранилища.</string>
+    <string name="public_backup_format_hint">Этот формат резервной копии галереи не поддерживается. Чтобы открыть копию личного сейфа (.nvb), выберите зашифрованное резервное копирование в настройках.</string>
     <string name="public_backup_integrity">Копия галереи проверена. Файлы, избранное и настройки не восстанавливались.</string>
     <string name="public_backup_restore_target">Файлы будут восстановлены во внутреннюю общую память. Одинаковые файлы можно пропустить. При совпадении имён разных файлов сохраняются оба. Пустые папки из списка могут не быть созданы заново.</string>
     <string name="public_backup_partial">Восстановление не завершено</string>
@@ -44,5 +42,4 @@
     <string name="public_backup_snapshot">Каждая копия сохраняет содержимое на определённый момент. Создавайте новую после важных изменений.</string>
     <string name="public_backup_expanded">Развёрнуто</string>
     <string name="public_backup_collapsed">Свёрнуто</string>
-    <string name="public_backup_settings_subtitle">Резервные копии галереи, избранного, настроек и личного хранилища.</string>
 </resources>

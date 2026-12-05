@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="public_backup_title">Pencadangan &amp; Pemulihan</string>
+    <string name="public_backup_title">Pencadangan &amp; pemulihan galeri</string>
     <string name="public_backup_last">Cadangan galeri terakhir yang berhasil</string>
-    <string name="public_backup_vault">Cadangan Brankas Pribadi</string>
-    <string name="public_backup_vault_body">Buat, periksa, atau pulihkan cadangan terenkripsi terpisah untuk Brankas Pribadi.</string>
     <string name="public_backup_access">Hanya foto dan video yang boleh diakses Nuvia di Android yang disertakan. Isi Sampah tidak dicadangkan.</string>
     <string name="public_backup_excluded">Media yang tidak didukung atau tidak dapat diakses dilewati: %1$d</string>
     <string name="public_backup_media">Foto dan video di galeri</string>
@@ -19,7 +17,7 @@
     <string name="public_backup_empty_document">Pencadangan dibatalkan. Berkas kosong mungkin tertinggal di lokasi yang dipilih.</string>
     <string name="public_backup_keep_body">Simpan berkas cadangan terenkripsi. Simpan kata sandi cadangan atau kunci pemulihannya di tempat terpisah. Keduanya diperlukan untuk pemulihan.</string>
     <string name="public_backup_saved_provider">Disimpan di lokasi yang dipilih.</string>
-    <string name="public_backup_format_hint">Format ini tidak didukung untuk cadangan galeri. Buka berkas .nvb melalui cadangan Brankas Pribadi.</string>
+    <string name="public_backup_format_hint">Format cadangan galeri ini tidak didukung. Untuk membuka cadangan Brankas pribadi (.nvb), gunakan Cadangan terenkripsi di Setelan.</string>
     <string name="public_backup_integrity">Cadangan galeri telah diverifikasi. Media, Favorit, dan preferensi tidak dipulihkan.</string>
     <string name="public_backup_restore_target">Media akan dipulihkan ke penyimpanan bersama internal perangkat. Berkas yang identik dapat dilewati. Jika namanya sama tetapi isinya berbeda, keduanya disimpan. Folder kosong yang tercatat mungkin tidak dibuat ulang.</string>
     <string name="public_backup_partial">Pemulihan belum selesai</string>
@@ -44,5 +42,4 @@
     <string name="public_backup_snapshot">Cadangan menyimpan kondisi pada saat dibuat. Buat cadangan baru setelah perubahan penting.</string>
     <string name="public_backup_expanded">Diperluas</string>
     <string name="public_backup_collapsed">Diciutkan</string>
-    <string name="public_backup_settings_subtitle">Cadangkan media galeri, Favorit, preferensi, dan Brankas Pribadi.</string>
 </resources>

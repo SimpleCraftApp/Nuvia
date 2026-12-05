@@ -31,9 +31,14 @@ archive without having media access or a backup secret.
 
 ## Backup and restore behavior
 
-- The Settings overview opens a public backup flow and a separate Private
-  Vault entry. Existing Vault verification, restoration, recovery keys, FAQs,
-  safety reminder and animations use the same NVB1/NVB2 implementation.
+- Under Settings → Storage & backup, Encrypted backup opens the original
+  Private Vault screen directly. Gallery backup & restore opens the public
+  .npb workflow. The Gallery page has no duplicate Vault shortcut.
+- The Vault inventory matches version 43: create, generate a recovery key,
+  check, restore, transfer to another device, all eight expandable FAQs,
+  backup safety reminder, completion animations and backup history. The
+  original authentication, empty-Vault restore requirement and NVB1/NVB2
+  compatibility remain in the same Vault code.
 - All accessible folders or a selection can contribute original files.
   Favorites can be included without their payloads. Only the explicitly
   validated appearance, gallery, navigation, language, motion, haptic and

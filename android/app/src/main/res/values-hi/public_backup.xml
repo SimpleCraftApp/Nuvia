@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="public_backup_title">बैकअप और बहाली</string>
+    <string name="public_backup_title">गैलरी का बैकअप और बहाली</string>
     <string name="public_backup_last">गैलरी का पिछला सफल बैकअप</string>
-    <string name="public_backup_vault">निजी तिजोरी का बैकअप</string>
-    <string name="public_backup_vault_body">निजी तिजोरी का अलग एन्क्रिप्ट किया गया बैकअप बनाएँ, जाँचें या बहाल करें।</string>
     <string name="public_backup_access">केवल वे फ़ोटो और वीडियो शामिल होते हैं जिन्हें देखने की अनुमति Android ने Nuvia को दी है। रीसायकल बिन के आइटम शामिल नहीं होते।</string>
     <string name="public_backup_excluded">छोड़ी गई अनुपलब्ध या असमर्थित मीडिया फ़ाइलें: %1$d</string>
     <string name="public_backup_media">गैलरी की फ़ोटो और वीडियो</string>
@@ -19,7 +17,7 @@
     <string name="public_backup_empty_document">बैकअप रद्द कर दिया गया। चुनी गई जगह पर एक खाली फ़ाइल रह सकती है।</string>
     <string name="public_backup_keep_body">एन्क्रिप्ट की गई बैकअप फ़ाइल रखें और उसका पासवर्ड या रिकवरी कुंजी अलग से सहेजें। बहाली के लिए दोनों चाहिए।</string>
     <string name="public_backup_saved_provider">चुनी गई जगह पर सहेजा गया।</string>
-    <string name="public_backup_format_hint">गैलरी के बैकअप में यह फ़ॉर्मैट समर्थित नहीं है। .nvb फ़ाइल खोलने के लिए निजी तिजोरी के बैकअप विकल्प का इस्तेमाल करें।</string>
+    <string name="public_backup_format_hint">गैलरी बैकअप का यह फ़ॉर्मैट समर्थित नहीं है। निजी तिजोरी का बैकअप (.nvb) खोलने के लिए सेटिंग में एन्क्रिप्ट किया गया बैकअप चुनें।</string>
     <string name="public_backup_integrity">गैलरी का बैकअप सत्यापित किया गया। कोई मीडिया, पसंदीदा आइटम या प्राथमिकता बहाल नहीं हुई।</string>
     <string name="public_backup_restore_target">मीडिया डिवाइस के अंदरूनी साझा स्टोरेज में बहाल होगा। हूबहू समान फ़ाइलें छोड़ी जा सकती हैं। समान नाम वाली अलग फ़ाइलें दोनों रखी जाएँगी। बैकअप में दर्ज खाली फ़ोल्डर शायद दोबारा न बनें।</string>
     <string name="public_backup_partial">बहाली अधूरी है</string>
@@ -44,5 +42,4 @@
     <string name="public_backup_snapshot">हर बैकअप बनाते समय की स्थिति को सहेजता है। बड़े बदलावों के बाद नया बैकअप बनाएँ।</string>
     <string name="public_backup_expanded">खोला गया</string>
     <string name="public_backup_collapsed">बंद किया गया</string>
-    <string name="public_backup_settings_subtitle">गैलरी की फ़ाइलों, पसंदीदा आइटम, ऐप की प्राथमिकताओं और निजी तिजोरी का बैकअप लें।</string>
 </resources>

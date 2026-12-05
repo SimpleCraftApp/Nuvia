@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="public_backup_title">Sauvegarde et restauration</string>
+    <string name="public_backup_title">Sauvegarde et restauration de la galerie</string>
     <string name="public_backup_last">Dernière sauvegarde réussie de la galerie</string>
-    <string name="public_backup_vault">Sauvegarde du coffre privé</string>
-    <string name="public_backup_vault_body">Créez, vérifiez ou restaurez une sauvegarde chiffrée distincte du coffre-fort.</string>
     <string name="public_backup_access">Seules les photos et vidéos auxquelles Android autorise Nuvia à accéder sont incluses. La corbeille est exclue.</string>
     <string name="public_backup_excluded">Fichiers non pris en charge ou indisponibles ignorés : %1$d</string>
     <string name="public_backup_media">Photos et vidéos de la galerie</string>
@@ -19,7 +17,7 @@
     <string name="public_backup_empty_document">La sauvegarde a été annulée. Un fichier vide peut subsister à l’emplacement choisi.</string>
     <string name="public_backup_keep_body">Conservez le fichier de sauvegarde chiffré et gardez son mot de passe ou sa clé de récupération séparément. Les deux sont nécessaires à la restauration.</string>
     <string name="public_backup_saved_provider">Enregistrée à l’emplacement choisi.</string>
-    <string name="public_backup_format_hint">Ce format n’est pas pris en charge pour la galerie. Pour ouvrir un fichier .nvb, passez par la sauvegarde du coffre privé.</string>
+    <string name="public_backup_format_hint">Ce format de sauvegarde de la galerie n’est pas pris en charge. Pour ouvrir une sauvegarde du coffre privé (.nvb), utilisez Sauvegarde chiffrée dans les paramètres.</string>
     <string name="public_backup_integrity">Sauvegarde de la galerie vérifiée. Aucun fichier, favori ou réglage n’a été restauré.</string>
     <string name="public_backup_restore_target">Les fichiers seront restaurés dans le stockage interne partagé. Les fichiers identiques peuvent être ignorés. En cas d’autre conflit de nom, les deux fichiers sont conservés. Les dossiers vides répertoriés peuvent ne pas être recréés.</string>
     <string name="public_backup_partial">Restauration incomplète</string>
@@ -44,5 +42,4 @@
     <string name="public_backup_snapshot">Chaque sauvegarde est un instantané. Créez-en une nouvelle après des changements importants.</string>
     <string name="public_backup_expanded">Développé</string>
     <string name="public_backup_collapsed">Réduit</string>
-    <string name="public_backup_settings_subtitle">Sauvegardez la galerie, les favoris, les préférences et le coffre privé.</string>
 </resources>

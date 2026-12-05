@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="public_backup_title">バックアップと復元</string>
+    <string name="public_backup_title">ギャラリーのバックアップと復元</string>
     <string name="public_backup_last">ギャラリーの最終バックアップ</string>
-    <string name="public_backup_vault">プライベート保管庫のバックアップ</string>
-    <string name="public_backup_vault_body">プライベート保管庫専用の暗号化バックアップを作成、確認、復元できます。</string>
     <string name="public_backup_access">Android が Nuvia にアクセスを許可した写真と動画のみが対象です。ごみ箱の項目は含まれません。</string>
     <string name="public_backup_excluded">未対応またはアクセスできないため除外したメディア：%1$d 件</string>
     <string name="public_backup_media">ギャラリーの写真と動画</string>
@@ -19,7 +17,7 @@
     <string name="public_backup_empty_document">バックアップをキャンセルしました。保存先に空のファイルが残っている場合があります。</string>
     <string name="public_backup_keep_body">暗号化バックアップファイルと、そのパスワードまたは復旧キーは別々に保管してください。復元にはファイルと秘密情報の両方が必要です。</string>
     <string name="public_backup_saved_provider">選択した場所に保存しました。</string>
-    <string name="public_backup_format_hint">ギャラリーのバックアップでは扱えない形式です。.nvb ファイルはプライベート保管庫のバックアップから開いてください。</string>
+    <string name="public_backup_format_hint">ギャラリーのバックアップでは扱えない形式です。プライベート保管庫のバックアップ（.nvb）は、設定の暗号化バックアップから開いてください。</string>
     <string name="public_backup_integrity">ギャラリーのバックアップを確認しました。メディア、お気に入り、設定は復元していません。</string>
     <string name="public_backup_restore_target">端末の内部共有ストレージに復元します。同じ内容のファイルはスキップできます。名前だけが同じ場合は両方を残します。記録されている空のフォルダは再作成されない場合があります。</string>
     <string name="public_backup_partial">復元は未完了です</string>
@@ -44,5 +42,4 @@
     <string name="public_backup_snapshot">バックアップには作成時点の内容が保存されます。大切な変更を加えた後は新しく作成してください。</string>
     <string name="public_backup_expanded">展開済み</string>
     <string name="public_backup_collapsed">折りたたみ済み</string>
-    <string name="public_backup_settings_subtitle">ギャラリーのメディア、お気に入り、設定、プライベート保管庫をバックアップします。</string>
 </resources>

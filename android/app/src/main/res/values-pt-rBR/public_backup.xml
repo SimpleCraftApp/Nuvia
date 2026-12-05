@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="public_backup_title">Backup e restauração</string>
+    <string name="public_backup_title">Backup e restauração da galeria</string>
     <string name="public_backup_last">Último backup bem-sucedido da galeria</string>
-    <string name="public_backup_vault">Backup do cofre privado</string>
-    <string name="public_backup_vault_body">Crie, verifique ou restaure um backup criptografado separado do cofre.</string>
     <string name="public_backup_access">Só são incluídos fotos e vídeos aos quais o Android permite que a Nuvia tenha acesso. Os itens da lixeira ficam de fora.</string>
     <string name="public_backup_excluded">Arquivos indisponíveis ou incompatíveis ignorados: %1$d</string>
     <string name="public_backup_media">Fotos e vídeos da galeria</string>
@@ -19,7 +17,7 @@
     <string name="public_backup_empty_document">O backup foi cancelado. Um arquivo vazio pode permanecer no local escolhido.</string>
     <string name="public_backup_keep_body">Guarde o arquivo criptografado. Mantenha a senha ou chave de recuperação em outro local. Você precisará dos dois para restaurar.</string>
     <string name="public_backup_saved_provider">Salvo no local escolhido.</string>
-    <string name="public_backup_format_hint">Formato incompatível com o backup da galeria. Para abrir um arquivo .nvb, use o backup do cofre privado.</string>
+    <string name="public_backup_format_hint">Formato de backup da galeria incompatível. Para abrir um backup do cofre privado (.nvb), use Backup criptografado nas configurações.</string>
     <string name="public_backup_integrity">Backup da galeria verificado. Nenhum arquivo, favorito ou preferência foi restaurado.</string>
     <string name="public_backup_restore_target">Os arquivos serão restaurados no armazenamento interno compartilhado. Arquivos idênticos podem ser ignorados. Em outros conflitos de nome, as duas versões são mantidas. Pastas vazias listadas no backup podem não ser recriadas.</string>
     <string name="public_backup_partial">Restauração incompleta</string>
@@ -44,5 +42,4 @@
     <string name="public_backup_snapshot">Cada backup registra o conteúdo de um momento. Crie um novo após mudanças importantes.</string>
     <string name="public_backup_expanded">Expandido</string>
     <string name="public_backup_collapsed">Recolhido</string>
-    <string name="public_backup_settings_subtitle">Faça backup da galeria, dos favoritos, das preferências e do cofre privado.</string>
 </resources>

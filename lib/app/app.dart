@@ -295,7 +295,8 @@ class _NuviaShellState extends State<NuviaShell>
                     else
                       SettingsScreen(
                         active: selected == 2,
-                        onBackup: () => unawaited(_openLocalBackup()),
+                        onBackup: () => unawaited(widget.privacy.backups()),
+                        onGalleryBackup: () => unawaited(_openLocalBackup()),
                         backupRevision: _backupRevision,
                         preferences: widget.preferences,
                         onAppLockSettings:
