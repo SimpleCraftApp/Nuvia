@@ -106,10 +106,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get compareExactFiles => '正確な試合のためのファイルを比較する';
 
   @override
-  String get encryptedBackup => '暗号化バックアップ';
+  String get encryptedBackup => 'バックアップと復元';
 
   @override
-  String get backupVaultMedia => 'バックアップ、確認、またはあなたのバウルトを転送';
+  String get backupVaultMedia => 'ギャラリーのメディア、お気に入り、設定、プライベート保管庫をバックアップします。';
 
   @override
   String get preferences => '優先順位';

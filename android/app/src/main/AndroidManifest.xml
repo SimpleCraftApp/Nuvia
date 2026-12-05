@@ -229,6 +229,13 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".PublicBackupActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|locale|layoutDirection"
+            android:enableOnBackInvokedCallback="true"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/VaultTheme" />
+        <activity
             android:name=".AppLockSettingsActivity"
             android:exported="false"
             android:enableOnBackInvokedCallback="true"

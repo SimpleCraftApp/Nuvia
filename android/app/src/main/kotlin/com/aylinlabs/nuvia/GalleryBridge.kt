@@ -199,6 +199,12 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         } else dirtyWhileStopped = true
     }
 
+    fun backupRestored() {
+        mediaRevision++
+        albumSnapshot = null
+        libraryChanged()
+    }
+
     private fun libraryChanged() {
         queries.keys.toList().forEach(::cancelQuery)
         if (!authorized()) return

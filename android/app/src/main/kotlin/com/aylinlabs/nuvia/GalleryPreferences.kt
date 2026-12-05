@@ -66,30 +66,39 @@ internal object GalleryPreferences {
         return result
     }
 
+    fun isValid(key: String?, value: Any?): Boolean = when {
+        key == "navigationBar" && value is Map<*, *> -> {
+            val ranges = mapOf("blur" to 0..100, "opacity" to 0..100,
+                "height" to 70..150, "width" to 50..100, "position" to 0..32)
+            val choices = mapOf("style" to setOf("tinted", "frosted"),
+                "strength" to setOf("soft", "balanced", "strong"),
+                "color" to setOf("auto", "light", "dark"))
+            val allowed = ranges.keys + choices.keys + setOf("roundEnds", "disableAutoHide")
+            value.keys.all { it in allowed } && value["roundEnds"] is Boolean &&
+                ("disableAutoHide" !in value || value["disableAutoHide"] is Boolean) &&
+                ranges.all { (name, range) -> (value[name] as? Int)?.let { it in range } == true } &&
+                choices.all { (name, options) -> options.any { it == value[name] } }
+        }
+        value is Boolean -> key in booleans
+        value is String -> strings[key]?.contains(value) == true
+        value is Int -> when (key) {
+            "accentRgb" -> value in -1..0xffffff
+            "galleryColumns" -> value in 2..5
+            "interfaceScale" -> value in 85..120 && value % 5 == 0
+            "lastTab" -> value in 0..1
+            else -> false
+        }
+        else -> false
+    }
+
     fun save(context: Context, key: String?, value: Any?): Boolean {
-        if (key == null) return false
+        if (key == null || !isValid(key, value)) return false
         val edit = context.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit()
-        when {
-            key == "navigationBar" && value is Map<*, *> -> {
-                val ranges = mapOf("blur" to 0..100, "opacity" to 0..100,
-                    "height" to 70..150, "width" to 50..100, "position" to 0..32)
-                val choices = mapOf("style" to setOf("tinted", "frosted"),
-                    "strength" to setOf("soft", "balanced", "strong"),
-                    "color" to setOf("auto", "light", "dark"))
-                val allowed = ranges.keys + choices.keys + setOf("roundEnds", "disableAutoHide")
-                if (value.keys.any { it !in allowed } || value["roundEnds"] !is Boolean ||
-                    ("disableAutoHide" in value && value["disableAutoHide"] !is Boolean) ||
-                    ranges.any { (name, range) -> (value[name] as? Int)?.let { it in range } != true } ||
-                    choices.any { (name, options) -> options.none { it == value[name] } }) return false
-                edit.putString(key, org.json.JSONObject(value).toString())
-            }
-            value is Boolean && key in booleans -> edit.putBoolean(key, value)
-            value is String && strings[key]?.contains(value) == true -> edit.putString(key, value)
-            key == "accentRgb" && value is Int && value in -1..0xffffff -> edit.putInt(key, value)
-            key == "galleryColumns" && value is Int && value in 2..5 -> edit.putInt(key, value)
-            key == "interfaceScale" && value is Int && value in 85..120 && value % 5 == 0 -> edit.putInt(key, value)
-            key == "lastTab" && value is Int && value in 0..1 -> edit.putInt(key, value)
-            else -> return false
+        when (value) {
+            is Map<*, *> -> edit.putString(key, org.json.JSONObject(value).toString())
+            is Boolean -> edit.putBoolean(key, value)
+            is String -> edit.putString(key, value)
+            is Int -> edit.putInt(key, value)
         }
         if (key == "motion") edit.putBoolean("reduceMotion", value == "reduced" || value == "minimal")
         if (key == "language" && !setLanguage(context, value as String)) return false

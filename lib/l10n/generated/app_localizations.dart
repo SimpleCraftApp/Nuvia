@@ -311,13 +311,13 @@ abstract class AppLocalizations {
   /// No description provided for @encryptedBackup.
   ///
   /// In en, this message translates to:
-  /// **'Encrypted backup'**
+  /// **'Backup & Restore'**
   String get encryptedBackup;
 
   /// No description provided for @backupVaultMedia.
   ///
   /// In en, this message translates to:
-  /// **'Back up, verify or transfer your vault'**
+  /// **'Back up gallery media, Favorites, preferences and Private Vault.'**
   String get backupVaultMedia;
 
   /// No description provided for @preferences.

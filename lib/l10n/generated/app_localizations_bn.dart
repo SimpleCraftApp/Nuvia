@@ -106,10 +106,10 @@ class AppLocalizationsBn extends AppLocalizations {
   String get compareExactFiles => 'সঠিক ম্যাচের জন্য ফাইলের তুলনা';
 
   @override
-  String get encryptedBackup => 'এনক্রিপ্ট করা ব্যাকআপ';
+  String get encryptedBackup => 'ব্যাকআপ ও পুনরুদ্ধার';
 
   @override
-  String get backupVaultMedia => 'আপলোড করুন, সতর্ক করুন অথবা আপনার ভোল্ট স্থানান্তর করুন';
+  String get backupVaultMedia => 'গ্যালারির মিডিয়া, পছন্দের তালিকা, সেটিংস ও ব্যক্তিগত ভল্টের ব্যাকআপ নিন।';
 
   @override
   String get preferences => 'পছন্দ';

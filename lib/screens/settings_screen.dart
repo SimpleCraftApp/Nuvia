@@ -17,12 +17,14 @@ class SettingsScreen extends StatelessWidget {
     required this.preferences,
     this.active = true,
     this.onBackup,
+    this.backupRevision = 0,
     this.onPrivacySettings,
     this.onAppLockSettings,
   });
   final PreferencesController preferences;
   final bool active;
   final VoidCallback? onBackup;
+  final int backupRevision;
   final VoidCallback? onPrivacySettings;
   final VoidCallback? onAppLockSettings;
 
@@ -44,7 +46,7 @@ class SettingsScreen extends StatelessWidget {
             GalleryPreferencesSection(preferences: preferences),
             SettingsSection(
               title: context.l10n.videoPlayback,
-              children: const [PlaybackPreferences()],
+              children: [PlaybackPreferences(key: ValueKey(backupRevision))],
             ),
             SettingsSection(
               title: context.l10n.privacySecurity,

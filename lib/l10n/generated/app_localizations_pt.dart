@@ -106,10 +106,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get compareExactFiles => 'Compare os arquivos para correspondência exata';
 
   @override
-  String get encryptedBackup => 'Backup criptografado';
+  String get encryptedBackup => 'Backup e restauração';
 
   @override
-  String get backupVaultMedia => 'Para trás, verifique ou transfira seu cofre';
+  String get backupVaultMedia => 'Faça backup da galeria, dos favoritos, das preferências e do cofre privado.';
 
   @override
   String get preferences => 'Preferências';
@@ -1551,10 +1551,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get compareExactFiles => 'Compare os arquivos para correspondência exata';
 
   @override
-  String get encryptedBackup => 'Backup criptografado';
+  String get encryptedBackup => 'Backup e restauração';
 
   @override
-  String get backupVaultMedia => 'Para trás, verifique ou transfira seu cofre';
+  String get backupVaultMedia => 'Faça backup da galeria, dos favoritos, das preferências e do cofre privado.';
 
   @override
   String get preferences => 'Preferências';
