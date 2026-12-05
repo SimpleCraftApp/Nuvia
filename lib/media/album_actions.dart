@@ -70,7 +70,6 @@ Future<bool> editDeviceAlbum(
   } on Exception {
     status = 'failed';
   }
-  if (status == 'complete' || status == 'unknown') await session.refresh();
   if (!context.mounted || !session.allowed || status == 'cancelled') {
     return false;
   }

@@ -205,20 +205,25 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
   void didUpdateWidget(MediaThumbnail oldWidget) {
     super.didUpdateWidget(oldWidget);
     final revision = widget._session?.revision;
+    final refreshed = revision != _libraryRevision;
     final legacyChange =
         widget.item.generationModified == 0 && revision != _libraryRevision;
     _libraryRevision = revision;
     final sameMedia =
-        !legacyChange &&
         oldWidget.item.uri == widget.item.uri &&
         oldWidget.item.modified == widget.item.modified &&
         oldWidget.item.generationModified == widget.item.generationModified;
-    if (!sameMedia || oldWidget.edge != widget.edge) {
+    if (!sameMedia || legacyChange || oldWidget.edge != widget.edge) {
       _release(keepImage: sameMedia);
       _scheduleLoad();
     } else if (!widget.active && oldWidget.active) {
       _release(keepImage: true);
     } else if (widget.active && !oldWidget.active && _image == null) {
+      _scheduleLoad();
+    } else if (refreshed &&
+        _image == null &&
+        _request == null &&
+        _prefetch?.isActive != true) {
       _scheduleLoad();
     }
   }
@@ -1179,9 +1184,6 @@ class _MediaTimelineState extends State<MediaTimeline>
         _selectionFeedback = null;
       });
       if (_selection.isEmpty) widget.dockVisibility?.show();
-      if (confirmed.isNotEmpty || tally('uncertain') > 0) {
-        unawaited(session.refresh());
-      }
       final strings = context.l10n;
       if (reply?['status'] == 'cancelled' &&
           confirmed.isEmpty &&

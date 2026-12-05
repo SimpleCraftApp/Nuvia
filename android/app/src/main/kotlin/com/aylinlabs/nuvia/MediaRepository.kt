@@ -128,7 +128,7 @@ internal class MediaRepository(
     fun albums(kinds: List<MediaKind>, signal: CancellationSignal, unnamedAlbum: String): List<Map<String, Any?>> {
         data class Bucket(val name: String, var path: String?, var count: Int, var newest: MediaKey, var cover: Map<String, Any?>)
         val buckets = mutableMapOf<AlbumKey, Bucket>()
-        val columns = baseColumns + arrayOf(C.DISPLAY_NAME, C.MIME_TYPE, C.DATE_MODIFIED, C.RELATIVE_PATH) + thumbnailRevisionColumns()
+        val columns = baseColumns + arrayOf(C.DISPLAY_NAME, C.MIME_TYPE, C.DATE_MODIFIED, C.RELATIVE_PATH, C.SIZE) + thumbnailRevisionColumns()
         for (kind in kinds) {
             query(kind, columns, null, null, null, signal) { cursor ->
                 while (cursor.moveToNext()) {

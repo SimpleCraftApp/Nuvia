@@ -395,6 +395,8 @@ class GalleryClient {
   }) => _methods.invokeMethod<Uint8List>('thumbnail', {
     'request': request,
     'uri': item.uri,
+    'size': item.size,
+    'mime': item.mime,
     'modified': item.modified,
     'generationModified': item.generationModified,
     'priority': priority.index,

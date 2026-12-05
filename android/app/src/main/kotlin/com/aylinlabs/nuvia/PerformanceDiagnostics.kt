@@ -79,6 +79,9 @@ internal object ThumbnailTelemetry {
 
     fun hit(privateMedia: Boolean) = active?.update(privateMedia) { hits++ }
     fun coalesced(privateMedia: Boolean) = active?.update(privateMedia) { joined++ }
+    fun publicInvalidation(full: Boolean) = active?.update(false) {
+        if (full) fullInvalidations++ else targetedInvalidations++
+    }
     fun miss(privateMedia: Boolean): Ticket? = active?.let {
         it.update(privateMedia) { misses++ }
         Ticket(it, privateMedia)
@@ -94,6 +97,10 @@ internal object ThumbnailTelemetry {
             decodePeak = maxOf(decodePeak, concurrency)
         }
         fun decode(nanos: Long) = run.update(privateMedia) { decodeTime.add(nanos) }
+        fun provider(nanos: Long) = run.update(privateMedia) { providerTime.add(nanos) }
+        fun webp(event: String) = run.update(privateMedia) {
+            webpOutcomes[event] = (webpOutcomes[event] ?: 0) + 1
+        }
         fun retry(outcome: ThumbnailOutcome) = run.update(privateMedia) { retryReasons[outcome.ordinal]++ }
         fun retryResult(attempts: Int, success: Boolean) {
             if (attempts > 0) run.update(privateMedia) { if (success) recovered++ else exhausted++ }
@@ -153,6 +160,10 @@ internal class PerformanceSample {
         val queueWait = TimingWindow()
         val attemptQueueWait = TimingWindow()
         val decodeTime = TimingWindow()
+        val providerTime = TimingWindow()
+        val webpOutcomes = linkedMapOf<String, Int>()
+        var fullInvalidations = 0
+        var targetedInvalidations = 0
         val retryReasons = IntArray(ThumbnailOutcome.entries.size)
         var recovered = 0
         var exhausted = 0
@@ -164,6 +175,8 @@ internal class PerformanceSample {
             "peakQueued" to queuePeak, "peakConcurrent" to decodePeak,
             "requestToNativeResult" to latency.summary(), "queueWait" to queueWait.summary(),
             "attemptQueueWait" to attemptQueueWait.summary(),
+            "providerTime" to providerTime.summary(), "boundedWebp" to webpOutcomes.toMap(),
+            "fullInvalidations" to fullInvalidations, "targetedInvalidations" to targetedInvalidations,
             "decodeWork" to decodeTime.summary(), "automaticRetries" to
                 ThumbnailOutcome.entries.filter { retryReasons[it.ordinal] > 0 }.associate { it.name to retryReasons[it.ordinal] },
             "recoveredAfterRetry" to recovered, "unresolvedAfterRetry" to exhausted

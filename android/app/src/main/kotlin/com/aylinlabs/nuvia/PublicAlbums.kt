@@ -20,7 +20,7 @@ import java.util.concurrent.Executor
 @Suppress("DEPRECATION")
 internal class PublicAlbums(
     private val host: Activity, private val worker: Executor, private val main: Handler,
-    private val authorized: () -> Boolean, private val changed: () -> Unit,
+    private val authorized: () -> Boolean, private val changed: (Collection<Uri?>) -> Unit,
 ) {
     private val resolver = host.contentResolver
     private val folders = host.getSharedPreferences("public_album_folders", Activity.MODE_PRIVATE)
@@ -133,7 +133,7 @@ internal class PublicAlbums(
         job.reply.success(mapOf("status" to status, "confirmed" to confirmed, "skipped" to skipped,
             "failed" to failed, "uncertain" to uncertain,
             "unprocessed" to (total - confirmed.size - skipped - failed - uncertain)))
-        if (refresh) changed()
+        if (refresh) changed(if (status == "unknown") listOf(null) else emptyList())
     }
 
     private class FolderConflict : Exception()
@@ -199,6 +199,7 @@ internal class PublicAlbums(
 
     private fun transfer(job: Job, sources: List<Source>, volume: String, path: String, move: Boolean) = run(job) {
         val done = mutableListOf<String>()
+        val changedRows = linkedSetOf<Uri?>()
         var skipped = 0
         var failed = 0
         var uncertain = 0
@@ -226,17 +227,23 @@ internal class PublicAlbums(
                     if (result == 0) error("source changed")
                     if (result != 1 || runCatching { read(source, CancellationSignal()).path }.getOrNull() != path)
                         throw Uncertain()
-                } else copy(job, source, row, volume, path)
+                    changedRows.add(source.uri)
+                } else changedRows.add(copy(job, source, row, volume, path))
                 done.add(source.uri.toString())
             } catch (_: Uncertain) {
                 uncertain++
+                changedRows.add(if (move) source.uri else null)
             } catch (_: Exception) {
                 if (job.signal.isCanceled) break
                 failed++
             }
         }
-        main.post { finish(job, if (job.signal.isCanceled) "cancelled" else "transfer", done, skipped, failed,
-            uncertain, refresh = done.isNotEmpty() || uncertain > 0) }
+        main.post {
+            if (pending === job) {
+                finish(job, if (job.signal.isCanceled) "cancelled" else "transfer", done, skipped, failed, uncertain)
+                if (changedRows.isNotEmpty()) changed(changedRows)
+            }
+        }
     }
 
     private fun read(source: Source, signal: CancellationSignal): Row {
@@ -251,7 +258,7 @@ internal class PublicAlbums(
         } ?: error("source")
     }
 
-    private fun copy(job: Job, source: Source, row: Row, volume: String, path: String) {
+    private fun copy(job: Job, source: Source, row: Row, volume: String, path: String): Uri {
         val kind = if (source.uri.pathSegments[1] == "video") MediaKind.VIDEO else MediaKind.IMAGE
         val values = ContentValues().apply {
             put(C.DISPLAY_NAME, row.name)
@@ -287,6 +294,7 @@ internal class PublicAlbums(
             check(authorized())
             publicationStarted = true
             check(resolver.update(output, ContentValues().apply { put(C.IS_PENDING, 0) }, null, null) == 1)
+            return output
         } catch (error: Exception) {
             if (publicationStarted) throw Uncertain()
             runCatching { resolver.delete(output, "${C.IS_PENDING}=1", null) }
