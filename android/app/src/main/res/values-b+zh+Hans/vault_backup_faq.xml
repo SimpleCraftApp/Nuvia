@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_faq_title">常见问题</string>
+    <string name="backup_faq_q1">加密备份包含哪些内容？</string>
+    <string name="backup_faq_a1">包含私密保险库中的所有媒体、相册和相关媒体信息，不包含普通图库内容和应用设置。</string>
+    <string name="backup_faq_q2">什么时候应该创建备份？</string>
+    <string name="backup_faq_a2">更换设备或恢复出厂设置前，或为了防止意外丢失数据时，都可以创建备份。</string>
+    <string name="backup_faq_q3">为什么无法恢复备份？</string>
+    <string name="backup_faq_a3">恢复要求私密保险库已初始化且为空，并且没有待处理的传输。这样可避免覆盖已有内容。</string>
+    <string name="backup_faq_q4">恢复的文件会在哪里显示？</string>
+    <string name="backup_faq_a4">恢复的媒体和相册会显示在私密保险库中，而不是普通图库。</string>
+    <string name="backup_faq_q5">检查和恢复有什么区别？</string>
+    <string name="backup_faq_a5">检查用于验证备份的完整性和内容。恢复则将备份内容恢复到私密保险库。</string>
+    <string name="backup_faq_q6">忘记备份密码或恢复密钥怎么办？</string>
+    <string name="backup_faq_a6">没有对应的密码或恢复密钥，就无法恢复备份。保险库 PIN 无法替代它们。</string>
+    <string name="backup_faq_q7">需要保留 .nvb 文件吗？</string>
+    <string name="backup_faq_a7">需要。请将加密备份保存在安全位置，最好存放在当前设备之外，并单独保管密码或恢复密钥。卸载 Nuvia 或清除其应用数据可能会删除本地保险库内容。</string>
+    <string name="backup_faq_q8">备份会自动更新吗？</string>
+    <string name="backup_faq_a8">不会。每份备份只记录创建时私密保险库的状态。发生重要更改后，请创建新备份。</string>
+    <string name="backup_safety_title">妥善保管备份</string>
+    <string name="backup_safety_body">请保留 .nvb 文件，并单独保管相应的备份密码或恢复密钥。恢复时两者缺一不可。</string>
+</resources>

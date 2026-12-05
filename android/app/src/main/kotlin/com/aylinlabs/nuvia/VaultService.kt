@@ -76,6 +76,12 @@ internal class VaultService private constructor(context: Context, private val do
 internal class PrivacyBridge(private val activity: Activity, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "com.aylinlabs.nuvia/privacy")
     private var opening: MethodChannel.Result? = null
+    private data class Transfer(val request: Long, val activityRequest: Int, val operation: String,
+                                val sources: List<FavoriteIdentity>)
+    private var transfer: Transfer? = null
+    private var resolvingTransfer = false
+    private val reconciliation = lazy { java.util.concurrent.Executors.newSingleThreadExecutor() }
+    private var reconciliationSignal: android.os.CancellationSignal? = null
     private var closed = false
 
     init {
@@ -92,19 +98,29 @@ internal class PrivacyBridge(private val activity: Activity, messenger: BinaryMe
                     result.success(null)
                 }
                 "vault", "vaultMove" -> {
-                    val rows = (call.arguments as? List<*>)?.filterIsInstance<Map<*, *>>().orEmpty()
-                    if (opening != null || rows.size !in 1..100 || !activity.hasWindowFocus()) result.success(null)
+                    val args = call.arguments as? Map<*, *>
+                    val request = (args?.get("request") as? Number)?.toLong()
+                    val rows = (args?.get("sources") as? List<*>)?.filterIsInstance<Map<*, *>>().orEmpty()
+                    val activityRequest = transferRequests.getAndIncrement()
+                    if (opening != null || request == null || rows.size !in 1..100 ||
+                        activityRequest > 0xffff || !activity.hasWindowFocus()) result.success(null)
                     else {
                         val uris = rows.map { it["uri"] as? String ?: "" }
-                        if (uris.any { android.net.Uri.parse(it).authority != "media" }) result.success(null)
+                        if (uris.distinct().size != uris.size || uris.any { !isPublicMediaUri(it) }) result.success(null)
                         else {
                             opening = result
+                            val pending = Transfer(request, activityRequest, call.method, rows.mapIndexed { index, row ->
+                                FavoriteIdentity(uris[index], (row["added"] as? Number)?.toLong(),
+                                    (row["generation"] as? Number)?.toLong())
+                            })
+                            transfer = pending
                             try { activity.startActivityForResult(Intent(activity,VaultActivity::class.java)
+                                .putExtra(VaultTransferReceipt.REQUEST, request)
                                 .putStringArrayListExtra("vaultSources", ArrayList(uris))
                                 .putExtra("vaultMoveRequested", call.method == "vaultMove")
                                 .putExtra("vaultGenerations", rows.map { (it["generation"] as? Number)?.toLong() ?: -1L }.toLongArray())
-                                .putExtra("vaultAdded", rows.map { (it["added"] as? Number)?.toLong() ?: -1L }.toLongArray()),REQUEST) }
-                            catch (_: RuntimeException) { activityResult(REQUEST) }
+                                .putExtra("vaultAdded", rows.map { (it["added"] as? Number)?.toLong() ?: -1L }.toLongArray()),activityRequest) }
+                            catch (_: RuntimeException) { finishTransfer(pending, "launchFailed", emptyList(), emptyList()) }
                         }
                     }
                 }
@@ -151,18 +167,70 @@ internal class PrivacyBridge(private val activity: Activity, messenger: BinaryMe
         }
     }
 
-    fun activityResult(request: Int) {
+    fun activityResult(request: Int, data: Intent? = null) {
+        val pending = transfer
+        if (pending != null) {
+            if (request != pending.activityRequest || resolvingTransfer) return
+            val matches = data != null && data.getLongExtra(VaultTransferReceipt.REQUEST, -1) == pending.request &&
+                data.getStringExtra(VaultTransferReceipt.OPERATION) == pending.operation
+            val status = if (matches) data?.getStringExtra(VaultTransferReceipt.STATUS) ?: "unknown" else "unknown"
+            val sources = pending.sources.map { it.uri }.toSet()
+            val confirmed = if (matches) data?.getStringArrayListExtra(VaultTransferReceipt.CONFIRMED)
+                .orEmpty().filter { it in sources }.distinct() else emptyList()
+            if (pending.operation != "vaultMove" || status == "cancelled" ||
+                !AppLock.get(activity).allowed || confirmed.size == sources.size) {
+                finishTransfer(pending, status, confirmed, emptyList())
+            } else {
+                resolvingTransfer = true
+                val signal = android.os.CancellationSignal()
+                reconciliationSignal = signal
+                reconciliation.value.execute {
+                    val media = StorageMedia(activity)
+                    val trashed = pending.sources.filter { identity ->
+                        !signal.isCanceled && identity.uri !in confirmed &&
+                            runCatching { media.currentBin(identity, signal) != null }.getOrDefault(false)
+                    }.map { it.uri }
+                    activity.runOnUiThread { finishTransfer(pending, status, confirmed, trashed) }
+                }
+            }
+            return
+        }
         if (request != REQUEST) return
         val result = opening
         opening = null
         result?.success(null)
     }
 
+    private fun finishTransfer(pending: Transfer, status: String, confirmed: List<String>, unavailable: List<String>) {
+        if (transfer !== pending) return
+        transfer = null
+        reconciliationSignal = null
+        resolvingTransfer = false
+        val result = opening
+        opening = null
+        result?.success(mapOf("request" to pending.request, "operation" to pending.operation,
+            "status" to status, "confirmed" to confirmed, "unavailable" to unavailable))
+    }
+
     fun close() {
         closed = true
+        reconciliationSignal?.cancel()
+        transfer?.let { finishTransfer(it, "unknown", emptyList(), emptyList()) }
+        if (reconciliation.isInitialized()) reconciliation.value.shutdown()
         activityResult(REQUEST)
         channel.setMethodCallHandler(null)
     }
 
-    private companion object { const val REQUEST = 1849 }
+    private companion object {
+        const val REQUEST = 1849
+        val transferRequests = java.util.concurrent.atomic.AtomicInteger(32000)
+
+        fun isPublicMediaUri(value: String): Boolean {
+            val uri = android.net.Uri.parse(value)
+            val path = uri.pathSegments
+            return uri.scheme == "content" && uri.authority == android.provider.MediaStore.AUTHORITY &&
+                path.size == 4 && (path[1] == "images" || path[1] == "video") && path[2] == "media" &&
+                (path[3].toLongOrNull() ?: 0) > 0
+        }
+    }
 }

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_faq_title">Frequently Asked Questions</string>
+    <string name="backup_faq_q1">What does encrypted backup include?</string>
+    <string name="backup_faq_a1">All media, albums and associated media information inside Private Vault. Regular gallery content and app settings are not included.</string>
+    <string name="backup_faq_q2">When should I create a backup?</string>
+    <string name="backup_faq_a2">Before migrating to another device, performing a factory reset, or to protect against accidental data loss.</string>
+    <string name="backup_faq_q3">Why can\'t I restore my backup?</string>
+    <string name="backup_faq_a3">Restoration requires an initialized, empty Private Vault without pending transfers. Existing content is protected from being overwritten.</string>
+    <string name="backup_faq_q4">Where will my restored files appear?</string>
+    <string name="backup_faq_a4">Restored media and albums appear inside Private Vault, not the regular gallery.</string>
+    <string name="backup_faq_q5">What is the difference between Check and Restore?</string>
+    <string name="backup_faq_a5">Check verifies the backup\'s integrity and contents. Restore recovers its contents into Private Vault.</string>
+    <string name="backup_faq_q6">What if I forget my backup password or recovery key?</string>
+    <string name="backup_faq_a6">The backup cannot be recovered without its corresponding password or recovery key. Your Vault PIN cannot replace it.</string>
+    <string name="backup_faq_q7">Should I keep my .nvb file?</string>
+    <string name="backup_faq_a7">Yes. Keep the encrypted backup somewhere safe, preferably outside your current device, and store its password or recovery key separately. Uninstalling Nuvia or clearing its app data can remove your local Vault contents.</string>
+    <string name="backup_faq_q8">Does my backup update automatically?</string>
+    <string name="backup_faq_a8">No. Each backup is a snapshot of your Private Vault. Create a new backup after important changes.</string>
+    <string name="backup_safety_title">Keep your backup safe</string>
+    <string name="backup_safety_body">Keep the .nvb file and store its backup password or recovery key separately. Both are needed for future recovery.</string>
+</resources>

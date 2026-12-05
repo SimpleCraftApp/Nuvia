@@ -56,6 +56,8 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     private var pickedAlbum: java.util.UUID? = null
     private var pickerOutstanding = false
     private var moveRequested = false
+    private var transferReceipt: VaultTransferReceipt? = null
+    private var transferPresented = false
     private val moveFlow by lazy { VaultMoveFlow(this, service, style) }
     private var expected = emptyMap<String, Pair<Long?,Long?>>()
     private fun clearGallery() {
@@ -70,6 +72,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             session.pause()
             session.lock()
             clearGallery()
+            backup.discardOutcome()
             abandonInput()
             if (active) progress()
         }
@@ -85,6 +88,8 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         if (savedInstanceState == null) {
             moveRequested = intent.getBooleanExtra("vaultMoveRequested", false)
             picked = intent.getStringArrayListExtra("vaultSources").orEmpty().take(100)
+            val request = intent.getLongExtra(VaultTransferReceipt.REQUEST, -1)
+            if (request >= 0 && picked.isNotEmpty()) transferReceipt = VaultTransferReceipt(request, moveRequested, picked)
             val gen = intent.getLongArrayExtra("vaultGenerations")
             val added = intent.getLongArrayExtra("vaultAdded")
             expected = picked.mapIndexed { index, uri -> uri to (gen?.getOrNull(index)?.takeIf { it >= 0 } to added?.getOrNull(index)?.takeIf { it >= 0 }) }.toMap()
@@ -127,6 +132,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         val locked = getSystemService(KeyguardManager::class.java).isDeviceLocked ||
             !getSystemService(PowerManager::class.java).isInteractive
         session.resume(SystemClock.elapsedRealtime(), locked)
+        if (!session.isUnlocked()) backup.discardOutcome()
         style.applySystemBars(window)
         if (!locked) reload()
     }
@@ -137,6 +143,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         session.lock()
         moveFlow.pause()
         clearGallery()
+        backup.discardOutcome()
         abandonInput()
         progress()
     }
@@ -168,6 +175,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
 
     override fun onStop() {
         session.background(SystemClock.elapsedRealtime(), profile.options.autoLock)
+        if (profile.options.autoLock == VaultAutoLock.IMMEDIATE) backup.discardOutcome()
         appGate.stop()
         super.onStop()
     }
@@ -175,7 +183,9 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     override fun finish() {
         session.lock()
         moveFlow.pause(screenLocked = true)
+        backup.discardOutcome()
         abandonInput()
+        transferReceipt?.let { setResult(RESULT_OK, it.snapshot()) }
         super.finish()
     }
 
@@ -267,7 +277,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         if (target == Target.BACKUPS) {
             if (backup.hasSelection && profile.method == null) chooseMethod()
             else if (backup.hasSelection && !session.isUnlocked()) showUnlock()
-            else if (!backup.resumeSelected()) backup.status()
+            else if (!backup.resumeSelected() && !backup.resumeOutcome()) backup.status()
         } else if (profile.method == null) {
             if (target == Target.SETTINGS) showSettings() else chooseMethod()
         } else if (!session.isUnlocked()) {
@@ -535,6 +545,8 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         val ui = PrivateGallery(this, service, style)
         gallery = ui
         val sources = picked
+        val receipt = transferReceipt.takeIf { sources.isNotEmpty() && !transferPresented }
+        if (sources.isNotEmpty()) transferPresented = true
         val fingerprints = expected
         val album = pickedAlbum
         picked = emptyList()
@@ -544,16 +556,17 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         ui.start(unlock) {
             moveMessage?.let(ui::announceCompletedMove)
             if (sources.isNotEmpty()) {
-                if (moving) ui.confirmMove(sources, album, fingerprints)
-                else ui.confirmImport(sources, album, fingerprints)
+                if (moving) ui.confirmMove(sources, album, fingerprints, receipt)
+                else ui.confirmImport(sources, album, fingerprints, receipt)
             }
         }
     }
 
-    internal fun startMove(sources: List<String>, album: java.util.UUID?, expected: Map<String, Pair<Long?, Long?>>) {
+    internal fun startMove(sources: List<String>, album: java.util.UUID?, expected: Map<String, Pair<Long?, Long?>>,
+                           receipt: VaultTransferReceipt?) {
         if (moveAccess() == null) return
         clearGallery()
-        moveFlow.start(sources, album, expected)
+        moveFlow.start(sources, album, expected, receipt)
     }
 
     internal fun moveAccess(): VaultSession.StorageAccess? =

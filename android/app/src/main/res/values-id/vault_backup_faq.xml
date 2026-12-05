@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_faq_title">Pertanyaan umum</string>
+    <string name="backup_faq_q1">Apa saja isi cadangan terenkripsi?</string>
+    <string name="backup_faq_a1">Semua media, album, dan informasi terkait di Vault Pribadi. Isi galeri biasa dan setelan aplikasi tidak disertakan.</string>
+    <string name="backup_faq_q2">Kapan saya perlu membuat cadangan?</string>
+    <string name="backup_faq_a2">Sebelum pindah perangkat atau melakukan reset pabrik, serta untuk mencegah kehilangan data yang tidak disengaja.</string>
+    <string name="backup_faq_q3">Mengapa cadangan tidak bisa dipulihkan?</string>
+    <string name="backup_faq_a3">Vault Pribadi harus sudah disiapkan, kosong, dan tanpa transfer tertunda. Ini melindungi isi yang ada agar tidak tertimpa.</string>
+    <string name="backup_faq_q4">Di mana file yang dipulihkan akan muncul?</string>
+    <string name="backup_faq_a4">Media dan album yang dipulihkan muncul di Vault Pribadi, bukan galeri biasa.</string>
+    <string name="backup_faq_q5">Apa perbedaan Periksa dan Pulihkan?</string>
+    <string name="backup_faq_a5">Periksa memverifikasi integritas dan isi cadangan. Pulihkan mengembalikan isinya ke Vault Pribadi.</string>
+    <string name="backup_faq_q6">Bagaimana jika saya lupa kata sandi atau kunci pemulihan?</string>
+    <string name="backup_faq_a6">Cadangan tidak dapat dipulihkan tanpa kata sandi atau kunci yang sesuai. PIN Vault tidak bisa menggantikannya.</string>
+    <string name="backup_faq_q7">Apakah saya perlu menyimpan file .nvb?</string>
+    <string name="backup_faq_a7">Ya. Simpan cadangan terenkripsi di tempat aman, sebaiknya di luar perangkat ini, dan simpan kata sandi atau kuncinya secara terpisah. Menghapus Nuvia atau data aplikasinya dapat menghapus isi Vault lokal.</string>
+    <string name="backup_faq_q8">Apakah cadangan diperbarui otomatis?</string>
+    <string name="backup_faq_a8">Tidak. Setiap cadangan merekam keadaan Vault Pribadi pada saat dibuat. Buat cadangan baru setelah perubahan penting.</string>
+    <string name="backup_safety_title">Jaga cadangan tetap aman</string>
+    <string name="backup_safety_body">Simpan file .nvb dan pisahkan kata sandi cadangan atau kunci pemulihannya. Keduanya diperlukan untuk pemulihan.</string>
+</resources>

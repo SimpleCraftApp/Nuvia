@@ -54,3 +54,40 @@ class GallerySelection {
     anchor = null;
   }
 }
+
+/// Applies only the public effects reported for this originating selection.
+class GalleryVaultTransfer {
+  GalleryVaultTransfer(this.request, this.operation, this.items);
+
+  final int request;
+  final String operation;
+  final List<MediaIdentity> items;
+  bool _received = false;
+
+  bool matches(Object? result) =>
+      result is Map &&
+      result['request'] == request &&
+      result['operation'] == operation;
+
+  void reconcile(GallerySelection selection, Object? result) {
+    if (_received || !matches(result)) return;
+    _received = true;
+    final receipt = result as Map;
+    final effects = <String>{};
+    for (final key in [
+      'confirmed',
+      if (operation == 'vaultMove') 'unavailable',
+    ]) {
+      final values = receipt[key];
+      if (values is List) effects.addAll(values.whereType<String>());
+    }
+    selection.removeAll(
+      items
+          .where(
+            (item) => effects.contains(item.uri) && selection.contains(item),
+          )
+          .map((item) => item.uri)
+          .toList(),
+    );
+  }
+}

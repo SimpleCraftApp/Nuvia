@@ -45,7 +45,7 @@ internal class VaultMove(private val context: Context, private val service: Vaul
     }
 
     fun removeFromGallery(access: VaultSession.StorageAccess, ticket: VaultMoveTicket,
-                          cancel: CancellationSignal, moving: () -> Unit = {}) {
+                          cancel: CancellationSignal, moved: () -> Unit = {}, moving: () -> Unit = {}) {
         val buffer = ByteArray(VaultContainer.BUFFER)
         val digest = MessageDigest.getInstance("SHA-256")
         try {
@@ -85,6 +85,7 @@ internal class VaultMove(private val context: Context, private val service: Vaul
                         }
                         if (changed == 0) throw VaultFailure(VaultFault.SOURCE_CHANGED)
                         if (changed != 1) throw VaultFailure(VaultFault.COMMIT_UNCERTAIN)
+                        moved()
                     }
                 }
             }

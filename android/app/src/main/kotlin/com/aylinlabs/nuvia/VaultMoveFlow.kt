@@ -20,7 +20,7 @@ internal class VaultMoveFlow(private val host: VaultActivity, private val servic
         var original = VaultMoveOriginal.RETAINED
         var ticket: VaultMoveTicket? = null
     }
-    private class Operation(val items: List<Item>) {
+    private class Operation(val items: List<Item>, val receipt: VaultTransferReceipt?) {
         var phase = Phase.PREPARING
         var request = 0
         var cancel = CancellationSignal()
@@ -40,11 +40,13 @@ internal class VaultMoveFlow(private val host: VaultActivity, private val servic
     private var resultView: View? = null
     private var closed = false
 
-    fun start(sources: List<String>, album: UUID?, expected: Map<String, Pair<Long?, Long?>>) {
+    fun start(sources: List<String>, album: UUID?, expected: Map<String, Pair<Long?, Long?>>,
+              receipt: VaultTransferReceipt?) {
         if (operation != null || sources.size !in 1..100) return
         val access = host.moveAccess() ?: return
-        val op = Operation(sources.distinct().map(::Item))
+        val op = Operation(sources.distinct().map(::Item), receipt)
         operation = op
+        receipt?.started(true)
         displayProgress(op, R.string.text_preparing_vault_move)
         worker.execute {
             for ((index, item) in op.items.withIndex()) {
@@ -124,6 +126,7 @@ internal class VaultMoveFlow(private val host: VaultActivity, private val servic
         val op = operation ?: return false
         if (op.phase != Phase.CONSENT || op.request != request) return false
         op.declined = !granted
+        if (!granted) op.receipt?.settled(true, "declined")
         op.phase = if (granted) Phase.GRANTED else Phase.RESULT
         resume()
         return true
@@ -141,18 +144,23 @@ internal class VaultMoveFlow(private val host: VaultActivity, private val servic
                 val prior = op.items.take(index).firstOrNull { it.ticket?.uri == ticket.uri }
                 if (prior != null) {
                     item.original = prior.original
+                    if (item.original == VaultMoveOriginal.TRASHED) op.receipt?.confirmed(true, item.uri)
                     continue
                 }
                 publishProgress(op, R.string.vault_move_verifying, index + 1, op.items.size)
                 try {
-                    mover.removeFromGallery(access, ticket, op.cancel) {
+                    mover.removeFromGallery(access, ticket, op.cancel,
+                        moved = { op.receipt?.confirmed(true, item.uri) }) {
                         publishProgress(op, R.string.vault_move_trashing, index + 1, op.items.size)
                     }
                     item.original = VaultMoveOriginal.TRASHED
                     receipts.entries.removeAll { it.value.uri == ticket.uri }
                 } catch (error: Exception) {
                     val fault = (error as? VaultFailure)?.fault
-                    if (fault == VaultFault.COMMIT_UNCERTAIN) item.original = VaultMoveOriginal.UNCERTAIN
+                    if (fault == VaultFault.COMMIT_UNCERTAIN) {
+                        item.original = VaultMoveOriginal.UNCERTAIN
+                        op.receipt?.markUncertain(true)
+                    }
                     if (op.failure == null) op.failure = fault ?: VaultFault.IO
                     if (op.stopRequested || fault == VaultFault.LOCKED) break
                 }
@@ -203,6 +211,12 @@ internal class VaultMoveFlow(private val host: VaultActivity, private val servic
         if (resultView?.isAttachedToWindow == true) return
         val outcomes = op.items.distinctBy { it.ticket?.uri?.toString() ?: it.uri }
         val summary = VaultMoveSummary(outcomes.map { VaultMoveOutcome(it.copy, it.original) })
+        op.receipt?.settled(true, when {
+            summary.complete -> "complete"
+            op.declined -> "declined"
+            op.cancelled -> "cancelled"
+            else -> "partial"
+        })
         if (summary.complete) {
             operation = null
             host.completeMove(host.getString(R.string.vault_move_success, summary.moved))
