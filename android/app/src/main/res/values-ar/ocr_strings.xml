@@ -3,9 +3,12 @@
     <string name="ocr_action">التعرّف على النص</string>
     <string name="ocr_working">جارٍ التعرّف على النص…</string>
     <string name="ocr_title">النص الذي تم التعرّف عليه</string>
-    <string name="ocr_read_text">قراءة النص</string>
+    <string name="ocr_read_text">استخراج النص</string>
+    <string name="ocr_tap_text">اضغط على كلمة لتحديدها.</string>
+    <string name="ocr_no_text_here">لا يوجد نص بالقرب من هذا الموضع.</string>
+    <string name="ocr_search">بحث</string>
+    <string name="ocr_share_failed">تعذّرت مشاركة النص.</string>
     <string name="ocr_select_all">تحديد الكل</string>
-    <string name="ocr_copy_selection">نسخ التحديد</string>
     <string name="ocr_copy_all">نسخ الكل</string>
     <string name="ocr_close">إغلاق وضع النص</string>
     <string name="ocr_empty">لم يتم العثور على نص.</string>

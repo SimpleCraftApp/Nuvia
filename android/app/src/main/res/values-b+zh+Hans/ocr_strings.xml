@@ -3,9 +3,12 @@
     <string name="ocr_action">识别文字</string>
     <string name="ocr_working">正在识别文字…</string>
     <string name="ocr_title">识别出的文字</string>
-    <string name="ocr_read_text">阅读文字</string>
+    <string name="ocr_read_text">提取文字</string>
+    <string name="ocr_tap_text">点按一个词即可选中。</string>
+    <string name="ocr_no_text_here">该位置附近没有文字。</string>
+    <string name="ocr_search">搜索</string>
+    <string name="ocr_share_failed">无法分享文字。</string>
     <string name="ocr_select_all">全选</string>
-    <string name="ocr_copy_selection">复制选中文字</string>
     <string name="ocr_copy_all">复制全部</string>
     <string name="ocr_close">关闭文字模式</string>
     <string name="ocr_empty">未找到文字。</string>

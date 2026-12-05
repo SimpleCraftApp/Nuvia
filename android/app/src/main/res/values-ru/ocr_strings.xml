@@ -3,9 +3,12 @@
     <string name="ocr_action">Распознать текст</string>
     <string name="ocr_working">Распознаём текст…</string>
     <string name="ocr_title">Распознанный текст</string>
-    <string name="ocr_read_text">Читать текст</string>
+    <string name="ocr_read_text">Извлечь текст</string>
+    <string name="ocr_tap_text">Нажмите на слово, чтобы выделить его.</string>
+    <string name="ocr_no_text_here">Рядом с этим местом нет текста.</string>
+    <string name="ocr_search">Поиск</string>
+    <string name="ocr_share_failed">Не удалось поделиться текстом.</string>
     <string name="ocr_select_all">Выбрать всё</string>
-    <string name="ocr_copy_selection">Копировать выделенное</string>
     <string name="ocr_copy_all">Копировать всё</string>
     <string name="ocr_close">Закрыть режим текста</string>
     <string name="ocr_empty">Текст не найден.</string>

@@ -69,7 +69,7 @@ class PublicPhotoOcrInstrumentedTest {
                     val elapsed = SystemClock.elapsedRealtime() - start
                     val outcome = requireNotNull(result)
                     assertEquals(PublicPhotoOcr.Status.COMPLETE, outcome.status)
-                    val raw = ocrText(outcome.lines)
+                    val raw = requireNotNull(outcome.document).text
                     val expected = sample.lines.joinToString(" ")
                     val normalize = { value: String -> value.lowercase(java.util.Locale.ROOT)
                         .replace(Regex("\\s+"), " ").trim() }

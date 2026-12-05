@@ -3,9 +3,12 @@
     <string name="ocr_action">Kenali teks</string>
     <string name="ocr_working">Mengenali teks…</string>
     <string name="ocr_title">Teks yang dikenali</string>
-    <string name="ocr_read_text">Baca teks</string>
+    <string name="ocr_read_text">Ekstrak teks</string>
+    <string name="ocr_tap_text">Ketuk kata untuk memilihnya.</string>
+    <string name="ocr_no_text_here">Tidak ada teks di dekat titik itu.</string>
+    <string name="ocr_search">Cari</string>
+    <string name="ocr_share_failed">Teks tidak dapat dibagikan.</string>
     <string name="ocr_select_all">Pilih semua</string>
-    <string name="ocr_copy_selection">Salin pilihan</string>
     <string name="ocr_copy_all">Salin semua</string>
     <string name="ocr_close">Tutup mode teks</string>
     <string name="ocr_empty">Tidak ada teks yang ditemukan.</string>

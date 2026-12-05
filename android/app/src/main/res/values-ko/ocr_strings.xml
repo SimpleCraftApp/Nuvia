@@ -3,9 +3,12 @@
     <string name="ocr_action">텍스트 인식</string>
     <string name="ocr_working">텍스트 인식 중…</string>
     <string name="ocr_title">인식한 텍스트</string>
-    <string name="ocr_read_text">텍스트 읽기</string>
+    <string name="ocr_read_text">텍스트 추출</string>
+    <string name="ocr_tap_text">단어를 탭하여 선택하세요.</string>
+    <string name="ocr_no_text_here">그 위치 근처에 텍스트가 없습니다.</string>
+    <string name="ocr_search">검색</string>
+    <string name="ocr_share_failed">텍스트를 공유할 수 없습니다.</string>
     <string name="ocr_select_all">모두 선택</string>
-    <string name="ocr_copy_selection">선택한 텍스트 복사</string>
     <string name="ocr_copy_all">모두 복사</string>
     <string name="ocr_close">텍스트 모드 닫기</string>
     <string name="ocr_empty">텍스트를 찾을 수 없습니다.</string>

@@ -18,11 +18,11 @@ class PublicPhotoOcrTest {
     }
 
     @Test fun copyUsesReadingOrderAndPreservesParagraphsAndUnicode() {
-        val lines = listOf(OcrLine(0, "Café", null), OcrLine(0, "Second line", null),
-            OcrLine(1, "São Paulo", null))
-        assertEquals("Café\nSecond line\n\nSão Paulo", ocrText(lines))
-        assertEquals("Café\n\nSão Paulo", ocrText(lines, setOf(2, 0)))
-        assertEquals("", ocrText(lines, emptySet()))
+        val region = OcrRegion(.1f, .1f, .5f, .2f)
+        val document = OcrDocument(listOf(OcrLine(0, "Café", region), OcrLine(0, "Second line", region),
+            OcrLine(1, "São Paulo", region)))
+        assertEquals("Café\nSecond line\n\nSão Paulo", document.selected(requireNotNull(document.all())))
+        assertEquals("Café\nSecond line", document.selected(OcrRange(0, 2, 0)))
     }
 
     @Test fun cancelledRevokedAndStaleJobsCannotPublish() {

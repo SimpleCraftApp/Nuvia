@@ -3,9 +3,12 @@
     <string name="ocr_action">Reconhecer texto</string>
     <string name="ocr_working">Reconhecendo texto…</string>
     <string name="ocr_title">Texto reconhecido</string>
-    <string name="ocr_read_text">Ler texto</string>
+    <string name="ocr_read_text">Extrair texto</string>
+    <string name="ocr_tap_text">Toque em uma palavra para selecioná-la.</string>
+    <string name="ocr_no_text_here">Não há texto perto desse ponto.</string>
+    <string name="ocr_search">Pesquisar</string>
+    <string name="ocr_share_failed">Não foi possível compartilhar o texto.</string>
     <string name="ocr_select_all">Selecionar tudo</string>
-    <string name="ocr_copy_selection">Copiar seleção</string>
     <string name="ocr_copy_all">Copiar tudo</string>
     <string name="ocr_close">Fechar modo de texto</string>
     <string name="ocr_empty">Nenhum texto encontrado.</string>

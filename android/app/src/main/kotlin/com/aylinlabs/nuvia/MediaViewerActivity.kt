@@ -213,7 +213,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 if (appGate.consumeBack() || binAccessOffer?.dismiss() == true ||
                     (management.isInitialized() && management.value.dismissAccessOffer()) || overflow?.dismiss() == true) return
                 if (ocrOverlay != null) {
-                    closeOcr()
+                    if (ocrOverlay?.dismissReader() != true) closeOcr()
                     return
                 }
                 if (::pager.isInitialized && resumed) closeViewer() else finish()
@@ -814,8 +814,18 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         markPresentationReady()
         loading = null
         pager.page.removeAllViews()
-        val picture = ZoomPicture(this, frame, savedZoom, onViewportChanged = ::queuePhotoDetail)
+        val picture = ZoomPicture(this, frame, savedZoom, onViewportChanged = {
+            queuePhotoDetail(it)
+            ocrOverlay?.viewportChanged()
+        })
         pager.picture = picture
+        pager.onPhotoLongPress = if (!externallyOpened && !inBin && frame.drawable !is AnimatedImageDrawable &&
+            !frame.previewOnly && frame.mime in setOf("image/jpeg", "image/png", "image/webp")) {
+            { point ->
+                val item = favoriteIdentity
+                item != null && openOcr(item, point)
+            }
+        } else null
         pager.page.addView(picture, FrameLayout.LayoutParams(-1, -1))
         animatedImage = frame.drawable as? AnimatedImageDrawable
         if (resumed) animatedImage?.start()
@@ -1006,6 +1016,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         player?.close()
         pager.picture?.releaseMedia()
         pager.picture = null
+        pager.onPhotoLongPress = null
         pager.page.removeAllViews()
     }
 
@@ -1246,25 +1257,34 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         !inBin && !item.video && resumed && appGate.allowed && item.uri == navigation.current.uri &&
             favoriteIdentity == item && GalleryBridge.mediaKind(Uri.parse(item.uri)) == MediaKind.IMAGE
 
-    private fun openOcr(item: FavoriteIdentity) {
-        val picture = pager.picture ?: return
+    private fun openOcr(item: FavoriteIdentity, point: PhotoPoint? = null): Boolean {
+        val picture = pager.picture ?: return false
         val page = token
         fun authorized() = !externallyOpened && !isFinishing && !isDestroyed &&
             token == page && pager.picture === picture && mayOpenPublicPhoto(item)
-        if (!authorized() || ocrOverlay != null) return
+        if (!authorized() || ocrOverlay != null || closingWithMotion || morph.playing) return false
+        val hit = point?.let {
+            val bounds = picture.ocrImageBounds ?: return false
+            if (it.x !in bounds.left..bounds.right || it.y !in bounds.top..bounds.bottom ||
+                bounds.left >= bounds.right || bounds.top >= bounds.bottom) return false
+            OcrPoint(((it.x - bounds.left) / (bounds.right - bounds.left)).toFloat(),
+                ((it.y - bounds.top) / (bounds.bottom - bounds.top)).toFloat())
+        }
+        if (hit != null) NuviaHaptics.perform(pager, "longPress")
         pager.cancelInteraction()
-        val overlay = OcrViewerOverlay(this, picture, chrome, ::authorized) { closeOcr() }
+        val overlay = OcrViewerOverlay(this, picture, chrome, ::authorized, hit) { closeOcr() }
         ocrOverlay = overlay
         pager.page.addView(overlay, FrameLayout.LayoutParams(-1, -1))
         overlay.requestApplyInsets()
         updatePlaybackControls()
         if (picture.frame.drawable is AnimatedImageDrawable || picture.frame.previewOnly) {
             overlay.show(PublicPhotoOcr.Result(PublicPhotoOcr.Status.UNSUPPORTED))
-            return
+            return true
         }
         publicOcr.value.recognize(Uri.parse(item.uri), ::authorized) {
             if (ocrOverlay === overlay) overlay.show(it)
         }
+        return true
     }
 
     private fun closeOcr(restoreControls: Boolean = true) {

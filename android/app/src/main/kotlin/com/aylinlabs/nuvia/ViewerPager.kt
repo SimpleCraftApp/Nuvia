@@ -39,6 +39,11 @@ internal class ViewerPager(
     private var adjustingLevel = false
     var onVideoDoubleTap: ((Float) -> Boolean)? = null
     var onTouchStart: (() -> Boolean)? = null
+    var onPhotoLongPress: ((PhotoPoint) -> Boolean)? = null
+        set(value) {
+            field = value
+            taps.setIsLongpressEnabled(value != null)
+        }
     var canDismiss: () -> Boolean = { false }
     var onDismiss: () -> Unit = {}
     var onDismissProgress: (Float) -> Unit = {}
@@ -83,6 +88,13 @@ internal class ViewerPager(
         }
 
         override fun onDoubleTapEvent(event: MotionEvent): Boolean = true
+
+        override fun onLongPress(event: MotionEvent) {
+            if (!moved && !pinched && !dismissing && direction == null && settling == null &&
+                onPhotoLongPress?.invoke(PhotoPoint(event.x.toDouble(), event.y.toDouble())) == true) {
+                skipTouch = true
+            }
+        }
     }).apply { setIsLongpressEnabled(false) }
 
     private val scale = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {

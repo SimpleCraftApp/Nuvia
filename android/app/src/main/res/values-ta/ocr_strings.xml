@@ -3,9 +3,12 @@
     <string name="ocr_action">உரையை அடையாளம் காண்</string>
     <string name="ocr_working">உரை அடையாளம் காணப்படுகிறது…</string>
     <string name="ocr_title">அடையாளம் கண்ட உரை</string>
-    <string name="ocr_read_text">உரையைப் படி</string>
+    <string name="ocr_read_text">உரையைப் பிரித்தெடு</string>
+    <string name="ocr_tap_text">ஒரு சொல்லைத் தேர்ந்தெடுக்க அதைத் தட்டவும்.</string>
+    <string name="ocr_no_text_here">அந்த இடத்தின் அருகே உரை இல்லை.</string>
+    <string name="ocr_search">தேடு</string>
+    <string name="ocr_share_failed">உரையைப் பகிர முடியவில்லை.</string>
     <string name="ocr_select_all">அனைத்தையும் தேர்ந்தெடு</string>
-    <string name="ocr_copy_selection">தேர்ந்தெடுத்ததை நகலெடு</string>
     <string name="ocr_copy_all">அனைத்தையும் நகலெடு</string>
     <string name="ocr_close">உரைப் பயன்முறையை மூடு</string>
     <string name="ocr_empty">உரை எதுவும் கிடைக்கவில்லை.</string>
