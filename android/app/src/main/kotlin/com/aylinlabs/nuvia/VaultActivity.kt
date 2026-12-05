@@ -56,8 +56,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     private var pickedAlbum: java.util.UUID? = null
     private var pickerOutstanding = false
     private var moveRequested = false
-    private var moveTickets = emptyList<VaultMoveTicket>()
-    private var moveGranted: Boolean? = null
+    private val moveFlow by lazy { VaultMoveFlow(this, service, style) }
     private var expected = emptyMap<String, Pair<Long?,Long?>>()
     private fun clearGallery() {
         gallery?.close()
@@ -67,8 +66,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != Intent.ACTION_SCREEN_OFF) return
-            moveTickets = emptyList()
-            moveGranted = null
+            moveFlow.pause(screenLocked = true)
             session.pause()
             session.lock()
             clearGallery()
@@ -101,7 +99,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         if (NuviaVisualTheme.reducedMotion(this)) window.setWindowAnimations(0)
         style.applySystemBars(window)
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(
-            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { if (!appGate.consumeBack() && !biometricFlow.dismiss() && !backup.cancelOnBack() && gallery?.back() != true) finish() }
+            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { if (!appGate.consumeBack() && !biometricFlow.dismiss() && !backup.cancelOnBack() && !cancelMove() && gallery?.back() != true) finish() }
         val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screen, filter, Context.RECEIVER_NOT_EXPORTED)
         else registerReceiver(screen, filter)
@@ -137,6 +135,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         appAuthorized = false
         active = false
         session.lock()
+        moveFlow.pause()
         clearGallery()
         abandonInput()
         progress()
@@ -151,6 +150,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) backup.hideKey()
+        else if (!busy) moveFlow.resume()
     }
 
     override fun onPause() {
@@ -158,6 +158,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         appAuthorized = false
         active = false
         session.pause()
+        moveFlow.pause()
         clearGallery()
         progress()
         abandonInput()
@@ -173,6 +174,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
 
     override fun finish() {
         session.lock()
+        moveFlow.pause(screenLocked = true)
         abandonInput()
         super.finish()
     }
@@ -181,6 +183,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         clearGallery()
         session.lock()
         backup.close()
+        moveFlow.close()
         appGate.destroy()
         unregisterReceiver(screen)
         abandonInput()
@@ -269,6 +272,8 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             if (target == Target.SETTINGS) showSettings() else chooseMethod()
         } else if (!session.isUnlocked()) {
             showUnlock()
+        } else if (target == Target.SHELL && moveFlow.resume()) {
+            return
         } else if (target == Target.SETTINGS) {
             showSettings()
         } else {
@@ -523,7 +528,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 
-    private fun showVault(unlock: VaultUnlockTrace? = null) {
+    private fun showVault(unlock: VaultUnlockTrace? = null, moveMessage: String? = null) {
         if (!session.isUnlocked()) return showUnlock()
         clearGallery()
         setSecure(profile.options.protectScreens || Build.VERSION.SDK_INT < 33)
@@ -537,35 +542,33 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         val moving = moveRequested
         moveRequested = false
         ui.start(unlock) {
-            val granted = moveGranted
-            if (granted != null) {
-                val tickets = moveTickets
-                moveTickets = emptyList()
-                moveGranted = null
-                if (granted && tickets.isNotEmpty()) ui.finishMove(tickets)
-                else ui.moveNotice(getString(R.string.text_move_not_completed_originals_were_kept))
-            } else if (sources.isNotEmpty()) {
+            moveMessage?.let(ui::announceCompletedMove)
+            if (sources.isNotEmpty()) {
                 if (moving) ui.confirmMove(sources, album, fingerprints)
                 else ui.confirmImport(sources, album, fingerprints)
             }
         }
     }
 
-    internal fun requestMoveConsent(tickets: List<VaultMoveTicket>) {
-        if (Build.VERSION.SDK_INT < 30 || !active || !session.isUnlocked() ||
-            !appGate.allowed || tickets.isEmpty()) {
-            gallery?.moveNotice(getString(R.string.text_move_not_completed_originals_were_kept))
-            return
-        }
-        try {
-            val permission = android.provider.MediaStore.createWriteRequest(contentResolver, tickets.map { it.uri })
-            moveTickets = tickets
-            startIntentSenderForResult(permission.intentSender, 7402, null, 0, 0, 0)
-        } catch (_: Exception) {
-            moveTickets = emptyList()
-            gallery?.moveNotice(getString(R.string.text_android_couldn_t_grant_access_originals_were_kept))
-        }
+    internal fun startMove(sources: List<String>, album: java.util.UUID?, expected: Map<String, Pair<Long?, Long?>>) {
+        if (moveAccess() == null) return
+        clearGallery()
+        moveFlow.start(sources, album, expected)
     }
+
+    internal fun moveAccess(): VaultSession.StorageAccess? =
+        if (active && appAuthorized && appGate.allowed && !isFinishing && session.isUnlocked())
+            runCatching { session.storageAccess() }.getOrNull() else null
+
+    internal fun movePage(title: Int, content: LinearLayout.() -> Unit) =
+        screen(getString(title), null, true, content)
+
+    internal fun completeMove(message: String?) {
+        if (moveAccess() == null) return
+        showVault(moveMessage = message)
+    }
+
+    private fun cancelMove() = moveAccess() != null && moveFlow.cancel()
 
     internal fun pickMedia(album: java.util.UUID?, move: Boolean = false) {
         pickedAlbum = album
@@ -585,10 +588,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode,resultCode,data)
         if (backup.result(requestCode, resultCode, data)) resumeBackupContinuation()
-        if (requestCode == 7402 && moveTickets.isNotEmpty()) {
-            moveGranted = resultCode == RESULT_OK
-            if (active && session.isUnlocked()) showVault()
-        }
+        if (moveFlow.result(requestCode, resultCode == RESULT_OK)) return
         if (requestCode == 7401 && pickerOutstanding) {
             pickerOutstanding = false
             if (resultCode == RESULT_OK) {
@@ -602,7 +602,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     @Deprecated("Native vault navigation")
-    override fun onBackPressed() { if (!appGate.consumeBack() && !biometricFlow.dismiss() && !backup.cancelOnBack() && gallery?.back() != true) super.onBackPressed() }
+    override fun onBackPressed() { if (!appGate.consumeBack() && !biometricFlow.dismiss() && !backup.cancelOnBack() && !cancelMove() && gallery?.back() != true) super.onBackPressed() }
     override fun onTrimMemory(level: Int) { super.onTrimMemory(level); gallery?.trim() }
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)

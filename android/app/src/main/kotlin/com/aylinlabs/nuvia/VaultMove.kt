@@ -26,19 +26,26 @@ internal class VaultMove(private val context: Context, private val service: Vaul
     private val resolver = context.contentResolver
 
     fun prepare(access: VaultSession.StorageAccess, uri: Uri, album: UUID?, cancel: CancellationSignal,
-                generation: Long?, added: Long?, progress: (Long, Long) -> Unit): VaultMoveTicket {
+                generation: Long?, added: Long?, prior: (Uri) -> VaultMoveTicket?,
+                published: (VaultMoveTicket) -> Unit, progress: (Long, Long) -> Unit): VaultMoveTicket {
         val original = canonical(uri)
         val stamp = read(original, cancel)
         if ((generation != null && stamp.added != generation) || (added != null && stamp.date != added))
             throw VaultFailure(VaultFault.SOURCE_CHANGED)
-        val id = PrivateTransfers(context, service.storage, service.session)
-            .copy(access, original, album, cancel, generation, added, exactOriginal = true, progress = progress)
+        val existing = prior(original)
+        val id = if (existing?.stamp == stamp) {
+            service.storage.verify(access, existing.item, cancel)
+            published(existing)
+            existing.item
+        } else PrivateTransfers(context, service.storage, service.session)
+            .copy(access, original, album, cancel, generation, added, exactOriginal = true,
+                published = { published(VaultMoveTicket(original, it, stamp)) }, progress = progress)
         if (read(original, cancel) != stamp) throw VaultFailure(VaultFault.SOURCE_CHANGED)
         return VaultMoveTicket(original, id, stamp)
     }
 
     fun removeFromGallery(access: VaultSession.StorageAccess, ticket: VaultMoveTicket,
-                          cancel: CancellationSignal) {
+                          cancel: CancellationSignal, moving: () -> Unit = {}) {
         val buffer = ByteArray(VaultContainer.BUFFER)
         val digest = MessageDigest.getInstance("SHA-256")
         try {
@@ -64,12 +71,20 @@ internal class VaultMove(private val context: Context, private val service: Vaul
                         throw VaultFailure(VaultFault.SOURCE_CHANGED)
                     service.session.withStorageAccess(access) {
                         cancel.throwIfCanceled()
+                        moving()
                         // MediaStore can atomically match a row, but cannot compare file bytes and
                         // permanently unlink them in the same operation. Keep removal recoverable.
-                        val changed = resolver.update(ticket.uri, ContentValues().apply {
-                            put(MediaStore.MediaColumns.IS_TRASHED, 1)
-                        }, VaultMoveStamp.MATCH, ticket.stamp.arguments())
-                        if (changed != 1) throw VaultFailure(VaultFault.SOURCE_CHANGED)
+                        val changed = try {
+                            resolver.update(ticket.uri, ContentValues().apply {
+                                put(MediaStore.MediaColumns.IS_TRASHED, 1)
+                            }, VaultMoveStamp.MATCH, ticket.stamp.arguments())
+                        } catch (denied: SecurityException) {
+                            throw denied
+                        } catch (error: Exception) {
+                            throw VaultFailure(VaultFault.COMMIT_UNCERTAIN, error)
+                        }
+                        if (changed == 0) throw VaultFailure(VaultFault.SOURCE_CHANGED)
+                        if (changed != 1) throw VaultFailure(VaultFault.COMMIT_UNCERTAIN)
                     }
                 }
             }

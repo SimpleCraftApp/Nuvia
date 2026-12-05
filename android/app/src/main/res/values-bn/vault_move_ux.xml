@@ -1,0 +1,11 @@
+<resources>
+    <string name="vault_move_action">ভল্টে সরান</string>
+    <string name="vault_move_selection">নির্বাচিত আইটেম: %1$d</string>
+    <string name="vault_move_encrypting">%2$dটির মধ্যে %1$dটি এনক্রিপ্ট করা হচ্ছে</string>
+    <string name="vault_move_verifying">%2$dটির মধ্যে %1$dটি যাচাই করা হচ্ছে</string>
+    <string name="vault_move_trashing">%2$dটির মধ্যে %1$dটি মূল ফাইল রিসাইকেল বিনে সরানো হচ্ছে</string>
+    <string name="vault_move_declined">Android-এর নিশ্চিতকরণ প্রত্যাখ্যান বা বাতিল করা হয়েছে।</string>
+    <string name="vault_move_success">প্রাইভেট ভল্টে সরানো হয়েছে\nরিসাইকেল বিনে সরানো মূল ফাইল: %1$d</string>
+    <string name="vault_move_summary">নিশ্চিত এনক্রিপ্ট করা কপি: %1$d\nরিসাইকেল বিনে সরানো মূল ফাইল: %2$d\nরাখা মূল ফাইল: %3$d\nপ্রক্রিয়া করা হয়নি: %4$d\nঅনিশ্চিত ফলাফল: %5$d</string>
+    <string name="vault_move_confirmation_recoverable">নির্বাচিত আইটেম এনক্রিপ্ট করে প্রাইভেট ভল্টে রাখা হবে। মূল ফাইল সিস্টেমের রিসাইকেল বিনে যাবে। স্থায়ীভাবে মুছে ফেলা বা স্বয়ংক্রিয়ভাবে সরানো পর্যন্ত সেগুলি ফেরানো যাবে।</string>
+</resources>

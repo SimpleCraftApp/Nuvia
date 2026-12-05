@@ -1,0 +1,11 @@
+<resources>
+    <string name="vault_move_action">Mover a la bóveda</string>
+    <string name="vault_move_selection">Elementos seleccionados: %1$d</string>
+    <string name="vault_move_encrypting">Cifrando %1$d de %2$d</string>
+    <string name="vault_move_verifying">Verificando %1$d de %2$d</string>
+    <string name="vault_move_trashing">Moviendo el original %1$d de %2$d a la papelera</string>
+    <string name="vault_move_declined">Se rechazó o canceló la confirmación de Android.</string>
+    <string name="vault_move_success">Movido a la bóveda privada\nOriginales movidos a la papelera: %1$d</string>
+    <string name="vault_move_summary">Copias cifradas confirmadas: %1$d\nOriginales en la papelera: %2$d\nOriginales conservados: %3$d\nElementos sin procesar: %4$d\nResultados inciertos: %5$d</string>
+    <string name="vault_move_confirmation_recoverable">Los elementos seleccionados se cifrarán y guardarán en la bóveda privada. Los originales pasarán a la papelera del sistema, donde se podrán recuperar hasta que se eliminen definitivamente o de forma automática.</string>
+</resources>

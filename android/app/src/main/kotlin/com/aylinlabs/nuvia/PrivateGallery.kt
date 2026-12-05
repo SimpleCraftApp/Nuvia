@@ -118,7 +118,10 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private val searchWorker = ThreadPoolExecutor(1, 1, 10L, TimeUnit.SECONDS, ArrayBlockingQueue(1)).apply {
         allowCoreThreadTimeOut(true)
     }
-    private data class BrowsePage(val rows: List<PrivateItem>, val counts: Map<UUID, Int>, val offset: Int)
+    private data class BrowsePage(val rows: List<PrivateItem>, val counts: Map<UUID, Int>, val offset: Int, val hasNext: Boolean)
+    private var hasNextPage = false
+    private var previousPageButton: View? = null
+    private var nextPageButton: View? = null
     private var searchBase: BrowsePage? = null
     private var searchBaseQuery = ""
     private val rootPages = mutableMapOf<Boolean, BrowsePage>()
@@ -595,11 +598,13 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
                 gravity = Gravity.END
                 addView(style.button(host.getString(R.string.action_cancel)) { frame.close(sheet::dismiss) })
+                val spaced = label == host.getString(R.string.vault_move_action)
+                if (spaced) orientation = LinearLayout.VERTICAL
                 addView(style.button(label, emphasized = !danger) {
                     if (valid() && accept()) sheet.dismiss()
                 }.apply {
                     if (danger) setTextColor(style.error)
-                })
+                }, LinearLayout.LayoutParams(-2, -2).apply { if (spaced) topMargin = style.dp(8) })
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = style.dp(12) })
         }
         frame = FluidDialogFrame(host, ScrollView(host).apply {
@@ -681,16 +686,11 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         if (opening) status.text = host.getString(R.string.vault_opening_collection)
         unlock?.mark(UnlockStep.COLLECTION_SURFACE)
         work({
-            val query: (VaultCatalog) -> Pair<List<PrivateItem>, Map<UUID, Int>> = { catalog ->
-                val page = catalog.page(album, albums, sort, offset, !albums && album == null, search, favoritesOnly,
-                    includeChildAlbums = album != null)
-                page to catalog.albumCounts(page.filter(PrivateItem::album).map(PrivateItem::id))
-            }
+            val query: (VaultCatalog) -> BrowsePage = { catalog -> readPage(catalog, album, albums, offset) }
             if (opening) store.openCollection(access, query) else store.catalog(access, query)
-        }, { (page, counts) ->
+        }, { page ->
             busy = false
-            rows = page
-            albumCounts = counts
+            setPage(page)
             drawGrid()
             unlock?.mark(UnlockStep.COLLECTION_READY)
             unlock?.committed(root, UnlockStep.GALLERY_COMMITTED) { valid() && !busy }
@@ -713,6 +713,53 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         }, { failure ->
             error(failure)
             if (opening) buttons(host.getString(R.string.copy_retry) to { start(after = after) }, host.getString(R.string.action_close) to { host.finish() })
+        })
+    }
+
+    private fun readPage(catalog: VaultCatalog, album: UUID?, showAlbums: Boolean, position: Int,
+                         query: String = search, favorites: Boolean = favoritesOnly,
+                         order: PrivateSort = sort, cancel: CancellationSignal? = null): BrowsePage {
+        fun at(offset: Int) = catalog.browsePage(album, showAlbums, order, offset, !showAlbums && album == null,
+            query, favorites, includeChildAlbums = album != null, cancel = cancel)
+        var actual = position
+        var result = at(actual)
+        if (actual > 0 && result.items.isEmpty()) {
+            actual = (actual - VAULT_PAGE_SIZE).coerceAtLeast(0)
+            result = at(actual)
+            if (actual > 0 && result.items.isEmpty()) {
+                actual = 0
+                result = at(actual)
+            }
+        }
+        return BrowsePage(result.items, catalog.albumCounts(result.items.filter(PrivateItem::album).map(PrivateItem::id)),
+            actual, result.hasNext)
+    }
+
+    private fun setPage(page: BrowsePage) {
+        rows = page.rows
+        albumCounts = page.counts
+        offset = page.offset
+        hasNextPage = page.hasNext
+    }
+
+    private fun turnPage(forward: Boolean) {
+        if (!valid() || busy || searchField != null || selected.isNotEmpty() ||
+            (if (forward) !hasNextPage else offset == 0)) return
+        val target = offset + if (forward) VAULT_PAGE_SIZE else -VAULT_PAGE_SIZE
+        val album = parent?.id
+        val order = sort
+        val showAlbums = albums
+        val query = search
+        val favorites = favoritesOnly
+        busy = true
+        updatePaging()
+        work({ store.catalog(access) { readPage(it, album, showAlbums, target, query, favorites, order) } }, { page ->
+            busy = false
+            setPage(page)
+            drawGrid()
+        }, {
+            error(it)
+            updatePaging()
         })
     }
     private fun rememberGrid() {
@@ -738,9 +785,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         }
         reset()
         val changed = rows !== page.rows || albumCounts !== page.counts || offset != page.offset
-        rows = page.rows
-        albumCounts = page.counts
-        offset = page.offset
+        setPage(page)
         host.setAdaptiveContentView(surface)
         root.requestApplyInsets()
         if (changed) (grid?.adapter as? BaseAdapter)?.notifyDataSetChanged()
@@ -840,11 +885,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             grid.setSelectionFromTop(if (found >= 0) found else anchor.position.coerceAtMost(rows.lastIndex), anchor.top)
         }
         updateGridStatus()
-        pagingControls = buttons(host.getString(R.string.text_previous_page) to {
-            if (offset >= 48) { offset -= 48; load() }
-        }, host.getString(R.string.text_next_page) to {
-            if (rows.size == 48) { offset += 48; load() }
-        })
+        pagingControls = pagination()
         updatePaging()
         val dock = navigationDock ?: PrivateNavigationDock(host, style, albums, ::switchTab)
             .also { navigationDock = it }
@@ -1068,8 +1109,49 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     }
 
     private fun updatePaging() {
-        pagingControls?.visibility = if (selected.isEmpty() && searchField == null &&
-            (offset > 0 || rows.size == 48)) View.VISIBLE else View.GONE
+        pagingControls?.visibility = if (selected.isEmpty() && searchField == null) View.VISIBLE else View.GONE
+        previousPageButton?.isEnabled = !busy && offset > 0
+        nextPageButton?.isEnabled = !busy && hasNextPage
+        previousPageButton?.alpha = if (previousPageButton?.isEnabled == true) 1f else .48f
+        nextPageButton?.alpha = if (nextPageButton?.isEnabled == true) 1f else .48f
+    }
+
+    private fun pagination(): View {
+        fun control(forward: Boolean) = style.button(host.getString(
+            if (forward) R.string.text_next_page else R.string.text_previous_page
+        ), emphasized = forward) { turnPage(forward) }.apply {
+            minHeight = maxOf(style.touch, style.dp(48))
+            val color = currentTextColor
+            val arrow = VaultGlyph.BACK.drawable(style.dp(18)).mutate().apply {
+                colorFilter = android.graphics.PorterDuffColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN)
+            }
+            val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            val icon = if (forward != rtl) android.graphics.drawable.RotateDrawable().apply {
+                drawable = arrow
+                fromDegrees = 180f
+                toDegrees = 180f
+                level = 10000
+            } else arrow
+            setCompoundDrawablesRelativeWithIntrinsicBounds(if (forward) null else icon, null,
+                if (forward) icon else null, null)
+            compoundDrawablePadding = style.dp(5)
+            if (forward) background = style.flatRipple(style.accent, 30)
+            else background = style.flatRipple(android.graphics.Color.TRANSPARENT, 12)
+            gravity = (if (forward) Gravity.END else Gravity.START) or Gravity.CENTER_VERTICAL
+        }
+        val previous = control(false).also { previousPageButton = it }
+        val next = control(true).also { nextPageButton = it }
+        return LinearLayout(host).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, style.dp(6), 0, style.dp(3))
+            addView(FrameLayout(host).apply {
+                addView(previous, FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL))
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(FrameLayout(host).apply {
+                addView(next, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.CENTER_VERTICAL))
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = style.dp(8) })
+            root.addView(this, LinearLayout.LayoutParams(-1, -2))
+        }
     }
 
     private fun bindSelection(cell: View, item: PrivateItem) {
@@ -1126,16 +1208,14 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         rememberGrid()
         NuviaHaptics.perform(host.window.decorView)
         if (parent == null && search.isEmpty() && !favoritesOnly) {
-            rootPages[albums] = BrowsePage(rows, albumCounts, offset)
+            rootPages[albums] = BrowsePage(rows, albumCounts, offset, hasNextPage)
         }
         rootPages[target]?.let { page ->
             albums = target
             parent = null
             search = ""
             favoritesOnly = false
-            offset = page.offset
-            rows = page.rows
-            albumCounts = page.counts
+            setPage(page)
             grid = null
             drawGrid()
             return
@@ -1145,18 +1225,13 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         }?.offset ?: 0
         busy = true
         navigationDock?.select(target)
-        work({ store.catalog(access) { catalog ->
-            val page = catalog.page(null, target, sort, position, !target)
-            page to if (target) catalog.albumCounts(page.map { it.id }) else emptyMap()
-        } }, { (page, counts) ->
+        work({ store.catalog(access) { catalog -> readPage(catalog, null, target, position, "", false) } }, { page ->
             busy = false
             albums = target
             parent = null
             search = ""
             favoritesOnly = false
-            offset = position
-            rows = page
-            albumCounts = counts
+            setPage(page)
             grid = null
             drawGrid()
         }, {
@@ -1445,7 +1520,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         val header = browseHeader ?: return
         galleryMenu?.dismiss(animated = false)
         rememberGrid()
-        searchBase = BrowsePage(rows, albumCounts, offset)
+        searchBase = BrowsePage(rows, albumCounts, offset, hasNextPage)
         searchBaseQuery = search
         host.protectPrivatePanel(searchProtection, true)
         NuviaHaptics.perform(host.window.decorView)
@@ -1500,10 +1575,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             searchTask = searchWorker.submit {
                 val response = runCatching {
                     store.catalog(access) { catalog ->
-                        val page = catalog.page(album, showAlbums, order, 0, !showAlbums && album == null,
-                            query, favorites, includeChildAlbums = album != null, cancel = cancel)
-                        cancel.throwIfCanceled()
-                        BrowsePage(page, catalog.albumCounts(page.filter(PrivateItem::album).map(PrivateItem::id)), 0)
+                        readPage(catalog, album, showAlbums, 0, query, favorites, order, cancel)
                     }
                 }
                 main.post {
@@ -1522,9 +1594,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     }
 
     private fun applySearchPage(page: BrowsePage, restore: Boolean) {
-        rows = page.rows
-        albumCounts = page.counts
-        offset = page.offset
+        setPage(page)
         (grid?.adapter as? BaseAdapter)?.notifyDataSetChanged()
         val anchor = if (restore) gridAnchors[albums to parent?.id] else null
         grid?.setSelectionFromTop(anchor?.position?.coerceIn(0, rows.lastIndex.coerceAtLeast(0)) ?: 0,
@@ -1592,13 +1662,13 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     }
 
     private fun chooseDestination(folder: PrivateItem?, page: Int, deliver: (UUID?) -> Unit) {
-        work({ store.catalog(access) { it.page(folder?.id, true, PrivateSort.NAME, page) } }, { albums ->
+        work({ store.catalog(access) { it.browsePage(folder?.id, true, PrivateSort.NAME, page) } }, { result ->
             val rows = buildList {
                 add(SheetRow(host.getString(R.string.text_move_here), folder?.name ?: host.getString(R.string.copy_private_vault), VaultGlyph.CHECK) { deliver(folder?.id) })
-                for (album in albums) {
+                for (album in result.items) {
                     add(SheetRow(album.name, host.getString(R.string.text_open_album), VaultGlyph.ALBUMS, album.cover) { chooseDestination(album, 0, deliver) })
                 }
-                if (albums.size == 48) add(SheetRow(host.getString(R.string.text_more_albums), null, VaultGlyph.MORE) { chooseDestination(folder, page + 48, deliver) })
+                if (result.hasNext) add(SheetRow(host.getString(R.string.text_more_albums), null, VaultGlyph.MORE) { chooseDestination(folder, page + VAULT_PAGE_SIZE, deliver) })
                 add(SheetRow(host.getString(R.string.copy_create_album), host.getString(R.string.text_make_a_destination_in_this_folder), VaultGlyph.ADD) {
                     nameDialog(host.getString(R.string.copy_create_album), "") { name ->
                         work({ store.catalog(access) { catalog ->
@@ -1686,34 +1756,24 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     }
     fun moveNotice(message: String) = confirm(host.getString(R.string.copy_move_to_private_vault), message, host.getString(R.string.text_done)) {}
 
+    fun announceCompletedMove(message: String) {
+        if (!valid()) return
+        NuviaHaptics.perform(host.window.decorView, "confirm")
+        status.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        status.text = message
+    }
+
     fun confirmMove(sources: List<String>, album: UUID?, expected: Map<String, Pair<Long?, Long?>>) {
         if (Build.VERSION.SDK_INT < 30) {
             moveNotice(host.getString(R.string.text_secure_moves_require_android_11_or_later_your))
             return
         }
+        val count = host.getString(R.string.vault_move_selection, sources.size)
         confirm(host.getString(R.string.copy_move_to_private_vault_2),
-            host.getString(R.string.vault_move_confirmation),
-            host.getString(R.string.text_verify_copies)) {
-            val prepared = mutableListOf<VaultMoveTicket>()
-            val mover = VaultMove(host, service)
-            batch(host.getString(R.string.text_preparing_vault_move), sources, { uri, cancel, progress ->
-                val stamp = expected[uri]
-                prepared += mover.prepare(access, Uri.parse(uri), album, cancel, stamp?.first, stamp?.second) { written, total ->
-                    progress(if (written == total) host.getString(R.string.vault_verifying) else "${written * 100 / total.coerceAtLeast(1)}%")
-                }
-            }, success = host.getString(R.string.text_verified_original_awaiting_android_consent), finish = { cancelled ->
-                if (!cancelled && prepared.size == sources.size && valid()) host.requestMoveConsent(prepared.toList())
-                else moveNotice(host.getString(R.string.text_move_not_completed_originals_were_kept_any_published))
-            })
+            "$count\n\n" + host.getString(R.string.vault_move_confirmation_recoverable),
+            host.getString(R.string.vault_move_action)) {
+            host.startMove(sources, album, expected)
         }
-    }
-
-    fun finishMove(tickets: List<VaultMoveTicket>) {
-        val mover = VaultMove(host, service)
-        batch(host.getString(R.string.text_finishing_vault_move), tickets, { ticket, cancel, progress ->
-            progress(host.getString(R.string.vault_checking_copy))
-            mover.removeFromGallery(access, ticket, cancel)
-        }, success = host.getString(R.string.vault_moved_to_bin))
     }
 
     fun confirmImport(sources:List<String>, album:UUID?, expected:Map<String,Pair<Long?,Long?>>) {
@@ -1746,7 +1806,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private fun view(item: PrivateItem, origin: ViewerOrigin? = null, tilePreview: Bitmap? = null,
                      verifiedVideo: Boolean = false) {
         if (!valid()) return
-        if (viewing == null) viewerBrowsePage = BrowsePage(rows, albumCounts, offset)
+        if (viewing == null) viewerBrowsePage = BrowsePage(rows, albumCounts, offset, hasNextPage)
         reset()
         viewing = item
         val index = rows.indexOfFirst { it.id == item.id }
@@ -1772,18 +1832,19 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             if (!active()) return
             adjacent(direction)?.let { view(it); return }
             val newOffset = offset + if (direction == PageDirection.NEXT) 48 else -48
-            if (newOffset < 0) return
+            if (newOffset < 0 || (direction == PageDirection.NEXT && !hasNextPage)) return
             work({
                 store.catalog(access) {
-                    it.page(parent?.id, false, sort, newOffset, parent == null, search, favoritesOnly,
+                    it.browsePage(parent?.id, false, sort, newOffset, parent == null, search, favoritesOnly,
                         includeChildAlbums = parent != null)
                 }
             }, { page ->
-                val next = if (direction == PageDirection.NEXT) page.firstOrNull { !it.album }
-                    else page.lastOrNull { !it.album }
+                val next = if (direction == PageDirection.NEXT) page.items.firstOrNull { !it.album }
+                    else page.items.lastOrNull { !it.album }
                 if (next != null) {
                     offset = newOffset
-                    rows = page
+                    rows = page.items
+                    hasNextPage = page.hasNext
                     view(next)
                 }
             })
@@ -1799,7 +1860,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         }
         val pager = ViewerPager(host, reduced, { direction ->
             active() && !closing && privateDetails == null && (adjacent(direction) != null ||
-                if (direction == PageDirection.NEXT) rows.size == 48 else offset > 0)
+                if (direction == PageDirection.NEXT) hasNextPage else offset > 0)
         }, ::move, {
             if (playbackLocked) {
                 revealUnlock = !revealUnlock
@@ -2035,7 +2096,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 controls.render(state, visible && !morph.playing, true, true,
                     locked = playbackLocked, showUnlock = revealUnlock,
                     hasPrevious = adjacent(PageDirection.PREVIOUS) != null || offset > 0,
-                    hasNext = adjacent(PageDirection.NEXT) != null || rows.size == 48)
+                    hasNext = adjacent(PageDirection.NEXT) != null || hasNextPage)
                 if (dragging > 0f) controls.alpha = 1f - dragging
                 favorite.isEnabled = !favoritePending
                 if (favorite.isSelected != marked) {

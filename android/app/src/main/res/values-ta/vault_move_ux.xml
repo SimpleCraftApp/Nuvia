@@ -1,0 +1,11 @@
+<resources>
+    <string name="vault_move_action">பெட்டகத்துக்கு நகர்த்து</string>
+    <string name="vault_move_selection">தேர்ந்தெடுத்த உருப்படிகள்: %1$d</string>
+    <string name="vault_move_encrypting">%2$d இல் %1$d மறைகுறியாக்கப்படுகிறது</string>
+    <string name="vault_move_verifying">%2$d இல் %1$d சரிபார்க்கப்படுகிறது</string>
+    <string name="vault_move_trashing">%2$d இல் %1$d அசல் கோப்பு மறுசுழற்சித் தொட்டிக்கு நகர்த்தப்படுகிறது</string>
+    <string name="vault_move_declined">Android உறுதிப்படுத்தல் மறுக்கப்பட்டது அல்லது ரத்துசெய்யப்பட்டது.</string>
+    <string name="vault_move_success">தனிப்பட்ட பெட்டகத்துக்கு நகர்த்தப்பட்டது\nமறுசுழற்சித் தொட்டிக்கு நகர்த்திய அசல் கோப்புகள்: %1$d</string>
+    <string name="vault_move_summary">உறுதிப்படுத்திய மறைகுறியாக்கப்பட்ட நகல்கள்: %1$d\nமறுசுழற்சித் தொட்டியில் அசல்கள்: %2$d\nவைத்திருக்கும் அசல்கள்: %3$d\nசெயலாக்கப்படாதவை: %4$d\nமுடிவு தெரியாதவை: %5$d</string>
+    <string name="vault_move_confirmation_recoverable">தேர்ந்தெடுத்த உருப்படிகள் மறைகுறியாக்கப்பட்டு தனிப்பட்ட பெட்டகத்தில் சேமிக்கப்படும். அசல் கோப்புகள் கணினியின் மறுசுழற்சித் தொட்டிக்கு நகரும். நிரந்தரமாக அல்லது தானாக நீக்கப்படும் வரை மீட்டெடுக்கலாம்.</string>
+</resources>

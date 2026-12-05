@@ -106,6 +106,22 @@ class PrivateGalleryTest {
         }
     }
 
+    @Test fun catalogPageLookaheadUsesTheSameFiltersAndNeverReturnsTheExtraRow() {
+        store.catalog(access) { db ->
+            val parent = db.create("Fixture parent", null)
+            var inserted = 0
+            for (count in listOf(0, 1, 47, 48, 49, 96, 97)) {
+                while (inserted < count) db.create("Fixture ${inserted++}", parent)
+                for (offset in listOf(0, 48, 96)) {
+                    val page = db.browsePage(parent, true, PrivateSort.NAME, offset, search = "Fixture")
+                    assertEquals((count - offset).coerceIn(0, 48), page.items.size)
+                    assertEquals(count > offset + 48, page.hasNext)
+                    assertEquals(page.items, db.page(parent, true, PrivateSort.NAME, offset, search = "Fixture"))
+                }
+            }
+        }
+    }
+
     @Test fun nestedAlbumsTransactionsAndRecovery() {
         val ids = store.catalog(access) { db ->
             val a=db.create("private canary folder",null)
