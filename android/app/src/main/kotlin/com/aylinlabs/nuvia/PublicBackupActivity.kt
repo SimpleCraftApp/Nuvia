@@ -54,7 +54,6 @@ class PublicBackupActivity : FragmentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         super.onCreate(state)
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-        window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
         screen.style.applySystemBars(window)
         if (NuviaVisualTheme.reducedMotion(this)) window.setWindowAnimations(0)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {

@@ -34,7 +34,6 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
     override fun onCreate(state: Bundle?) {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         super.onCreate(state)
-        window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         WindowCompat.setDecorFitsSystemWindows(window, false)
         style.applySystemBars(window)

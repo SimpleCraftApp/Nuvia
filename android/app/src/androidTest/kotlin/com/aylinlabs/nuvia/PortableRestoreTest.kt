@@ -46,6 +46,27 @@ class PortableRestoreTest {
         sandbox.deleteRecursively()
     }
 
+    @Test fun vaultCreationRejectsDifferentValidCiphertextWithTheSameManifest() {
+        source.catalog { it.create("Synthetic album", null) }
+        val key = BackupRecoveryKey.generate()
+        try {
+            val error = assertThrows(IOException::class.java) {
+                source.portable { files ->
+                    files.create(key, backup::outputStream, {
+                        val manifest = files.verify(key, backup::inputStream)
+                        val substituted = java.io.ByteArrayOutputStream()
+                        PortableBackup.write(substituted, key, manifest, unlock = BackupUnlock.RECOVERY_KEY) { _, _ ->
+                            error("Synthetic archive should contain only an album")
+                        }
+                        substituted.toByteArray().inputStream()
+                    }, BackupUnlock.RECOVERY_KEY) {}
+                }
+            }
+            assertEquals("Saved Vault archive differs from the archive written", error.message)
+            assertEquals(0L, source.catalog { it.backupStatus() }.first)
+        } finally { key.fill('\u0000') }
+    }
+
     @Test fun recoveryKeyRestoresOnAnIndependentlyInitializedVault() {
         val backup = File(sandbox, "keyed.nvb")
         val media = File(sandbox, "keyed-source").apply { writeBytes(ByteArray(4200) { (it % 193).toByte() }) }

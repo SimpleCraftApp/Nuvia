@@ -97,7 +97,6 @@ class CloudBackupActivity : FragmentActivity() {
         kind = CloudArchiveKind.entries.firstOrNull { it.name == intent.getStringExtra(ARG_KIND) }
             ?: return finish()
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-        window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
         style.applySystemBars(window)
         if (NuviaVisualTheme.reducedMotion(this)) window.setWindowAnimations(0)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -574,7 +573,8 @@ class CloudBackupActivity : FragmentActivity() {
                 if (job !== current) return@runOnUiThread
                 job = null
                 if (!resumed || !gate.allowed || isFinishing || isDestroyed) return@runOnUiThread
-                result.fold(complete, { failure ->
+                // Cancel can win after the worker returns and before this result is delivered.
+                cloudTransferResult(result, current.cancelled).fold(complete, { failure ->
                     if (failure is CloudHttpFailure && (failure.status == 401 || failure.status == 403)) account = null
                     if (failure is WrongBackupType) {
                         page(failure.actual.wrongTitle, ::homePage) {
@@ -589,7 +589,7 @@ class CloudBackupActivity : FragmentActivity() {
                     val message = when {
                         failure is BackupNoSpace -> R.string.text_there_is_insufficient_storage
                         save -> R.string.cloud_download_failed
-                        current.cancelled -> R.string.text_operation_cancelled
+                        failure is CloudTransferCancelled -> R.string.text_operation_cancelled
                         failure is CloudArchiveRejected -> R.string.cloud_archive_rejected
                         init == R.string.cloud_connecting -> R.string.cloud_sign_in_failed
                         else -> R.string.cloud_transfer_failed
