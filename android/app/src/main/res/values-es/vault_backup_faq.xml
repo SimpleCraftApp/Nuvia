@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_faq_title">Preguntas frecuentes</string>
+    <string name="backup_faq_q1">¿Qué incluye la copia cifrada?</string>
+    <string name="backup_faq_a1">Todos los archivos multimedia, álbumes y datos asociados de la Bóveda privada. La galería normal y los ajustes de la aplicación quedan fuera.</string>
+    <string name="backup_faq_q2">¿Cuándo debo crear una copia?</string>
+    <string name="backup_faq_a2">Antes de cambiar de dispositivo o restablecerlo de fábrica, y para protegerte de pérdidas accidentales.</string>
+    <string name="backup_faq_q3">¿Por qué no puedo restaurar mi copia?</string>
+    <string name="backup_faq_a3">La Bóveda privada debe estar configurada, vacía y sin transferencias pendientes. Así se protege el contenido existente.</string>
+    <string name="backup_faq_q4">¿Dónde aparecerán los archivos restaurados?</string>
+    <string name="backup_faq_a4">Los archivos y álbumes restaurados aparecerán en la Bóveda privada, no en la galería normal.</string>
+    <string name="backup_faq_q5">¿Qué diferencia hay entre Comprobar y Restaurar?</string>
+    <string name="backup_faq_a5">Comprobar verifica la integridad y el contenido de la copia. Restaurar recupera su contenido en la Bóveda privada.</string>
+    <string name="backup_faq_q6">¿Qué pasa si olvido la contraseña o la clave de recuperación?</string>
+    <string name="backup_faq_a6">Sin la contraseña o clave correspondiente no se puede recuperar la copia. El PIN de la bóveda no las sustituye.</string>
+    <string name="backup_faq_q7">¿Debo guardar el archivo .nvb?</string>
+    <string name="backup_faq_a7">Sí. Guarda la copia cifrada en un lugar seguro, preferiblemente fuera del dispositivo, y conserva la contraseña o clave por separado. Desinstalar Nuvia o borrar sus datos puede eliminar el contenido local de la bóveda.</string>
+    <string name="backup_faq_q8">¿La copia se actualiza automáticamente?</string>
+    <string name="backup_faq_a8">No. Cada copia refleja el estado de la bóveda en un momento concreto. Crea otra después de cambios importantes.</string>
+    <string name="backup_safety_title">Protege tu copia de seguridad</string>
+    <string name="backup_safety_body">Conserva el archivo .nvb y guarda por separado su contraseña o clave de recuperación. Necesitarás ambos para recuperar la copia.</string>
+</resources>

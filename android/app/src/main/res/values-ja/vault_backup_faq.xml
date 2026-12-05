@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_faq_title">よくある質問</string>
+    <string name="backup_faq_q1">暗号化バックアップには何が含まれますか？</string>
+    <string name="backup_faq_a1">プライベート保管庫内のすべてのメディア、アルバム、関連情報です。通常のギャラリーの内容やアプリ設定は含まれません。</string>
+    <string name="backup_faq_q2">いつバックアップを作成すればよいですか？</string>
+    <string name="backup_faq_a2">機種変更や端末の初期化の前、または誤ってデータを失うことに備えて作成してください。</string>
+    <string name="backup_faq_q3">バックアップを復元できないのはなぜですか？</string>
+    <string name="backup_faq_a3">復元には、設定済みで空のプライベート保管庫が必要です。保留中の転送も完了させてください。既存の内容が上書きされることを防ぎます。</string>
+    <string name="backup_faq_q4">復元したファイルはどこに表示されますか？</string>
+    <string name="backup_faq_a4">復元したメディアとアルバムは、通常のギャラリーではなくプライベート保管庫に表示されます。</string>
+    <string name="backup_faq_q5">確認と復元の違いは何ですか？</string>
+    <string name="backup_faq_a5">確認ではバックアップの整合性と内容を検証します。復元ではその内容をプライベート保管庫に戻します。</string>
+    <string name="backup_faq_q6">バックアップのパスワードや復旧キーを忘れたら？</string>
+    <string name="backup_faq_a6">対応するパスワードまたは復旧キーがないと復元できません。保管庫のPINで代用することはできません。</string>
+    <string name="backup_faq_q7">.nvb ファイルは残しておくべきですか？</string>
+    <string name="backup_faq_a7">はい。暗号化バックアップは安全な場所（できれば別の端末やストレージ）に保管し、パスワードや復旧キーは別に保管してください。Nuviaのアンインストールやアプリデータの消去で端末内の保管庫の内容が失われる場合があります。</string>
+    <string name="backup_faq_q8">バックアップは自動で更新されますか？</string>
+    <string name="backup_faq_a8">いいえ。バックアップは作成時点の保管庫の状態を保存します。重要な変更を加えたら、新しいバックアップを作成してください。</string>
+    <string name="backup_safety_title">バックアップを安全に保管</string>
+    <string name="backup_safety_body">.nvb ファイルと、対応するパスワードまたは復旧キーは別々に保管してください。復元には両方が必要です。</string>
+</resources>

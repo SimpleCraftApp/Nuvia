@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_faq_title">Häufig gestellte Fragen</string>
+    <string name="backup_faq_q1">Was enthält die verschlüsselte Sicherung?</string>
+    <string name="backup_faq_a1">Alle Medien, Alben und zugehörigen Informationen im Privaten Tresor. Die normale Galerie und App-Einstellungen sind ausgeschlossen.</string>
+    <string name="backup_faq_q2">Wann sollte ich eine Sicherung erstellen?</string>
+    <string name="backup_faq_a2">Vor einem Gerätewechsel oder dem Zurücksetzen auf Werkseinstellungen sowie zum Schutz vor versehentlichem Datenverlust.</string>
+    <string name="backup_faq_q3">Warum kann ich die Sicherung nicht wiederherstellen?</string>
+    <string name="backup_faq_a3">Der Private Tresor muss eingerichtet und leer sein. Es dürfen keine Übertragungen ausstehen. So werden vorhandene Inhalte vor dem Überschreiben geschützt.</string>
+    <string name="backup_faq_q4">Wo erscheinen wiederhergestellte Dateien?</string>
+    <string name="backup_faq_a4">Wiederhergestellte Medien und Alben erscheinen im Privaten Tresor, nicht in der normalen Galerie.</string>
+    <string name="backup_faq_q5">Was ist der Unterschied zwischen Prüfen und Wiederherstellen?</string>
+    <string name="backup_faq_a5">Prüfen kontrolliert Integrität und Inhalt der Sicherung. Wiederherstellen übernimmt den Inhalt in den Privaten Tresor.</string>
+    <string name="backup_faq_q6">Was ist, wenn ich das Passwort oder den Wiederherstellungsschlüssel vergesse?</string>
+    <string name="backup_faq_a6">Ohne das zugehörige Passwort oder den Schlüssel lässt sich die Sicherung nicht wiederherstellen. Die Tresor-PIN ist kein Ersatz.</string>
+    <string name="backup_faq_q7">Soll ich die .nvb-Datei aufbewahren?</string>
+    <string name="backup_faq_a7">Ja. Bewahre die verschlüsselte Sicherung sicher und möglichst außerhalb dieses Geräts auf. Bewahre Passwort oder Schlüssel separat auf. Beim Deinstallieren von Nuvia oder Löschen seiner App-Daten können die lokalen Tresorinhalte verloren gehen.</string>
+    <string name="backup_faq_q8">Wird meine Sicherung automatisch aktualisiert?</string>
+    <string name="backup_faq_a8">Nein. Jede Sicherung hält den Stand des Privaten Tresors zum Sicherungszeitpunkt fest. Erstelle nach wichtigen Änderungen eine neue.</string>
+    <string name="backup_safety_title">Sicherung sicher aufbewahren</string>
+    <string name="backup_safety_body">Bewahre die .nvb-Datei und das zugehörige Passwort oder den Wiederherstellungsschlüssel getrennt auf. Zur Wiederherstellung brauchst du beides.</string>
+</resources>

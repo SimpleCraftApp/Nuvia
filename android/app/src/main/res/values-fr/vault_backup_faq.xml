@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_faq_title">Questions fréquentes</string>
+    <string name="backup_faq_q1">Que contient la sauvegarde chiffrée ?</string>
+    <string name="backup_faq_a1">Tous les médias, albums et informations associées du Coffre privé. La galerie standard et les réglages de l’application en sont exclus.</string>
+    <string name="backup_faq_q2">Quand créer une sauvegarde ?</string>
+    <string name="backup_faq_a2">Avant de changer d’appareil ou de rétablir les réglages d’usine, et pour éviter une perte accidentelle de données.</string>
+    <string name="backup_faq_q3">Pourquoi la restauration est-elle impossible ?</string>
+    <string name="backup_faq_a3">Le Coffre privé doit être configuré, vide et sans transfert en attente. Le contenu existant ne peut ainsi pas être écrasé.</string>
+    <string name="backup_faq_q4">Où retrouver les fichiers restaurés ?</string>
+    <string name="backup_faq_a4">Les médias et albums restaurés se trouvent dans le Coffre privé, pas dans la galerie standard.</string>
+    <string name="backup_faq_q5">Quelle est la différence entre Vérifier et Restaurer ?</string>
+    <string name="backup_faq_a5">Vérifier contrôle l’intégrité et le contenu de la sauvegarde. Restaurer récupère son contenu dans le Coffre privé.</string>
+    <string name="backup_faq_q6">Que faire si j’oublie le mot de passe ou la clé de récupération ?</string>
+    <string name="backup_faq_a6">La sauvegarde est irrécupérable sans le mot de passe ou la clé correspondante. Le code PIN du coffre ne peut pas les remplacer.</string>
+    <string name="backup_faq_q7">Dois-je conserver le fichier .nvb ?</string>
+    <string name="backup_faq_a7">Oui. Conservez la sauvegarde chiffrée en lieu sûr, de préférence hors de cet appareil, et gardez le mot de passe ou la clé séparément. Désinstaller Nuvia ou effacer ses données peut supprimer le contenu local du coffre.</string>
+    <string name="backup_faq_q8">La sauvegarde se met-elle à jour automatiquement ?</string>
+    <string name="backup_faq_a8">Non. Chaque sauvegarde reflète l’état du Coffre privé à un instant donné. Créez-en une autre après tout changement important.</string>
+    <string name="backup_safety_title">Protégez votre sauvegarde</string>
+    <string name="backup_safety_body">Conservez le fichier .nvb et gardez son mot de passe ou sa clé de récupération séparément. Les deux seront nécessaires à la récupération.</string>
+</resources>

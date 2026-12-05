@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_faq_title">Perguntas frequentes</string>
+    <string name="backup_faq_q1">O que o backup criptografado inclui?</string>
+    <string name="backup_faq_a1">Todas as mídias, álbuns e informações associadas do Cofre privado. A galeria comum e as configurações do app ficam de fora.</string>
+    <string name="backup_faq_q2">Quando devo criar um backup?</string>
+    <string name="backup_faq_a2">Antes de trocar de dispositivo ou restaurar as configurações de fábrica, e para evitar perdas acidentais de dados.</string>
+    <string name="backup_faq_q3">Por que não consigo restaurar meu backup?</string>
+    <string name="backup_faq_a3">O Cofre privado deve estar configurado, vazio e sem transferências pendentes. Isso protege o conteúdo existente contra substituição.</string>
+    <string name="backup_faq_q4">Onde aparecem os arquivos restaurados?</string>
+    <string name="backup_faq_a4">As mídias e os álbuns restaurados aparecem no Cofre privado, não na galeria comum.</string>
+    <string name="backup_faq_q5">Qual é a diferença entre Verificar e Restaurar?</string>
+    <string name="backup_faq_a5">Verificar confere a integridade e o conteúdo do backup. Restaurar recupera o conteúdo para o Cofre privado.</string>
+    <string name="backup_faq_q6">E se eu esquecer a senha ou a chave de recuperação?</string>
+    <string name="backup_faq_a6">Sem a senha ou a chave correspondente, não é possível recuperar o backup. O PIN do cofre não pode substituí-las.</string>
+    <string name="backup_faq_q7">Devo guardar meu arquivo .nvb?</string>
+    <string name="backup_faq_a7">Sim. Guarde o backup criptografado em um local seguro, de preferência fora deste dispositivo, e conserve a senha ou a chave separadamente. Desinstalar o Nuvia ou limpar seus dados pode apagar o conteúdo local do cofre.</string>
+    <string name="backup_faq_q8">O backup é atualizado automaticamente?</string>
+    <string name="backup_faq_a8">Não. Cada backup registra o estado do Cofre privado em um momento específico. Crie outro após mudanças importantes.</string>
+    <string name="backup_safety_title">Proteja seu backup</string>
+    <string name="backup_safety_body">Guarde o arquivo .nvb e conserve a senha ou a chave de recuperação separadamente. Você precisará de ambos para recuperar o backup.</string>
+</resources>

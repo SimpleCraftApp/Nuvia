@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_faq_title">常見問題</string>
+    <string name="backup_faq_q1">加密備份包含哪些內容？</string>
+    <string name="backup_faq_a1">包含私人保險庫中的所有媒體、相簿及相關媒體資訊，不包含一般相片庫的內容或應用程式設定。</string>
+    <string name="backup_faq_q2">何時應該建立備份？</string>
+    <string name="backup_faq_a2">更換裝置或恢復原廠設定前，或為避免意外遺失資料時，都可以建立備份。</string>
+    <string name="backup_faq_q3">為什麼無法還原備份？</string>
+    <string name="backup_faq_a3">還原時，私人保險庫須已完成初始設定且為空，並且沒有待處理的傳輸。這可避免覆寫現有內容。</string>
+    <string name="backup_faq_q4">還原的檔案會顯示在哪裡？</string>
+    <string name="backup_faq_a4">還原的媒體和相簿會顯示在私人保險庫，而非一般相片庫。</string>
+    <string name="backup_faq_q5">檢查和還原有什麼不同？</string>
+    <string name="backup_faq_a5">檢查會驗證備份的完整性及內容。還原則會將備份內容放回私人保險庫。</string>
+    <string name="backup_faq_q6">忘記備份密碼或復原金鑰怎麼辦？</string>
+    <string name="backup_faq_a6">無法在缺少對應密碼或復原金鑰的情況下還原備份。保險庫的 PIN 碼無法取代它們。</string>
+    <string name="backup_faq_q7">需要保留 .nvb 檔案嗎？</string>
+    <string name="backup_faq_a7">需要。請將加密備份存放在安全的地方，最好是目前裝置以外的位置，並將密碼或復原金鑰分開保管。解除安裝 Nuvia 或清除應用程式資料可能會移除裝置上的保險庫內容。</string>
+    <string name="backup_faq_q8">備份會自動更新嗎？</string>
+    <string name="backup_faq_a8">不會。每份備份只記錄建立當下的私人保險庫狀態。進行重要變更後，請建立新備份。</string>
+    <string name="backup_safety_title">妥善保管備份</string>
+    <string name="backup_safety_body">請保留 .nvb 檔案，並分開保管對應的備份密碼或復原金鑰。還原時兩者皆須備妥。</string>
+</resources>

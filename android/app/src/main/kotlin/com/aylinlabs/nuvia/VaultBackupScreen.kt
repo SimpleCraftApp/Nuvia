@@ -137,9 +137,8 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                 pick(BackupAction.RESTORE)
             })
             addView(style.setting(host.getString(R.string.text_transfer_to_another_device), null, VaultGlyph.ARROW, ::transfer))
-            addView(style.groupHeading(host.getString(R.string.copy_important_information)))
-            addView(style.infoPanel(host.getString(R.string.text_keep_the_file_and_its_key_separate),
-                host.getString(R.string.text_store_the_encrypted_backup_and_its_key_or)))
+            addView(style.groupHeading(host.getString(R.string.backup_faq_title)))
+            addView(faq())
         }
         if (!service.session.isUnlocked()) return
         host.authorizeBackup { access ->
@@ -167,6 +166,76 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                         ?: host.getString(R.string.text_after_creation_nuvia_rereads_and_verifies_the_new)))
                 }
             }
+        }
+    }
+
+    private fun faq() = LinearLayout(host).apply {
+        orientation = LinearLayout.VERTICAL
+        val entries = listOf(
+            R.string.backup_faq_q1 to R.string.backup_faq_a1,
+            R.string.backup_faq_q2 to R.string.backup_faq_a2,
+            R.string.backup_faq_q3 to R.string.backup_faq_a3,
+            R.string.backup_faq_q4 to R.string.backup_faq_a4,
+            R.string.backup_faq_q5 to R.string.backup_faq_a5,
+            R.string.backup_faq_q6 to R.string.backup_faq_a6,
+            R.string.backup_faq_q7 to R.string.backup_faq_a7,
+            R.string.backup_faq_q8 to R.string.backup_faq_a8,
+        )
+        var collapse: (() -> Unit)? = null
+        entries.forEachIndexed { index, (question, explanation) ->
+            if (index > 0) addView(View(host).apply { setBackgroundColor(style.outline) }, -1, style.dp(1))
+            val answer = style.text(host.getString(explanation), 14f, style.secondary).apply {
+                setPaddingRelative(style.dp(12), 0, style.dp(12), style.dp(12))
+                visibility = View.GONE
+            }
+            val chevron = VaultGlyph.CHEVRON.view(host, style.secondary, 18)
+            val header = LinearLayout(host).apply {
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                minimumHeight = style.dp(48)
+                isFocusable = true
+                background = style.flatRipple(style.surface, 8)
+                setPaddingRelative(style.dp(12), style.dp(8), style.dp(12), style.dp(8))
+                addView(style.text(host.getString(question), 15f, strong = true), LinearLayout.LayoutParams(0, -2, 1f))
+                addView(chevron, LinearLayout.LayoutParams(style.dp(24), style.dp(24)))
+                accessibilityDelegate = object : View.AccessibilityDelegate() {
+                    override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
+                        super.onInitializeAccessibilityNodeInfo(host, info)
+                        info.className = android.widget.Button::class.java.name
+                        info.addAction(if (answer.visibility == View.VISIBLE)
+                            android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_COLLAPSE
+                        else android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_EXPAND)
+                    }
+                    override fun performAccessibilityAction(view: View, action: Int, arguments: android.os.Bundle?): Boolean =
+                        when (action) {
+                            android.view.accessibility.AccessibilityNodeInfo.ACTION_EXPAND,
+                            android.view.accessibility.AccessibilityNodeInfo.ACTION_COLLAPSE -> view.performClick()
+                            else -> super.performAccessibilityAction(view, action, arguments)
+                        }
+                }
+                contentDescription = host.getString(question)
+            }
+            fun point(expanded: Boolean) {
+                val rtl = header.layoutDirection == View.LAYOUT_DIRECTION_RTL
+                chevron.scaleX = if (rtl) -1f else 1f
+                chevron.rotation = if (expanded) (if (rtl) -90f else 90f) else 0f
+            }
+            header.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> point(answer.visibility == View.VISIBLE) }
+            header.setOnClickListener {
+                val wasExpanded = answer.visibility == View.VISIBLE
+                if (!NuviaVisualTheme.reducedMotion(host) && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                    android.transition.TransitionManager.beginDelayedTransition(this,
+                        android.transition.ChangeBounds().apply { duration = 160 })
+                }
+                collapse?.invoke()
+                collapse = null
+                if (!wasExpanded) {
+                    answer.visibility = View.VISIBLE
+                    point(true)
+                    collapse = { answer.visibility = View.GONE; point(false) }
+                }
+            }
+            addView(header)
+            addView(answer)
         }
     }
 
@@ -559,6 +628,19 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                     addView(style.text(BidiFormatter.getInstance().unicodeWrap(name), 15f, strong = true))
                 }
                 success.provider?.let { addView(style.text(it, 14f, style.secondary)) }
+                if (operation == BackupAction.CREATE) {
+                    addView(LinearLayout(host).apply {
+                        background = style.flat(style.raised, 12)
+                        setPaddingRelative(style.dp(12), style.dp(10), style.dp(12), style.dp(10))
+                        addView(VaultGlyph.SHIELD.view(host, style.accent, 18),
+                            LinearLayout.LayoutParams(style.dp(22), style.dp(22)).apply { marginEnd = style.dp(8) })
+                        addView(LinearLayout(host).apply {
+                            orientation = LinearLayout.VERTICAL
+                            addView(style.text(host.getString(R.string.backup_safety_title), 15f, strong = true))
+                            addView(style.text(host.getString(R.string.backup_safety_body), 13f, style.secondary))
+                        }, LinearLayout.LayoutParams(0, -2, 1f))
+                    }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = style.dp(12) })
+                }
             }
             if (openVault) action(style.button(host.getString(R.string.text_open_private_vault), true) {
                 discardOutcome()
