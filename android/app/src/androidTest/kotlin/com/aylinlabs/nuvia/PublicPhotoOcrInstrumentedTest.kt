@@ -33,6 +33,11 @@ class PublicPhotoOcrInstrumentedTest {
         val samples = listOf(
             Sample("screenshot_cold", listOf("OFFLINE TEXT", "Meeting agenda")),
             Sample("screenshot_warm", listOf("OFFLINE TEXT", "Meeting agenda")),
+            Sample("french", listOf("École nationale", "Réunion à midi")),
+            Sample("german", listOf("Grüße aus Köln", "Öffnungszeiten")),
+            Sample("spanish", listOf("Información pública", "Mañana por la mañana")),
+            Sample("portuguese", listOf("Atenção à recepção", "Informações gerais")),
+            Sample("indonesian", listOf("Selamat pagi", "Perpustakaan umum")),
             Sample("print", listOf("Quarterly report", "First paragraph", "Operating costs", "Second paragraph", "Actions and owners")),
             Sample("sign", listOf("STATION ROAD"), background = 0xffffdf74.toInt()),
             Sample("small_rotated", listOf("Room 204"), size = 25f, angle = -17f),
@@ -85,7 +90,9 @@ class PublicPhotoOcrInstrumentedTest {
                         putLong("peakPssKiB", peak.get())
                         putLong("settledPssKiB", Debug.getPss())
                     })
-                    if (sample.name.startsWith("screenshot")) assertTrue(errorRate < .25)
+                    if (sample.name.startsWith("screenshot") || sample.name in
+                        setOf("french", "german", "spanish", "portuguese", "indonesian"))
+                        assertTrue("${sample.name}: CER $errorRate", errorRate < .25)
                     if (sample.name == "no_text") assertTrue(actual.isEmpty())
                 } finally { file.delete() }
             }
