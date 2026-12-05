@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ocr_action">Recognize text</string>
+    <string name="ocr_working">Recognizing text…</string>
+    <string name="ocr_title">Recognized text</string>
+    <string name="ocr_read_text">Extract text</string>
+    <string name="ocr_tap_text">Tap a word to select it.</string>
+    <string name="ocr_no_text_here">No text near that spot.</string>
+    <string name="ocr_search">Search</string>
+    <string name="ocr_share_failed">Couldn’t share the text.</string>
+    <string name="ocr_select_all">Select all</string>
+    <string name="ocr_copy_all">Copy all</string>
+    <string name="ocr_close">Close text mode</string>
+    <string name="ocr_empty">No text found.</string>
+    <string name="ocr_unsupported">Use a still JPEG, PNG or WebP image within the size limit.</string>
+    <string name="ocr_failed">Couldn’t recognize text. Try again.</string>
+    <string name="ocr_copied">Text copied.</string>
+</resources>

@@ -69,6 +69,7 @@ internal class ZoomPicture(
     val displayedTiles get() = layer
     val hasRefinedFrame get() = frame !== original
     val viewport get() = if (transform.ready) PhotoViewport(transform.visible(), transform.scale) else null
+    val ocrImageBounds get() = transform.bounds.takeIf { transform.ready }
 
     init {
         scaleType = ScaleType.MATRIX

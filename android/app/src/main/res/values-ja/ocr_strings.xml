@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ocr_action">テキストを認識</string>
+    <string name="ocr_working">テキストを認識しています…</string>
+    <string name="ocr_title">認識されたテキスト</string>
+    <string name="ocr_read_text">テキストを抽出</string>
+    <string name="ocr_tap_text">単語をタップして選択します。</string>
+    <string name="ocr_no_text_here">その位置の近くにテキストがありません。</string>
+    <string name="ocr_search">検索</string>
+    <string name="ocr_share_failed">テキストを共有できませんでした。</string>
+    <string name="ocr_select_all">すべて選択</string>
+    <string name="ocr_copy_all">すべてコピー</string>
+    <string name="ocr_close">テキストモードを閉じる</string>
+    <string name="ocr_empty">テキストが見つかりませんでした。</string>
+    <string name="ocr_unsupported">サイズ制限内の JPEG、PNG、WebP の静止画像を使用してください。</string>
+    <string name="ocr_failed">テキストを認識できませんでした。もう一度お試しください。</string>
+    <string name="ocr_copied">テキストをコピーしました。</string>
+</resources>

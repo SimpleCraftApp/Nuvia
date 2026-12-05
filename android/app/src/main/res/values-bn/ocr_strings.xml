@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ocr_action">লেখা শনাক্ত করুন</string>
+    <string name="ocr_working">লেখা শনাক্ত করা হচ্ছে…</string>
+    <string name="ocr_title">শনাক্ত করা লেখা</string>
+    <string name="ocr_read_text">লেখা বের করুন</string>
+    <string name="ocr_tap_text">নির্বাচন করতে কোনো শব্দে চাপ দিন।</string>
+    <string name="ocr_no_text_here">ওই জায়গার কাছে কোনো লেখা নেই।</string>
+    <string name="ocr_search">খুঁজুন</string>
+    <string name="ocr_share_failed">লেখা শেয়ার করা যায়নি।</string>
+    <string name="ocr_select_all">সব বেছে নিন</string>
+    <string name="ocr_copy_all">সব কপি করুন</string>
+    <string name="ocr_close">লেখার মোড বন্ধ করুন</string>
+    <string name="ocr_empty">কোনো লেখা পাওয়া যায়নি।</string>
+    <string name="ocr_unsupported">আকারের সীমার মধ্যে একটি স্থির JPEG, PNG বা WebP ছবি ব্যবহার করুন।</string>
+    <string name="ocr_failed">লেখা শনাক্ত করা যায়নি। আবার চেষ্টা করুন।</string>
+    <string name="ocr_copied">লেখা কপি হয়েছে।</string>
+</resources>

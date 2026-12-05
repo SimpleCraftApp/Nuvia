@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ocr_action">Text erkennen</string>
+    <string name="ocr_working">Text wird erkannt…</string>
+    <string name="ocr_title">Erkannter Text</string>
+    <string name="ocr_read_text">Text extrahieren</string>
+    <string name="ocr_tap_text">Tippe auf ein Wort, um es auszuwählen.</string>
+    <string name="ocr_no_text_here">An dieser Stelle ist kein Text.</string>
+    <string name="ocr_search">Suchen</string>
+    <string name="ocr_share_failed">Text konnte nicht geteilt werden.</string>
+    <string name="ocr_select_all">Alles auswählen</string>
+    <string name="ocr_copy_all">Alles kopieren</string>
+    <string name="ocr_close">Textmodus schließen</string>
+    <string name="ocr_empty">Kein Text gefunden.</string>
+    <string name="ocr_unsupported">Verwende ein statisches JPEG-, PNG- oder WebP-Bild innerhalb der Größenbeschränkung.</string>
+    <string name="ocr_failed">Text konnte nicht erkannt werden. Versuche es erneut.</string>
+    <string name="ocr_copied">Text kopiert.</string>
+</resources>

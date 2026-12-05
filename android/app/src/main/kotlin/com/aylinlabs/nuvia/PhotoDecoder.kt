@@ -40,6 +40,29 @@ internal data class PhotoFrame(
 internal data class ViewerPreview(val bitmap: Bitmap, val frame: PhotoFrame? = null)
 
 internal class PhotoDecoder(private val resolver: ContentResolver, private val resources: Resources) {
+    fun ocrBitmap(uri: Uri, signal: CancellationSignal): Bitmap = ImageDecoder.decodeBitmap(
+        ImageDecoder.createSource {
+            signal.throwIfCanceled()
+            val input = resolver.openAssetFileDescriptor(uri, "r", signal) ?: throw UnsupportedOcrImage()
+            if (input.length !in 1..40L * 1024 * 1024) {
+                input.close()
+                throw UnsupportedOcrImage()
+            }
+            input
+        }
+    ) { decoder, info, _ ->
+        signal.throwIfCanceled()
+        val width = info.size.width
+        val height = info.size.height
+        if (info.isAnimated || info.mimeType !in setOf("image/jpeg", "image/png", "image/webp") ||
+            width !in 1..16000 || height !in 1..16000 || width.toLong() * height > 64_000_000) {
+            throw UnsupportedOcrImage()
+        }
+        val target = PhotoSampling.target(PhotoSize(width, height), PhotoSize(2048, 2048), 2048, 3_200_000)
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        decoder.setTargetSize(target.width, target.height)
+    }
+
     fun frame(uri: Uri, viewport: PhotoSize, edge: Int, pixels: Int, signal: CancellationSignal,
         allowRawPreview: Boolean = true
     ): PhotoFrame? {

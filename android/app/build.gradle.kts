@@ -52,6 +52,23 @@ flutter {
     source = "../.."
 }
 
+val latinOcr = "com.google.mlkit:text-recognition:16.0.1"
+val latinOcrNotices by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+val bundleLatinOcrNotices by tasks.registering(Sync::class) {
+    from({ zipTree(latinOcrNotices.singleFile) }) {
+        include("third_party_licenses.json", "third_party_licenses.txt")
+        into("licenses/ml-kit-ocr")
+    }
+    into(layout.buildDirectory.dir("generated/ocrNotices"))
+}
+android.sourceSets.getByName("main").assets.srcDir(bundleLatinOcrNotices.map { it.destinationDir })
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
+    dependsOn(bundleLatinOcrNotices)
+}
+
 dependencies {
     constraints {
         implementation("com.google.guava:guava:33.7.2-android") {
@@ -67,6 +84,8 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:$media3Version")
     implementation("androidx.media3:media3-ui:$media3Version")
     implementation("androidx.exifinterface:exifinterface:1.4.2")
+    implementation(latinOcr)
+    add(latinOcrNotices.name, "$latinOcr@aar")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation("junit:junit:4.13.2")
