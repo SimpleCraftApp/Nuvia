@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ocr_action">识别文字</string>
+    <string name="ocr_working">正在识别文字…</string>
+    <string name="ocr_title">识别出的文字</string>
+    <string name="ocr_read_text">阅读文字</string>
+    <string name="ocr_select_all">全选</string>
+    <string name="ocr_copy_selection">复制选中文字</string>
+    <string name="ocr_copy_all">复制全部</string>
+    <string name="ocr_close">关闭文字模式</string>
+    <string name="ocr_empty">未找到文字。</string>
+    <string name="ocr_unsupported">请使用大小在限制内的 JPEG、PNG 或 WebP 静态图片。</string>
+    <string name="ocr_failed">无法识别文字。请重试。</string>
+    <string name="ocr_copied">文字已复制。</string>
+</resources>

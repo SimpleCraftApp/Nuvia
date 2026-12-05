@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ocr_action">टेक्स्ट पहचानें</string>
+    <string name="ocr_working">टेक्स्ट की पहचान हो रही है…</string>
+    <string name="ocr_title">पहचाना गया टेक्स्ट</string>
+    <string name="ocr_read_text">टेक्स्ट पढ़ें</string>
+    <string name="ocr_select_all">सभी चुनें</string>
+    <string name="ocr_copy_selection">चुना हुआ टेक्स्ट कॉपी करें</string>
+    <string name="ocr_copy_all">सब कॉपी करें</string>
+    <string name="ocr_close">टेक्स्ट मोड बंद करें</string>
+    <string name="ocr_empty">कोई टेक्स्ट नहीं मिला।</string>
+    <string name="ocr_unsupported">तय आकार सीमा के अंदर की कोई स्थिर JPEG, PNG या WebP इमेज इस्तेमाल करें।</string>
+    <string name="ocr_failed">टेक्स्ट की पहचान नहीं हो सकी। फिर कोशिश करें।</string>
+    <string name="ocr_copied">टेक्स्ट कॉपी हो गया।</string>
+</resources>

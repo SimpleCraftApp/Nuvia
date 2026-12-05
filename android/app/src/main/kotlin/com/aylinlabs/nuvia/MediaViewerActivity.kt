@@ -111,6 +111,8 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private lateinit var pager: ViewerPager
     private lateinit var viewerRoot: FrameLayout
     private val chrome by lazy { ViewerChrome(this) }
+    private val publicOcr = lazy { PublicPhotoOcr(this, photos, main) }
+    private var ocrOverlay: OcrViewerOverlay? = null
     private val actionWorker = lazy { java.util.concurrent.Executors.newSingleThreadExecutor() }
     private val publicPhotoLens by lazy { PublicPhotoLens(this) }
     private val lensShareOptions by lazy { PublicViewerOptions(this) }
@@ -193,7 +195,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             private var tracking = false
 
             override fun handleOnBackStarted(backEvent: androidx.activity.BackEventCompat) {
-                tracking = ::pager.isInitialized && pager.canDismiss() &&
+                tracking = ocrOverlay == null && ::pager.isInitialized && pager.canDismiss() &&
                     pager.picture?.zoomed != true && origin != null && returnCover != null
             }
 
@@ -210,6 +212,10 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
                 tracking = false
                 if (appGate.consumeBack() || binAccessOffer?.dismiss() == true ||
                     (management.isInitialized() && management.value.dismissAccessOffer()) || overflow?.dismiss() == true) return
+                if (ocrOverlay != null) {
+                    closeOcr()
+                    return
+                }
                 if (::pager.isInitialized && resumed) closeViewer() else finish()
             }
         })
@@ -261,7 +267,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         viewerRoot.addView(pager, FrameLayout.LayoutParams(-1, -1))
         morph = ViewerMorph(viewerRoot)
         pager.canDismiss = {
-            resumed && appGate.allowed && !playbackLocked && !closingWithMotion && !morph.playing &&
+            ocrOverlay == null && resumed && appGate.allowed && !playbackLocked && !closingWithMotion && !morph.playing &&
                 detailsSheet == null && videoDialog == null && overflow?.showing != true && !videoControls.scrubbing
         }
         pager.onTouchStart = {
@@ -423,6 +429,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private fun pauseViewer() {
         if (!viewerRunning) return
         resumed = false
+        closeOcr(restoreControls = false)
         lensHandoffInProgress = false
         binAccessOffer?.dismiss(animated = false)
         videoLevels.reset()
@@ -505,6 +512,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         favoriteJobs.close()
         metadataJobs.close()
         detailJobs.close(if (detailWorkerStarted) ::closePhotoSession else null)
+        if (publicOcr.isInitialized()) publicOcr.value.close()
         if (management.isInitialized()) management.value.close()
         if (actionWorker.isInitialized()) actionWorker.value.shutdownNow()
         main.removeCallbacksAndMessages(null)
@@ -513,7 +521,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun move(direction: PageDirection) {
         val keepCurrent = !launch.filter.favorites || favoriteMarked
-        if (!resumed || detailsSheet != null) return
+        if (!resumed || detailsSheet != null || ocrOverlay != null) return
         rememberVideo()
         if (!navigation.move(direction, rememberCurrent = keepCurrent)) return
         refreshMovedPage()
@@ -975,6 +983,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun releaseCurrent(closeDetails: Boolean = true) {
+        closeOcr(restoreControls = false)
         videoLevels.reset()
         overflow?.dismiss(animated = false)
         if (closeDetails) dismissMediaDetails()
@@ -1201,6 +1210,11 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
             add(ViewerMenuAction(getString(R.string.text_set_wallpaper), VaultGlyph.PHOTOS) { openWallpaper(item) })
             if (!item.video) {
                 val mime = runCatching { contentResolver.getType(Uri.parse(item.uri)) }.getOrNull()
+                if (!externallyOpened && pager.picture != null) {
+                    add(ViewerMenuAction(getString(R.string.ocr_action), VaultGlyph.SEARCH, afterCollapse = true) {
+                        openOcr(item)
+                    })
+                }
                 if (!externallyOpened && !lensHandoffInProgress) {
                     val canOpenLens = mime != null && (!lensShareOptions.sanitizeShare || mime == "image/jpeg") &&
                         publicPhotoLens.available(mime)
@@ -1231,6 +1245,35 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private fun mayOpenPublicPhoto(item: FavoriteIdentity) =
         !inBin && !item.video && resumed && appGate.allowed && item.uri == navigation.current.uri &&
             favoriteIdentity == item && GalleryBridge.mediaKind(Uri.parse(item.uri)) == MediaKind.IMAGE
+
+    private fun openOcr(item: FavoriteIdentity) {
+        val picture = pager.picture ?: return
+        val page = token
+        fun authorized() = !externallyOpened && !isFinishing && !isDestroyed &&
+            token == page && pager.picture === picture && mayOpenPublicPhoto(item)
+        if (!authorized() || ocrOverlay != null) return
+        pager.cancelInteraction()
+        val overlay = OcrViewerOverlay(this, picture, chrome, ::authorized) { closeOcr() }
+        ocrOverlay = overlay
+        pager.page.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+        overlay.requestApplyInsets()
+        updatePlaybackControls()
+        if (picture.frame.drawable is AnimatedImageDrawable || picture.frame.previewOnly) {
+            overlay.show(PublicPhotoOcr.Result(PublicPhotoOcr.Status.UNSUPPORTED))
+            return
+        }
+        publicOcr.value.recognize(Uri.parse(item.uri), ::authorized) {
+            if (ocrOverlay === overlay) overlay.show(it)
+        }
+    }
+
+    private fun closeOcr(restoreControls: Boolean = true) {
+        val overlay = ocrOverlay ?: return
+        ocrOverlay = null
+        overlay.clear()
+        if (publicOcr.isInitialized()) publicOcr.value.cancel()
+        if (restoreControls) updatePlaybackControls()
+    }
 
     private fun openLens(item: FavoriteIdentity, mime: String, page: Int) {
         fun authorized() = !externallyOpened && !isFinishing && !isDestroyed && token == page && mayOpenPublicPhoto(item)
@@ -1445,7 +1488,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
         val hasFavorite = favoriteIdentity != null
         val decoder = player?.decoderName?.takeIf { resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE }
         videoControls.caption(currentName, listOfNotNull(currentPosition, decoder).joinToString(" · ").ifEmpty { null })
-        videoControls.render(state, controlsVisible && !morph.playing, resumed, hasFavorite, hasFavorite || binItem != null,
+        videoControls.render(state, controlsVisible && !morph.playing && ocrOverlay == null, resumed, hasFavorite, hasFavorite || binItem != null,
             locked = playbackLocked, showUnlock = showPlaybackUnlock,
             hasPrevious = navigation.neighbor(PageDirection.PREVIOUS) != null,
             hasNext = navigation.neighbor(PageDirection.NEXT) != null, hasDetails = !externallyOpened)

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ocr_action">Reconnaître le texte</string>
+    <string name="ocr_working">Reconnaissance du texte…</string>
+    <string name="ocr_title">Texte reconnu</string>
+    <string name="ocr_read_text">Lire le texte</string>
+    <string name="ocr_select_all">Tout sélectionner</string>
+    <string name="ocr_copy_selection">Copier la sélection</string>
+    <string name="ocr_copy_all">Tout copier</string>
+    <string name="ocr_close">Fermer le mode texte</string>
+    <string name="ocr_empty">Aucun texte détecté.</string>
+    <string name="ocr_unsupported">Utilisez une image fixe JPEG, PNG ou WebP qui respecte la limite de taille.</string>
+    <string name="ocr_failed">Impossible de reconnaître le texte. Réessayez.</string>
+    <string name="ocr_copied">Texte copié.</string>
+</resources>

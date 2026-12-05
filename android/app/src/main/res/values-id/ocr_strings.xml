@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ocr_action">Kenali teks</string>
+    <string name="ocr_working">Mengenali teks…</string>
+    <string name="ocr_title">Teks yang dikenali</string>
+    <string name="ocr_read_text">Baca teks</string>
+    <string name="ocr_select_all">Pilih semua</string>
+    <string name="ocr_copy_selection">Salin pilihan</string>
+    <string name="ocr_copy_all">Salin semua</string>
+    <string name="ocr_close">Tutup mode teks</string>
+    <string name="ocr_empty">Tidak ada teks yang ditemukan.</string>
+    <string name="ocr_unsupported">Gunakan gambar diam JPEG, PNG, atau WebP dalam batas ukuran.</string>
+    <string name="ocr_failed">Teks tidak dapat dikenali. Coba lagi.</string>
+    <string name="ocr_copied">Teks disalin.</string>
+</resources>
