@@ -5,6 +5,8 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.security.DigestInputStream
+import java.security.DigestOutputStream
 import java.util.UUID
 
 internal class BackupProblem(@androidx.annotation.StringRes val messageResource: Int) : IOException()
@@ -41,9 +43,10 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
         }
         if (expected.isNotEmpty()) throw BackupProblem(R.string.ui_cataloged_media_is_missing_backup_stopped)
         var done = 0
+        val written = MessageDigest.getInstance("SHA-256")
         progress(BackupProgress(R.string.backup_writing, done, m.media, completed = done, total = m.media))
         destination().use { raw ->
-            PortableBackup.write(raw, pass, m, check, unlock) { item, out ->
+            PortableBackup.write(DigestOutputStream(raw, written), pass, m, check, unlock) { item, out ->
                 check()
                 var copied = 0L
                 var nextReport = 0L
@@ -74,8 +77,10 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
         }
         check()
         progress(BackupProgress(R.string.backup_verifying))
-        val saved = reopen().use { PortableBackup.read(it, pass, check) }
-        require(saved == m)
+        val reopened = MessageDigest.getInstance("SHA-256")
+        val saved = reopen().use { PortableBackup.read(DigestInputStream(it, reopened), pass, check) }
+        if (saved != m || !MessageDigest.isEqual(written.digest(), reopened.digest()))
+            throw IOException("Saved Vault archive differs from the archive written")
         check()
         db.backupVerified(System.currentTimeMillis())
         return saved

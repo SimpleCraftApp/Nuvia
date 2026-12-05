@@ -15,6 +15,7 @@ import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.view.contentcapture.ContentCaptureManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 
@@ -82,7 +83,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC
-        window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+        getSystemService(ContentCaptureManager::class.java)?.setContentCaptureEnabled(false)
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         session.lock()
         if (savedInstanceState == null) {

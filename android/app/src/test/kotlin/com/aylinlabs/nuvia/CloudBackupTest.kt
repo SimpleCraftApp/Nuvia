@@ -1,6 +1,7 @@
 package com.aylinlabs.nuvia
 
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.URI
@@ -40,6 +41,43 @@ class CloudBackupTest {
         assertArrayEquals(bytes, target.readBytes())
         assertArrayEquals(hash(bytes), result)
         assertEquals(listOf(0L, 4096L), source.downloadOffsets)
+    }
+
+    @Test fun localPartialWriteFailureAbortsWithoutResumingTheNetworkRequest() {
+        val source = Fixture(ByteArray(80_000))
+        val target = files.newFile()
+        val transfer = CloudBackupTransfer(source, {}, pause = { error("Unexpected retry") },
+            openOutput = { file ->
+                object : FileOutputStream(file) {
+                    override fun write(bytes: ByteArray, offset: Int, count: Int) {
+                        super.write(bytes, offset, count / 2)
+                        throw IOException("Simulated partial disk write")
+                    }
+                }
+            })
+        assertThrows(IOException::class.java) { transfer.download(source.fixture, target) { _, _ -> } }
+        assertEquals(listOf(0L), source.downloadOffsets)
+        assertTrue(target.length() > 0)
+    }
+
+    @Test fun invalidResumeRangeIsRejectedImmediately() {
+        val source = object : Fixture(ByteArray(80_000), failFirstDownload = true) {
+            override fun <T> read(item: CloudObject, offset: Long, consume: (CloudDownload) -> T): T =
+                super.read(item, offset) { reply ->
+                    consume(if (offset == 0L) reply else reply.copy(range = "bytes 0-79999/80000"))
+                }
+        }
+        val pauses = mutableListOf<Int>()
+        val transfer = CloudBackupTransfer(source, {}, pause = { pauses += it })
+        assertThrows(IOException::class.java) { transfer.download(source.fixture, null) { _, _ -> } }
+        assertEquals(listOf(0L, 4096L), source.downloadOffsets)
+        assertEquals(listOf(1), pauses)
+    }
+
+    @Test fun cancelBeforeDeliverySuppressesTheCompletedResult() {
+        val outcome = Result.success("verified")
+        assertEquals("verified", cloudTransferResult(outcome, cancelled = false).getOrThrow())
+        assertTrue(cloudTransferResult(outcome, cancelled = true).exceptionOrNull() is CloudTransferCancelled)
     }
 
     @Test fun refusesInvalidServerAcknowledgementAndCancelsSession() {

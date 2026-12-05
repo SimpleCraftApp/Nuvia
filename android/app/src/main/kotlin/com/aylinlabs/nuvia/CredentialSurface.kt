@@ -1,6 +1,7 @@
 package com.aylinlabs.nuvia
 
 import android.app.Activity
+import android.os.Build
 import android.os.Handler
 import android.os.SystemClock
 import android.view.Gravity
@@ -34,7 +35,9 @@ internal class CredentialSurface(
     private var disabled: Map<View, Boolean> = emptyMap()
 
     init {
-        importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+        }
         importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         isFillViewport = true
         clipToPadding = false

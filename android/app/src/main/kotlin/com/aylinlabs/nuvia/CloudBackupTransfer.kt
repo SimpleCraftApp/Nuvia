@@ -1,6 +1,7 @@
 package com.aylinlabs.nuvia
 
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.PushbackInputStream
@@ -81,7 +82,8 @@ internal interface CloudDrive {
 
 /** Coordinates resumable transfers over authenticated provider-specific APIs. */
 internal class CloudBackupTransfer(private val drive: CloudDrive, private val check: () -> Unit,
-                                   private val pause: (Int) -> Unit = ::pauseCloud) {
+                                   private val pause: (Int) -> Unit = ::pauseCloud,
+                                   private val openOutput: (File) -> FileOutputStream = { it.outputStream() }) {
     fun upload(kind: CloudArchiveKind, file: File, expected: ByteArray,
                progress: (Long, Long) -> Unit, verifying: () -> Unit): CloudObject {
         val size = file.length()
@@ -152,33 +154,40 @@ internal class CloudBackupTransfer(private val drive: CloudDrive, private val ch
         var offset = 0L
         var attempts = 0
         try {
-            target?.outputStream().use { output ->
+            target?.let(openOutput).use { output ->
                 while (offset < item.size) {
                     check()
                     val start = offset
                     try {
                         drive.read(item, start) { reply ->
                             val expectedEnd = when (reply.status) {
-                                200 -> if (start == 0L) item.size else throw IOException("Range ignored after retry")
+                                200 -> if (start == 0L) item.size else throw CloudDownloadRejected("Range ignored after retry")
                                 206 -> CloudRanges.download(reply.range, start, item.size)
-                                else -> throw IOException("Unexpected download response")
+                                else -> throw CloudDownloadRejected("Unexpected download response")
                             }
                             while (offset < expectedEnd) {
                                 check()
                                 val n = reply.input.read(buffer, 0, minOf(buffer.size.toLong(), expectedEnd - offset).toInt())
                                 if (n <= 0) throw IOException("Cloud download ended early")
-                                output?.write(buffer, 0, n)
+                                try {
+                                    output?.write(buffer, 0, n)
+                                } catch (failure: IOException) {
+                                    // A failed write may already have appended bytes to the scratch file.
+                                    throw CloudDownloadRejected("Could not write encrypted scratch file", failure)
+                                }
                                 hash.update(buffer, 0, n)
                                 offset += n
                                 progress(offset, item.size)
                             }
-                            if (reply.input.read() != -1) throw IOException("Cloud download exceeded the byte range")
+                            if (reply.input.read() != -1)
+                                throw CloudDownloadRejected("Cloud download exceeded the byte range")
                         }
                         if (offset <= start) throw IOException("Cloud download did not advance")
                         attempts = 0
                     } catch (error: IOException) {
                         check()
-                        if (offset >= item.size || error is CloudHttpFailure && !error.retryable || ++attempts > MAX_RETRIES)
+                        if (offset >= item.size || error is CloudDownloadRejected ||
+                            error is CloudHttpFailure && !error.retryable || ++attempts > MAX_RETRIES)
                             throw error
                         pause(attempts)
                     }
@@ -236,11 +245,11 @@ internal object CloudRanges {
 
     fun download(value: String?, offset: Long, total: Long): Long {
         val parts = value?.let { Regex("""bytes ([0-9]{1,17})-([0-9]{1,17})/([0-9]{1,17})""").matchEntire(it) }
-            ?.groupValues ?: throw IOException("Missing download range")
+            ?.groupValues ?: throw CloudDownloadRejected("Missing download range")
         val first = parts[1].toLong()
         val last = parts[2].toLong()
         if (first != offset || parts[3].toLong() != total || last !in offset until total)
-            throw IOException("Mismatched download range")
+            throw CloudDownloadRejected("Mismatched download range")
         return last + 1
     }
 }
@@ -248,6 +257,13 @@ internal object CloudRanges {
 internal fun pauseCloud(attempt: Int) = Thread.sleep(300L shl (attempt - 1).coerceIn(0, 3))
 
 internal class CloudArchiveRejected : IOException()
+
+private class CloudDownloadRejected(message: String, cause: IOException? = null) : IOException(message, cause)
+
+internal class CloudTransferCancelled : IOException()
+
+internal fun <T> cloudTransferResult(result: Result<T>, cancelled: Boolean): Result<T> =
+    if (cancelled) Result.failure(CloudTransferCancelled()) else result
 
 internal class WrongBackupType(val actual: CloudArchiveKind) : IOException()
 
