@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.CancellationSignal
 import android.os.Handler
 import android.provider.MediaStore
+import androidx.annotation.RequiresApi
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executor
 
@@ -197,6 +198,7 @@ internal class MediaManagement(
         }
     }
 
+    @RequiresApi(Build.VERSION_CODES.R)
     private fun requestModernConsent(op: Operation) {
         work(op, {
             val uris = op.available.map { Uri.parse(it.uri) }

@@ -1,6 +1,7 @@
 package com.aylinlabs.nuvia
 
 import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -12,6 +13,38 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class PhotoResourceOwnershipTest {
+    @Test fun releasedViewerDropsFramesAndClosesItsSourceOnlyOnce() {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        instrument.runOnMainSync {
+            val context = instrument.targetContext
+            val base = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
+            val refined = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
+            var releases = 0
+            val original = PhotoFrame(BitmapDrawable(context.resources, base), PhotoSize(4, 4),
+                "image/jpeg", releaseSource = { releases++ })
+            val picture = ZoomPicture(context, original, PhotoZoom()) {}
+            try {
+                picture.showDetail(PhotoDetail.Frame(
+                    PhotoFrame(BitmapDrawable(context.resources, refined), PhotoSize(4, 4), "image/jpeg")))
+                assertTrue(picture.hasRefinedFrame)
+                picture.releaseMedia()
+                picture.clearDetail(releaseFrame = true)
+                picture.releaseMedia()
+                assertNull(picture.frame)
+                assertNull(picture.drawable)
+                assertFalse(picture.hasRefinedFrame)
+                assertEquals(1, releases)
+                // Published or shared frames may still be referenced by a renderer.
+                assertFalse(base.isRecycled)
+                assertFalse(refined.isRecycled)
+            } finally {
+                picture.releaseMedia()
+                base.recycle()
+                refined.recycle()
+            }
+        }
+    }
+
     @Test fun currentViewerRequestCancelsRunningInputAndSkipsTheQueuedObsoleteDecode() {
         val job = LatestViewerJob()
         val started = java.util.concurrent.CountDownLatch(1)

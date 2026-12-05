@@ -11,6 +11,8 @@ import android.os.Bundle
 import android.os.Debug
 import android.os.Handler
 import android.os.Looper
+import android.os.CancellationSignal
+import android.os.OperationCanceledException
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -25,6 +27,42 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class PublicPhotoOcrInstrumentedTest {
+    @Test fun recognizerRecyclesCancelledInputWithoutStartingRecognition() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val image = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+        val cancelled = CancellationSignal().apply { cancel() }
+        try {
+            OcrEngine.recognize(context, image, cancelled)
+            fail("Accepted a cancelled OCR request")
+        } catch (_: OperationCanceledException) {
+            assertTrue(image.isRecycled)
+        } finally {
+            if (!image.isRecycled) image.recycle()
+        }
+    }
+
+    @Test fun nativeRecognitionWorksAfterTheInputIsRecycled() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val image = Bitmap.createBitmap(540, 140, Bitmap.Config.ARGB_8888)
+        Canvas(image).apply {
+            drawColor(Color.WHITE)
+            drawText("OFFLINE TEXT", 25f, 96f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.BLACK
+                typeface = Typeface.DEFAULT_BOLD
+                textSize = 56f
+            })
+        }
+        try {
+            val result = OcrEngine.recognize(context, image, CancellationSignal())
+            assertTrue(image.isRecycled)
+            assertTrue(result.text.contains("OFFLINE TEXT", ignoreCase = true))
+            assertTrue(result.words.isNotEmpty())
+            assertTrue(result.atoms.isNotEmpty())
+        } finally {
+            if (!image.isRecycled) image.recycle()
+        }
+    }
+
     @Test fun syntheticCorpusUsesBundledRecognizerAndReportsLocalMeasurements() {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val context = instrument.targetContext

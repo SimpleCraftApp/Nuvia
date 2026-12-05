@@ -47,7 +47,7 @@ internal class ZoomPicture(
     private val clipRect = RectF()
     private val tilePaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private var layer: PhotoLayer? = null
-    private val original = initial
+    private var original: PhotoFrame? = initial
     private val imageMemory = MemoryTelemetry.open(
         when {
             privateMedia && initial.drawable is AnimatedImageDrawable -> MemoryResource.VAULT_ANIMATION
@@ -57,7 +57,7 @@ internal class ZoomPicture(
         }, allocatedBytes = initial.bitmap?.allocationByteCount?.toLong() ?: 0L,
     )
     private val tileMemory = MemoryTelemetry.open(MemoryResource.DISPLAYED_ZOOM_TILES, count = 0)
-    var frame = initial
+    var frame: PhotoFrame? = initial
         private set
     val state get() = transform.state
     val zoomed get() = transform.zoomed
@@ -67,7 +67,7 @@ internal class ZoomPicture(
         private set
     val tileCount get() = layer?.tiles?.size ?: 0
     val displayedTiles get() = layer
-    val hasRefinedFrame get() = frame !== original
+    val hasRefinedFrame get() = frame != null && frame !== original
     val viewport get() = if (transform.ready) PhotoViewport(transform.visible(), transform.scale) else null
     val ocrImageBounds get() = transform.bounds.takeIf { transform.ready }
 
@@ -136,7 +136,7 @@ internal class ZoomPicture(
             is PhotoDetail.Frame -> {
                 layer = null
                 frame = detail.photo
-                setImageDrawable(frame.drawable)
+                setImageDrawable(detail.photo.drawable)
             }
         }
         updateMemory()
@@ -144,29 +144,37 @@ internal class ZoomPicture(
     }
 
     fun clearDetail(releaseFrame: Boolean) {
+        val base = original ?: return
         layer = null
-        if (releaseFrame && frame !== original) {
-            frame = original
-            setImageDrawable(original.drawable)
+        if (releaseFrame && frame !== base) {
+            frame = base
+            setImageDrawable(base.drawable)
         }
         updateMemory()
         applyTransform(notify = false)
     }
 
     fun releaseMedia() {
+        val base = original ?: return
         stopMotion()
         layer = null
-        frame = original
+        frame = null
+        original = null
+        (base.drawable as? AnimatedImageDrawable)?.stop()
         setImageDrawable(null)
-        original.releaseSource?.invoke()
-        imageMemory?.close()
-        tileMemory?.close()
+        try {
+            base.releaseSource?.invoke()
+        } finally {
+            imageMemory?.close()
+            tileMemory?.close()
+        }
     }
 
     private fun updateMemory() {
         if (imageMemory != null) {
-            val base = original.bitmap?.allocationByteCount?.toLong() ?: 0L
-            val refined = frame.bitmap?.takeUnless { it === original.bitmap }?.allocationByteCount ?: 0
+            val originalBitmap = original?.bitmap
+            val base = originalBitmap?.allocationByteCount?.toLong() ?: 0L
+            val refined = frame?.bitmap?.takeUnless { it === originalBitmap }?.allocationByteCount ?: 0
             imageMemory.update(1, base + refined)
         }
         if (tileMemory != null) {
@@ -220,7 +228,7 @@ internal class ZoomPicture(
             super.onDraw(canvas)
             return
         }
-        if (frame.mime == "image/jpeg") {
+        if (frame?.mime == "image/jpeg") {
             super.onDraw(canvas)
         } else {
             // Exclude the low-resolution layer so transparent PNG regions are composited once.

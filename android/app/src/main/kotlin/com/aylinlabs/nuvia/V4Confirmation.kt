@@ -52,7 +52,7 @@ internal fun v4Confirmation(
     }
     return ScrollView(host).apply {
         importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-        importantForContentCapture = android.view.View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+        excludeFromContentCapture()
         addView(content)
     }
 }

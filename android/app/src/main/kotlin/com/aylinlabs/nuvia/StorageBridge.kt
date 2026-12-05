@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.OperationCanceledException
 import android.provider.MediaStore
+import androidx.annotation.RequiresApi
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -127,7 +128,10 @@ internal class StorageBridge(
                 }
                 "progress" -> reply.success(checked)
                 "cancel" -> { scan?.cancel(); clearMatches(); reply.success(null) }
-                "act" -> action(call, reply)
+                "act" -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) action(call, reply)
+                    else reply.error("invalid", "This storage action is unavailable.", null)
+                }
                 "mediaManagementAccess" -> reply.success(MediaManagementAccess.status(activity))
                 "openMediaManagementSettings" -> reply.success(MediaManagementAccess.openSettings(activity))
                 else -> reply.notImplemented()
@@ -197,8 +201,8 @@ internal class StorageBridge(
         }
     }
 
+    @RequiresApi(Build.VERSION_CODES.R)
     private fun action(call: MethodCall, reply: MethodChannel.Result) {
-        require(Build.VERSION.SDK_INT >= 30)
         if (pending != null) { reply.error("busy", "A system confirmation is open.", null); return }
         val action = call.argument<String>("action")
         require(action in setOf("trash", "duplicates", "restore", "delete", "empty"))

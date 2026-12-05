@@ -1,6 +1,7 @@
 package com.aylinlabs.nuvia
 
 import android.os.SystemClock
+import android.os.Trace
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -13,6 +14,12 @@ internal enum class MemoryResource(val markBoundaries: Boolean = false) {
     DISPLAYED_ZOOM_TILES,
     PUBLIC_PLAYER(true), VAULT_PLAYER(true), WALLPAPER_PLAYER(true),
     VIDEO_DECODER, VIDEO_VIEW_BINDING, WALLPAPER_RENDER_OUTPUT,
+}
+
+/** Static trace names allow release-build timing without adding media identifiers to system traces. */
+internal inline fun traceVideoTeardown(section: String, action: () -> Unit) {
+    Trace.beginSection(section)
+    try { action() } finally { Trace.endSection() }
 }
 
 /** Only counts and app-owned byte estimates, with no media, codec names or credentials. */

@@ -106,8 +106,11 @@ internal class WallpaperVideo(
         closed = true
         try {
             player?.let { playback ->
-                playback.clearVideoSurface()
-                playback.release()
+                try {
+                    traceVideoTeardown("Nuvia wallpaper video detach") { playback.clearVideoSurface() }
+                } finally {
+                    traceVideoTeardown("Nuvia wallpaper player release") { playback.release() }
+                }
             }
         } finally {
             player = null

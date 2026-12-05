@@ -90,7 +90,7 @@ internal class MediaDetailsSheet(
             if (secure) {
                 addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-                decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+                decorView.excludeFromContentCapture()
             }
             setDimAmount(.32f)
             setGravity(Gravity.CENTER)

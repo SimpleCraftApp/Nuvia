@@ -39,7 +39,7 @@ internal class VaultSearchField(
         minimumHeight = style.touch
         isSaveEnabled = false
         importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-        importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO
+        excludeFromContentCapture(includeDescendants = false)
         imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or
             EditorInfo.IME_FLAG_NO_EXTRACT_UI
         filters = arrayOf(InputFilter.LengthFilter(96))
@@ -68,7 +68,7 @@ internal class VaultSearchField(
     }
     private val frame = FluidDialogFrame(host, row, 16, NativeFluidMotion.SEARCH).apply {
         importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-        importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+        excludeFromContentCapture()
     }
 
     private val reposition = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updatePlacement() }

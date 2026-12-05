@@ -202,10 +202,20 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         privateDetails?.dismiss(); privateDetails = null
         animated?.stop(); animated = null
         privatePicture?.releaseMedia(); privatePicture = null
-        playerView?.player = null; playerView = null
-        try { player?.release() } finally {
-            player = null
-            playerMemory?.close(); playerMemory = null
+        val video = player
+        player = null
+        try {
+            if (video != null) traceVideoTeardown("Nuvia Vault video detach") { playerView?.player = null }
+        } finally {
+            playerView = null
+            try {
+                if (video != null) {
+                    traceVideoTeardown("Nuvia Vault player release") { video.release() }
+                }
+            } finally {
+                playerMemory?.close()
+                playerMemory = null
+            }
         }
         originalViewerOrientation?.let { requested ->
             runCatching { if (!host.isInMultiWindowMode) host.requestedOrientation = requested }
@@ -484,7 +494,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         host.protectPrivatePanel(menuProtection, true)
         val shown = menu.showPanel(anchor, ScrollView(host).apply {
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-            importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+            excludeFromContentCapture()
             addView(panel)
         }, NativeFluidKind.VAULT, fill = style.raised, animateContents = { progress ->
             val closeProgress = ((progress - .14f) / .57f).coerceIn(0f, 1f)
@@ -569,7 +579,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         sheet.window?.apply {
             addFlags(WindowManager.LayoutParams.FLAG_SECURE or WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-            decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+            decorView.excludeFromContentCapture()
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setGravity(Gravity.CENTER)
             setDimAmount(.35f)
@@ -613,7 +623,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         }
         frame = FluidDialogFrame(host, ScrollView(host).apply {
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-            importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+            excludeFromContentCapture()
             addView(layout)
         })
         sheet.setContentView(frame)
@@ -1880,6 +1890,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         if (!valid()) return
         if (viewing == null) viewerBrowsePage = BrowsePage(rows, albumCounts, offset, hasNextPage)
         reset()
+        val viewerVersion = version
         viewing = item
         val index = rows.indexOfFirst { it.id == item.id }
         val isVideo = verifiedVideo || item.mime.startsWith("video/")
@@ -1895,7 +1906,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         var favoritePending = false
         var closing = false
         var dragging = 0f
-        fun active() = valid() && viewing?.id == item.id
+        fun active() = valid() && viewerVersion == version && viewing?.id == item.id
         fun adjacent(direction: PageDirection): PrivateItem? {
             val candidates = if (direction == PageDirection.NEXT) (index + 1)..rows.lastIndex else (index - 1) downTo 0
             return candidates.firstNotNullOfOrNull { at -> rows.getOrNull(at)?.takeUnless(PrivateItem::album) }
@@ -2213,7 +2224,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         canvas.requestApplyInsets()
         visibility(visible)
         var rendererReady = false
-        val preview = cover?.let { bitmap ->
+        var preview = cover?.let { bitmap ->
             ImageView(host).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 setImageBitmap(bitmap)
@@ -2223,7 +2234,11 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         }
         fun handoff(bitmap: Bitmap? = null) {
             rendererReady = true
-            preview?.let(pager.page::removeView)
+            preview?.let {
+                pager.page.removeView(it)
+                it.setImageDrawable(null)
+            }
+            preview = null
             if (!closing && morph.playing) {
                 if (bitmap != null) morph.replaceBitmap(bitmap) else {
                     morph.cancel()
@@ -2330,7 +2345,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private fun queuePrivateDetail(id: UUID, picture: ZoomPicture, active: () -> Boolean) {
         cancelPrivateDetail()
         val viewport = picture.viewport
-        val frame = picture.frame
+        val frame = picture.frame ?: return
         if (!picture.zoomed || viewport == null || !frame.canRefine || frame.raster.pixels >= frame.source.pixels) {
             picture.clearDetail(false)
             return
