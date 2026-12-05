@@ -87,6 +87,21 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
         catch (_: Exception) { picker.take(request); host.backupHome(host.getString(R.string.text_the_document_picker_is_unavailable)) }
     }
 
+    private fun openCloud() {
+        if (hasSelection || signal != null) return
+        host.authorizeBackup { access ->
+            if (access == null || !service.session.authorized(access.epoch) || host.isFinishing) return@authorizeBackup
+            val request = picker.begin(BackupAction.RESTORE to false) ?: return@authorizeBackup
+            try {
+                host.startActivityForResult(Intent(host, CloudBackupActivity::class.java)
+                    .putExtra(CloudBackupActivity.ARG_KIND, CloudArchiveKind.VAULT.name), request)
+            } catch (_: RuntimeException) {
+                picker.take(request)
+                host.backupHome(host.getString(R.string.cloud_transfer_failed))
+            }
+        }
+    }
+
     fun result(request: Int, code: Int, data: Intent?): Boolean {
         val action = picker.take(request) ?: return false
         val uri = data?.data
@@ -137,6 +152,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                 pick(BackupAction.RESTORE)
             })
             addView(style.setting(host.getString(R.string.text_transfer_to_another_device), null, VaultGlyph.ARROW, ::transfer))
+            addView(style.setting(host.getString(R.string.cloud_backup), null, VaultGlyph.ARROW, ::openCloud))
             addView(style.groupHeading(host.getString(R.string.backup_faq_title)))
             addView(faq())
         }

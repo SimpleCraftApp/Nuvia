@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cloud_backup">クラウドバックアップ</string>
+    <string name="cloud_archive_only">アップロードする前に、端末で暗号化バックアップを作成してください。復元するには、この端末に暗号化されたコピーを保存し、パスワードまたは復旧キーで開いてください。</string>
+    <string name="cloud_upload">暗号化バックアップをアップロード</string>
+    <string name="cloud_restore">クラウドから復元</string>
+    <string name="cloud_disconnect">クラウド接続を終了</string>
+    <string name="cloud_connecting">接続しています…</string>
+    <string name="cloud_sign_in_failed">接続できませんでした。サービスへのアクセス権とネット接続を確認してください。</string>
+    <string name="cloud_sign_in_cancelled">ログインをキャンセルしました。</string>
+    <string name="cloud_onedrive_setup">このビルドでは OneDrive を使用できません。ローカルバックアップは引き続き利用できます。</string>
+    <string name="cloud_loading">バックアップを検索しています…</string>
+    <string name="cloud_empty">この種類のバックアップが見つかりませんでした。</string>
+    <string name="cloud_transfer_failed">クラウド転送を完了できませんでした。接続とサービスを確認してからやり直してください。</string>
+    <string name="cloud_uploading">暗号化バックアップをアップロードしています…</string>
+    <string name="cloud_uploaded">クラウドバックアップを確認しました</string>
+    <string name="cloud_downloading">暗号化バックアップをダウンロードしています…</string>
+    <string name="cloud_download_failed">ダウンロードしたバックアップを保存できませんでした。保存先に不完全なファイルが残っている場合があります。</string>
+    <string name="cloud_archive_rejected">アーカイブを確認できませんでした。バックアップの種類とパスワードまたは復旧キーを確認してください。</string>
+</resources>

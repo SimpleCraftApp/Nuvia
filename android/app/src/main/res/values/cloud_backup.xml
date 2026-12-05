@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cloud_google" translatable="false">Google Drive</string>
+    <string name="cloud_microsoft" translatable="false">OneDrive</string>
+    <string name="cloud_backup">Cloud backup</string>
+    <string name="cloud_archive_only">Create an encrypted backup locally before uploading it. To restore, save an encrypted copy to this device and open it with its password or recovery key.</string>
+    <string name="cloud_upload">Upload encrypted backup</string>
+    <string name="cloud_restore">Restore from cloud</string>
+    <string name="cloud_disconnect">End cloud session</string>
+    <string name="cloud_connecting">Connecting…</string>
+    <string name="cloud_sign_in_failed">Couldn’t connect. Check provider access and your connection.</string>
+    <string name="cloud_sign_in_cancelled">Sign-in cancelled.</string>
+    <string name="cloud_onedrive_setup">OneDrive is unavailable in this build. Local backup is still available.</string>
+    <string name="cloud_loading">Finding backups…</string>
+    <string name="cloud_empty">No backups of this type were found.</string>
+    <string name="cloud_transfer_failed">Couldn’t complete the cloud transfer. Check the connection and the provider before trying again.</string>
+    <string name="cloud_uploading">Uploading encrypted backup…</string>
+    <string name="cloud_uploaded">Cloud backup verified</string>
+    <string name="cloud_downloading">Downloading encrypted backup…</string>
+    <string name="cloud_download_failed">Couldn’t save the downloaded backup. The selected location may contain an incomplete file.</string>
+    <string name="cloud_bytes" translatable="false">%1$s / %2$s</string>
+    <string name="cloud_archive_rejected">Couldn’t verify this archive. Check its backup type and secret.</string>
+</resources>

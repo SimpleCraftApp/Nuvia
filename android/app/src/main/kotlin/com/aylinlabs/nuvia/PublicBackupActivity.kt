@@ -139,7 +139,18 @@ class PublicBackupActivity : FragmentActivity() {
         clearHeld()
         inventory = null
         screen.home(message, history.getLong("date", 0), history.getString("name", null), ::loadInventory,
-            { pick(Request(BackupAction.VERIFY)) }, { pick(Request(BackupAction.RESTORE)) })
+            { pick(Request(BackupAction.VERIFY)) }, { pick(Request(BackupAction.RESTORE)) }, ::openCloud)
+    }
+
+    private fun openCloud() {
+        val code = picker.begin(Request(BackupAction.RESTORE)) ?: return
+        try {
+            startActivityForResult(Intent(this, CloudBackupActivity::class.java)
+                .putExtra(CloudBackupActivity.ARG_KIND, CloudArchiveKind.GALLERY.name), code)
+        } catch (_: RuntimeException) {
+            picker.take(code)
+            home(R.string.cloud_transfer_failed)
+        }
     }
 
     private fun loadInventory() {

@@ -5,6 +5,11 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val oneDriveClient = providers.environmentVariable("NUVIA_ONEDRIVE_CLIENT_ID").orNull.orEmpty()
+require(oneDriveClient.isEmpty() || oneDriveClient.matches(Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"))) {
+    "NUVIA_ONEDRIVE_CLIENT_ID must be the public application client UUID"
+}
+
 val developmentSigningRequired = providers.environmentVariable("NUVIA_DEVELOPMENT_SIGNING").orNull == "1"
 fun developmentSigningValue(name: String): String =
     providers.environmentVariable(name).orNull?.takeIf { it.isNotBlank() }
@@ -35,6 +40,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        buildConfigField("String", "ONEDRIVE_CLIENT_ID", "\"$oneDriveClient\"")
     }
 
     if (developmentSigningRequired) {
@@ -84,6 +90,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:$media3Version")
     implementation("androidx.media3:media3-ui:$media3Version")
     implementation("androidx.exifinterface:exifinterface:1.4.2")
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
     implementation(latinOcr)
     add(latinOcrNotices.name, "$latinOcr@aar")
     androidTestImplementation("androidx.test:runner:1.6.2")

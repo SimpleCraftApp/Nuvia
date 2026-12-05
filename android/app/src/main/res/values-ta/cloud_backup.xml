@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cloud_backup">மேகக் காப்புப்பிரதி</string>
+    <string name="cloud_archive_only">பதிவேற்றுவதற்கு முன் சாதனத்தில் மறைகுறியாக்கப்பட்ட காப்புப்பிரதியை உருவாக்குங்கள். மீட்டெடுக்க, மறைகுறியாக்கப்பட்ட பிரதியை இந்தச் சாதனத்தில் சேமித்து, கடவுச்சொல் அல்லது மீட்புச் சாவியால் திறக்கவும்.</string>
+    <string name="cloud_upload">மறைகுறியாக்கப்பட்ட காப்புப்பிரதியைப் பதிவேற்றவும்</string>
+    <string name="cloud_restore">மேகத்திலிருந்து மீட்டெடுக்கவும்</string>
+    <string name="cloud_disconnect">மேக அமர்வை முடிக்கவும்</string>
+    <string name="cloud_connecting">இணைக்கிறது…</string>
+    <string name="cloud_sign_in_failed">இணைக்க முடியவில்லை. சேவை அணுகலையும் இணைய இணைப்பையும் சரிபார்க்கவும்.</string>
+    <string name="cloud_sign_in_cancelled">உள்நுழைவு ரத்துசெய்யப்பட்டது.</string>
+    <string name="cloud_onedrive_setup">இந்தக் கட்டமைப்பில் OneDrive கிடைக்கவில்லை. உள்ளூர்க் காப்புப்பிரதியைத் தொடர்ந்து பயன்படுத்தலாம்.</string>
+    <string name="cloud_loading">காப்புப்பிரதிகள் தேடப்படுகின்றன…</string>
+    <string name="cloud_empty">இந்த வகைக் காப்புப்பிரதி எதுவும் கிடைக்கவில்லை.</string>
+    <string name="cloud_transfer_failed">மேகப் பரிமாற்றத்தை முடிக்க முடியவில்லை. மீண்டும் முயலும் முன் இணைப்பையும் சேவையையும் சரிபார்க்கவும்.</string>
+    <string name="cloud_uploading">மறைகுறியாக்கப்பட்ட காப்புப்பிரதி பதிவேற்றப்படுகிறது…</string>
+    <string name="cloud_uploaded">மேகக் காப்புப்பிரதி சரிபார்க்கப்பட்டது</string>
+    <string name="cloud_downloading">மறைகுறியாக்கப்பட்ட காப்புப்பிரதி பதிவிறக்கப்படுகிறது…</string>
+    <string name="cloud_download_failed">பதிவிறக்கிய காப்புப்பிரதியைச் சேமிக்க முடியவில்லை. தேர்ந்தெடுத்த இடத்தில் முழுமையற்ற கோப்பு இருக்கலாம்.</string>
+    <string name="cloud_archive_rejected">காப்புப்பிரதியைச் சரிபார்க்க முடியவில்லை. அதன் வகையையும் கடவுச்சொல் அல்லது மீட்புச் சாவியையும் சரிபார்க்கவும்.</string>
+</resources>
