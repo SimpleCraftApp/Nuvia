@@ -9,6 +9,52 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get createDeviceAlbum => 'アルバムを作成';
+
+  @override
+  String get renameDeviceAlbum => 'アルバム名を変更';
+
+  @override
+  String get deviceAlbumName => 'アルバム名';
+
+  @override
+  String get albumCreateLocation => 'DCIM、Pictures、Movies のいずれかにある親フォルダを選択してください。';
+
+  @override
+  String get albumRenameLocation => 'このアルバムが入っている親フォルダを選択してください。';
+
+  @override
+  String get deviceAlbumCreated => 'アルバムを作成しました。';
+
+  @override
+  String get deviceAlbumRenamed => 'アルバム名を変更しました。';
+
+  @override
+  String get deviceAlbumConflict => '同じ名前がすでにあります。';
+
+  @override
+  String get deviceAlbumFailed => '名前、フォルダ、ストレージへのアクセスを確認してください。';
+
+  @override
+  String get moveToDeviceAlbum => 'アルバムに移動';
+
+  @override
+  String get copyToDeviceAlbum => 'アルバムにコピー';
+
+  @override
+  String get searchDeviceAlbums => 'アルバムを検索';
+
+  @override
+  String albumTransferProgress(int current, int total) {
+    return '$total 件中 $current 件目を処理中';
+  }
+
+  @override
+  String albumTransferResult(int done, int skipped, int failed, int remaining, int unknown) {
+    return '完了 $done 件 · スキップ $skipped 件 · 失敗 $failed 件 · 未処理 $remaining 件 · 未確認 $unknown 件';
+  }
+
+  @override
   String get language => '言語';
 
   @override

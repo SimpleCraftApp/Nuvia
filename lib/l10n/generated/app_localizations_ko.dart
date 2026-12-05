@@ -9,6 +9,52 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get createDeviceAlbum => '앨범 만들기';
+
+  @override
+  String get renameDeviceAlbum => '앨범 이름 바꾸기';
+
+  @override
+  String get deviceAlbumName => '앨범 이름';
+
+  @override
+  String get albumCreateLocation => 'DCIM, Pictures 또는 Movies 안의 상위 폴더를 선택하세요.';
+
+  @override
+  String get albumRenameLocation => '이 앨범이 들어 있는 상위 폴더를 선택하세요.';
+
+  @override
+  String get deviceAlbumCreated => '앨범을 만들었습니다.';
+
+  @override
+  String get deviceAlbumRenamed => '앨범 이름을 바꿨습니다.';
+
+  @override
+  String get deviceAlbumConflict => '같은 이름이 이미 있습니다.';
+
+  @override
+  String get deviceAlbumFailed => '이름, 폴더, 저장공간 액세스를 확인하세요.';
+
+  @override
+  String get moveToDeviceAlbum => '앨범으로 이동';
+
+  @override
+  String get copyToDeviceAlbum => '앨범에 복사';
+
+  @override
+  String get searchDeviceAlbums => '앨범 검색';
+
+  @override
+  String albumTransferProgress(int current, int total) {
+    return '$total개 중 $current번째 처리 중';
+  }
+
+  @override
+  String albumTransferResult(int done, int skipped, int failed, int remaining, int unknown) {
+    return '완료 $done개 · 건너뜀 $skipped개 · 실패 $failed개 · 미처리 $remaining개 · 확인 불가 $unknown개';
+  }
+
+  @override
   String get language => '언어';
 
   @override

@@ -9,6 +9,52 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get createDeviceAlbum => 'إنشاء ألبوم';
+
+  @override
+  String get renameDeviceAlbum => 'إعادة تسمية الألبوم';
+
+  @override
+  String get deviceAlbumName => 'اسم الألبوم';
+
+  @override
+  String get albumCreateLocation => 'اختر مجلدًا أصليًا في DCIM أو Pictures أو Movies.';
+
+  @override
+  String get albumRenameLocation => 'اختر المجلد الذي يحتوي على الألبوم.';
+
+  @override
+  String get deviceAlbumCreated => 'تم إنشاء الألبوم.';
+
+  @override
+  String get deviceAlbumRenamed => 'تم تغيير اسم الألبوم.';
+
+  @override
+  String get deviceAlbumConflict => 'هذا الاسم مستخدم بالفعل.';
+
+  @override
+  String get deviceAlbumFailed => 'تحقّق من الاسم والمجلد وأذونات التخزين.';
+
+  @override
+  String get moveToDeviceAlbum => 'نقل إلى ألبوم';
+
+  @override
+  String get copyToDeviceAlbum => 'نسخ إلى ألبوم';
+
+  @override
+  String get searchDeviceAlbums => 'البحث في الألبومات';
+
+  @override
+  String albumTransferProgress(int current, int total) {
+    return 'معالجة $current من $total';
+  }
+
+  @override
+  String albumTransferResult(int done, int skipped, int failed, int remaining, int unknown) {
+    return 'المكتملة $done · المتخطاة $skipped · الفاشلة $failed · المتبقية $remaining · غير المؤكدة $unknown';
+  }
+
+  @override
   String get language => 'اللغة';
 
   @override

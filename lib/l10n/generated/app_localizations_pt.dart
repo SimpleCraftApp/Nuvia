@@ -9,6 +9,52 @@ class AppLocalizationsPt extends AppLocalizations {
   AppLocalizationsPt([String locale = 'pt']) : super(locale);
 
   @override
+  String get createDeviceAlbum => 'Criar álbum';
+
+  @override
+  String get renameDeviceAlbum => 'Renomear álbum';
+
+  @override
+  String get deviceAlbumName => 'Nome do álbum';
+
+  @override
+  String get albumCreateLocation => 'Escolha uma pasta superior em DCIM, Pictures ou Movies.';
+
+  @override
+  String get albumRenameLocation => 'Escolha a pasta que contém este álbum.';
+
+  @override
+  String get deviceAlbumCreated => 'Álbum criado.';
+
+  @override
+  String get deviceAlbumRenamed => 'Álbum renomeado.';
+
+  @override
+  String get deviceAlbumConflict => 'Esse nome já existe.';
+
+  @override
+  String get deviceAlbumFailed => 'Verifique o nome, a pasta e o acesso ao armazenamento.';
+
+  @override
+  String get moveToDeviceAlbum => 'Mover para álbum';
+
+  @override
+  String get copyToDeviceAlbum => 'Copiar para álbum';
+
+  @override
+  String get searchDeviceAlbums => 'Buscar álbuns';
+
+  @override
+  String albumTransferProgress(int current, int total) {
+    return 'Processando $current de $total';
+  }
+
+  @override
+  String albumTransferResult(int done, int skipped, int failed, int remaining, int unknown) {
+    return 'Concluídos $done · Ignorados $skipped · Falhas $failed · Não processados $remaining · Sem confirmação $unknown';
+  }
+
+  @override
   String get language => 'Idioma';
 
   @override
@@ -1406,6 +1452,52 @@ class AppLocalizationsPt extends AppLocalizations {
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
 class AppLocalizationsPtBr extends AppLocalizationsPt {
   AppLocalizationsPtBr(): super('pt_BR');
+
+  @override
+  String get createDeviceAlbum => 'Criar álbum';
+
+  @override
+  String get renameDeviceAlbum => 'Renomear álbum';
+
+  @override
+  String get deviceAlbumName => 'Nome do álbum';
+
+  @override
+  String get albumCreateLocation => 'Escolha uma pasta superior em DCIM, Pictures ou Movies.';
+
+  @override
+  String get albumRenameLocation => 'Escolha a pasta que contém este álbum.';
+
+  @override
+  String get deviceAlbumCreated => 'Álbum criado.';
+
+  @override
+  String get deviceAlbumRenamed => 'Álbum renomeado.';
+
+  @override
+  String get deviceAlbumConflict => 'Esse nome já existe.';
+
+  @override
+  String get deviceAlbumFailed => 'Verifique o nome, a pasta e o acesso ao armazenamento.';
+
+  @override
+  String get moveToDeviceAlbum => 'Mover para álbum';
+
+  @override
+  String get copyToDeviceAlbum => 'Copiar para álbum';
+
+  @override
+  String get searchDeviceAlbums => 'Buscar álbuns';
+
+  @override
+  String albumTransferProgress(int current, int total) {
+    return 'Processando $current de $total';
+  }
+
+  @override
+  String albumTransferResult(int done, int skipped, int failed, int remaining, int unknown) {
+    return 'Concluídos $done · Ignorados $skipped · Falhas $failed · Não processados $remaining · Sem confirmação $unknown';
+  }
 
   @override
   String get language => 'Idioma';

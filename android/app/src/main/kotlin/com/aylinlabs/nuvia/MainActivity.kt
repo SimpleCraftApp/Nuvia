@@ -195,7 +195,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        gallery?.activityResult(requestCode, resultCode)
+        gallery?.activityResult(requestCode, resultCode, data)
         storage?.activityResult(requestCode, resultCode)
         privacy?.activityResult(requestCode, data)
     }

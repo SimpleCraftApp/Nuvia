@@ -29,6 +29,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         allowCoreThreadTimeOut(true)
     }
     private val management = MediaManagement(activity, repository, access, workers, main, ::invalidate)
+    private val publicAlbums = PublicAlbums(activity, workers, main, authorized, ::invalidate)
     private class PendingQuery(val result: MethodChannel.Result) {
         val signal = CancellationSignal()
         var removableRead: Runnable? = null
@@ -165,6 +166,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
 
     fun close() {
         stop()
+        publicAlbums.close()
         management.close()
         methods.setMethodCallHandler(null)
         events.setStreamHandler(null)
@@ -210,8 +212,10 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         permissionReply = null
     }
 
-    fun activityResult(requestCode: Int, resultCode: Int) =
+    fun activityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        publicAlbums.activityResult(requestCode, resultCode, data)
         management.activityResult(requestCode, resultCode)
+    }
 
     private fun cancelQuery(request: Int) {
         val query = queries.remove(request) ?: return
@@ -273,6 +277,8 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
                 result.success(null)
             }
             "page", "window", "albums", "selectionPage" -> loadQuery(call, result)
+            "createAlbum", "renameAlbum", "moveAlbumMedia", "copyAlbumMedia",
+            "albumProgress", "cancelAlbum" -> publicAlbums.handle(call, result)
             "mediaActions" -> result.success(mapOf("trash" to (android.os.Build.VERSION.SDK_INT >= 30)))
             "manageMedia" -> manageMedia(call, result)
             "cancelMediaAction" -> result.success(call.argument<Int>("request")?.let(management::cancel) == true)
@@ -363,6 +369,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
                 }
                 when (call.method) {
                     "albums" -> repository.albums(kinds, signal, activity.getString(R.string.other_media_album))
+                        .let { publicAlbums.includeEmpty(it, signal) }
                         .also { scannedAlbums = it }
                     "window" -> repository.window(kinds, limit,
                         requireNotNull(after), album, signal, sort, filter).mapValues { (_, rows) ->

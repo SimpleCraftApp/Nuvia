@@ -149,12 +149,17 @@ class DeviceAlbum {
     : key = (volume: map['volume'] as String, bucket: map['bucket'] as String?),
       name = map['name'] as String,
       count = map['count'] as int,
-      cover = MediaItem.fromMap(map['cover'] as Map<Object?, Object?>);
+      path = map['path'] as String?,
+      cover = switch (map['cover']) {
+        final Map<Object?, Object?> cover => MediaItem.fromMap(cover),
+        _ => null,
+      };
 
   final AlbumKey key;
   final String name;
   final int count;
-  final MediaItem cover;
+  final String? path;
+  final MediaItem? cover;
 }
 
 class GalleryClient {
@@ -164,6 +169,18 @@ class GalleryClient {
   static const _events = EventChannel('com.aylinlabs.nuvia/gallery_changes');
   static const pageSize = 80;
   static const selectionPageSize = 800;
+
+  Future<Map<String, Object?>?> albumOperation(
+    String method,
+    int request,
+    Map<String, Object?> arguments,
+  ) => _methods.invokeMapMethod<String, Object?>(method, {
+    'request': request,
+    ...arguments,
+  });
+
+  Future<List<int>?> albumProgress(int request) =>
+      _methods.invokeListMethod<int>('albumProgress', {'request': request});
 
   Future<({int changed, Set<String> available})> setBatchFavorites(
     int request,

@@ -9,6 +9,52 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get createDeviceAlbum => 'Créer un album';
+
+  @override
+  String get renameDeviceAlbum => 'Renommer l’album';
+
+  @override
+  String get deviceAlbumName => 'Nom de l’album';
+
+  @override
+  String get albumCreateLocation => 'Choisissez un dossier parent dans DCIM, Pictures ou Movies.';
+
+  @override
+  String get albumRenameLocation => 'Choisissez le dossier qui contient cet album.';
+
+  @override
+  String get deviceAlbumCreated => 'Album créé.';
+
+  @override
+  String get deviceAlbumRenamed => 'Album renommé.';
+
+  @override
+  String get deviceAlbumConflict => 'Ce nom existe déjà.';
+
+  @override
+  String get deviceAlbumFailed => 'Vérifiez le nom, le dossier et l’accès au stockage.';
+
+  @override
+  String get moveToDeviceAlbum => 'Déplacer vers un album';
+
+  @override
+  String get copyToDeviceAlbum => 'Copier vers un album';
+
+  @override
+  String get searchDeviceAlbums => 'Rechercher des albums';
+
+  @override
+  String albumTransferProgress(int current, int total) {
+    return 'Traitement de $current sur $total';
+  }
+
+  @override
+  String albumTransferResult(int done, int skipped, int failed, int remaining, int unknown) {
+    return 'Terminés $done · Ignorés $skipped · Échecs $failed · Non traités $remaining · Incertains $unknown';
+  }
+
+  @override
   String get language => 'Langue';
 
   @override

@@ -126,9 +126,9 @@ internal class MediaRepository(
     }
 
     fun albums(kinds: List<MediaKind>, signal: CancellationSignal, unnamedAlbum: String): List<Map<String, Any?>> {
-        data class Bucket(val name: String, var count: Int, var newest: MediaKey, var cover: Map<String, Any?>)
+        data class Bucket(val name: String, var path: String?, var count: Int, var newest: MediaKey, var cover: Map<String, Any?>)
         val buckets = mutableMapOf<AlbumKey, Bucket>()
-        val columns = baseColumns + arrayOf(C.DISPLAY_NAME, C.MIME_TYPE, C.DATE_MODIFIED) + thumbnailRevisionColumns()
+        val columns = baseColumns + arrayOf(C.DISPLAY_NAME, C.MIME_TYPE, C.DATE_MODIFIED, C.RELATIVE_PATH) + thumbnailRevisionColumns()
         for (kind in kinds) {
             query(kind, columns, null, null, null, signal) { cursor ->
                 while (cursor.moveToNext()) {
@@ -138,8 +138,9 @@ internal class MediaRepository(
                     val existing = buckets[album]
                     if (existing == null) {
                         val name = cursor.string(C.BUCKET_DISPLAY_NAME)?.takeIf { it.isNotBlank() } ?: unnamedAlbum
-                        buckets[album] = Bucket(name, 1, key, cursor.item(kind, key))
+                        buckets[album] = Bucket(name, cursor.string(C.RELATIVE_PATH), 1, key, cursor.item(kind, key))
                     } else {
+                        if (existing.path != cursor.string(C.RELATIVE_PATH)) existing.path = null
                         existing.count++
                         if (MediaKey.newestFirst.compare(key, existing.newest) < 0) {
                             existing.newest = key
@@ -150,7 +151,8 @@ internal class MediaRepository(
             }
         }
         return buckets.entries.sortedWith(compareBy(MediaKey.newestFirst) { it.value.newest }).map { (album, bucket) ->
-            mapOf("volume" to album.volume, "bucket" to album.bucket, "name" to bucket.name, "count" to bucket.count, "cover" to bucket.cover)
+            mapOf("volume" to album.volume, "bucket" to album.bucket, "name" to bucket.name, "count" to bucket.count, "cover" to bucket.cover,
+                "path" to bucket.path?.takeIf(PublicAlbums::eligible))
         }
     }
 
@@ -172,6 +174,9 @@ internal class MediaRepository(
             values += album.volume
             if (album.bucket == null) {
                 clauses += "${C.BUCKET_ID} IS NULL"
+            } else if (album.bucket.startsWith("path:")) {
+                clauses += "${C.RELATIVE_PATH} = ?"
+                values += album.bucket.removePrefix("path:")
             } else {
                 clauses += "${C.BUCKET_ID} = ?"
                 values += album.bucket
