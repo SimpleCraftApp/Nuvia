@@ -235,26 +235,37 @@ internal class VaultPatternPad(
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     private val board = Board(context, hideTrail)
+    private val actions = LinearLayout(context)
+    private var stacked: Boolean? = null
 
     init {
         orientation = VERTICAL
         addView(board, LayoutParams(-1, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
         addView(count, LayoutParams(-1, -2).apply { bottomMargin = style.dp(12) })
-        val stacked = resources.configuration.fontScale > 1.3f ||
-            resources.configuration.screenWidthDp < 320
-        val actions = LinearLayout(context).apply { orientation = if (stacked) VERTICAL else HORIZONTAL }
-        actions.addView(style.button(context.getString(R.string.text_clear_pattern), click = ::clear),
-            if (stacked) LayoutParams(-1, -2) else LayoutParams(0, -2, 1f).apply { marginEnd = style.dp(8) })
+        actions.addView(style.button(context.getString(R.string.text_clear_pattern), click = ::clear))
         submit = style.button(context.getString(R.string.text_continue), emphasized = true) {
             if (dots.size >= 4) {
                 NuviaHaptics.perform(this)
                 onSubmit(dots.secret())
             }
         }
-        actions.addView(submit, if (stacked) LayoutParams(-1, -2).apply { topMargin = style.dp(8) }
-            else LayoutParams(0, -2, 1f))
+        actions.addView(submit)
         addView(actions, LayoutParams(-1, -2))
         update()
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val needsStack = resources.configuration.fontScale > 1.3f ||
+            MeasureSpec.getSize(widthMeasureSpec) < style.dp(290)
+        if (stacked != needsStack) {
+            stacked = needsStack
+            actions.orientation = if (needsStack) VERTICAL else HORIZONTAL
+            actions.getChildAt(0).layoutParams = if (needsStack) LayoutParams(-1, -2)
+                else LayoutParams(0, -2, 1f).apply { marginEnd = style.dp(8) }
+            submit.layoutParams = if (needsStack) LayoutParams(-1, -2).apply { topMargin = style.dp(8) }
+                else LayoutParams(0, -2, 1f)
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     override fun clear() {

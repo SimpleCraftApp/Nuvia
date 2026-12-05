@@ -19,4 +19,5 @@ internal fun showRecoveryGuidance(host: Activity) {
     dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
     dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
     dialog.show()
+    dialog.fitAdaptivePane(host, null, style.dp(460), style.dp(32))
 }

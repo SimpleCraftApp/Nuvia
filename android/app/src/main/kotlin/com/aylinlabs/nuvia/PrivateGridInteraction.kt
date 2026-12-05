@@ -10,7 +10,17 @@ import android.view.MotionEvent
 import android.widget.GridView
 import kotlin.math.abs
 
-internal fun privateMediaColumns(widthDp: Int): Int = ((widthDp + 3) / 74).coerceIn(2, 5)
+internal fun effectivePrivateColumns(widthDp: Int, preferred: Int): Int {
+    val extra = if (widthDp >= 600) ((widthDp - 440) / 160).coerceIn(0, 4) else 0
+    val capacity = ((widthDp + 3) / 74).coerceIn(1, 9)
+    return (preferred.coerceIn(2, 5) + extra).coerceAtMost(capacity)
+}
+
+internal fun privateAlbumColumns(widthDp: Int): Int = when {
+    widthDp < 220 -> 1
+    widthDp < 520 -> 2
+    else -> (widthDp / 172).coerceIn(3, 6)
+}
 
 internal class PrivateGridPinch(private var span: Float, initialColumns: Int) {
     var columns: Int = initialColumns
@@ -30,6 +40,24 @@ internal class PrivateGridPinch(private var span: Float, initialColumns: Int) {
 
 /** Once two pointers are involved, the grid's tap and scroll recognizers stay cancelled. */
 internal class PrivateMediaGrid(context: Context) : GridView(context) {
+    var columnsForWidth: ((Int) -> Int)? = null
+    private var measuredGridWidth = 0
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val available = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
+        if (available > 0 && measuredGridWidth != available) {
+            measuredGridWidth = available
+            val next = columnsForWidth?.invoke((available / resources.displayMetrics.density).toInt())
+            if (next != null && next != numColumns) {
+                val first = firstVisiblePosition
+                val top = getChildAt(0)?.top
+                numColumns = next
+                if (top != null) setSelectionFromTop(first, top - paddingTop)
+            }
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
     var pinchEnabled = false
     var onPinchStart: () -> Unit = {}
     var onPinchUpdate: (Float, Float, Float) -> Unit = { _, _, _ -> }

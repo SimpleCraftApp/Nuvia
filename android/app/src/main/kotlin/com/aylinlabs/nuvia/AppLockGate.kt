@@ -248,8 +248,12 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
         overlay?.let(decor::removeView)
         view.isClickable = true
         view.isFocusable = true
-        decor.addView(view, ViewGroup.LayoutParams(-1, -1))
-        overlay = view
+        val frame = AdaptiveWindowFrame(activity).apply {
+            isClickable = true
+            addView(view, ViewGroup.LayoutParams(-1, -1))
+        }
+        decor.addView(frame, ViewGroup.LayoutParams(-1, -1))
+        overlay = frame
         view.requestApplyInsets()
         if (Build.VERSION.SDK_INT >= 33 && backCallback == null) {
             val callback = android.window.OnBackInvokedCallback { activity.finish() }

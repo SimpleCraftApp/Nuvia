@@ -2,6 +2,7 @@ import '../l10n/localization.dart';
 import 'media_confirmation.dart';
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -1142,14 +1143,19 @@ class _MediaTimelineState extends State<MediaTimeline>
     });
   }
 
-  void _pointerDown(PointerDownEvent event, int columns) {
+  void _pointerDown(PointerDownEvent event) {
     if (_pointers.isEmpty) _suppressTap = false;
+    if (event.kind != PointerDeviceKind.touch ||
+        widget.onColumnsChanged == null ||
+        widget.columns == null) {
+      return;
+    }
     _pointers[event.pointer] = event.position;
     if (_pointers.length == 2) {
       widget.dockVisibility?.endScroll();
       setState(() => _suppressTap = true);
       _pinchDistance = _distance;
-      _pinchColumns = columns;
+      _pinchColumns = widget.columns;
       if (_scroll.hasClients) {
         _hold = _scroll.position.hold(() => _hold = null);
       }
@@ -1159,7 +1165,7 @@ class _MediaTimelineState extends State<MediaTimeline>
   double get _distance =>
       (_pointers.values.first - _pointers.values.skip(1).first).distance;
 
-  void _pointerMove(PointerMoveEvent event, int maxColumns) {
+  void _pointerMove(PointerMoveEvent event, double width) {
     if (!_pointers.containsKey(event.pointer)) return;
     _pointers[event.pointer] = event.position;
     final previous = _pinchDistance;
@@ -1173,7 +1179,11 @@ class _MediaTimelineState extends State<MediaTimeline>
     final distance = _distance;
     final ratio = distance / previous;
     if (ratio < .8 || ratio > 1.25) {
-      final candidate = (columns + (ratio < .8 ? 1 : -1)).clamp(2, maxColumns);
+      final candidate = pinchGalleryPreference(
+        width,
+        columns,
+        ratio < .8 ? 1 : -1,
+      );
       _pinchDistance = distance;
       _pinchColumns = candidate;
       if (candidate != columns) widget.onColumnsChanged?.call(candidate);
@@ -1458,7 +1468,6 @@ class _MediaTimelineState extends State<MediaTimeline>
       return LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
-          final maxColumns = availableColumns(width);
           final preferred =
               widget.columns ??
               (width / (widget.density == GalleryDensity.compact ? 88 : 120))
@@ -1467,7 +1476,7 @@ class _MediaTimelineState extends State<MediaTimeline>
           final columns =
               widget.columns == null
                   ? preferred
-                  : math.min(preferred, maxColumns);
+                  : effectiveGalleryColumns(width, preferred);
           final layout = _measure(context, width, columns);
           final pixels =
               (layout.tile * MediaQuery.devicePixelRatioOf(context)).ceil();
@@ -1602,8 +1611,8 @@ class _MediaTimelineState extends State<MediaTimeline>
           );
           if (widget.onColumnsChanged == null) return scrollRegion;
           return Listener(
-            onPointerDown: (event) => _pointerDown(event, columns),
-            onPointerMove: (event) => _pointerMove(event, maxColumns),
+            onPointerDown: _pointerDown,
+            onPointerMove: (event) => _pointerMove(event, width),
             onPointerUp: _pointerEnd,
             onPointerCancel: _pointerEnd,
             child: scrollRegion,

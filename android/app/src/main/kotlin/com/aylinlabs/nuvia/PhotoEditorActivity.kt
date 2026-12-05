@@ -71,7 +71,7 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
         identity = FavoriteIdentity(input.toString(), intent.longOrNull("added"), intent.longOrNull("generation"))
         WindowCompat.setDecorFitsSystemWindows(window, false)
         // Install an opaque, empty content view before asking Android to style the decor.
-        setContentView(View(this).apply { setBackgroundColor(EDITOR_SURFACE) })
+        setAdaptiveContentView(View(this).apply { setBackgroundColor(EDITOR_SURFACE) })
         style.applySystemBars(window)
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
@@ -206,7 +206,7 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
             })
         })
         updateTools()
-        setContentView(controls)
+        setAdaptiveContentView(controls)
         controls.requestApplyInsets()
         gate.contentChanged()
         if (existing == null) openPreview()

@@ -29,11 +29,15 @@ internal enum class ViewerScreen(val request: Int) {
     }
 
     fun applyTo(activity: Activity) {
-        if (!activity.isInMultiWindowMode && activity.requestedOrientation != request) {
-            runCatching { activity.requestedOrientation = request }
+        val effective = if (activity.viewerCanRequestOrientation()) request else AUTOMATIC.request
+        if (activity.requestedOrientation != effective) {
+            runCatching { activity.requestedOrientation = effective }
         }
     }
 }
+
+internal fun Activity.viewerCanRequestOrientation(): Boolean =
+    !isInMultiWindowMode && resources.configuration.smallestScreenWidthDp < 600
 
 internal data class VideoRatio private constructor(val width: Double, val height: Double) {
     val value get() = width / height
@@ -163,6 +167,7 @@ private fun showCustomRatio(host: Activity, current: VideoPresentation, protectS
     if (protectScreen) dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
     dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     dialog.show()
+    dialog.fitAdaptivePane(host, null, style.dp(520), style.dp(32))
     dialog.window?.decorView?.let { NuviaVisualTheme.applyDialogTypography(it) }
     val confirm = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
     fun update() {

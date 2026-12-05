@@ -71,20 +71,33 @@ internal class VaultSearchField(
         importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
     }
 
+    private val reposition = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updatePlacement() }
+
+    private fun updatePlacement() {
+        val params = frame.layoutParams as? FrameLayout.LayoutParams ?: return
+        if (header.width <= 0) return
+        val origin = IntArray(2).also(root::getLocationInWindow)
+        val headerPosition = IntArray(2).also(header::getLocationInWindow)
+        val buttonPosition = IntArray(2).also(source::getLocationInWindow)
+        val left = (headerPosition[0] - origin[0]).coerceAtLeast(0)
+        val top = (buttonPosition[1] - origin[1]).coerceAtLeast(0)
+        if (params.width != header.width || params.leftMargin != left || params.topMargin != top) {
+            params.width = header.width
+            params.leftMargin = left
+            params.topMargin = top
+            frame.layoutParams = params
+        }
+    }
+
     fun show(initial: String) {
-        val anchor = IntArray(2).also(source::getLocationInWindow)
-        val bounds = IntArray(2).also(root::getLocationInWindow)
-        val gutter = style.dp(12)
-        val insets = androidx.core.view.ViewCompat.getRootWindowInsets(root)
-            ?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-        val left = gutter + (insets?.left ?: 0)
-        val right = gutter + (insets?.right ?: 0)
         closing = true
         input.setText(initial)
         input.setSelection(input.length())
         closing = false
-        root.addView(frame, FrameLayout.LayoutParams((root.width - left - right).coerceAtLeast(1), -2, Gravity.TOP or Gravity.LEFT)
-            .apply { leftMargin = left; topMargin = (anchor[1] - bounds[1]).coerceAtLeast(0) })
+        root.addView(frame, FrameLayout.LayoutParams(-1, -2, Gravity.TOP or Gravity.LEFT))
+        root.addOnLayoutChangeListener(reposition)
+        header.addOnLayoutChangeListener(reposition)
+        updatePlacement()
         source.alpha = 0f
         header.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         frame.revealFrom(source, NuviaVisualTheme.reducedMotion(host))
@@ -102,6 +115,8 @@ internal class VaultSearchField(
             .hide(WindowInsetsCompat.Type.ime())
         input.clearFocus()
         fun remove() {
+            root.removeOnLayoutChangeListener(reposition)
+            header.removeOnLayoutChangeListener(reposition)
             if (frame.parent !== root) return
             input.text.clear()
             root.removeView(frame)

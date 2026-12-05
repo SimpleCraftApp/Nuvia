@@ -32,8 +32,24 @@ internal class FluidDialogFrame(context: Context, content: View, radius: Int = 2
     private var reveal = 1f
     private var reduced = false
     private var opened = false
+    private var maxHeight = Int.MAX_VALUE
 
     init { addView(content, LayoutParams(-1, -2)) }
+
+    fun limitHeight(height: Int) {
+        if (maxHeight == height) return
+        maxHeight = height
+        requestLayout()
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val mode = MeasureSpec.getMode(heightMeasureSpec)
+        val size = MeasureSpec.getSize(heightMeasureSpec)
+        val height = if (maxHeight < size || (maxHeight != Int.MAX_VALUE && mode == MeasureSpec.UNSPECIFIED)) {
+            MeasureSpec.makeMeasureSpec(maxHeight, MeasureSpec.AT_MOST)
+        } else heightMeasureSpec
+        super.onMeasure(widthMeasureSpec, height)
+    }
 
     fun revealFrom(anchor: View?, reduceMotion: Boolean) {
         reduced = reduceMotion
