@@ -478,6 +478,7 @@ class _MediaTimelineState extends State<MediaTimeline>
     widget.album,
     sort: widget.sort,
     filter: widget.filter,
+    active: widget.active,
   );
   final _scroll = ScrollController(keepScrollOffset: false);
   final _visibleMonth = ValueNotifier<DateTime?>(null);
@@ -532,6 +533,7 @@ class _MediaTimelineState extends State<MediaTimeline>
   void didUpdateWidget(MediaTimeline oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!widget.active && oldWidget.active) {
+      _feed.setActive(false);
       _gridOrigins = const {};
       _pendingReflow = false;
       _gridMotion.value = 1;
@@ -550,6 +552,7 @@ class _MediaTimelineState extends State<MediaTimeline>
       _rowFraction = 0;
       _feed.changeQuery(widget.sort, widget.filter);
     }
+    if (widget.active && !oldWidget.active) _feed.setActive(true);
   }
 
   @override

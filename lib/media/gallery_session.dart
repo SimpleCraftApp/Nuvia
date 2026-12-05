@@ -128,8 +128,10 @@ class MediaFeed extends ChangeNotifier {
     this.album, {
     GallerySort sort = GallerySort.addedNewest,
     GalleryFilter filter = allGalleryItems,
+    bool active = true,
   }) : _sort = sort,
-       _filter = filter {
+       _filter = filter,
+       _active = active {
     session.addListener(_sync);
     _sync();
   }
@@ -144,6 +146,7 @@ class MediaFeed extends ChangeNotifier {
   int contentVersion = 0;
   GallerySort _sort;
   GalleryFilter _filter;
+  bool _active;
   int _revision = -1;
   int _permissionsRevision = 0;
   int? _request;
@@ -154,6 +157,17 @@ class MediaFeed extends ChangeNotifier {
   bool get loading => _request != null;
   bool _retryBefore = false;
 
+  void setActive(bool active) {
+    if (active == _active) return;
+    _active = active;
+    if (active) {
+      _sync();
+    } else if (loading) {
+      _cancel();
+      _revision = -1;
+    }
+  }
+
   void changeQuery(GallerySort sort, GalleryFilter filter) {
     if (_sort == sort && _filter == filter) return;
     _sort = sort;
@@ -162,6 +176,7 @@ class MediaFeed extends ChangeNotifier {
     atStart = true;
     items.clear();
     contentVersion++;
+    if (!_active) _revision = -1;
     reload();
   }
 
@@ -186,7 +201,7 @@ class MediaFeed extends ChangeNotifier {
       notifyListeners();
       if (!session.allowed || session.checking) return;
     }
-    if (_revision != session.revision) {
+    if (_active && _revision != session.revision) {
       _revision = session.revision;
       reload();
     }
@@ -214,7 +229,7 @@ class MediaFeed extends ChangeNotifier {
   }
 
   Future<void> _read({required bool replace, bool before = false}) async {
-    if (!session.allowed || session.checking || _disposed) return;
+    if (!_active || !session.allowed || session.checking || _disposed) return;
     final request = session.requestId();
     final target = replace && !atStart ? anchor : null;
     _request = request;

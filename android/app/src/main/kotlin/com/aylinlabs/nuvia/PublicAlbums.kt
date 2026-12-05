@@ -181,17 +181,21 @@ internal class PublicAlbums(
     }
 
     fun includeEmpty(rows: List<Map<String, Any?>>, signal: CancellationSignal): List<Map<String, Any?>> {
+        val saved = folders.all
+        if (saved.isEmpty()) return rows
         val existing = rows.map { "${it["volume"]}:${it["path"]}" }.toSet()
-        return rows + folders.all.mapNotNull { (key, value) ->
+        val volumes by lazy { MediaStore.getExternalVolumeNames(host) }
+        return rows + saved.mapNotNull { (key, value) ->
             signal.throwIfCanceled()
             if (key in existing) return@mapNotNull null
             val path = key.substringAfter(':')
             val volume = key.substringBefore(':')
-            if (volume !in MediaStore.getExternalVolumeNames(host) || !eligible(path)) return@mapNotNull null
+            if (!eligible(path) || volume !in volumes) return@mapNotNull null
             val real = runCatching {
                 resolver.query(Uri.parse(value as String), arrayOf(D.Document.COLUMN_MIME_TYPE), null, null, null, signal)
                     ?.use { it.moveToFirst() && it.getString(0) == D.Document.MIME_TYPE_DIR } == true
             }.getOrDefault(false)
+            signal.throwIfCanceled()
             if (!real) null else mapOf("volume" to volume, "path" to path, "bucket" to "path:$path",
                 "name" to path.trimEnd('/').substringAfterLast('/'), "count" to 0, "cover" to null)
         }

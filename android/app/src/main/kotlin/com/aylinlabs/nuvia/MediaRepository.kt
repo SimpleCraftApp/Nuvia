@@ -131,16 +131,21 @@ internal class MediaRepository(
         val columns = baseColumns + arrayOf(C.DISPLAY_NAME, C.MIME_TYPE, C.DATE_MODIFIED, C.RELATIVE_PATH, C.SIZE) + thumbnailRevisionColumns()
         for (kind in kinds) {
             query(kind, columns, null, null, null, signal) { cursor ->
+                val volumeColumn = cursor.getColumnIndex(C.VOLUME_NAME)
+                val bucketColumn = cursor.getColumnIndex(C.BUCKET_ID)
+                val pathColumn = cursor.getColumnIndex(C.RELATIVE_PATH)
                 while (cursor.moveToNext()) {
                     signal.throwIfCanceled()
                     val key = cursor.key(kind)
-                    val album = AlbumKey(cursor.string(C.VOLUME_NAME) ?: MediaStore.VOLUME_EXTERNAL, cursor.string(C.BUCKET_ID))
+                    val album = AlbumKey(
+                        cursor.string(volumeColumn) ?: MediaStore.VOLUME_EXTERNAL, cursor.string(bucketColumn))
+                    val path = cursor.string(pathColumn)
                     val existing = buckets[album]
                     if (existing == null) {
                         val name = cursor.string(C.BUCKET_DISPLAY_NAME)?.takeIf { it.isNotBlank() } ?: unnamedAlbum
-                        buckets[album] = Bucket(name, cursor.string(C.RELATIVE_PATH), 1, key, cursor.item(kind, key))
+                        buckets[album] = Bucket(name, path, 1, key, cursor.item(kind, key))
                     } else {
-                        if (existing.path != cursor.string(C.RELATIVE_PATH)) existing.path = null
+                        if (existing.path != path) existing.path = null
                         existing.count++
                         if (MediaKey.newestFirst.compare(key, existing.newest) < 0) {
                             existing.newest = key
@@ -317,6 +322,8 @@ internal class MediaRepository(
     private fun Cursor.number(column: String): Long? =
         getColumnIndex(column).takeIf { it >= 0 && !isNull(it) }?.let { getLong(it) }
 
-    private fun Cursor.string(column: String): String? =
-        getColumnIndex(column).takeIf { it >= 0 && !isNull(it) }?.let { getString(it) }
+    private fun Cursor.string(column: String): String? = string(getColumnIndex(column))
+
+    private fun Cursor.string(index: Int): String? =
+        if (index >= 0 && !isNull(index)) getString(index) else null
 }

@@ -45,6 +45,48 @@ class VaultStorageTest {
         assertEquals(expected, assertThrows(VaultFailure::class.java) { action() }.fault)
     }
 
+    @Test fun vaultSeekPagesMatchOffsetForTiesAndEverySort() {
+        val access = grant()
+        val album = UUID.randomUUID()
+        val child = UUID.randomUUID()
+        val items = List(106) { i ->
+            PrivateItem(UUID(0, i.toLong() + 1), album, if (i % 2 == 0) "Same" else "same",
+                "image/jpeg", i.toLong() % 3, 0, i.toLong() % 4, state = "ready")
+        }
+        store.catalog(access) { catalog ->
+            catalog.transaction {
+                catalog.insert(PrivateItem(album, null, "Fixture", "album", 0, 0, 0, state = "ready"))
+                catalog.insert(PrivateItem(child, album, "Z folder", "album", 0, 0, 0, state = "ready"))
+                items.forEach(catalog::insert)
+            }
+            assertEquals(105, catalog.setFavorites(items.dropLast(1).map { it.id }, true))
+        }
+        val revision = store.catalog(access) { catalog ->
+            for (sort in PrivateSort.entries) {
+                fun page(offset: Int = 0, seek: VaultPageSeek? = null) =
+                    catalog.browsePage(album, false, sort, offset, search = "same", favorites = true, seek = seek)
+                val first = page()
+                val second = page(seek = VaultPageSeek(first.items.last(), backwards = false))
+                val third = page(seek = VaultPageSeek(second.items.last(), backwards = false))
+                assertEquals(page(48), second)
+                assertEquals(page(96), third)
+                assertEquals(second, page(seek = VaultPageSeek(third.items.first(), backwards = true)))
+                assertEquals(first, page(seek = VaultPageSeek(second.items.first(), backwards = true)))
+                assertEquals(105, (first.items + second.items + third.items).map { it.id }.toSet().size)
+                assertFalse(third.hasNext)
+                assertEquals(child, catalog.browsePage(album, false, sort, 0,
+                    includeChildAlbums = true).items.first().id)
+            }
+            catalog.browseRevision()
+        }
+        store.catalog(access) { catalog ->
+            catalog.cache(items.first().id, ByteArray(8))
+            assertEquals(revision, catalog.browseRevision())
+            catalog.rename(album, "Changed")
+        }
+        store.catalog(access) { catalog -> assertEquals(revision + 1, catalog.browseRevision()) }
+    }
+
     @Test fun sequentialImageThumbnailDecodesReturnTheirReaderSlot() {
         val access = grant()
         val bitmap = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888)

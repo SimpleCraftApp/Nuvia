@@ -114,7 +114,7 @@ internal class StorageBridge(
                         firstPage
                     }, { scan = null }, discarded = { it.first.close() }) {
                         val result = detector.run(it) { n -> checked = n }
-                        try { result to result.page(0) }
+                        try { result to result.page(0, it) }
                         catch (failure: Exception) { result.close(); throw failure }
                     }
                 }
@@ -123,7 +123,7 @@ internal class StorageBridge(
                     val after = requireNotNull(call.argument<Number>("after")).toLong()
                     require(after >= 0)
                     work(reply, CancellationSignal(), { if (groups === result) it else null }, {}) {
-                        result.page(after)
+                        result.page(after, it)
                     }
                 }
                 "progress" -> reply.success(checked)

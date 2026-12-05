@@ -83,6 +83,8 @@ def sqlite_baseline(db_path, size):
                           taken INTEGER, bytes INTEGER, state TEXT);
         CREATE INDEX global_date ON item(state,taken,id);
         CREATE INDEX folder_date ON item(parent,state,taken,id);
+        CREATE INDEX global_name ON item(state,name COLLATE NOCASE,id);
+        CREATE INDEX global_size ON item(state,bytes,id);
         CREATE TABLE seen(prefix TEXT, digest TEXT, uri TEXT PRIMARY KEY, snapshot TEXT NOT NULL);
         CREATE INDEX by_prefix ON seen(prefix, digest);
         """)
@@ -100,9 +102,34 @@ def sqlite_baseline(db_path, size):
         pivot = db.execute(
             "SELECT taken,id FROM item ORDER BY taken DESC,id DESC LIMIT 1 OFFSET ?", (size - 50,)
         ).fetchone()
+        sort_comparisons = {}
+        for name, column, descending in (
+            ("newest", "taken", True), ("oldest", "taken", False),
+            ("name", "name COLLATE NOCASE", False), ("size", "bytes", True),
+        ):
+            direction = "DESC" if descending else "ASC"
+            comparator = "<" if descending else ">"
+            order = f" ORDER BY {column} {direction}, id {direction}"
+            scan = " FROM item WHERE state='ready' AND mime!='album'"
+            offset = size - 49
+            key = db.execute(f"SELECT {column},id{scan}{order} LIMIT 1 OFFSET ?", (offset - 1,)).fetchone()
+            offset_sql = f"SELECT *{scan}{order} LIMIT 49 OFFSET ?"
+            if name == "name":
+                seek = f" AND {column}{comparator}=? AND ({column},id){comparator}(?,?)"
+                seek_args = (key[0], key[0], key[1])
+            else:
+                seek = f" AND ({column},id){comparator}(CAST(? AS INTEGER),?)"
+                seek_args = (str(key[0]), key[1])
+            seek_sql = f"SELECT *{scan}{seek}{order} LIMIT 49"
+            assert db.execute(offset_sql, (offset,)).fetchall() == db.execute(seek_sql, seek_args).fetchall()
+            sort_comparisons[name] = {
+                "offset": query_sample(db, offset_sql, (offset,)),
+                "keyset": query_sample(db, seek_sql, seek_args),
+            }
         return {
             "records": size,
             "database_bytes": db_path.stat().st_size,
+            "vault_sort_comparisons": sort_comparisons,
             "album_full_projection": query_sample(
                 db, "SELECT parent,name,mime,taken,bytes FROM item WHERE state='ready'"
             ),
