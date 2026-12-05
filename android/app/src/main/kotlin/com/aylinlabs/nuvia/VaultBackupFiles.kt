@@ -9,7 +9,8 @@ import java.util.UUID
 
 internal class BackupProblem(@androidx.annotation.StringRes val messageResource: Int) : IOException()
 
-internal class BackupProgress(@androidx.annotation.StringRes val resource: Int, vararg val arguments: Any)
+internal class BackupProgress(@androidx.annotation.StringRes val resource: Int, vararg val arguments: Any,
+                              val completed: Int? = null, val total: Int? = null)
 
 /** The caller owns the vault's exclusive process and file locks throughout each operation. */
 internal class VaultBackupFiles(private val home: File, private val root: ByteArray, private val db: VaultCatalog,
@@ -40,6 +41,7 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
         }
         if (expected.isNotEmpty()) throw BackupProblem(R.string.ui_cataloged_media_is_missing_backup_stopped)
         var done = 0
+        progress(BackupProgress(R.string.backup_writing, done, m.media, completed = done, total = m.media))
         destination().use { raw ->
             PortableBackup.write(raw, pass, m, check, unlock) { item, out ->
                 check()
@@ -66,7 +68,8 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
                     }
                     try { require(MessageDigest.isEqual(hash, d.digest)) } finally { hash.fill(0) }
                 }
-                progress(BackupProgress(R.string.backup_writing, ++done, m.media))
+                done++
+                progress(BackupProgress(R.string.backup_writing, done, m.media, completed = done, total = m.media))
             }
         }
         check()
@@ -82,12 +85,9 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
         source().use { PortableBackup.read(it, pass, check) }
 
     fun restore(pass: CharArray, source: () -> InputStream, progress: (BackupProgress) -> Unit): PortableBackup.Manifest {
-        fun containsFiles(dir: File) = !Files.notExists(dir.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS) &&
-            Files.newDirectoryStream(dir.toPath()).use { it.iterator().hasNext() }
-        if (!db.empty() || containsFiles(objects) || containsFiles(File(home, "staging"))) {
-            throw BackupProblem(R.string.ui_restore_requires_an_empty_vault_without_pending_transfers)
-        }
+        requireRestoreDestination()
         var count = 0
+        var total = 0
         val m = source().use { raw ->
             PortableBackup.read(raw, pass, check, prepare = { manifest ->
                 require(!journal.exists())
@@ -95,6 +95,8 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
                     if (v.album) 4096L else VaultContainer.stream(root, v.id).expectedCiphertextSize(v.bytes) + 16384L
                 }
                 if (available(home) < need) throw VaultFailure(VaultFault.NO_SPACE)
+                total = manifest.media
+                progress(BackupProgress(R.string.backup_restoring, 0, completed = 0, total = total))
                 directory(objects)
                 directory(journal)
             }) { v, metadata, digest, input ->
@@ -129,10 +131,12 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
                     VaultContainer.verify(media, cipher, aad, saved, check)
                 }
                 syncDirectory(dir)
-                progress(BackupProgress(R.string.backup_restoring, ++count))
+                count++
+                progress(BackupProgress(R.string.backup_restoring, count, completed = count, total = total))
             }
         }
         // Only now have the manifest, every digest and the archive's mandatory final tag all passed.
+        progress(BackupProgress(R.string.backup_publishing))
         syncDirectory(journal)
         for (v in m.rows) if (!v.album) {
             check()
@@ -150,6 +154,15 @@ internal class VaultBackupFiles(private val home: File, private val root: ByteAr
             throw VaultFailure(VaultFault.COMMIT_UNCERTAIN, failure)
         }
         return m
+    }
+
+    fun requireRestoreDestination() {
+        check()
+        fun containsFiles(dir: File) = !Files.notExists(dir.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS) &&
+            Files.newDirectoryStream(dir.toPath()).use { it.iterator().hasNext() }
+        if (!db.empty() || containsFiles(objects) || containsFiles(File(home, "staging")) || journal.exists()) {
+            throw BackupProblem(R.string.ui_restore_requires_an_empty_vault_without_pending_transfers)
+        }
     }
 
     /** A claim is synced before a move. A committed SQL row wins after process death.

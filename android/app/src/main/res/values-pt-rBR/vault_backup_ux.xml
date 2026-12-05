@@ -1,0 +1,17 @@
+<resources>
+    <string name="backup_check">Verificar backup</string>
+    <string name="backup_created">Backup criado</string>
+    <string name="backup_checked">Backup verificado</string>
+    <string name="backup_restored_to_vault">Restaurado no Cofre privado</string>
+    <string name="backup_last_created_here">Último backup criado neste cofre</string>
+    <string name="backup_checking">Verificando backup…</string>
+    <string name="backup_publishing">Salvando itens restaurados no Cofre privado…</string>
+    <string name="backup_cancelling">Cancelando…</string>
+    <string name="backup_nothing_restored">Nenhuma mídia foi restaurada.</string>
+    <string name="backup_items_in_vault">Os itens recuperados estão no Cofre privado.</string>
+    <string name="backup_restore_uncertain">Confira o resultado da restauração</string>
+    <string name="backup_contents">Mídias: %1$d · Álbuns: %2$d</string>
+    <string name="backup_format">Versão do formato %1$d</string>
+    <string name="backup_hide_details">Ocultar detalhes</string>
+    <string name="backup_secret_distinction">O PIN ou padrão dá acesso ao cofre. A frase secreta ou a chave de recuperação abre o backup.</string>
+</resources>

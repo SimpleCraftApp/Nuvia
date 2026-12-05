@@ -1,0 +1,17 @@
+<resources>
+    <string name="backup_check">बैकअप जाँचें</string>
+    <string name="backup_created">बैकअप बन गया</string>
+    <string name="backup_checked">बैकअप की जाँच पूरी हुई</string>
+    <string name="backup_restored_to_vault">निजी वॉल्ट में बहाल किया गया</string>
+    <string name="backup_last_created_here">इस वॉल्ट से बनाया गया पिछला बैकअप</string>
+    <string name="backup_checking">बैकअप की जाँच हो रही है…</string>
+    <string name="backup_publishing">बहाल किए गए आइटम निजी वॉल्ट में सहेजे जा रहे हैं…</string>
+    <string name="backup_cancelling">रद्द किया जा रहा है…</string>
+    <string name="backup_nothing_restored">कोई मीडिया बहाल नहीं किया गया।</string>
+    <string name="backup_items_in_vault">बहाल किए गए आइटम निजी वॉल्ट में हैं।</string>
+    <string name="backup_restore_uncertain">बहाली का नतीजा जाँचें</string>
+    <string name="backup_contents">मीडिया: %1$d · एल्बम: %2$d</string>
+    <string name="backup_format">फ़ॉर्मैट संस्करण %1$d</string>
+    <string name="backup_hide_details">विवरण छिपाएँ</string>
+    <string name="backup_secret_distinction">वॉल्ट का पिन या पैटर्न उसमें जाने देता है। बैकअप पासफ़्रेज़ या रिकवरी कुंजी बैकअप खोलती है।</string>
+</resources>

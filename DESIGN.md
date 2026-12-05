@@ -51,7 +51,7 @@ Share color meanings and sizing across Flutter ThemeExtension and the native vis
 
 ## Production mapping
 
-- **Flutter tokens and components.** Semantic colors and typography live in \`lib/app/theme.dart\`. The retained navigation dock lives in \`lib/widgets/navigation_dock.dart\`. Its active slot and indicator share the same motion. Inactive destinations keep their accessible names.
+- **Flutter tokens and components.** Semantic colors and typography live in `lib/app/theme.dart`. The retained navigation dock lives in `lib/widgets/navigation_dock.dart`. Its active slot and indicator share the same motion. Inactive destinations keep their accessible names.
 - **Native tokens and components.** \`NuviaVisualTheme.kt\` mirrors the roles. \`CredentialSurface.kt\`, \`VaultInputs.kt\` and \`PrivateNavigationDock.kt\` implement the secure layouts and shared geometry. The viewer retains its separate dark media chrome in every appearance.
 - **Wallpaper and custom accents.** Optional user accents remain available for application controls. The navigation shell uses the fixed Obsidian silver, graphite and contrast pairs.
 - **Private access.** App Lock and Private Vault share the visual surface and keep separate credential owners. Real verification, expiry, retry, biometrics, credential recovery and backup remain native. PIN length comes from the existing credential record. Checking a PIN or pattern disables the existing controls and displays an inline status.

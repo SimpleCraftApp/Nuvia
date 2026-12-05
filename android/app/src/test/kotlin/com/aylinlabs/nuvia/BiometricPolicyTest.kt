@@ -83,20 +83,47 @@ class BiometricPolicyTest {
         assertEquals(VaultOutcome.LOCKED, vault.engine.finishBiometric(stale, stale.cipher, vault.token).outcome)
     }
 
-    @Test fun backupAccessConsumesFreshLocalVaultVerification() {
+    @Test fun backupAccessSurvivesTheFreshnessWindowAndUsesConfiguredBiometrics() {
         val d = Domain(SecurityDomain.PRIVATE_VAULT)
         d.enroll()
+        d.session.lock()
+        assertNull(d.engine.authorizeBackup(d.token).backupAccess)
         val biometric = d.engine.beginBiometric(false, d.token).challenge!!
         assertEquals(VaultOutcome.ACCEPTED, d.engine.finishBiometric(biometric, biometric.cipher, d.token).outcome)
         assertNull(d.engine.authorizeBackup(d.token).backupAccess)
-        d.engine.verify(d.pin, d.token)
+        assertTrue(d.session.grant(d.token))
         val permit = d.engine.authorizeBackup(d.token).backupAccess!!
-        assertNull(d.engine.authorizeBackup(d.token).backupAccess)
+        d.elapsed += 120_001
+        assertNotNull(d.engine.authorizeBackup(d.token).backupAccess)
+        assertNotNull(d.engine.authorizeBackup(d.token).backupAccess)
+        assertEquals(VaultOutcome.LOCKED, d.engine.disableBiometric(d.token).outcome)
+        assertThrows(VaultFailure::class.java) { Domain(SecurityDomain.PRIVATE_VAULT).session.withStorageAccess(permit) {} }
+        val stale = d.token
         d.session.pause()
         assertThrows(VaultFailure::class.java) { d.session.withStorageAccess(permit) {} }
+        d.session.resume(d.elapsed, false)
+        assertNull(d.engine.authorizeBackup(stale).backupAccess)
+        assertNotNull(d.engine.authorizeBackup(d.token).backupAccess)
         val app = Domain(SecurityDomain.APP_LOCK)
-        app.engine.verify(app.pin, app.token)
         assertNull(app.engine.authorizeBackup(app.token).backupAccess)
+    }
+
+    @Test fun backupAuthorizationFollowsTheRealAutoLockAndScreenLockBoundaries() {
+        val d = Domain(SecurityDomain.PRIVATE_VAULT)
+        val delayed = VaultAutoLock.entries.first { it.millis > 0 }
+        d.session.background(500, delayed)
+        d.session.resume(500 + delayed.millis - 1, false)
+        assertNotNull(d.engine.authorizeBackup(d.token).backupAccess)
+        d.session.background(1_000, delayed)
+        d.session.resume(1_000 + delayed.millis, false)
+        assertNull(d.engine.authorizeBackup(d.token).backupAccess)
+        assertTrue(d.session.grant(d.token))
+        d.session.background(2_000, VaultAutoLock.IMMEDIATE)
+        d.session.resume(2_000, false)
+        assertNull(d.engine.authorizeBackup(d.token).backupAccess)
+        assertTrue(d.session.grant(d.token))
+        d.session.resume(2_100, true)
+        assertNull(d.engine.authorizeBackup(d.token).backupAccess)
     }
 
     @Test fun cancellationInvalidationLockoutsAndFallbackKeepCredentialsUsable() {

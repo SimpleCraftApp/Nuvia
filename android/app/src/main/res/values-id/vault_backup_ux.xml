@@ -1,0 +1,17 @@
+<resources>
+    <string name="backup_check">Periksa cadangan</string>
+    <string name="backup_created">Cadangan dibuat</string>
+    <string name="backup_checked">Cadangan telah diperiksa</string>
+    <string name="backup_restored_to_vault">Dipulihkan ke Brankas Pribadi</string>
+    <string name="backup_last_created_here">Cadangan terakhir dari brankas ini</string>
+    <string name="backup_checking">Memeriksa cadangan…</string>
+    <string name="backup_publishing">Menyimpan item yang dipulihkan ke Brankas Pribadi…</string>
+    <string name="backup_cancelling">Membatalkan…</string>
+    <string name="backup_nothing_restored">Tidak ada media yang dipulihkan.</string>
+    <string name="backup_items_in_vault">Item yang dipulihkan ada di Brankas Pribadi.</string>
+    <string name="backup_restore_uncertain">Periksa hasil pemulihan</string>
+    <string name="backup_contents">Media: %1$d · Album: %2$d</string>
+    <string name="backup_format">Versi format %1$d</string>
+    <string name="backup_hide_details">Sembunyikan detail</string>
+    <string name="backup_secret_distinction">PIN atau pola memberi akses ke brankas. Frasa sandi atau kunci pemulihan membuka cadangan.</string>
+</resources>

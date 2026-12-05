@@ -32,7 +32,7 @@ class PortableRestoreTest {
             store.write(access, v.id, file, metadata)
             catalog { it.mark(v.id, "pending", "ready") }
         }
-        fun portable(signal: CancellationSignal = CancellationSignal(), work: (VaultBackupFiles) -> PortableBackup.Manifest) =
+        fun <T> portable(signal: CancellationSignal = CancellationSignal(), work: (VaultBackupFiles) -> T) =
             store.portable(access, signal, work)
     }
     private val source by lazy { Device("source") }
@@ -142,6 +142,32 @@ class PortableRestoreTest {
         assertTrue(source.catalog { it.backupStatus() }.second)
         assertThrows(BackupProblem::class.java) { target.portable { it.restore(pass, backup::inputStream) {} } }
         assertEquals(restored.rows, target.catalog { it.backupRows() })
+    }
+
+    @Test fun checkingDoesNotPublishOrCreateHistoryAndRepeatedContentRemainsDistinct() {
+        val fixture = File(sandbox, "repeat").apply { writeBytes(ByteArray(4096) { 7 }) }
+        val album = source.catalog { it.create("Fixture album", null) }
+        val ids = List(2) { UUID.randomUUID() }
+        for (id in ids) {
+            source.importFixture(PrivateItem(id, album, id.toString(), "image/jpeg", 1, 1, fixture.length()),
+                fixture, byteArrayOf(1))
+        }
+        source.portable { it.create(pass, backup::outputStream, backup::inputStream) {} }
+        val history = target.catalog { it.backupStatus() }
+        val checked = target.portable { it.verify(pass, backup::inputStream) }
+        assertEquals(2, checked.media)
+        assertEquals(1, checked.albums)
+        assertEquals(1, checked.duplicateMedia)
+        assertTrue(target.catalog { it.backupRows() }.isEmpty())
+        assertEquals(history, target.catalog { it.backupStatus() })
+
+        val restored = target.portable { it.restore(pass, backup::inputStream) {} }
+        assertEquals(checked.media, restored.media)
+        assertEquals(checked.albums, restored.albums)
+        val after = target.catalog { it.backupRows() }
+        assertEquals(ids.toSet(), after.filterNot { it.album }.map { it.id }.toSet())
+        assertThrows(BackupProblem::class.java) { target.portable { it.requireRestoreDestination() } }
+        assertEquals(after, target.catalog { it.backupRows() })
     }
 
     @Test fun badPassphraseCancellationLowSpaceAndMissingDestinationCannotPublish() {

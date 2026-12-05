@@ -1,0 +1,17 @@
+<resources>
+    <string name="backup_check">Vérifier la sauvegarde</string>
+    <string name="backup_created">Sauvegarde créée</string>
+    <string name="backup_checked">Sauvegarde vérifiée</string>
+    <string name="backup_restored_to_vault">Restauration dans le Coffre privé terminée</string>
+    <string name="backup_last_created_here">Dernière sauvegarde créée depuis ce coffre</string>
+    <string name="backup_checking">Vérification de la sauvegarde…</string>
+    <string name="backup_publishing">Enregistrement des éléments restaurés dans le Coffre privé…</string>
+    <string name="backup_cancelling">Annulation…</string>
+    <string name="backup_nothing_restored">Aucun média n’a été restauré.</string>
+    <string name="backup_items_in_vault">Les éléments récupérés se trouvent dans le Coffre privé.</string>
+    <string name="backup_restore_uncertain">Vérifiez le résultat de la restauration</string>
+    <string name="backup_contents">Médias : %1$d · Albums : %2$d</string>
+    <string name="backup_format">Version du format %1$d</string>
+    <string name="backup_hide_details">Masquer les détails</string>
+    <string name="backup_secret_distinction">Le code PIN ou le schéma donne accès au coffre. La phrase secrète ou la clé de récupération ouvre la sauvegarde.</string>
+</resources>

@@ -295,9 +295,8 @@ internal class VaultEngine(
     fun authorizeBackup(token: Long) = protected {
         val now = clock()
         val record = current(now)
-        if (record == null || record.retries.remaining(now) > 0 || !session.authorized(token) || !fresh(token))
+        if (record == null || !record.enabled || record.retries.remaining(now) > 0 || !session.authorized(token))
             return@protected reply(VaultOutcome.LOCKED, record, now)
-        verifiedToken = null
         val access = try { session.storageAccess(token) } catch (_: VaultFailure) { null }
         reply(if (access == null) VaultOutcome.LOCKED else VaultOutcome.ACCEPTED, record, now).copy(backupAccess = access)
     }

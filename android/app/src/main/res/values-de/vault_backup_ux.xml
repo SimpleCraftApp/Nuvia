@@ -1,0 +1,17 @@
+<resources>
+    <string name="backup_check">Sicherung prüfen</string>
+    <string name="backup_created">Sicherung erstellt</string>
+    <string name="backup_checked">Sicherung geprüft</string>
+    <string name="backup_restored_to_vault">Im privaten Tresor wiederhergestellt</string>
+    <string name="backup_last_created_here">Letzte Sicherung aus diesem Tresor</string>
+    <string name="backup_checking">Sicherung wird geprüft…</string>
+    <string name="backup_publishing">Wiederhergestellte Elemente werden im privaten Tresor gespeichert…</string>
+    <string name="backup_cancelling">Wird abgebrochen…</string>
+    <string name="backup_nothing_restored">Es wurden keine Medien wiederhergestellt.</string>
+    <string name="backup_items_in_vault">Die wiederhergestellten Elemente befinden sich im privaten Tresor.</string>
+    <string name="backup_restore_uncertain">Wiederherstellung prüfen</string>
+    <string name="backup_contents">Medien: %1$d · Alben: %2$d</string>
+    <string name="backup_format">Formatversion %1$d</string>
+    <string name="backup_hide_details">Details ausblenden</string>
+    <string name="backup_secret_distinction">Die Tresor-PIN oder das Muster gewährt Zugriff. Die Passphrase oder der Wiederherstellungsschlüssel öffnet die Sicherung.</string>
+</resources>

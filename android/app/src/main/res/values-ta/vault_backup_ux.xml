@@ -1,0 +1,17 @@
+<resources>
+    <string name="backup_check">காப்புப்பிரதியைச் சரிபார்</string>
+    <string name="backup_created">காப்புப்பிரதி உருவாக்கப்பட்டது</string>
+    <string name="backup_checked">காப்புப்பிரதி சரிபார்க்கப்பட்டது</string>
+    <string name="backup_restored_to_vault">தனிப்பட்ட பெட்டகத்தில் மீட்டமைக்கப்பட்டது</string>
+    <string name="backup_last_created_here">இந்தப் பெட்டகத்திலிருந்து உருவாக்கிய கடைசிக் காப்புப்பிரதி</string>
+    <string name="backup_checking">காப்புப்பிரதி சரிபார்க்கப்படுகிறது…</string>
+    <string name="backup_publishing">மீட்டமைத்த உருப்படிகள் தனிப்பட்ட பெட்டகத்தில் சேமிக்கப்படுகின்றன…</string>
+    <string name="backup_cancelling">ரத்துசெய்யப்படுகிறது…</string>
+    <string name="backup_nothing_restored">எந்த ஊடகமும் மீட்டமைக்கப்படவில்லை.</string>
+    <string name="backup_items_in_vault">மீட்டமைத்த உருப்படிகள் தனிப்பட்ட பெட்டகத்தில் உள்ளன.</string>
+    <string name="backup_restore_uncertain">மீட்டமைப்பின் முடிவைச் சரிபார்க்கவும்</string>
+    <string name="backup_contents">ஊடகம்: %1$d · ஆல்பங்கள்: %2$d</string>
+    <string name="backup_format">வடிவமைப்புப் பதிப்பு %1$d</string>
+    <string name="backup_hide_details">விவரங்களை மறை</string>
+    <string name="backup_secret_distinction">பெட்டகத்தின் பின் அல்லது பேட்டர்ன் அணுகலை அனுமதிக்கும். காப்புப்பிரதியைக் கடவுச்சொற்றொடர் அல்லது மீட்பு விசை திறக்கும்.</string>
+</resources>
