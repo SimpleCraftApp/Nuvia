@@ -1,6 +1,6 @@
 package com.simplecraft.nuvia
 
-import android.app.Activity
+import android.content.ContentUris
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -26,8 +26,9 @@ class PhotoEditorActivityTest {
     @Test fun installsDecorAndEditsASyntheticCopyAcrossLaunches() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val resolver = context.contentResolver
+        val images = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val source = requireNotNull(resolver.insert(
-            MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+            images,
             ContentValues().apply {
                 put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/Nuvia test")
                 put(MediaStore.MediaColumns.DISPLAY_NAME, "Editor fixture ${System.nanoTime()}.png")
@@ -35,6 +36,16 @@ class PhotoEditorActivityTest {
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }))
         var copy: Uri? = null
+        fun editedCopies(): Set<Uri> {
+            val filters = "${MediaStore.MediaColumns.OWNER_PACKAGE_NAME}=? AND " +
+                "${MediaStore.MediaColumns.RELATIVE_PATH}=? AND ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?"
+            return requireNotNull(resolver.query(
+                images, arrayOf(MediaStore.MediaColumns._ID), filters,
+                arrayOf(context.packageName, "Pictures/Nuvia/", "Nuvia edit %.png"), null,
+            )).use { rows ->
+                buildSet { while (rows.moveToNext()) add(ContentUris.withAppendedId(images, rows.getLong(0))) }
+            }
+        }
         try {
             val bitmap = Bitmap.createBitmap(160, 100, Bitmap.Config.ARGB_8888)
             try {
@@ -48,16 +59,18 @@ class PhotoEditorActivityTest {
             val original = requireNotNull(resolver.openInputStream(source)).use { it.readBytes() }
             val identity = requireNotNull(MediaRepository(resolver).favoriteIdentity(source, CancellationSignal()))
             val editor = PhotoEditorActivity.launch(context, identity)
-            ActivityScenario.launchActivityForResult<PhotoEditorActivity>(editor).use { scenario ->
+            val previousCopies = editedCopies()
+            ActivityScenario.launch<PhotoEditorActivity>(editor).use { scenario ->
                 awaitPreview(scenario)
                 scenario.recreate()
                 awaitPreview(scenario)
                 scenario.onActivity {
                     requireNotNull(button(it.window.decorView, "Cancel")).performClick()
                 }
-                assertEquals(Activity.RESULT_CANCELED, scenario.result.resultCode)
+                awaitClosed(scenario)
             }
-            ActivityScenario.launchActivityForResult<PhotoEditorActivity>(editor).use { scenario ->
+            assertEquals(previousCopies, editedCopies())
+            ActivityScenario.launch<PhotoEditorActivity>(editor).use { scenario ->
                 awaitPreview(scenario)
                 scenario.onActivity { activity ->
                     val decor = activity.window.decorView
@@ -70,9 +83,8 @@ class PhotoEditorActivityTest {
                 scenario.onActivity {
                     requireNotNull(button(it.window.decorView, "Save a copy")).performClick()
                 }
-                val result = scenario.result
-                copy = requireNotNull(result.resultData?.data)
-                assertEquals(Activity.RESULT_OK, result.resultCode)
+                awaitClosed(scenario)
+                copy = (editedCopies() - previousCopies).single()
                 assertNotEquals(source, copy)
                 val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 requireNotNull(resolver.openInputStream(requireNotNull(copy))).use {
@@ -86,6 +98,14 @@ class PhotoEditorActivityTest {
             copy?.let { resolver.delete(it, null, null) }
             resolver.delete(source, null, null)
         }
+    }
+
+    private fun awaitClosed(scenario: ActivityScenario<PhotoEditorActivity>) {
+        val deadline = SystemClock.elapsedRealtime() + 5_000
+        while (scenario.state != Lifecycle.State.DESTROYED && SystemClock.elapsedRealtime() < deadline) {
+            SystemClock.sleep(25)
+        }
+        assertEquals(Lifecycle.State.DESTROYED, scenario.state)
     }
 
     private fun awaitPreview(scenario: ActivityScenario<PhotoEditorActivity>) {

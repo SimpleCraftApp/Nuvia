@@ -80,6 +80,7 @@ require(ocrAar.isFile &&
     "Prepare the pinned OCR inputs with python tools/prepare_ocr_benchmark.py <inputs directory>"
 }
 android.sourceSets.getByName("main").assets.srcDir(ocrAssets)
+android.sourceSets.getByName("androidTest").assets.srcDir("src/test/resources")
 
 dependencies {
     constraints {

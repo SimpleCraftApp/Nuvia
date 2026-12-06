@@ -1,9 +1,11 @@
 package com.simplecraft.nuvia
 
+import android.os.Build
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.contentcapture.ContentCaptureManager
 import android.widget.Button
 import android.widget.TextView
 import androidx.lifecycle.Lifecycle
@@ -153,7 +155,14 @@ class VaultActivityTest {
             scenario.onActivity { activity ->
                 assertTrue(activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
                 assertEquals(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS, activity.window.decorView.importantForAutofill)
-                assertEquals(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS, activity.window.decorView.importantForContentCapture)
+                assertFalse(activity.getSystemService(ContentCaptureManager::class.java)?.isContentCaptureEnabled == true)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val forms = views(activity.window.decorView).filterIsInstance<CredentialSurface>().toList()
+                    assertTrue(forms.isNotEmpty())
+                    for (form in forms) {
+                        assertEquals(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS, form.importantForContentCapture)
+                    }
+                }
                 assertFalse(views(activity.window.decorView).filterIsInstance<TextView>().any { it.text == "6-digit PIN" })
                 pressMethod(activity, "4-digit PIN")
                 for (digit in "0857") button(activity, digit.toString()).performClick()

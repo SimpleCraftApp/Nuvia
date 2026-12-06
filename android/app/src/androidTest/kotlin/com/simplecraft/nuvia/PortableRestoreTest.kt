@@ -50,7 +50,7 @@ class PortableRestoreTest {
         source.catalog { it.create("Synthetic album", null) }
         val key = BackupRecoveryKey.generate()
         try {
-            val error = assertThrows(IOException::class.java) {
+            val error = assertThrows(VaultFailure::class.java) {
                 source.portable { files ->
                     files.create(key, backup::outputStream, {
                         val manifest = files.verify(key, backup::inputStream)
@@ -62,9 +62,40 @@ class PortableRestoreTest {
                     }, BackupUnlock.RECOVERY_KEY) {}
                 }
             }
-            assertEquals("Saved Vault archive differs from the archive written", error.message)
+            assertEquals(VaultFault.IO, error.fault)
+            assertEquals("Saved Vault archive differs from the archive written", error.cause?.message)
             assertEquals(0L, source.catalog { it.backupStatus() }.first)
         } finally { key.fill('\u0000') }
+    }
+
+    @Test fun legacyNvb1RestoresToSimpleCraftVault() = restoreLegacy(BackupUnlock.PASSPHRASE)
+
+    @Test fun legacyNvb2RestoresToSimpleCraftVault() = restoreLegacy(BackupUnlock.RECOVERY_KEY)
+
+    private fun restoreLegacy(unlock: BackupUnlock) {
+        assertEquals("com.simplecraft.nuvia", context.packageName)
+        val assets = InstrumentationRegistry.getInstrumentation().context.assets
+        val key = if (unlock == BackupUnlock.PASSPHRASE) "Nuvia fixture password 55".toCharArray()
+        else assets.open("identity-v55/recovery.txt").bufferedReader().use { it.readText().trim().toCharArray() }
+        try {
+            assertTrue(target.catalog { it.empty() })
+            val archive = { assets.open("identity-v55/vault-v${unlock.version}.nvb") }
+            val restored = target.portable { it.restore(key, archive) {} }
+            assertEquals(unlock.version, restored.version)
+            val album = restored.rows.single { it.album }
+            val item = restored.rows.single { !it.album }
+            assertEquals("Sample Vault album", album.name)
+            assertEquals(album.id, item.parent)
+            assertEquals(restored.rows.toSet(), target.catalog { it.backupRows().toSet() })
+            val expected = "synthetic-media-v55".toByteArray()
+            target.store.reader(target.access, item.id).use { reader ->
+                val bytes = ByteArray(expected.size)
+                assertEquals(bytes.size, reader.readAt(0L, bytes, 0, bytes.size))
+                assertArrayEquals(expected, bytes)
+            }
+        } finally {
+            key.fill('\u0000')
+        }
     }
 
     @Test fun recoveryKeyRestoresOnAnIndependentlyInitializedVault() {
