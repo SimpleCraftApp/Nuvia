@@ -1,6 +1,8 @@
 package com.aylinlabs.nuvia
 
 import android.content.Context
+import android.os.Build
+import android.view.HapticFeedbackConstants
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -71,7 +73,10 @@ internal class PlaybackUnlock(
             }
             MotionEvent.ACTION_UP -> {
                 if (pointer != MotionEvent.INVALID_POINTER_ID && abs(thumb.translationX) >= travel * .78f) {
-                    performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
+                    performHapticFeedback(
+                        if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM
+                        else HapticFeedbackConstants.VIRTUAL_KEY
+                    )
                     reset(animate = false)
                     performClick()
                 } else reset()

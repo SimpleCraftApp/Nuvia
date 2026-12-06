@@ -37,7 +37,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.media3.common.util.UnstableApi
 import java.util.concurrent.Executors
 
-@UnstableApi
+@androidx.annotation.OptIn(UnstableApi::class)
 class WallpaperPreviewActivity : FragmentActivity() {
     private val gate by lazy { AppLockGate(this, ::authorize, ::conceal) }
     private val chrome by lazy { ViewerChrome(this) }

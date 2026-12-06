@@ -77,6 +77,8 @@ internal class PrivateReader(channel: SeekableByteChannel, val length: Long, val
     private companion object { val cleanup = java.util.concurrent.Executors.newSingleThreadExecutor() }
 }
 
+// Internal Media3 adapter for the authenticated Vault reader.
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class PrivateDataSource(private val openReader: () -> PrivateReader, private val id: UUID) : DataSource {
     private var reader: PrivateReader? = null
     private var at = 0L

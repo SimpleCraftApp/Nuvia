@@ -77,8 +77,10 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
         }
-        window.statusBarColor = EDITOR_SURFACE
-        window.navigationBarColor = EDITOR_TOOLS
+        if (Build.VERSION.SDK_INT < 35) {
+            window.statusBarColor = EDITOR_SURFACE
+            window.navigationBarColor = EDITOR_TOOLS
+        }
         if (Build.VERSION.SDK_INT >= 34) {
             overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE,
                 if (reducedMotion) 0 else R.anim.viewer_window_hold,

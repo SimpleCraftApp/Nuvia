@@ -80,7 +80,9 @@ internal object LauncherIcons {
         val journal = prefs(app)
         if (!journal.edit().putString(JOURNAL, desired.name).commit()) return false
         val manager = app.packageManager
-        val flags = PackageManager.DONT_KILL_APP or PackageManager.SYNCHRONOUS
+        val flags = if (Build.VERSION.SDK_INT >= 30) {
+            PackageManager.DONT_KILL_APP or PackageManager.SYNCHRONOUS
+        } else PackageManager.DONT_KILL_APP
         val disable = PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         val enable = PackageManager.COMPONENT_ENABLED_STATE_ENABLED
         if (Build.VERSION.SDK_INT >= 33) {
