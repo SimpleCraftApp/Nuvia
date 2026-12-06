@@ -182,7 +182,7 @@ class _NuviaShellState extends State<NuviaShell>
 
   Future<void> _openLocalBackup() async {
     try {
-      const platform = MethodChannel('com.aylinlabs.nuvia/platform');
+      const platform = MethodChannel('com.simplecraft.nuvia/platform');
       final changed = await platform.invokeMethod<bool>('openLocalBackup');
       if (!mounted || changed != true) return;
       await widget.preferences.load();

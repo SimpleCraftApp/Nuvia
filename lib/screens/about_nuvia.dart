@@ -12,7 +12,7 @@ class AboutSection extends StatefulWidget {
 }
 
 class _AboutSectionState extends State<AboutSection> {
-  static const channel = MethodChannel('com.aylinlabs.nuvia/platform');
+  static const channel = MethodChannel('com.simplecraft.nuvia/platform');
   late final info = _readInfo();
 
   Future<Map<String, dynamic>> _readInfo() async {

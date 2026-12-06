@@ -16,7 +16,7 @@ fun developmentSigningValue(name: String): String =
         ?: error("Missing development signing input: $name")
 
 android {
-    namespace = "com.aylinlabs.nuvia"
+    namespace = "com.simplecraft.nuvia"
     buildFeatures { buildConfig = true }
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
@@ -31,8 +31,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.aylinlabs.nuvia"
+        applicationId = "com.simplecraft.nuvia"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

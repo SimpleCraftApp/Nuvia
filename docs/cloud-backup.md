@@ -17,12 +17,20 @@ suffix instead of names from your gallery or Vault.
 
 ## Configure providers
 
+Register the SimpleCraft identity in the existing provider projects when
+possible. Keep the legacy Android client and redirect registrations for
+devices still running `com.aylinlabs.nuvia`. The new installation authorizes
+providers afresh. Confirm that the same account can still list and restore the
+existing encrypted archives. If an archive is unavailable, export or download it
+in the legacy app and open that encrypted file from the matching restore screen
+in the new app.
+
 ### Google Drive
 
 1. Enable the Drive API in the Google Cloud project.
 2. Configure the Google Auth Platform consent screen and add the intended
    test users if the project is in testing.
-3. Register an Android OAuth client for com.aylinlabs.nuvia and the signing
+3. Register an Android OAuth client for `com.simplecraft.nuvia` and the signing
    certificate SHA-1 of the installed build. Register development and
    production signing fingerprints separately as needed.
 4. The Android Google Identity Services authorization flow requests only
@@ -38,8 +46,8 @@ describe the supported flows.
 
 1. Register an Entra public client with the intended supported account types.
    The current implementation uses the common authority. Register Android
-   package com.aylinlabs.nuvia and the matching certificate signature hash.
-   The redirect is msauth://com.aylinlabs.nuvia/SIGNATURE_HASH, with the SHA-1
+   package com.simplecraft.nuvia and the matching certificate signature hash.
+   The redirect is msauth://com.simplecraft.nuvia/SIGNATURE_HASH, with the SHA-1
    signature hash encoded as Base64 and then URI-escaped.
 2. Grant the delegated Microsoft Graph Files.ReadWrite.AppFolder permission
    and configure the applicable tenant consent. Validate that this scope can
@@ -109,14 +117,14 @@ production.
 
 For a testing build, start in Google Cloud Console. Enable Drive, configure
 the consent screen, add your test Google account, and create an Android
-OAuth client for com.aylinlabs.nuvia. Enter the SHA-1 printed by
+OAuth client for com.simplecraft.nuvia. Enter the SHA-1 printed by
 apksigner verify --print-certs for the installed APK. The testing signing
 certificate SHA-1 is 471aaed4930da799c3e9bcf67985a861391d4679. After
 registration, set NUVIA_GOOGLE_DRIVE_CONFIGURED=1 when building. Nuvia uses
 Google Play services to authorize drive.file.
 
 In the Entra portal, register the intended personal or organizational account
-types. Add an Android platform for com.aylinlabs.nuvia with the Base64 SHA-1
+types. Add an Android platform for com.simplecraft.nuvia with the Base64 SHA-1
 signature printed by the signing tool or computed from the same certificate.
 Copy the redirect displayed by Entra to confirm it matches the app's msauth
 scheme, package and signature path. Add the delegated Microsoft Graph

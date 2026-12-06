@@ -77,7 +77,7 @@ void main() {
   testWidgets(
     'haptics are enabled initially, persist, stop immediately and reset',
     (tester) async {
-      const channel = MethodChannel('com.aylinlabs.nuvia/platform');
+      const channel = MethodChannel('com.simplecraft.nuvia/platform');
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       final values = <String, Object?>{};

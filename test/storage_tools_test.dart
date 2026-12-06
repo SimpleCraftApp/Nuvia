@@ -9,7 +9,7 @@ void main() {
   testWidgets(
     'duplicate pages retain one video and send only selected copies',
     (tester) async {
-      const channel = MethodChannel('com.aylinlabs.nuvia/storage');
+      const channel = MethodChannel('com.simplecraft.nuvia/storage');
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       final actions = <Map>[];
@@ -106,11 +106,11 @@ void main() {
   testWidgets(
     'recycle bin confirms permanent deletion and delegates restoration to Android',
     (tester) async {
-      const channel = MethodChannel('com.aylinlabs.nuvia/storage');
+      const channel = MethodChannel('com.simplecraft.nuvia/storage');
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       final thumbnails = <Map>[];
-      const gallery = MethodChannel('com.aylinlabs.nuvia/gallery');
+      const gallery = MethodChannel('com.simplecraft.nuvia/gallery');
       final actions = <Map>[];
       final opens = <Map>[];
       const item = {

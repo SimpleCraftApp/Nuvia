@@ -1091,7 +1091,7 @@ class _MediaTimelineState extends State<MediaTimeline>
     if (!move) {
       try {
         final granted = await const MethodChannel(
-          'com.aylinlabs.nuvia/storage',
+          'com.simplecraft.nuvia/storage',
         ).invokeMethod<bool>('originalAccess');
         if (!mounted ||
             !identical(widget.session, session) ||
@@ -1240,7 +1240,7 @@ class _MediaTimelineState extends State<MediaTimeline>
     setState(() => _vaultTransfer = transfer);
     try {
       if (move) {
-        const storage = MethodChannel('com.aylinlabs.nuvia/storage');
+        const storage = MethodChannel('com.simplecraft.nuvia/storage');
         final authorized = await storage.invokeMethod<bool>('originalAccess');
         if (!mounted || !ownsSelection()) return;
         if (authorized != true) {
@@ -1252,7 +1252,7 @@ class _MediaTimelineState extends State<MediaTimeline>
           return;
         }
       }
-      const channel = MethodChannel('com.aylinlabs.nuvia/privacy');
+      const channel = MethodChannel('com.simplecraft.nuvia/privacy');
       final result = await channel.invokeMethod<Object?>(operation, {
         'request': transfer.request,
         'sources': [

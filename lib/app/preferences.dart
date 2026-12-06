@@ -19,7 +19,8 @@ enum GalleryLabel { filenames, durations, animatedBadges, headings }
 /// Local Android preferences. The channel is injectable for widget tests.
 class PreferencesController extends ChangeNotifier {
   PreferencesController({MethodChannel? channel})
-    : _channel = channel ?? const MethodChannel('com.aylinlabs.nuvia/platform');
+    : _channel =
+          channel ?? const MethodChannel('com.simplecraft.nuvia/platform');
 
   final MethodChannel _channel;
   Appearance appearance = Appearance.system;

@@ -165,8 +165,8 @@ class DeviceAlbum {
 class GalleryClient {
   const GalleryClient();
 
-  static const _methods = MethodChannel('com.aylinlabs.nuvia/gallery');
-  static const _events = EventChannel('com.aylinlabs.nuvia/gallery_changes');
+  static const _methods = MethodChannel('com.simplecraft.nuvia/gallery');
+  static const _events = EventChannel('com.simplecraft.nuvia/gallery_changes');
   static const pageSize = 80;
   static const selectionPageSize = 800;
 

@@ -24,7 +24,7 @@ class NuviaHaptics extends InheritedWidget {
   static Future<void> _send(NuviaHaptic event) async {
     try {
       await const MethodChannel(
-        'com.aylinlabs.nuvia/platform',
+        'com.simplecraft.nuvia/platform',
       ).invokeMethod<void>('hapticFeedback', {'event': event.name});
     } on MissingPluginException {
       // The native implementation is optional for desktop previews.

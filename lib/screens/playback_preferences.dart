@@ -30,7 +30,7 @@ class _ViewerOptions extends StatefulWidget {
 }
 
 class _ViewerOptionsState extends State<_ViewerOptions> {
-  static const _channel = MethodChannel('com.aylinlabs.nuvia/gallery');
+  static const _channel = MethodChannel('com.simplecraft.nuvia/gallery');
   static const _speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
   Map<String, dynamic>? _values;
   bool _failed = false;

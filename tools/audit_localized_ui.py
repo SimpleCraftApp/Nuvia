@@ -30,7 +30,7 @@ PATTERNS = {
 }
 # Only exact display values whose spelling must be preserved. Each entry names its reason.
 ALLOWLIST = {
-    ("android/app/src/main/kotlin/com/aylinlabs/nuvia/MediaViewerActivity.kt", "Google Lens"): "Google product name",
+    ("android/app/src/main/kotlin/com/simplecraft/nuvia/MediaViewerActivity.kt", "Google Lens"): "Google product name",
     ("lib/app/app.dart", "Nuvia"): "Application name",
     ("lib/screens/about_nuvia.dart", "Nuvia"): "Product wordmark",
     ("lib/screens/gallery_preferences_section.dart", "Nuvia"): "Product wordmark sample",

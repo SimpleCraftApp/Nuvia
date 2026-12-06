@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nuvia/screens/media_management_preference.dart';
 
-const channel = MethodChannel('com.aylinlabs.nuvia/storage');
+const channel = MethodChannel('com.simplecraft.nuvia/storage');
 
 Future<void> showPreference(WidgetTester tester) async {
   await tester.pumpWidget(

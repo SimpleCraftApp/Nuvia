@@ -13,7 +13,7 @@ enum VaultEntrance {
 class PrivacyClient {
   const PrivacyClient();
 
-  static const _channel = MethodChannel('com.aylinlabs.nuvia/privacy');
+  static const _channel = MethodChannel('com.simplecraft.nuvia/privacy');
 
   Future<void> backups() => _channel.invokeMethod<void>('vaultBackups');
 

@@ -12,7 +12,7 @@ import '../media/gallery_widgets.dart';
 import '../media/media_confirmation.dart';
 import '../widgets/selection_bar.dart';
 
-const _channel = MethodChannel('com.aylinlabs.nuvia/storage');
+const _channel = MethodChannel('com.simplecraft.nuvia/storage');
 typedef _Row = Map<Object?, Object?>;
 
 String storageBytes(BuildContext context, int bytes) {
