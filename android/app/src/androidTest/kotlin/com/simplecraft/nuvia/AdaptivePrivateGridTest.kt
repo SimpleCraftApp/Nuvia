@@ -46,8 +46,7 @@ class AdaptivePrivateGridTest {
             }
             layout(375)
             assertEquals(3, grid.numColumns)
-            grid.setSelectionFromTop(45, 0)
-            layout(375)
+            repeat(3) { grid.scrollListBy(px(270)) }
             val anchor = grid.firstVisiblePosition
             assertTrue(anchor > 0)
             layout(1050)

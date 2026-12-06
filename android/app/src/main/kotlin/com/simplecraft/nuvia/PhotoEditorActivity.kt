@@ -47,7 +47,7 @@ class PhotoEditorActivity : androidx.fragment.app.FragmentActivity() {
     private var active = false
     private var restoredCrop: Bundle? = null
     private var rotateMode = false
-    private var presetLabel = getString(R.string.text_freeform)
+    private lateinit var presetLabel: String
     private val reducedMotion by lazy { NuviaVisualTheme.reducedMotion(this) }
     private lateinit var tools: LinearLayout
     private lateinit var modeLabel: TextView

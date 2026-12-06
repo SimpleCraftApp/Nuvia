@@ -148,17 +148,32 @@ class AppLockActivityTest {
             val component = android.content.ComponentName(context,type)
             assertFalse(context.packageManager.getActivityInfo(component,0).exported)
         }
-        for ((id, count) in listOf(R.xml.backup_rules to 1, R.xml.data_extraction_rules to 2)) {
+        assertEquals(0, context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_ALLOW_BACKUP)
+        val domains = setOf(
+            "root", "file", "database", "sharedpref", "external",
+            "device_root", "device_file", "device_database", "device_sharedpref",
+        )
+        val rules = mapOf(
+            R.xml.backup_rules to setOf("full-backup-content"),
+            R.xml.data_extraction_rules to setOf("cloud-backup", "device-transfer"),
+        )
+        for ((id, sections) in rules) {
             context.resources.getXml(id).use { xml ->
-                var seen = 0
+                val exclusions = mutableMapOf<String, MutableSet<String>>()
+                var section: String? = null
                 while (xml.next() != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
-                    if (xml.eventType == org.xmlpull.v1.XmlPullParser.START_TAG && xml.name == "include") {
-                        assertEquals("sharedpref", xml.getAttributeValue(null, "domain"))
-                        assertEquals("nuvia_preferences.xml", xml.getAttributeValue(null, "path"))
-                        seen++
+                    if (xml.eventType != org.xmlpull.v1.XmlPullParser.START_TAG) continue
+                    when (xml.name) {
+                        in sections -> section = xml.name
+                        "include" -> fail("Manual Nuvia archives must remain separate from Android Auto Backup")
+                        "exclude" -> {
+                            assertEquals(".", xml.getAttributeValue(null, "path"))
+                            assertTrue(exclusions.getOrPut(requireNotNull(section)) { mutableSetOf() }
+                                .add(xml.getAttributeValue(null, "domain")))
+                        }
                     }
                 }
-                assertEquals(count, seen)
+                assertEquals(sections.associateWith { domains }, exclusions)
             }
         }
     }
