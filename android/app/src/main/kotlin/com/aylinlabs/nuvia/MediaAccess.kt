@@ -18,24 +18,27 @@ internal fun libraryAccess(images: Boolean, videos: Boolean, selected: Boolean):
 }
 
 internal class MediaAccess(private val activity: Activity) {
-    private val sdk get() = Build.VERSION.SDK_INT
-    private val imagePermission get() = if (sdk >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
-    private val videoPermission get() = if (sdk >= 33) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
+    private val imagePermission get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
+    private val videoPermission get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
     private fun granted(permission: String) = activity.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
-    private val selected get() = sdk >= 34 && granted(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+    private val selected get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && granted(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
     val permissions get() = buildList {
         add(imagePermission)
-        if (sdk >= 33) add(videoPermission)
-        if (sdk >= 34) add(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(videoPermission)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) add(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
     }.toTypedArray()
-    fun kinds() = MediaKind.values().filter { selected || granted(if (it.video) videoPermission else imagePermission) }
+    fun kinds(): List<MediaKind> {
+        val access = readAccess()
+        return MediaKind.entries.filter { access.selected || access.covers(it.video) }
+    }
 
     fun readAccess() = MediaReadAccess(granted(imagePermission), granted(videoPermission), selected)
 
     fun status(): Map<String, Any> {
-        val mode = libraryAccess(granted(imagePermission), granted(videoPermission), selected)
+        val access = readAccess()
+        val mode = libraryAccess(access.images, access.videos, access.selected)
         val history = activity.getSharedPreferences("nuvia_permissions", Activity.MODE_PRIVATE)
-        val settings = mode != LibraryAccess.FULL && !selected && history.getBoolean("asked", false) &&
+        val settings = mode != LibraryAccess.FULL && !access.selected && history.getBoolean("asked", false) &&
             permissions.none { activity.shouldShowRequestPermissionRationale(it) } &&
             permissions.any { !granted(it) }
         return mapOf("mode" to mode.wire, "settings" to settings)

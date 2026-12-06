@@ -18,7 +18,7 @@ fun developmentSigningValue(name: String): String =
 android {
     namespace = "com.aylinlabs.nuvia"
     buildFeatures { buildConfig = true }
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -37,7 +37,7 @@ android {
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 29
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         buildConfigField("boolean", "GOOGLE_DRIVE_CONFIGURED",
@@ -45,7 +45,14 @@ android {
         buildConfigField("String", "ONEDRIVE_CLIENT_ID", "\"$oneDriveClient\"")
     }
 
-    buildTypes.getByName("release").proguardFile("ocr-jni.pro")
+    // The in-app language selector works offline, including Play-delivered installs.
+    bundle.language.enableSplit = false
+
+    buildTypes.getByName("release") {
+        isMinifyEnabled = true
+        isShrinkResources = true
+        proguardFile("ocr-jni.pro")
+    }
 
     if (developmentSigningRequired) {
         val development = signingConfigs.create("development") {

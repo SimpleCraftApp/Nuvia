@@ -8,6 +8,7 @@ import android.provider.Settings
 import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.View
+import android.view.Window
 import android.view.WindowManager
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -300,5 +301,17 @@ internal class ViewerLevels(
 
     private companion object {
         val hardwareVolumeKeys = setOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE)
+    }
+}
+
+// Observe the normal Android dispatch without intercepting hardware volume keys.
+internal fun Window.observeViewerKeys(observer: (KeyEvent) -> Unit) {
+    val original = callback
+    callback = object : Window.Callback by original {
+        override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+            val handled = original.dispatchKeyEvent(event)
+            observer(event)
+            return handled
+        }
     }
 }

@@ -13,6 +13,7 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.system.Os
 import android.system.OsConstants
+import androidx.exifinterface.media.ExifInterface as Exif
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.UUID
@@ -85,9 +86,15 @@ internal class PrivateTransfers(private val context: Context, private val storag
             var orientation = 0
             if (mime.startsWith("image/")) {
                 runCatching {
-                    val exif = androidx.exifinterface.media.ExifInterface(input.fd)
-                    orientation = exif.getAttributeInt("Orientation",0).coerceIn(0,8)
-                    if (taken == now) exif.dateTimeOriginal?.takeIf { it > 0 }?.let { taken=it }
+                    val exif = Exif(input.fd)
+                    orientation = exif.getAttributeInt(Exif.TAG_ORIENTATION, 0).coerceIn(0, 8)
+                    if (taken == now) {
+                        taken = MediaDetailsFormat.originalCaptureMillis(
+                            exif.getAttribute(Exif.TAG_DATETIME_ORIGINAL),
+                            exif.getAttribute(Exif.TAG_OFFSET_TIME_ORIGINAL),
+                            exif.getAttribute(Exif.TAG_SUBSEC_TIME_ORIGINAL),
+                        ) ?: now
+                    }
                 }
                 if(w==0 || h==0) {
                     val info = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds=true }

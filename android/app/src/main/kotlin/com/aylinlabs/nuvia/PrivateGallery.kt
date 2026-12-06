@@ -34,9 +34,10 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
-@UnstableApi
 private const val THUMBNAIL_STORAGE_WAIT_MS = 60L
 
+// The Vault viewer owns Media3 track selection and playback of authenticated streams.
+@androidx.annotation.OptIn(UnstableApi::class)
 internal class PrivateGallery(private val host: VaultActivity, private val service: VaultService,
     private val style: VaultStyle) {
     private val access = service.session.storageAccess()
@@ -1812,11 +1813,9 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             override fun onAttachedToWindow() {
                 super.onAttachedToWindow()
                 val manager = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
-                val timeout = if (Build.VERSION.SDK_INT >= 29) {
-                    manager?.getRecommendedTimeoutMillis(3600,
-                        android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT or
-                            android.view.accessibility.AccessibilityManager.FLAG_CONTENT_ICONS) ?: 3600
-                } else 3600
+                val timeout = manager?.getRecommendedTimeoutMillis(3600,
+                    android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT or
+                        android.view.accessibility.AccessibilityManager.FLAG_CONTENT_ICONS) ?: 3600
                 postDelayed(hide, timeout.toLong())
             }
 

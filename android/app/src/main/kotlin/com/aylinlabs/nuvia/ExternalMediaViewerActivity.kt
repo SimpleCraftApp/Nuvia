@@ -5,11 +5,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Process
-import androidx.media3.common.util.UnstableApi
 import java.util.Locale
 
 /** A read-only entry point. Internal gallery extras are never read on this path. */
-@UnstableApi
 class ExternalMediaViewerActivity : MediaViewerActivity() {
     override val externallyOpened = true
 }

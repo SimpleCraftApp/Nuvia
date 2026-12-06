@@ -37,7 +37,7 @@ import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import kotlin.math.roundToInt
 
-@UnstableApi
+@androidx.annotation.OptIn(UnstableApi::class)
 open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     protected open val externallyOpened = false
 
@@ -189,6 +189,11 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.observeViewerKeys { event ->
+            if (::videoLevels.isInitialized && detailsSheet == null && videoDialog == null && overflow?.showing != true) {
+                videoLevels.onHardwareKey(event)
+            }
+        }
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         pendingState = savedInstanceState
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
@@ -1539,13 +1544,6 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     private fun canAdjustVideoLevels() =
         resumed && appGate.allowed && !playbackLocked && !closingWithMotion && video != null
 
-    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
-        val handled = super.dispatchKeyEvent(event)
-        if (::videoLevels.isInitialized && detailsSheet == null && videoDialog == null && overflow?.showing != true) {
-            videoLevels.onHardwareKey(event)
-        }
-        return handled
-    }
 
     private fun changeViewerOrientation(mode: ViewerScreen) {
         if (!canAdjustVideoLevels() || !viewerCanRequestOrientation()) return

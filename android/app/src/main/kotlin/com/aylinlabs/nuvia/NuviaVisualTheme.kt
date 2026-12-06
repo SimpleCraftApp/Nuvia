@@ -75,8 +75,10 @@ internal class NuviaVisualTheme(context: Context) {
 
     @Suppress("DEPRECATION")
     fun applySystemBars(window: Window) {
-        window.statusBarColor = surface
-        window.navigationBarColor = surface
+        if (Build.VERSION.SDK_INT < 35) {
+            window.statusBarColor = surface
+            window.navigationBarColor = surface
+        }
         // Accessing the decor installs it before WindowCompat asks PhoneWindow for its controller.
         val decor = window.decorView
         WindowCompat.getInsetsController(window, decor).apply {

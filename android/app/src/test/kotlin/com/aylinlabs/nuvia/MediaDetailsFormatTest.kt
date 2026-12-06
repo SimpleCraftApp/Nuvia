@@ -8,6 +8,17 @@ import java.time.ZoneOffset
 import java.util.Locale
 
 class MediaDetailsFormatTest {
+    @Test
+    fun vaultImportCaptureTimestampKeepsOffsetAndFraction() {
+        val capture = MediaDetailsFormat.Companion::originalCaptureMillis
+        assertEquals(java.time.Instant.parse("2024-02-29T07:04:56.120Z").toEpochMilli(),
+            capture("2024:02:29 12:34:56", "+05:30", "12"))
+        assertEquals(java.time.Instant.parse("2024-02-29T12:34:56.987Z").toEpochMilli(),
+            capture("2024-02-29 12:34:56", null, "9876"))
+        assertNull(capture("0000:00:00 00:00:00", null, null))
+        assertNull(capture("2025:02:29 12:34:56", null, null))
+    }
+
     private val values = MediaDetailsFormat(Locale.US, ZoneOffset.UTC)
 
     @Test

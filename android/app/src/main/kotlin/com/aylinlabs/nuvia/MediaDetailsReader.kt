@@ -127,7 +127,9 @@ internal class MediaDetailsReader(
         val audio = mutableListOf<MediaFormat>()
         val container = mutableMapOf<Int, String>()
         optional(signal) {
-            val options = Bundle().apply { putBoolean(MediaStore.EXTRA_ACCEPT_ORIGINAL_MEDIA_FORMAT, true) }
+            val options = if (Build.VERSION.SDK_INT >= 31) Bundle().apply {
+                putBoolean(MediaStore.EXTRA_ACCEPT_ORIGINAL_MEDIA_FORMAT, true)
+            } else null
             resolver.openTypedAssetFileDescriptor(index.uri, "*/*", options, signal)?.use { asset ->
                 optional(signal) {
                     val extractor = MediaExtractor()
@@ -150,7 +152,11 @@ internal class MediaDetailsReader(
                     try {
                         if (asset.length >= 0) retriever.setDataSource(asset.fileDescriptor, asset.startOffset, asset.length)
                         else retriever.setDataSource(asset.fileDescriptor)
-                        for (key in CONTAINER_FIELDS) {
+                        val keys = if (Build.VERSION.SDK_INT >= 30) {
+                            CONTAINER_FIELDS + listOf(MediaMetadataRetriever.METADATA_KEY_COLOR_TRANSFER,
+                                MediaMetadataRetriever.METADATA_KEY_COLOR_STANDARD)
+                        } else CONTAINER_FIELDS
+                        for (key in keys) {
                             signal.throwIfCanceled()
                             retriever.extractMetadata(key)?.trim()?.takeIf { it.isNotEmpty() }?.let { container[key] = it }
                         }
@@ -165,10 +171,12 @@ internal class MediaDetailsReader(
         val height = track?.integer(MediaFormat.KEY_HEIGHT)?.takeIf { it > 0 } ?: index.height
         val duration = container[MediaMetadataRetriever.METADATA_KEY_DURATION]?.toLongOrNull()?.takeIf { it > 0 }
             ?: index.duration ?: track?.long(MediaFormat.KEY_DURATION)?.div(1000)?.takeIf { it > 0 }
-        val transfer = track?.integer(MediaFormat.KEY_COLOR_TRANSFER)
-            ?: container[MediaMetadataRetriever.METADATA_KEY_COLOR_TRANSFER]?.toIntOrNull()
-        val standard = track?.integer(MediaFormat.KEY_COLOR_STANDARD)
-            ?: container[MediaMetadataRetriever.METADATA_KEY_COLOR_STANDARD]?.toIntOrNull()
+        val transfer = track?.integer(MediaFormat.KEY_COLOR_TRANSFER) ?: if (Build.VERSION.SDK_INT >= 30) {
+            container[MediaMetadataRetriever.METADATA_KEY_COLOR_TRANSFER]?.toIntOrNull()
+        } else null
+        val standard = track?.integer(MediaFormat.KEY_COLOR_STANDARD) ?: if (Build.VERSION.SDK_INT >= 30) {
+            container[MediaMetadataRetriever.METADATA_KEY_COLOR_STANDARD]?.toIntOrNull()
+        } else null
         val profile = track?.integer(MediaFormat.KEY_PROFILE)
         val videoMime = track?.text(MediaFormat.KEY_MIME)
         val picture = rows(
@@ -316,7 +324,6 @@ internal class MediaDetailsReader(
             CodecProfileLevel.HEVCProfileMain10HDR10Plus)
         private val CONTAINER_FIELDS = listOf(MediaMetadataRetriever.METADATA_KEY_MIMETYPE,
             MediaMetadataRetriever.METADATA_KEY_DURATION, MediaMetadataRetriever.METADATA_KEY_BITRATE,
-            MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION, MediaMetadataRetriever.METADATA_KEY_COLOR_TRANSFER,
-            MediaMetadataRetriever.METADATA_KEY_COLOR_STANDARD)
+            MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
     }
 }

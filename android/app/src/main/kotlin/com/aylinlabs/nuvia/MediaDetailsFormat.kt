@@ -1,6 +1,7 @@
 package com.aylinlabs.nuvia
 
 import java.text.NumberFormat
+import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -43,11 +44,9 @@ internal class MediaDetailsFormat(
         return try {
             val local = LocalDateTime.parse(value.trim(), EXIF_DATE)
             if (local.year <= 0) return null
-            val zoneOffset = offset?.takeIf { it.matches(OFFSET) }?.let {
-                runCatching { ZoneOffset.of(it) }.getOrNull()
-            }
+            val zoneOffset = exifOffset(offset)
             date.format(local) + if (zoneOffset == null) "" else if (zoneOffset == ZoneOffset.UTC) " UTC" else " UTC$zoneOffset"
-        } catch (_: java.time.DateTimeException) {
+        } catch (_: DateTimeException) {
             null
         }
     }
@@ -75,5 +74,26 @@ internal class MediaDetailsFormat(
         private val EXIF_DATE = DateTimeFormatter.ofPattern("uuuu:MM:dd HH:mm:ss", Locale.ROOT)
             .withResolverStyle(ResolverStyle.STRICT)
         private val OFFSET = Regex("[+-]\\d{2}:\\d{2}")
+
+        private fun exifOffset(offset: String?) = offset?.takeIf(OFFSET::matches)?.let {
+            runCatching { ZoneOffset.of(it) }.getOrNull()
+        }
+
+        // Match the EXIF import fallback: unknown offsets are interpreted as UTC.
+        fun originalCaptureMillis(value: String?, offset: String?, fractionalSeconds: String?): Long? {
+            if (value.isNullOrBlank()) return null
+            val dateTime = value.trim()
+            val normalized = dateTime.take(10).replace('-', ':') + dateTime.drop(10)
+            val local = try {
+                LocalDateTime.parse(normalized, EXIF_DATE)
+            } catch (_: DateTimeException) {
+                return null
+            }
+            if (local.year <= 0) return null
+            val millis = fractionalSeconds.orEmpty().take(3).padEnd(3, '0').toIntOrNull()
+                ?.takeIf { it in 0..999 } ?: 0
+            return (local.toInstant(exifOffset(offset) ?: ZoneOffset.UTC).toEpochMilli() + millis)
+                .takeIf { it > 0 }
+        }
     }
 }

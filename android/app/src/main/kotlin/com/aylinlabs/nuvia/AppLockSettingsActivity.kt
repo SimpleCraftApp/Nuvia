@@ -37,10 +37,9 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         WindowCompat.setDecorFitsSystemWindows(window, false)
         style.applySystemBars(window)
-        if (Build.VERSION.SDK_INT >= 33) {
-            onBackInvokedDispatcher.registerOnBackInvokedCallback(
-                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, ::back)
-        }
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = back()
+        })
         if (NuviaVisualTheme.reducedMotion(this)) window.setWindowAnimations(0)
         gate.create()
     }
@@ -62,8 +61,6 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
     }
     override fun onStop() { gate.stop(); super.onStop() }
     override fun onDestroy() { clear(); gate.destroy(); super.onDestroy() }
-    @Deprecated("Native navigation on older Android versions")
-    override fun onBackPressed() = back()
 
     private fun back() {
         if (!gate.consumeBack() && !biometricFlow.dismiss()) (backAction ?: ::finish).invoke()

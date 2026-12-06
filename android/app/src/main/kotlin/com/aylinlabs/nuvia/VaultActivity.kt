@@ -82,6 +82,9 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.observeViewerKeys { event ->
+            if (active && appAuthorized) gallery?.onViewerKey(event)
+        }
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         getSystemService(ContentCaptureManager::class.java)?.setContentCaptureEnabled(false)
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
@@ -105,8 +108,13 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         if (NuviaVisualTheme.reducedMotion(this)) window.setWindowAnimations(0)
         style.applySystemBars(window)
-        if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(
-            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { if (!appGate.consumeBack() && !biometricFlow.dismiss() && !backup.cancelOnBack() && !cancelMove() && gallery?.back() != true) finish() }
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (!appGate.consumeBack() && !biometricFlow.dismiss() && !backup.cancelOnBack() &&
+                    !cancelMove() && gallery?.back() != true
+                ) finish()
+            }
+        })
         val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screen, filter, Context.RECEIVER_NOT_EXPORTED)
         else registerReceiver(screen, filter)
@@ -148,12 +156,6 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         backup.discardOutcome()
         abandonInput()
         progress()
-    }
-
-    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
-        val handled = super.dispatchKeyEvent(event)
-        if (active && appAuthorized) gallery?.onViewerKey(event)
-        return handled
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -603,7 +605,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
         }, 7401) } catch (_: android.content.ActivityNotFoundException) {
             pickerOutstanding=false
-            android.widget.Toast.makeText(this,getString(R.string.text_no_document_picker_is_available),0).show()
+            android.widget.Toast.makeText(this, getString(R.string.text_no_document_picker_is_available), android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -617,15 +619,13 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             if (resultCode == RESULT_OK) {
                 val clip = data?.clipData
                 if (clip != null && clip.itemCount > 100) {
-                    android.widget.Toast.makeText(this,getString(R.string.text_choose_at_most_100_items_per_import),0).show()
+                    android.widget.Toast.makeText(this, getString(R.string.text_choose_at_most_100_items_per_import), android.widget.Toast.LENGTH_SHORT).show()
                 } else picked = (if (clip != null) (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
                     else listOfNotNull(data?.data)).filter { it.scheme == "content" }.distinct().map { it.toString() }
             }
         }
     }
 
-    @Deprecated("Native vault navigation")
-    override fun onBackPressed() { if (!appGate.consumeBack() && !biometricFlow.dismiss() && !backup.cancelOnBack() && !cancelMove() && gallery?.back() != true) super.onBackPressed() }
     override fun onTrimMemory(level: Int) { super.onTrimMemory(level); gallery?.trim() }
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)

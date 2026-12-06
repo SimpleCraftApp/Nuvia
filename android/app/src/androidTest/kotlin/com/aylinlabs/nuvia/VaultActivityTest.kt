@@ -1,7 +1,6 @@
 package com.aylinlabs.nuvia
 
 import android.os.SystemClock
-import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -144,7 +143,7 @@ class VaultActivityTest {
     }
 
     @Test
-    fun firstCredentialEntryAndSystemBackKeepTheWindowProtected() {
+    fun firstCredentialEntryAndBackDispatchKeepTheWindowProtected() {
         val directory = File(context.noBackupFilesDir, "nuvia-auth")
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         // This test only exercises the setup form; it never writes the actual vault record.
@@ -171,7 +170,11 @@ class VaultActivityTest {
                 for (digit in "0936") button(activity, digit.toString()).performClick()
                 assertTrue(button(activity, "Continue").isEnabled)
             }
-            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            scenario.onActivity { activity ->
+                activity.onBackPressedDispatcher.onBackPressed()
+                assertTrue(activity.isFinishing)
+                assertTrue(activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+            }
             val until = SystemClock.uptimeMillis() + 5000
             while (scenario.state != Lifecycle.State.DESTROYED && SystemClock.uptimeMillis() < until) {
                 SystemClock.sleep(40)
