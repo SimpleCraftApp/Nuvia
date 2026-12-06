@@ -141,7 +141,7 @@ def check(generated_dir):
     if len(tags) != len(released):
         raise ValueError("Duplicate Android system locale")
     dart = read(ARB / "localization.dart")
-    kotlin = read(ANDROID / "kotlin/com/aylinlabs/nuvia/NuviaLocales.kt")
+    kotlin = read(ANDROID / "kotlin/com/simplecraft/nuvia/NuviaLocales.kt")
     dart_set = re.search(r"shippedLocaleTags = \{([^}]*)\}", dart).group(1)
     kotlin_set = re.search(r"supportedTags = setOf\(([^)]*)\)", kotlin).group(1)
     if released != set(re.findall(r"'([^']+)'", dart_set)) or released != set(re.findall(r'"([^"]+)"', kotlin_set)):

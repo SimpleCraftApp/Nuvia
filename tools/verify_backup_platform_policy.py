@@ -44,7 +44,14 @@ def main() -> None:
     routes = callback.findall("intent-filter/data")
     assert len(routes) == 1
     assert routes[0].attrib[ANDROID + "scheme"] == "msauth"
-    assert routes[0].attrib[ANDROID + "host"] == "com.aylinlabs.nuvia"
+    package = manifest.attrib["package"]
+    assert package == "com.simplecraft.nuvia"
+    assert routes[0].attrib[ANDROID + "host"] == package
+    sharing = [provider for provider in app.findall("provider")
+               if provider.attrib[ANDROID + "authorities"] == package + ".publicshares"]
+    assert len(sharing) == 1
+    assert sharing[0].attrib[ANDROID + "exported"] == "false"
+    assert sharing[0].attrib[ANDROID + "grantUriPermissions"] == "true"
     print("Merged release backup policy and private activity boundaries verified.")
 
 

@@ -248,7 +248,7 @@ void main() {
         }
         return Future.wait(List.generate(9, _syntheticImage));
       });
-      const storage = MethodChannel('com.aylinlabs.nuvia/storage');
+      const storage = MethodChannel('com.simplecraft.nuvia/storage');
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(

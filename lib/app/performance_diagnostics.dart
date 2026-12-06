@@ -93,7 +93,7 @@ class PerformanceDiagnostics extends ChangeNotifier
   PerformanceDiagnostics._();
 
   static final instance = PerformanceDiagnostics._();
-  static const _channel = MethodChannel('com.aylinlabs.nuvia/performance');
+  static const _channel = MethodChannel('com.simplecraft.nuvia/performance');
 
   _PerformanceSession? _session;
   bool busy = false;

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-package=com.aylinlabs.nuvia
+package=com.simplecraft.nuvia
 apk=build/app/outputs/flutter-apk/app-debug.apk
 
 build_signed() {

@@ -16,7 +16,7 @@ class LauncherIconPreference extends StatefulWidget {
 }
 
 class _LauncherIconPreferenceState extends State<LauncherIconPreference> {
-  static const _platform = MethodChannel('com.aylinlabs.nuvia/platform');
+  static const _platform = MethodChannel('com.simplecraft.nuvia/platform');
   bool _busy = false;
   String? _title;
 

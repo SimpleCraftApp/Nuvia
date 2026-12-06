@@ -108,7 +108,7 @@ jobs:
             adb shell wm dismiss-keyguard || exit 1;
             if adb shell pm path com.google.android.apps.messaging | grep -q package:; then adb shell pm disable-user --user 0 com.google.android.apps.messaging || exit 1; fi;
             suite="";
-            if [ "${{ matrix.api }}" = 29 ]; then suite="-Pandroid.testInstrumentationRunnerArguments.class=com.aylinlabs.nuvia.PrivateGalleryTest,com.aylinlabs.nuvia.PortableRestoreTest,com.aylinlabs.nuvia.VaultStorageTest,com.aylinlabs.nuvia.VaultUpgradeTest,com.aylinlabs.nuvia.GalleryPreferencesInstrumentedTest,com.aylinlabs.nuvia.StorageToolsInstrumentedTest"; fi;
+            if [ "${{ matrix.api }}" = 29 ]; then suite="-Pandroid.testInstrumentationRunnerArguments.class=com.simplecraft.nuvia.PrivateGalleryTest,com.simplecraft.nuvia.PortableRestoreTest,com.simplecraft.nuvia.VaultStorageTest,com.simplecraft.nuvia.VaultUpgradeTest,com.simplecraft.nuvia.GalleryPreferencesInstrumentedTest,com.simplecraft.nuvia.StorageToolsInstrumentedTest"; fi;
             if [ "${{ matrix.api }}" = 35 ] && [ "${{ github.event_name }}" = pull_request ]; then
             suite="$suite -Pandroid.testInstrumentationRunnerArguments.captureViewer=true -Pandroid.testInstrumentationRunnerArguments.captureSecurity=true"; fi;
             if ! ./android/gradlew -p android '-Dorg.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=768m' :app:connectedDebugAndroidTest $suite; then

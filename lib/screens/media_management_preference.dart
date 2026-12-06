@@ -16,7 +16,7 @@ class MediaManagementPreference extends StatefulWidget {
 
 class _MediaManagementPreferenceState extends State<MediaManagementPreference>
     with WidgetsBindingObserver {
-  static const _channel = MethodChannel('com.aylinlabs.nuvia/storage');
+  static const _channel = MethodChannel('com.simplecraft.nuvia/storage');
   Map<String, bool>? _status;
   bool _opening = false;
   int _revision = 0;

@@ -17,7 +17,7 @@ import 'package:nuvia/widgets/common.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const channel = MethodChannel('com.aylinlabs.nuvia/platform');
+  const channel = MethodChannel('com.simplecraft.nuvia/platform');
   late Map<String, Object> stored;
 
   setUp(() {
@@ -109,7 +109,7 @@ void main() {
   testWidgets('Vault and gallery backups open their own native routes', (
     tester,
   ) async {
-    const privacy = MethodChannel('com.aylinlabs.nuvia/privacy');
+    const privacy = MethodChannel('com.simplecraft.nuvia/privacy');
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final routes = <String>[];

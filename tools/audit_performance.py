@@ -15,7 +15,7 @@ import tempfile
 from time import perf_counter_ns
 from zipfile import BadZipFile, ZipFile
 
-PACKAGE = "com.aylinlabs.nuvia"
+PACKAGE = "com.simplecraft.nuvia"
 
 
 def apk_category(name):
