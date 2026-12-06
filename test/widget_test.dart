@@ -394,6 +394,45 @@ void main() {
     await gallery.events.close();
   });
 
+  testWidgets('hidden feeds coalesce refreshes and clear revoked media', (
+    tester,
+  ) async {
+    final gallery = FakeGallery()..items = [media(1)];
+    final session = GallerySession(gallery);
+    final feed = MediaFeed(session, null);
+    addTearDown(() async {
+      feed.dispose();
+      session.dispose();
+      await gallery.events.close();
+    });
+    await tester.pump();
+    expect(feed.items.single.id, 1);
+    final originalCalls = gallery.pageCalls;
+    feed.setActive(false);
+    gallery.items = [media(2)];
+    await session.refresh();
+    gallery.items = [media(3)];
+    await session.refresh();
+    expect(gallery.pageCalls, originalCalls);
+    expect(feed.items.single.id, 1);
+    feed.setActive(true);
+    await tester.pump();
+    expect(gallery.pageCalls, originalCalls + 1);
+    expect(feed.items.single.id, 3);
+    feed.setActive(false);
+    feed.changeQuery(GallerySort.takenOldest, allGalleryItems);
+    expect(gallery.pageCalls, originalCalls + 1);
+    feed.setActive(true);
+    await tester.pump();
+    expect(feed.items.single.id, 3);
+    expect(gallery.pageCalls, originalCalls + 2);
+    feed.setActive(false);
+    gallery.mode = AccessMode.none;
+    await session.refresh(verify: true);
+    expect(feed.items, isEmpty);
+    expect(gallery.pageCalls, originalCalls + 2);
+  });
+
   testWidgets('rapid dock changes preserve the timeline scroll position', (
     tester,
   ) async {

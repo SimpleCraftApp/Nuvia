@@ -24,8 +24,14 @@ internal data class PrivateItem(
     }
 }
 
-internal enum class PrivateSort(val order: String) {
-    NEWEST("taken DESC"), OLDEST("taken ASC"), NAME("name COLLATE NOCASE ASC"), SIZE("bytes DESC")
+internal enum class PrivateSort(val column: String, val descending: Boolean = false) {
+    NEWEST("taken", true), OLDEST("taken"), NAME("name COLLATE NOCASE"), SIZE("bytes", true);
+
+    fun value(item: PrivateItem): String = when (this) {
+        NEWEST, OLDEST -> item.taken.toString()
+        NAME -> item.name
+        SIZE -> item.bytes.toString()
+    }
 }
 
 internal class VaultCatalog private constructor(private val db: SQLiteDatabase, private val checkAccess: () -> Unit,
@@ -64,11 +70,13 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
 
     fun browsePage(parent: UUID?, albums: Boolean, sort: PrivateSort, offset: Int, global: Boolean = false,
                    search: String = "", favorites: Boolean = false, includeChildAlbums: Boolean = false,
-                   cancel: android.os.CancellationSignal? = null): VaultCatalogPage {
+                   cancel: android.os.CancellationSignal? = null,
+                   seek: VaultPageSeek? = null): VaultCatalogPage {
         checkAccess()
         cancel?.throwIfCanceled()
         require(offset >= 0)
         val mixed = includeChildAlbums && parent != null && !global && !albums && !favorites
+        require(seek == null || !mixed)
         val kind = when {
             mixed -> "1=1"
             albums -> "mime='album'"
@@ -80,17 +88,48 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
         val escaped = query.replace("!", "!!").replace("%", "!%").replace("_", "!_")
         val nameFilter = if (query.isEmpty()) "" else "AND name LIKE ? ESCAPE '!'"
         val favoriteFilter = if (favorites && !albums) "AND favorite=1" else ""
+        val backwards = seek?.backwards == true
+        val descending = sort.descending != backwards
+        val direction = if (descending) "DESC" else "ASC"
+        val boundary = if (seek == null) "" else {
+            val comparison = if (descending) "<" else ">"
+            if (sort == PrivateSort.NAME) {
+                // SQLite can use the collation index for the leading range with this explicit bound.
+                "AND ${sort.column} ${comparison}= ? AND (${sort.column},id) $comparison (?,?)"
+            } else {
+                "AND (${sort.column},id) $comparison (CAST(? AS INTEGER),?)"
+            }
+        }
+        val skip = if (seek == null) "OFFSET $offset" else ""
         val args = buildList {
             if (!global && parent != null) add(parent.toString())
             if (query.isNotEmpty()) add("%$escaped%")
+            if (seek != null) {
+                val value = sort.value(seek.anchor)
+                if (sort == PrivateSort.NAME) add(value)
+                add(value)
+                add(seek.anchor.id.toString())
+            }
         }.toTypedArray()
         val result = mutableListOf<PrivateItem>()
-        return db.rawQuery("SELECT * FROM item WHERE state='ready' AND $kind $scope $nameFilter $favoriteFilter ORDER BY $folderOrder ${sort.order},id ${if (sort == PrivateSort.NEWEST || sort == PrivateSort.SIZE) "DESC" else "ASC"} LIMIT 49 OFFSET $offset", args, cancel).use {
+        return db.rawQuery(
+            "SELECT * FROM item WHERE state='ready' AND $kind $scope $nameFilter $favoriteFilter $boundary " +
+                "ORDER BY $folderOrder ${sort.column} $direction,id $direction LIMIT 49 $skip", args, cancel
+        ).use {
             while (result.size < VAULT_PAGE_SIZE && it.moveToNext()) {
                 cancel?.throwIfCanceled()
                 result.add(row(it))
             }
-            VaultCatalogPage(result, result.size == VAULT_PAGE_SIZE && it.moveToNext())
+            VaultCatalogPage(if (backwards) result.asReversed() else result,
+                backwards || (result.size == VAULT_PAGE_SIZE && it.moveToNext()))
+        }
+    }
+
+    fun browseRevision(): Long {
+        checkAccess()
+        return db.rawQuery("SELECT revision FROM browse_revision WHERE singleton=1", null).use {
+            check(it.moveToFirst())
+            it.getLong(0)
         }
     }
     fun albumCounts(ids: List<UUID>): Map<UUID, Int> {
@@ -259,7 +298,15 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
                     } finally { db.endTransaction() }
                 }
                 if (db.version != 1) throw VaultFailure(VaultFault.UNSUPPORTED)
-                val hasBackupStatus = db.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name='backup_status'", null).use { it.moveToFirst() }
+                var hasBackupStatus = false
+                var hasBrowseRevision = false
+                db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('backup_status','browse_revision')",
+                    null).use { tables ->
+                    while (tables.moveToNext()) when (tables.getString(0)) {
+                        "backup_status" -> hasBackupStatus = true
+                        "browse_revision" -> hasBrowseRevision = true
+                    }
+                }
                 if (!hasBackupStatus) {
                     db.beginTransaction()
                     try {
@@ -270,6 +317,20 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
                         }
                         check(); db.setTransactionSuccessful()
                     } finally { db.endTransaction() }
+                }
+                if (!hasBrowseRevision) {
+                    db.beginTransaction()
+                    try {
+                        db.execSQL("CREATE TABLE browse_revision(singleton INTEGER PRIMARY KEY,revision INTEGER NOT NULL)")
+                        db.execSQL("INSERT INTO browse_revision VALUES(1,0)")
+                        for (event in listOf("INSERT", "UPDATE", "DELETE")) {
+                            db.execSQL("CREATE TRIGGER browse_change_$event AFTER $event ON item " +
+                                "BEGIN UPDATE browse_revision SET revision=revision+1 WHERE singleton=1; END")
+                        }
+                        publish { db.setTransactionSuccessful(); db.endTransaction() }
+                    } finally {
+                        if (db.inTransaction()) db.endTransaction()
+                    }
                 }
                 if (!installed.exists()) { durableWrite(installed, byteArrayOf(1)); syncDirectory(dir) }
                 return VaultCatalog(db, check, publish)

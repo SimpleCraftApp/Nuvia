@@ -75,12 +75,13 @@ internal class DuplicateScan(
         private fun <T> read(block: (SQLiteDatabase) -> T): T =
             SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use(block)
 
-        fun page(after: Long): Map<String, Any> = read { db ->
+        fun page(after: Long, signal: CancellationSignal? = null): Map<String, Any> = read { db ->
             val groups = linkedMapOf<StorageItem, MutableList<StorageItem>>()
             var next = after
             db.rawQuery("SELECT id, keeper, copy FROM matches WHERE id > ? ORDER BY id LIMIT 80",
-                arrayOf(after.toString())).use { cursor ->
+                arrayOf(after.toString()), signal).use { cursor ->
                 while (cursor.moveToNext()) {
+                    signal?.throwIfCanceled()
                     next = cursor.getLong(0)
                     val keeper = decode(cursor.getString(1))
                     groups.getOrPut(keeper) { mutableListOf(keeper) }.add(decode(cursor.getString(2)))
@@ -97,7 +98,7 @@ internal class DuplicateScan(
             }
         }
 
-        fun close() { SQLiteDatabase.deleteDatabase(file) }
+        fun close() = RemovableCache.closeScanIndex(file)
     }
 
     /** Media stays in the provider. Both candidate and match metadata are indexed on disk. */
@@ -106,13 +107,13 @@ internal class DuplicateScan(
         var skipped = 0
         var matches = 0
         var bytes = 0L
-        check(scratch.isDirectory || scratch.mkdirs())
-        val path = File.createTempFile("scan-", ".db", scratch)
+        val path = RemovableCache.createScanIndex(scratch)
         var complete = false
         try {
             SQLiteDatabase.openOrCreateDatabase(path, null).use { index ->
-                index.execSQL("CREATE TABLE seen(prefix TEXT, digest TEXT, uri TEXT PRIMARY KEY, snapshot TEXT NOT NULL)")
+                index.execSQL("CREATE TABLE seen(prefix TEXT NOT NULL, digest TEXT, uri TEXT PRIMARY KEY, snapshot TEXT NOT NULL)")
                 index.execSQL("CREATE INDEX by_prefix ON seen(prefix, digest)")
+                index.execSQL("CREATE UNIQUE INDEX one_unhashed ON seen(prefix) WHERE digest IS NULL")
                 index.execSQL("CREATE TABLE matches(id INTEGER PRIMARY KEY, uri TEXT UNIQUE, keeper TEXT, copy TEXT)")
                 var previous: StorageItem? = null
                 var bucketStarted = false
@@ -120,27 +121,34 @@ internal class DuplicateScan(
                     try {
                         val prefix = ExactBytes.hash({ original(item, signal) }, 8192, signal::throwIfCanceled)
                         fun full(row: StorageItem) = ExactBytes.hash({ original(row, signal) }, Long.MAX_VALUE, signal::throwIfCanceled)
-                        var digest: String? = null
-                        var original: StorageItem? = null
-                        index.rawQuery("SELECT snapshot,digest FROM seen WHERE prefix = ? AND uri != ?",
-                            arrayOf(prefix, item.identity.uri)).use { c ->
-                            while (original == null && c.moveToNext()) {
-                                signal.throwIfCanceled()
-                                val other = decode(c.getString(0))
-                                if (digest == null) digest = full(item)
-                                try {
-                                    val known = if (!c.isNull(1)) c.getString(1) else {
-                                        val computed = full(other)
-                                        index.execSQL("UPDATE seen SET digest = ? WHERE uri = ?", arrayOf(computed, other.identity.uri))
-                                        computed
-                                    }
-                                    if (known == digest && same(other, item, signal)) original = other
-                                } catch (_: java.io.IOException) {
-                                    // A stale candidate must not prevent checking other retained copies.
-                                } catch (_: SecurityException) { }
+                        val hasPeer = index.rawQuery("SELECT 1 FROM seen WHERE prefix=? AND uri<>? LIMIT 1",
+                            arrayOf(prefix, item.identity.uri)).use { it.moveToFirst() }
+                        val digest = if (hasPeer) full(item) else null
+                        val keeper = if (digest != null) {
+                            // The first retained candidate can defer its full hash until a peer appears.
+                            val first = index.rawQuery("SELECT snapshot FROM seen WHERE prefix=? AND digest IS NULL",
+                                arrayOf(prefix)).use { if (it.moveToFirst()) decode(it.getString(0)) else null }
+                            if (first != null) {
+                                val promoted = readCandidate { full(first) }
+                                if (promoted == null) {
+                                    index.delete("seen", "uri=?", arrayOf(first.identity.uri))
+                                    skipped++
+                                } else {
+                                    index.execSQL("UPDATE seen SET digest=? WHERE uri=?",
+                                        arrayOf(promoted, first.identity.uri))
+                                }
                             }
-                        }
-                        val keeper = original
+                            index.rawQuery("SELECT snapshot FROM seen WHERE prefix=? AND digest=? AND uri<>?",
+                                arrayOf(prefix, digest, item.identity.uri)).use { cursor ->
+                                var match: StorageItem? = null
+                                while (match == null && cursor.moveToNext()) {
+                                    signal.throwIfCanceled()
+                                    val candidate = decode(cursor.getString(0))
+                                    if (readCandidate { same(candidate, item, signal) } == true) match = candidate
+                                }
+                                match
+                            }
+                        } else null
                         if (keeper == null) {
                             index.insertWithOnConflict("seen", null, ContentValues().apply {
                                 put("prefix", prefix); put("digest", digest); put("uri", item.identity.uri)
@@ -173,15 +181,26 @@ internal class DuplicateScan(
                         progress(++visited)
                         true
                     }
+                    signal.throwIfCanceled()
                     index.setTransactionSuccessful()
                 } finally { index.endTransaction() }
             }
             complete = true
             return Result(path, skipped, matches, bytes)
-        } finally { if (!complete) SQLiteDatabase.deleteDatabase(path) }
+        } finally { if (!complete) RemovableCache.closeScanIndex(path) }
     }
 
     companion object {
+        private inline fun <T> readCandidate(action: () -> T): T? = try {
+            action()
+        } catch (_: java.io.IOException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        } catch (_: UnsupportedOperationException) {
+            null
+        }
+
         private fun encode(item: StorageItem) = org.json.JSONObject(item.wire()).toString()
 
         private fun decode(value: String): StorageItem {

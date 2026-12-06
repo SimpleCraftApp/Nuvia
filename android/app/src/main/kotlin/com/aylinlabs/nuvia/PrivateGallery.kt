@@ -118,7 +118,10 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private val searchWorker = ThreadPoolExecutor(1, 1, 10L, TimeUnit.SECONDS, ArrayBlockingQueue(1)).apply {
         allowCoreThreadTimeOut(true)
     }
-    private data class BrowsePage(val rows: List<PrivateItem>, val counts: Map<UUID, Int>, val offset: Int, val hasNext: Boolean)
+    private data class BrowsePage(val rows: List<PrivateItem>, val counts: Map<UUID, Int>, val offset: Int,
+                                  val hasNext: Boolean, val revision: Long)
+    private var browseRevision = -1L
+    private fun currentPage() = BrowsePage(rows, albumCounts, offset, hasNextPage, browseRevision)
     private var hasNextPage = false
     private var previousPageButton: View? = null
     private var nextPageButton: View? = null
@@ -732,11 +735,15 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
 
     private fun readPage(catalog: VaultCatalog, album: UUID?, showAlbums: Boolean, position: Int,
                          query: String = search, favorites: Boolean = favoritesOnly,
-                         order: PrivateSort = sort, cancel: CancellationSignal? = null): BrowsePage {
-        fun at(offset: Int) = catalog.browsePage(album, showAlbums, order, offset, !showAlbums && album == null,
-            query, favorites, includeChildAlbums = album != null, cancel = cancel)
-        var actual = position
-        var result = at(actual)
+                         order: PrivateSort = sort, cancel: CancellationSignal? = null,
+                         seek: VaultPageSeek? = null, expectedRevision: Long? = null): BrowsePage {
+        val revision = catalog.browseRevision()
+        val current = expectedRevision == null || expectedRevision == revision
+        fun at(offset: Int, boundary: VaultPageSeek? = null) = catalog.browsePage(
+            album, showAlbums, order, offset, !showAlbums && album == null,
+            query, favorites, includeChildAlbums = album != null, cancel = cancel, seek = boundary)
+        var actual = if (current) position else 0
+        var result = at(actual, seek.takeIf { current })
         if (actual > 0 && result.items.isEmpty()) {
             actual = (actual - VAULT_PAGE_SIZE).coerceAtLeast(0)
             result = at(actual)
@@ -746,7 +753,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             }
         }
         return BrowsePage(result.items, catalog.albumCounts(result.items.filter(PrivateItem::album).map(PrivateItem::id)),
-            actual, result.hasNext)
+            actual, result.hasNext, revision)
     }
 
     private fun setPage(page: BrowsePage) {
@@ -754,6 +761,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         albumCounts = page.counts
         offset = page.offset
         hasNextPage = page.hasNext
+        browseRevision = page.revision
     }
 
     private fun turnPage(forward: Boolean) {
@@ -765,9 +773,16 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         val showAlbums = albums
         val query = search
         val favorites = favoritesOnly
+        val expectedRevision = browseRevision
+        val pivot = if (forward) rows.lastOrNull() else rows.firstOrNull()
+        // Mixed folders still use their album-first order, whose leading term has no seek index.
+        val seek = pivot?.takeIf { album == null || showAlbums || favorites }?.let { VaultPageSeek(it, !forward) }
         busy = true
         updatePaging()
-        work({ store.catalog(access) { readPage(it, album, showAlbums, target, query, favorites, order) } }, { page ->
+        work({ store.catalog(access) {
+            readPage(it, album, showAlbums, target, query, favorites, order, seek = seek,
+                expectedRevision = expectedRevision)
+        } }, { page ->
             busy = false
             setPage(page)
             drawGrid()
@@ -1222,7 +1237,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         rememberGrid()
         NuviaHaptics.perform(host.window.decorView)
         if (parent == null && search.isEmpty() && !favoritesOnly) {
-            rootPages[albums] = BrowsePage(rows, albumCounts, offset, hasNextPage)
+            rootPages[albums] = currentPage()
         }
         rootPages[target]?.let { page ->
             albums = target
@@ -1534,7 +1549,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         val header = browseHeader ?: return
         galleryMenu?.dismiss(animated = false)
         rememberGrid()
-        searchBase = BrowsePage(rows, albumCounts, offset, hasNextPage)
+        searchBase = currentPage()
         searchBaseQuery = search
         host.protectPrivatePanel(searchProtection, true)
         NuviaHaptics.perform(host.window.decorView)
@@ -1888,7 +1903,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private fun view(item: PrivateItem, origin: ViewerOrigin? = null, tilePreview: Bitmap? = null,
                      verifiedVideo: Boolean = false) {
         if (!valid()) return
-        if (viewing == null) viewerBrowsePage = BrowsePage(rows, albumCounts, offset, hasNextPage)
+        if (viewing == null) viewerBrowsePage = currentPage()
         reset()
         val viewerVersion = version
         viewing = item

@@ -56,7 +56,12 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
   @override
   void didUpdateWidget(AlbumsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.active != oldWidget.active) _sync();
+    if (widget.active && !oldWidget.active) {
+      _sync();
+    } else if (!widget.active && oldWidget.active && _request != null) {
+      _cancel();
+      _revision = -1;
+    }
   }
 
   void _cancel() {

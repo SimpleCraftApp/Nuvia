@@ -22,6 +22,48 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class StorageToolsInstrumentedTest {
+    @Test fun commonPrefixUsesOneFullReadPerDistinctFileAndKeepsExactCopies() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val cache = File(context.cacheDir, "duplicate-scaling-${UUID.randomUUID()}")
+        val scratch = File(cache, "duplicate-review")
+        val input = List(1002) { i ->
+            StorageItem(FavoriteIdentity("content://media/external_primary/video/media/$i", 1, 2),
+                "$i", 8196L, 3, null, "Movies/Test/", 3500, 16, 12)
+        }
+        val opens = IntArray(input.size)
+        val detector = DuplicateScan({ _, visit -> input.forEach { visit(it) } }, scratch) { item, _ ->
+            val i = item.name.toInt()
+            opens[i]++
+            val payload = ByteArray(8196)
+            val contentId = if (i >= 1000) 713 else i
+            java.nio.ByteBuffer.wrap(payload).putInt(8192, contentId)
+            payload.inputStream()
+        }
+        try {
+            val result = detector.run(CancellationSignal()) {}
+            try {
+                val removable = RemovableCache(cache)
+                assertTrue(removable.orphanIndexes().isEmpty())
+                assertEquals(2, result.copies)
+                assertEquals(input[713], result.keeper(input[1000]))
+                assertEquals(input[713], result.keeper(input[1001]))
+                assertNull(result.keeper(input[713]))
+                assertTrue(opens.take(1000).withIndex().filter { it.index != 713 }.all { it.value == 2 })
+                assertEquals(4, opens[713])
+            } finally {
+                result.close()
+            }
+            assertTrue(scratch.listFiles().orEmpty().isEmpty())
+            val cancelled = CancellationSignal()
+            assertThrows(android.os.OperationCanceledException::class.java) {
+                detector.run(cancelled) { if (it == input.size) cancelled.cancel() }
+            }
+            assertTrue(scratch.listFiles().orEmpty().isEmpty())
+        } finally {
+            cache.deleteRecursively()
+        }
+    }
+
     @Test fun scansBeyond256CopiesAndPreservesVideoSnapshotAcrossPages() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val scratch = File(context.cacheDir, "duplicate-benchmark-${UUID.randomUUID()}")
