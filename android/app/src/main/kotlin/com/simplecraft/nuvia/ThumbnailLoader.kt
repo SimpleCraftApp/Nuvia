@@ -119,11 +119,7 @@ internal class ThumbnailLoader(
                     }
                     try {
                         work.signal.throwIfCanceled()
-                        ByteArrayOutputStream().use {
-                            val encoding = if (preview != null && bitmap.hasAlpha())
-                                Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
-                            if (bitmap.compress(encoding, 83, it)) it.toByteArray() else null
-                        }
+                        encode(bitmap, key.edge, preserveAlpha = preview != null, work.signal)
                     } finally {
                         bitmap.recycle()
                     }
@@ -147,6 +143,22 @@ internal class ThumbnailLoader(
                     dispatch()
                 }
             }
+        }
+    }
+
+    private fun encode(bitmap: Bitmap, edge: Int, preserveAlpha: Boolean, signal: CancellationSignal): ByteArray? {
+        // Older providers can return a bitmap larger than the requested thumbnail.
+        val longest = maxOf(bitmap.width, bitmap.height)
+        val output = if (longest > edge) Bitmap.createScaledBitmap(bitmap,
+            (bitmap.width.toLong() * edge / longest).toInt().coerceAtLeast(1),
+            (bitmap.height.toLong() * edge / longest).toInt().coerceAtLeast(1), true) else bitmap
+        try {
+            signal.throwIfCanceled()
+            val format = if (preserveAlpha && output.hasAlpha()) Bitmap.CompressFormat.PNG
+                else Bitmap.CompressFormat.JPEG
+            return ByteArrayOutputStream().use { if (output.compress(format, 83, it)) it.toByteArray() else null }
+        } finally {
+            if (output !== bitmap) output.recycle()
         }
     }
 

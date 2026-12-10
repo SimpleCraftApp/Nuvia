@@ -77,6 +77,16 @@ class AppLockActivityTest {
                 awaitText(scenario,"Disable App Lock")
             }
 
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                awaitText(scenario, "Unlock Nuvia")
+                assertCapture(scenario, expected = false)
+                scenario.onActivity { pin(it, "7319", explicit = false) }
+                assertCapture(scenario, expected = true)
+                scenario.recreate()
+                awaitText(scenario, "Unlock Nuvia")
+                assertCapture(scenario, expected = false)
+            }
+
             val external = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("content://invalid/preview"))
                 .setClass(context, MediaViewerActivity::class.java)
             ActivityScenario.launch<MediaViewerActivity>(external).use { scenario ->
