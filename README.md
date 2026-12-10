@@ -6,6 +6,10 @@ Nuvia is a local-first Android gallery for browsing, organizing and viewing phot
 
 **Requires Android 10 or later (API 29).** Nuvia is in active development and offers signed development APKs for device testing.
 
+## Offline use and privacy
+
+Gallery, Private Vault, Live Text and encrypted backup work offline. The Android document picker lets you choose where an encrypted archive is saved or opened. Google Lens, sharing, support email and the online Privacy Policy open external apps at your request. See [Nuvia’s privacy policy](docs/privacy-policy.md).
+
 ## Features
 
 ### Gallery and organization

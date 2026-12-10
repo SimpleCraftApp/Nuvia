@@ -3,8 +3,6 @@
     <string name="backup_vault_title">私密保險庫備份與還原</string>
     <string name="backup_vault_subtitle">安全備份私密相片和影片。</string>
     <string name="backup_gallery_subtitle">備份相簿媒體、喜好項目和支援的設定。</string>
-    <string name="backup_vault_cloud">Vault Cloud 備份</string>
-    <string name="backup_gallery_cloud">谷歌云備份</string>
     <string name="backup_create_vault">建立保險庫備份</string>
     <string name="backup_verify_vault">驗證保險庫備份</string>
     <string name="backup_restore_vault">還原保險庫備份</string>
@@ -12,22 +10,18 @@
     <string name="backup_verify_gallery">驗證相簿備份</string>
     <string name="backup_restore_gallery">還原相簿備份</string>
     <string name="backup_privacy_title">你的資料由你掌控。</string>
-    <string name="backup_privacy_body">備份會在裝置上加密。雲端儲存是選用功能，只會在你主動操作時上傳。</string>
+    <string name="backup_privacy_body">備份會在裝置上加密。</string>
     <string name="backup_vault_q1">Vault 備份包含什么?</string>
     <string name="backup_vault_q2">我可以重新安裝到另一個裝置嗎?</string>
-    <string name="backup_cloud_q">云備份如何保護?</string>
     <string name="backup_gallery_q1">畫廊備份包含什么?</string>
     <string name="backup_gallery_a1">選擇的畫廊媒體,專輯,喜愛和支持的偏好。</string>
     <string name="backup_gallery_q2">它是否包括我的私人瓦爾特?</string>
     <string name="backup_gallery_a2">Private Vault 有自己的獨立備份。</string>
     <string name="backup_gallery_q3">還原會取代我現有的相片嗎?</string>
     <string name="backup_gallery_a3">Nuvia skips 具有相同內容的檔案. 如果一個名稱已經存在與不同的內容,則兩個檔案都保存。</string>
-    <string name="backup_gallery_q4">我的相片會自動上傳嗎?</string>
     <string name="backup_wrong_vault">這是私密保險庫備份</string>
     <string name="backup_wrong_gallery">這是相簿備份</string>
     <string name="backup_use_vault">請透過「私密保險庫備份與還原」開啟此檔案。</string>
     <string name="backup_use_gallery">請透過「相簿備份與還原」開啟此檔案。</string>
     <string name="backup_choose_another">選擇另一個檔案</string>
-    <string name="backup_google_unavailable">Google Drive 在此構建中不可用,本地備份可用。</string>
-    <string name="backup_play_unavailable">Google Play 服務需要 Google Drive。</string>
 </resources>

@@ -3,8 +3,6 @@
     <string name="backup_vault_title">Pencadangan dan pemulihan Brankas pribadi</string>
     <string name="backup_vault_subtitle">Cadangkan foto dan video pribadi dengan aman.</string>
     <string name="backup_gallery_subtitle">Cadangkan media galeri, Favorit, dan setelan yang didukung.</string>
-    <string name="backup_vault_cloud">Perlindungan Cloud Backup</string>
-    <string name="backup_gallery_cloud">Galeri backup awan</string>
     <string name="backup_create_vault">Buat cadangan Brankas</string>
     <string name="backup_verify_vault">Verifikasi cadangan Brankas</string>
     <string name="backup_restore_vault">Pulihkan cadangan Brankas</string>
@@ -12,22 +10,18 @@
     <string name="backup_verify_gallery">Verifikasi cadangan galeri</string>
     <string name="backup_restore_gallery">Pulihkan cadangan galeri</string>
     <string name="backup_privacy_title">Data Anda tetap milik Anda.</string>
-    <string name="backup_privacy_body">Cadangan dienkripsi di perangkat Anda. Penyimpanan cloud bersifat opsional dan tidak ada unggahan otomatis.</string>
+    <string name="backup_privacy_body">Cadangan dienkripsi di perangkat Anda.</string>
     <string name="backup_vault_q1">Apa yang dimaksud dengan backup Vault?</string>
     <string name="backup_vault_q2">Dapatkah saya mengembalikan ke perangkat lain?</string>
-    <string name="backup_cloud_q">Bagaimana Cloud Backup dilindungi?</string>
     <string name="backup_gallery_q1">Apa yang mencakup backup galeri?</string>
     <string name="backup_gallery_a1">Media galeri yang dipilih, album, Favorit dan preferensi yang didukung.</string>
     <string name="backup_gallery_q2">Apakah ini termasuk Vault pribadi saya?</string>
     <string name="backup_gallery_a2">Private Vault memiliki backup tersendiri.</string>
     <string name="backup_gallery_q3">Apakah pemulihan akan menggantikan foto saya yang ada?</string>
     <string name="backup_gallery_a3">Nuvia skips file dengan konten yang sama.Jika nama sudah ada dengan konten yang berbeda, kedua file disimpan.</string>
-    <string name="backup_gallery_q4">Apakah foto saya diunggah secara otomatis?</string>
     <string name="backup_wrong_vault">Ini cadangan Brankas pribadi</string>
     <string name="backup_wrong_gallery">Ini cadangan galeri</string>
     <string name="backup_use_vault">Buka berkas ini melalui Pencadangan dan pemulihan Brankas pribadi.</string>
     <string name="backup_use_gallery">Buka berkas ini melalui Pencadangan dan pemulihan galeri.</string>
     <string name="backup_choose_another">Pilih file lain</string>
-    <string name="backup_google_unavailable">Google Drive tidak tersedia dalam struktur ini. backup lokal tersedia.</string>
-    <string name="backup_play_unavailable">Layanan Google Play diperlukan untuk Google Drive.</string>
 </resources>

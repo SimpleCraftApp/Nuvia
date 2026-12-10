@@ -3,8 +3,6 @@
     <string name="backup_vault_title">निजी तिजोरी का बैकअप और बहाली</string>
     <string name="backup_vault_subtitle">निजी फ़ोटो और वीडियो का सुरक्षित बैकअप लें।</string>
     <string name="backup_gallery_subtitle">गैलरी की फ़ाइलों, पसंदीदा आइटम और समर्थित सेटिंग का बैकअप लें।</string>
-    <string name="backup_vault_cloud">क्लाउड बैकअप</string>
-    <string name="backup_gallery_cloud">क्लाउड बैकअप</string>
     <string name="backup_create_vault">तिजोरी का बैकअप बनाएँ</string>
     <string name="backup_verify_vault">तिजोरी का बैकअप सत्यापित करें</string>
     <string name="backup_restore_vault">तिजोरी का बैकअप बहाल करें</string>
@@ -12,22 +10,18 @@
     <string name="backup_verify_gallery">गैलरी का बैकअप सत्यापित करें</string>
     <string name="backup_restore_gallery">गैलरी का बैकअप बहाल करें</string>
     <string name="backup_privacy_title">आपका डेटा आपके पास रहता है।</string>
-    <string name="backup_privacy_body">बैकअप आपके डिवाइस पर एन्क्रिप्ट होता है। क्लाउड स्टोरेज वैकल्पिक है और कुछ भी अपने आप अपलोड नहीं होता।</string>
+    <string name="backup_privacy_body">बैकअप आपके डिवाइस पर एन्क्रिप्ट होता है।</string>
     <string name="backup_vault_q1">एक Vault बैकअप में क्या शामिल है?</string>
     <string name="backup_vault_q2">क्या मैं एक और डिवाइस पर पुनर्स्थापित कर सकता हूं?</string>
-    <string name="backup_cloud_q">क्लाउड बैकअप कैसे सुरक्षित है?</string>
     <string name="backup_gallery_q1">एक गैलरी बैकअप में क्या शामिल है?</string>
     <string name="backup_gallery_a1">चयनित गैलरी मीडिया, एल्बम, पसंदीदा और समर्थित प्राथमिकताओं।</string>
     <string name="backup_gallery_q2">क्या इसमें मेरा निजी वॉल्ट शामिल है?</string>
     <string name="backup_gallery_a2">Private Vault में अपने स्वयं के अलग-अलग बैकअप हैं।</string>
     <string name="backup_gallery_q3">क्या पुनरावृत्ति मेरी मौजूदा तस्वीरों को प्रतिस्थापित करेगी?</string>
     <string name="backup_gallery_a3">यदि एक नाम पहले से ही अलग सामग्री के साथ मौजूद है, तो दोनों फ़ाइलों को रखा जाता है।</string>
-    <string name="backup_gallery_q4">क्या मेरी तस्वीरें स्वचालित रूप से अपलोड की जाती हैं?</string>
     <string name="backup_wrong_vault">यह निजी तिजोरी का बैकअप है</string>
     <string name="backup_wrong_gallery">यह गैलरी का बैकअप है</string>
     <string name="backup_use_vault">यह फ़ाइल निजी तिजोरी का बैकअप और बहाली में खोलें।</string>
     <string name="backup_use_gallery">यह फ़ाइल गैलरी का बैकअप और बहाली में खोलें।</string>
     <string name="backup_choose_another">एक और फ़ाइल चुनें</string>
-    <string name="backup_google_unavailable">Google Drive इस इमारत में उपलब्ध नहीं है. स्थानीय बैकअप उपलब्ध हैं.</string>
-    <string name="backup_play_unavailable">Google Play सेवाएं Google Drive के लिए आवश्यक हैं।</string>
 </resources>

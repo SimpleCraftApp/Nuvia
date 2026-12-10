@@ -87,25 +87,6 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
         catch (_: Exception) { picker.take(request); host.backupHome(host.getString(R.string.text_the_document_picker_is_unavailable)) }
     }
 
-    private fun openCloud() {
-        if (hasSelection || signal != null) return
-        if (!service.session.isUnlocked()) {
-            host.freshVault(::openCloud)
-            return
-        }
-        host.authorizeBackup { access ->
-            if (access == null || !service.session.authorized(access.epoch) || host.isFinishing) return@authorizeBackup
-            val request = picker.begin(BackupAction.RESTORE to false) ?: return@authorizeBackup
-            try {
-                host.startActivityForResult(Intent(host, CloudBackupActivity::class.java)
-                    .putExtra(CloudBackupActivity.ARG_KIND, CloudArchiveKind.VAULT.name), request)
-            } catch (_: RuntimeException) {
-                picker.take(request)
-                host.backupHome(host.getString(R.string.cloud_transfer_failed))
-            }
-        }
-    }
-
     fun result(request: Int, code: Int, data: Intent?): Boolean {
         val action = picker.take(request) ?: return false
         val uri = data?.data
@@ -156,7 +137,6 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
                 pick(BackupAction.RESTORE)
             })
             addView(style.setting(host.getString(R.string.text_transfer_to_another_device), null, VaultGlyph.ARROW, ::transfer))
-            addView(style.setting(host.getString(R.string.cloud_backup), null, VaultGlyph.ARROW, ::openCloud))
             addView(style.text(host.getString(R.string.backup_privacy_title), 14f, strong = true)
                 .apply { setPadding(0, style.dp(12), 0, style.dp(4)) })
             addView(style.text(host.getString(R.string.backup_privacy_body), 13f, style.secondary))
@@ -198,7 +178,6 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
             R.string.backup_vault_q1 to R.string.backup_faq_a1,
             R.string.backup_vault_q2 to R.string.text_copy_the_encrypted_file_to_the_new_device,
             R.string.backup_faq_q6 to R.string.backup_faq_a6,
-            R.string.backup_cloud_q to R.string.backup_privacy_body,
         )
         var collapse: (() -> Unit)? = null
         entries.forEachIndexed { index, (question, explanation) ->
@@ -426,7 +405,7 @@ internal class VaultBackupScreen(private val host: VaultActivity, private val se
         beginProgress(selection.action, document, cancel, R.string.text_reading_backup_format)
         worker.execute {
             val inspection = runCatching {
-                val mode = document.input().use(CloudArchiveKind.VAULT::inspect)
+                val mode = document.input().use(BackupArchiveKind.VAULT::inspect)
                 if (selection.action == BackupAction.RESTORE) {
                     service.storage.portable(access, cancel) { it.requireRestoreDestination() }
                 }

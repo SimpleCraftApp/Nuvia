@@ -3,8 +3,6 @@
     <string name="backup_vault_title">Копирование и восстановление личного сейфа</string>
     <string name="backup_vault_subtitle">Создавайте защищённые копии личных фото и видео.</string>
     <string name="backup_gallery_subtitle">Сохраняйте файлы галереи, избранное и поддерживаемые настройки.</string>
-    <string name="backup_vault_cloud">Скачать Vault Cloud Backup</string>
-    <string name="backup_gallery_cloud">Галерея Cloud Backup</string>
     <string name="backup_create_vault">Создать копию сейфа</string>
     <string name="backup_verify_vault">Проверить копию сейфа</string>
     <string name="backup_restore_vault">Восстановить копию сейфа</string>
@@ -12,22 +10,18 @@
     <string name="backup_verify_gallery">Проверить копию галереи</string>
     <string name="backup_restore_gallery">Восстановить копию галереи</string>
     <string name="backup_privacy_title">Ваши данные остаются вашими.</string>
-    <string name="backup_privacy_body">Копии шифруются на устройстве. Облако необязательно, а отправка начинается только по вашему запросу.</string>
+    <string name="backup_privacy_body">Копии шифруются на устройстве.</string>
     <string name="backup_vault_q1">Что включает в себя резервная копия Vault?</string>
     <string name="backup_vault_q2">Могу ли я восстановить на другое устройство?</string>
-    <string name="backup_cloud_q">Как защищен Cloud Backup?</string>
     <string name="backup_gallery_q1">Что включает в себя Галерея резервной копии?</string>
     <string name="backup_gallery_a1">Выбранные медиа галереи, альбомы, фавориты и поддерживаемые предпочтения.</string>
     <string name="backup_gallery_q2">Это включает в себя мою частную вауту?</string>
     <string name="backup_gallery_a2">Private Vault имеет свою собственную резервную копию.</string>
     <string name="backup_gallery_q3">Будет ли восстановление заменить мои существующие фотографии?</string>
     <string name="backup_gallery_a3">Nuvia пересыпает файлы с идентичным контентом.Если имя уже существует с различным контентом, оба файла сохраняются.</string>
-    <string name="backup_gallery_q4">Мои фотографии загружаются автоматически?</string>
     <string name="backup_wrong_vault">Это резервная копия личного сейфа</string>
     <string name="backup_wrong_gallery">Это резервная копия галереи</string>
     <string name="backup_use_vault">Откройте файл в разделе копирования и восстановления личного сейфа.</string>
     <string name="backup_use_gallery">Откройте файл в разделе копирования и восстановления галереи.</string>
     <string name="backup_choose_another">Выберите другой файл</string>
-    <string name="backup_google_unavailable">Google Drive не доступен в этом строении. локальные резервные копии доступны.</string>
-    <string name="backup_play_unavailable">Услуги Google Play требуются для Google Drive.</string>
 </resources>

@@ -3,8 +3,6 @@
     <string name="backup_vault_title">Private Vault backup &amp; restore</string>
     <string name="backup_vault_subtitle">Securely back up your private photos and videos.</string>
     <string name="backup_gallery_subtitle">Back up your gallery media, Favorites and supported settings.</string>
-    <string name="backup_vault_cloud">Vault cloud backup</string>
-    <string name="backup_gallery_cloud">Gallery cloud backup</string>
     <string name="backup_create_vault">Create Vault backup</string>
     <string name="backup_verify_vault">Verify Vault backup</string>
     <string name="backup_restore_vault">Restore Vault backup</string>
@@ -12,22 +10,18 @@
     <string name="backup_verify_gallery">Verify Gallery backup</string>
     <string name="backup_restore_gallery">Restore Gallery backup</string>
     <string name="backup_privacy_title">Your data stays yours.</string>
-    <string name="backup_privacy_body">Backups are encrypted on your device. Cloud storage is optional, and nothing is uploaded automatically.</string>
+    <string name="backup_privacy_body">Backups are encrypted on your device.</string>
     <string name="backup_vault_q1">What does a Vault backup include?</string>
     <string name="backup_vault_q2">Can I restore to another device?</string>
-    <string name="backup_cloud_q">How is cloud backup protected?</string>
     <string name="backup_gallery_q1">What does a Gallery backup include?</string>
     <string name="backup_gallery_a1">Selected gallery media, albums, Favorites and supported preferences.</string>
     <string name="backup_gallery_q2">Does it include my Private Vault?</string>
     <string name="backup_gallery_a2">Private Vault has its own separate backup.</string>
     <string name="backup_gallery_q3">Will restoring replace my existing photos?</string>
     <string name="backup_gallery_a3">Nuvia skips files with identical content. If a name already exists with different content, both files are kept.</string>
-    <string name="backup_gallery_q4">Are my photos uploaded automatically?</string>
     <string name="backup_wrong_vault">This is a Private Vault backup</string>
     <string name="backup_wrong_gallery">This is a Gallery backup</string>
     <string name="backup_use_vault">Open this file through Private Vault backup &amp; restore.</string>
     <string name="backup_use_gallery">Open this file through Gallery backup &amp; restore.</string>
     <string name="backup_choose_another">Choose another file</string>
-    <string name="backup_google_unavailable">Google Drive is unavailable in this build. Local backups are available.</string>
-    <string name="backup_play_unavailable">Google Play services is required for Google Drive.</string>
 </resources>

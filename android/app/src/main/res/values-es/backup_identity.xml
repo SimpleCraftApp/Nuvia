@@ -3,8 +3,6 @@
     <string name="backup_vault_title">Copia y restauración de la bóveda privada</string>
     <string name="backup_vault_subtitle">Guarda una copia segura de tus fotos y videos privados.</string>
     <string name="backup_gallery_subtitle">Crea una copia de los archivos de tu galería, tus favoritos y los ajustes compatibles.</string>
-    <string name="backup_vault_cloud">Backup de la nube</string>
-    <string name="backup_gallery_cloud">Galería Cloud Backup</string>
     <string name="backup_create_vault">Crear copia de la bóveda</string>
     <string name="backup_verify_vault">Verificar copia de la bóveda</string>
     <string name="backup_restore_vault">Restaurar copia de la bóveda</string>
@@ -12,22 +10,18 @@
     <string name="backup_verify_gallery">Verificar copia de la galería</string>
     <string name="backup_restore_gallery">Restaurar copia de la galería</string>
     <string name="backup_privacy_title">Tus datos siguen siendo tuyos.</string>
-    <string name="backup_privacy_body">Las copias se cifran en tu dispositivo. El almacenamiento en la nube es opcional y las subidas solo se inician manualmente.</string>
+    <string name="backup_privacy_body">Las copias se cifran en tu dispositivo.</string>
     <string name="backup_vault_q1">¿Qué incluye una backup Vault?</string>
     <string name="backup_vault_q2">¿Puedo restaurar a otro dispositivo?</string>
-    <string name="backup_cloud_q">¿Cómo se protege Cloud Backup?</string>
     <string name="backup_gallery_q1">¿Qué incluye una galería de backup?</string>
     <string name="backup_gallery_a1">Medios de galería seleccionados, álbumes, favoritos y preferencias apoyadas.</string>
     <string name="backup_gallery_q2">¿Esto incluye mi Vault Privado?</string>
     <string name="backup_gallery_a2">Private Vault tiene una copia de seguridad separada.</string>
     <string name="backup_gallery_q3">¿La restauración reemplazará mis fotos existentes?</string>
     <string name="backup_gallery_a3">Nuvia despierta archivos con contenido idéntico.Si un nombre ya existe con contenido diferente, ambos archivos se conservan.</string>
-    <string name="backup_gallery_q4">¿Las fotos se cargan automáticamente?</string>
     <string name="backup_wrong_vault">Esta es una copia de la bóveda privada</string>
     <string name="backup_wrong_gallery">Esta es una copia de la galería</string>
     <string name="backup_use_vault">Abre este archivo desde Copia y restauración de la bóveda privada.</string>
     <string name="backup_use_gallery">Abre este archivo desde Copia y restauración de la galería.</string>
     <string name="backup_choose_another">Elegir otro archivo</string>
-    <string name="backup_google_unavailable">Google Drive no está disponible en esta configuración.Local backups están disponibles.</string>
-    <string name="backup_play_unavailable">Los servicios de Google Play son necesarios para Google Drive.</string>
 </resources>

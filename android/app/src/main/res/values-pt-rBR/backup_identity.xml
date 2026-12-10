@@ -3,8 +3,6 @@
     <string name="backup_vault_title">Backup e restauração do cofre privado</string>
     <string name="backup_vault_subtitle">Faça backup seguro das suas fotos e dos seus vídeos privados.</string>
     <string name="backup_gallery_subtitle">Faça backup da galeria, dos favoritos e das configurações compatíveis.</string>
-    <string name="backup_vault_cloud">Avaliação Cloud Backup</string>
-    <string name="backup_gallery_cloud">Galeria de backup em nuvem</string>
     <string name="backup_create_vault">Criar backup do cofre</string>
     <string name="backup_verify_vault">Verificar backup do cofre</string>
     <string name="backup_restore_vault">Restaurar backup do cofre</string>
@@ -12,22 +10,18 @@
     <string name="backup_verify_gallery">Verificar backup da galeria</string>
     <string name="backup_restore_gallery">Restaurar backup da galeria</string>
     <string name="backup_privacy_title">Seus dados continuam sendo seus.</string>
-    <string name="backup_privacy_body">Os backups são criptografados no seu dispositivo. O armazenamento na nuvem é opcional e os envios só acontecem quando você os inicia.</string>
+    <string name="backup_privacy_body">Os backups são criptografados no seu dispositivo.</string>
     <string name="backup_vault_q1">O que uma backup Vault inclui?</string>
     <string name="backup_vault_q2">Posso restaurar para outro dispositivo?</string>
-    <string name="backup_cloud_q">Como o Cloud Backup é protegido?</string>
     <string name="backup_gallery_q1">O que uma galeria de backup inclui?</string>
     <string name="backup_gallery_a1">Mídia de galeria selecionada, álbuns, favoritos e preferências suportadas.</string>
     <string name="backup_gallery_q2">Isso inclui o meu Private Vault?</string>
     <string name="backup_gallery_a2">O Private Vault tem sua própria backup separada.</string>
     <string name="backup_gallery_q3">Será que a restauração vai substituir as minhas fotos existentes?</string>
     <string name="backup_gallery_a3">Nuvia escapa arquivos com conteúdo idêntico.Se um nome já existe com conteúdo diferente, ambos os arquivos são mantidos.</string>
-    <string name="backup_gallery_q4">As minhas fotos são carregadas automaticamente?</string>
     <string name="backup_wrong_vault">Este é um backup do cofre privado</string>
     <string name="backup_wrong_gallery">Este é um backup da galeria</string>
     <string name="backup_use_vault">Abra este arquivo em Backup e restauração do cofre privado.</string>
     <string name="backup_use_gallery">Abra este arquivo em Backup e restauração da galeria.</string>
     <string name="backup_choose_another">Escolha outro arquivo</string>
-    <string name="backup_google_unavailable">O Google Drive não está disponível neste edifício. as backups locais estão disponíveis.</string>
-    <string name="backup_play_unavailable">Os serviços do Google Play são necessários para o Google Drive.</string>
 </resources>

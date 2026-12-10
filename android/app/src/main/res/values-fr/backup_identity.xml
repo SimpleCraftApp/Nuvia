@@ -3,8 +3,6 @@
     <string name="backup_vault_title">Sauvegarde et restauration du coffre privé</string>
     <string name="backup_vault_subtitle">Sauvegardez vos photos et vidéos privées en toute sécurité.</string>
     <string name="backup_gallery_subtitle">Sauvegardez les fichiers de la galerie, les favoris et les réglages pris en charge.</string>
-    <string name="backup_vault_cloud">Voyage Cloud Backup</string>
-    <string name="backup_gallery_cloud">Galerie Cloud Backup</string>
     <string name="backup_create_vault">Créer une sauvegarde du coffre</string>
     <string name="backup_verify_vault">Vérifier la sauvegarde du coffre</string>
     <string name="backup_restore_vault">Restaurer la sauvegarde du coffre</string>
@@ -12,22 +10,18 @@
     <string name="backup_verify_gallery">Vérifier la sauvegarde de la galerie</string>
     <string name="backup_restore_gallery">Restaurer la sauvegarde de la galerie</string>
     <string name="backup_privacy_title">Vos données vous appartiennent.</string>
-    <string name="backup_privacy_body">Les sauvegardes sont chiffrées sur votre appareil. Le stockage dans le cloud est facultatif et les transferts se déclenchent uniquement à votre demande.</string>
+    <string name="backup_privacy_body">Les sauvegardes sont chiffrées sur votre appareil.</string>
     <string name="backup_vault_q1">Qu’est-ce qu’une sauvegarde Vault implique ?</string>
     <string name="backup_vault_q2">Puis-je récupérer à un autre appareil ?</string>
-    <string name="backup_cloud_q">Comment le Cloud Backup est-il protégé ?</string>
     <string name="backup_gallery_q1">Qu’est-ce qu’une galerie de sauvegarde contient ?</string>
     <string name="backup_gallery_a1">Médias de galerie sélectionnées, albums, Favorites et préférences soutenues.</string>
     <string name="backup_gallery_q2">Est-ce que cela inclut mon vault privé ?</string>
     <string name="backup_gallery_a2">Private Vault dispose de sa propre sauvegarde.</string>
     <string name="backup_gallery_q3">Est-ce que la restauration va remplacer mes photos existantes ?</string>
     <string name="backup_gallery_a3">Nuvia enregistre des fichiers avec un contenu identique.Si un nom existe déjà avec un contenu différent, les deux fichiers sont conservés.</string>
-    <string name="backup_gallery_q4">Mes photos sont-elles téléchargées automatiquement ?</string>
     <string name="backup_wrong_vault">Il s’agit d’une sauvegarde du coffre privé</string>
     <string name="backup_wrong_gallery">Il s’agit d’une sauvegarde de la galerie</string>
     <string name="backup_use_vault">Ouvrez ce fichier depuis Sauvegarde et restauration du coffre privé.</string>
     <string name="backup_use_gallery">Ouvrez ce fichier depuis Sauvegarde et restauration de la galerie.</string>
     <string name="backup_choose_another">Choisissez un autre fichier</string>
-    <string name="backup_google_unavailable">Google Drive n\'est pas disponible dans cette configuration. les sauvegardes locales sont disponibles.</string>
-    <string name="backup_play_unavailable">Les services Google Play sont nécessaires pour Google Drive.</string>
 </resources>
