@@ -256,7 +256,12 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         pagingControls = null
         if (::root.isInitialized) root.removeAllViews()
     }
-    fun trim() = cache.evictAll()
+    private var thumbnailCacheGeneration = 0
+
+    fun trim() {
+        thumbnailCacheGeneration++
+        cache.evictAll()
+    }
     private fun <T> work(task: () -> T, done: (T) -> Unit, failed: (Exception) -> Unit = { error(it) },
                          discarded: (T) -> Unit = {}) {
         val stamp = version
@@ -1446,6 +1451,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private fun submitThumbnail(key: Thumbnail, flight: ThumbnailFlight) {
         if (pendingThumbnails[key] !== flight || !valid()) return
         val mime = flight.mime
+        val cacheGeneration = thumbnailCacheGeneration
         try {
             flight.ticket?.queue(thumbnailWorker.queue.size + 1)
             val submittedAt = if (flight.ticket != null) System.nanoTime() else 0L
@@ -1500,7 +1506,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                         pendingThumbnails.remove(key)
                         flight.ticket?.finish(ThumbnailOutcome.COMPLETED)
                         flight.ticket?.retryResult(flight.retry.attempts, success = true)
-                        cache.put(key, bitmap)
+                        if (cacheGeneration == thumbnailCacheGeneration) cache.put(key, bitmap)
                         for ((image, target) in targets) showThumbnail(image, target, bitmap)
                     }
                 }

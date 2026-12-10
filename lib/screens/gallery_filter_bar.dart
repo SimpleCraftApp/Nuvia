@@ -226,21 +226,42 @@ class _FolderPickerState extends State<_FolderPicker> {
   int? _request;
   List<DeviceAlbum>? _folders;
   bool _failed = false;
+  int _revision = -1;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_load());
+    widget.session.addListener(_sync);
+    _sync();
+  }
+
+  void _sync() {
+    final session = widget.session;
+    if (!session.allowed ||
+        (session.checking && !session.retainingFullLibrary)) {
+      _cancel();
+      setState(() {
+        _folders = null;
+        _failed = false;
+        _revision = -1;
+      });
+    } else if (!session.checking && _revision != session.revision) {
+      unawaited(_load());
+    }
   }
 
   Future<void> _load() async {
-    final request = widget.session.requestId();
+    final session = widget.session;
+    if (!session.allowed || session.checking) return;
+    _cancel();
+    final request = session.requestId();
     setState(() {
       _request = request;
+      _revision = session.revision;
       _failed = false;
     });
     try {
-      final folders = await widget.session.client.albums(request);
+      final folders = await session.client.albums(request);
       if (mounted && _request == request) setState(() => _folders = folders);
     } on Exception {
       if (mounted && _request == request) setState(() => _failed = true);
@@ -249,12 +270,18 @@ class _FolderPickerState extends State<_FolderPicker> {
     }
   }
 
-  @override
-  void dispose() {
+  void _cancel() {
     final request = _request;
+    _request = null;
     if (request != null) {
       unawaited(ignoreGalleryError(widget.session.client.cancelQuery(request)));
     }
+  }
+
+  @override
+  void dispose() {
+    widget.session.removeListener(_sync);
+    _cancel();
     super.dispose();
   }
 
@@ -275,7 +302,8 @@ class _FolderPickerState extends State<_FolderPicker> {
               onPressed: _load,
               child: Text(context.l10n.retryLoadingFolders),
             )
-          else if (_request != null)
+          else if (_request != null ||
+              (widget.session.checking && _folders == null))
             const Expanded(child: Center(child: CircularProgressIndicator()))
           else if (folders.isEmpty)
             Expanded(

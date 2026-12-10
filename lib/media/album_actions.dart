@@ -98,7 +98,6 @@ Future<DeviceAlbum?> chooseDeviceAlbum(
   final strings = context.l10n;
   while (session.allowed) {
     if (!context.mounted) return null;
-    final request = session.requestId();
     var query = '';
     final picked = await NuviaFluidMotion.show<Object>(
       context: context,
@@ -107,7 +106,7 @@ Future<DeviceAlbum?> chooseDeviceAlbum(
           (sheet) => _DestinationList(
             title: move ? strings.moveToDeviceAlbum : strings.copyToDeviceAlbum,
             source: source,
-            load: () => session.client.albums(request),
+            session: session,
             matches:
                 (item) =>
                     item.path != null &&
@@ -116,7 +115,7 @@ Future<DeviceAlbum?> chooseDeviceAlbum(
             search: (value) => query = value.trim().toLowerCase(),
           ),
     );
-    unawaited(ignoreGalleryError(session.client.cancelQuery(request)));
+    if (!session.allowed || session.checking) return null;
     if (picked is DeviceAlbum) return picked;
     if (picked != true || !context.mounted) return null;
     await editDeviceAlbum(context, session, reduced: reduced);
@@ -128,13 +127,13 @@ class _DestinationList extends StatefulWidget {
   const _DestinationList({
     required this.title,
     required this.source,
-    required this.load,
+    required this.session,
     required this.matches,
     required this.search,
   });
   final String title;
   final AlbumKey? source;
-  final Future<List<DeviceAlbum>> Function() load;
+  final GallerySession session;
   final bool Function(DeviceAlbum) matches;
   final ValueChanged<String> search;
 
@@ -143,7 +142,53 @@ class _DestinationList extends StatefulWidget {
 }
 
 class _DestinationListState extends State<_DestinationList> {
-  late final _albums = widget.load();
+  Future<List<DeviceAlbum>>? _albums;
+  int? _request;
+  int _revision = -1;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.session.addListener(_sync);
+    _sync();
+  }
+
+  void _sync() {
+    final session = widget.session;
+    if (session.retainingFullLibrary) return;
+    if (session.allowed && !session.checking && _revision == session.revision) {
+      return;
+    }
+    final previous = _request;
+    if (previous != null) {
+      unawaited(ignoreGalleryError(session.client.cancelQuery(previous)));
+    }
+    setState(() {
+      if (!session.allowed || session.checking) {
+        _request = null;
+        _revision = -1;
+        _albums = null;
+      } else {
+        final request = session.requestId();
+        _request = request;
+        _revision = session.revision;
+        // A permission change can replace this future before the next build.
+        _albums = session.client.albums(request)..ignore();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    final session = widget.session;
+    session.removeListener(_sync);
+    final request = _request;
+    if (request != null) {
+      unawaited(ignoreGalleryError(session.client.cancelQuery(request)));
+    }
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = context.l10n;
@@ -178,46 +223,58 @@ class _DestinationListState extends State<_DestinationList> {
                 ListTile(
                   leading: const Icon(Icons.create_new_folder_outlined),
                   title: Text(strings.createDeviceAlbum),
-                  onTap: () => Navigator.pop(context, true),
+                  onTap:
+                      _albums == null
+                          ? null
+                          : () => Navigator.pop(context, true),
                 ),
               ],
             ),
-            FutureBuilder<List<DeviceAlbum>>(
-              future: _albums,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return SliverToBoxAdapter(
-                    child: ListTile(title: Text(strings.couldNotLoadAlbums)),
-                  );
-                }
-                if (!snapshot.hasData) {
-                  return const SliverToBoxAdapter(
-                    child: Center(child: CircularProgressIndicator()),
-                  );
-                }
-                final matches = snapshot.data!.where(widget.matches).toList();
-                if (matches.isEmpty) {
-                  return SliverToBoxAdapter(
-                    child: ListTile(title: Text(strings.noAlbumsYet)),
-                  );
-                }
-                return SliverList.builder(
-                  itemCount: matches.length,
-                  itemBuilder: (context, index) {
-                    final item = matches[index];
-                    return ListTile(
-                      leading: const Icon(Icons.folder_outlined),
-                      title: Text(item.name),
-                      subtitle: Text(
-                        '${strings.itemCount(item.count)} · ${item.path}',
-                      ),
-                      enabled: item.key != widget.source,
-                      onTap: () => Navigator.pop(context, item),
+            if (_albums == null)
+              SliverToBoxAdapter(
+                child:
+                    widget.session.checking
+                        ? const Center(child: CircularProgressIndicator())
+                        : ListTile(title: Text(strings.noAlbumsYet)),
+              )
+            else
+              FutureBuilder<List<DeviceAlbum>>(
+                key: ValueKey(_request),
+                future: _albums,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return SliverToBoxAdapter(
+                      child: ListTile(title: Text(strings.couldNotLoadAlbums)),
                     );
-                  },
-                );
-              },
-            ),
+                  }
+                  if (!snapshot.hasData) {
+                    return const SliverToBoxAdapter(
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+                  final matches = snapshot.data!.where(widget.matches).toList();
+                  if (matches.isEmpty) {
+                    return SliverToBoxAdapter(
+                      child: ListTile(title: Text(strings.noAlbumsYet)),
+                    );
+                  }
+                  return SliverList.builder(
+                    itemCount: matches.length,
+                    itemBuilder: (context, index) {
+                      final item = matches[index];
+                      return ListTile(
+                        leading: const Icon(Icons.folder_outlined),
+                        title: Text(item.name),
+                        subtitle: Text(
+                          '${strings.itemCount(item.count)} · ${item.path}',
+                        ),
+                        enabled: item.key != widget.source,
+                        onTap: () => Navigator.pop(context, item),
+                      );
+                    },
+                  );
+                },
+              ),
           ],
         ),
       ),
