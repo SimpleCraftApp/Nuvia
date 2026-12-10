@@ -52,6 +52,7 @@ Future<bool> _confirm(
       context: context,
       builder:
           (dialog) => AlertDialog(
+            scrollable: true,
             title: Text(title),
             content: Text(body),
             actions: [
