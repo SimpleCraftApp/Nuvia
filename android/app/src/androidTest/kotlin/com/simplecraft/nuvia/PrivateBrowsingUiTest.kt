@@ -348,7 +348,17 @@ class PrivateBrowsingUiTest {
             if (ready) return
             SystemClock.sleep(40)
         } while (SystemClock.uptimeMillis() < until)
-        error("Private gallery did not reach the expected UI state")
+        var state = ""
+        scenario.onActivity { activity ->
+            val views = tree(activity.window.decorView).filter { it.isShown }.toList()
+            val knownLabels = listOf("Unlock Private Vault", "Photos", "Albums", "No private media yet",
+                "Field notes", "Night walk", activity.getString(R.string.text_the_vault_is_busy_try_again),
+                activity.getString(R.string.text_operation_could_not_finish_check_access_and_available))
+            val labels = knownLabels.filter { label -> views.any { matches(it, label) } }
+            val grids = views.filterIsInstance<GridView>().map { "${it.count} items, ${it.childCount} laid out" }
+            state = "labels=$labels grids=$grids"
+        }
+        error("Private gallery did not reach the expected UI state ($state)")
     }
 
     private fun waitForCell(scenario: ActivityScenario<VaultActivity>, title: String) =

@@ -756,5 +756,7 @@
         "format": "decimalPattern"
       }
     }
-  }
+  },
+  "rateUs": "Rate us",
+  "playListingUnavailable": "The Nuvia listing is unavailable."
 }

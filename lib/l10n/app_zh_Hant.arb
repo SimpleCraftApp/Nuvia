@@ -411,5 +411,7 @@
   "launchLegacy": "早期報告",
   "resetActiveFilters": "重新設定過濾器({count}活躍)",
   "internalStorage": "內部儲存",
-  "folderSourceCount": "{volume} · {count}"
+  "folderSourceCount": "{volume} · {count}",
+  "rateUs": "為應用程式評分",
+  "playListingUnavailable": "Nuvia 的商店頁面無法使用。"
 }

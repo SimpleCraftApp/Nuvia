@@ -1445,4 +1445,10 @@ class AppLocalizationsBn extends AppLocalizations {
 
     return '$volume · $countString';
   }
+
+  @override
+  String get rateUs => 'অ্যাপটি রেট করুন';
+
+  @override
+  String get playListingUnavailable => 'Nuvia-এর স্টোর পৃষ্ঠা উপলভ্য নয়।';
 }

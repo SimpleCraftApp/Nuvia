@@ -1477,4 +1477,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
     return '$volume · $countString';
   }
+
+  @override
+  String get rateUs => 'قيّم التطبيق';
+
+  @override
+  String get playListingUnavailable => 'صفحة Nuvia غير متاحة.';
 }

@@ -1445,4 +1445,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
     return '$volume · $countString';
   }
+
+  @override
+  String get rateUs => 'Bewerte uns';
+
+  @override
+  String get playListingUnavailable => 'Der Eintrag für Nuvia ist nicht verfügbar.';
 }

@@ -411,5 +411,7 @@
   "launchLegacy": "이전 보고서",
   "resetActiveFilters": "재설정 필터 ({count} 활성화)",
   "internalStorage": "내부 저장소",
-  "folderSourceCount": "{volume} · {count}"
+  "folderSourceCount": "{volume} · {count}",
+  "rateUs": "앱 평가하기",
+  "playListingUnavailable": "Nuvia 스토어 페이지를 사용할 수 없습니다."
 }

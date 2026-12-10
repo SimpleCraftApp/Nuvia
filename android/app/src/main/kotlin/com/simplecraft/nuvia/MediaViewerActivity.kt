@@ -1504,7 +1504,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun mayHideControls(playing: Boolean = video?.ui()?.playing == true): Boolean =
         resumed && controlsVisible && !videoControls.scrubbing && videoDialog == null && detailsSheet == null &&
-        overflow?.showing != true && playing && !videoControls.hasFocus() &&
+        overflow?.showing != true && playing && !videoControls.hasKeyboardFocus() &&
         !getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled
 
     private fun updatePlaybackControls(resetHide: Boolean = false) {

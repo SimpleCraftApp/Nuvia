@@ -1437,6 +1437,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
     return '$volume · $countString';
   }
+
+  @override
+  String get rateUs => '为应用评分';
+
+  @override
+  String get playListingUnavailable => 'Nuvia 的商店页面不可用。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -2872,6 +2878,12 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
     return '$volume · $countString';
   }
+
+  @override
+  String get rateUs => '为应用评分';
+
+  @override
+  String get playListingUnavailable => 'Nuvia 的商店页面不可用。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -4307,4 +4319,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
     return '$volume · $countString';
   }
+
+  @override
+  String get rateUs => '為應用程式評分';
+
+  @override
+  String get playListingUnavailable => 'Nuvia 的商店頁面無法使用。';
 }

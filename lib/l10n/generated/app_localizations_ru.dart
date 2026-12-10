@@ -1461,4 +1461,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
     return '$volume — $countString';
   }
+
+  @override
+  String get rateUs => 'Оцените приложение';
+
+  @override
+  String get playListingUnavailable => 'Страница Nuvia недоступна.';
 }

@@ -23,6 +23,18 @@ class _AboutSectionState extends State<AboutSection> {
     }
   }
 
+  Future<void> _rate() async {
+    try {
+      if (await channel.invokeMethod<bool>('openPlayListing') == true) return;
+    } on Exception {
+      // A missing external handler is reported in Settings.
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.l10n.playListingUnavailable)),
+    );
+  }
+
   Future<void> _feedback() async {
     try {
       if (await channel.invokeMethod<bool>('composeFeedback') == true) return;
@@ -87,8 +99,6 @@ class _AboutSectionState extends State<AboutSection> {
                 Text(context.l10n.madeWithBySimpleCraft),
                 const SizedBox(height: 14),
                 const Divider(height: 1),
-                _privacyPolicyRow(context),
-                const Divider(height: 1),
                 SettingsRow(
                   icon: Icons.description_outlined,
                   title: context.l10n.openSourceLicenses,
@@ -102,12 +112,6 @@ class _AboutSectionState extends State<AboutSection> {
                                 ? Image.memory(icon, width: 48, height: 48)
                                 : null,
                       ),
-                ),
-                const Divider(height: 1),
-                SettingsRow(
-                  icon: Icons.chat_bubble_outline_rounded,
-                  title: context.l10n.sendFeedback,
-                  onTap: _feedback,
                 ),
               ],
             ),
@@ -160,6 +164,11 @@ class _AboutSectionState extends State<AboutSection> {
   Widget build(BuildContext context) => SettingsSection(
     title: context.l10n.about,
     children: [
+      SettingsRow(
+        icon: Icons.star_border_rounded,
+        title: context.l10n.rateUs,
+        onTap: _rate,
+      ),
       SettingsRow(
         icon: Icons.chat_bubble_outline_rounded,
         title: context.l10n.sendFeedback,

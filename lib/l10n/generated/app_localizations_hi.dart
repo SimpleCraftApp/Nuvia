@@ -1445,4 +1445,10 @@ class AppLocalizationsHi extends AppLocalizations {
 
     return '$volume · $countString';
   }
+
+  @override
+  String get rateUs => 'ऐप को रेट करें';
+
+  @override
+  String get playListingUnavailable => 'Nuvia का स्टोर पेज उपलब्ध नहीं है।';
 }

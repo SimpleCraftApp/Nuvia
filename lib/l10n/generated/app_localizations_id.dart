@@ -1437,4 +1437,10 @@ class AppLocalizationsId extends AppLocalizations {
 
     return '$volume · $countString';
   }
+
+  @override
+  String get rateUs => 'Beri nilai';
+
+  @override
+  String get playListingUnavailable => 'Halaman Nuvia tidak tersedia.';
 }
