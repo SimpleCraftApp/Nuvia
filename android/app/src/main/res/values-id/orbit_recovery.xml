@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="orbit_vault_intro_title">Ruang pribadi Anda</string>
+    <string name="orbit_vault_intro_body">Simpan foto dan video pribadi di Brankas Pribadi terenkripsi.</string>
+    <string name="orbit_protect_access">Lindungi akses Anda</string>
+    <string name="orbit_recovery_explanation">Aktifkan pemulihan biometrik jika Anda lupa PIN atau pola.</string>
+    <string name="orbit_recovery_warning">Jika Anda lupa kredensial tanpa cara pemulihan yang berfungsi, akses ke file pribadi dapat hilang secara permanen.</string>
+    <string name="orbit_enable_recovery">Aktifkan pemulihan biometrik</string>
+    <string name="orbit_continue_without_recovery">Lanjut tanpa pemulihan</string>
+    <string name="orbit_recovery_enabled">Aktif</string>
+    <string name="orbit_recovery_action_required">Perlu tindakan</string>
+    <string name="orbit_recovery_unavailable">Tidak tersedia</string>
+    <string name="orbit_enable_recovery_short">Aktifkan pemulihan</string>
+</resources>

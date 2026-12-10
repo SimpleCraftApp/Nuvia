@@ -95,7 +95,7 @@ class AppLockSettingsActivity : androidx.fragment.app.FragmentActivity() {
                 })
                 addView(style.settingWithBadge(getString(R.string.copy_biometric_unlock_recovery),
                     profile.biometricSummary(this@AppLockSettingsActivity), VaultGlyph.SHIELD,
-                    if (profile.biometrics && profile.recovery) null else getString(R.string.text_recommended)) { anchor ->
+                    getString(profile.recoveryStatus(this@AppLockSettingsActivity).label)) { anchor ->
                     biometricFlow.confirm(profile, anchor) { verified -> verify(next = verified) }
                 })
                 addView(style.groupHeading(getString(R.string.copy_protection)))

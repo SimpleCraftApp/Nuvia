@@ -140,6 +140,7 @@ internal class VaultPinPad(
     private val style: VaultStyle,
     private val digits: Int,
     internal val orbit: Boolean = false,
+    private val autoVerify: Boolean = orbit,
     private val onSubmit: (CharArray) -> Unit
 ) : LinearLayout(context), VaultInput {
     private val secret = CharArray(digits)
@@ -183,7 +184,7 @@ internal class VaultPinPad(
                             else -> if (value.isNotEmpty() && size < digits) {
                                 secret[size++] = value[0]
                                 update()
-                                if (orbit && size == digits) dispatch()
+                                if (autoVerify && size == digits) dispatch()
                             }
                         }
                     }.apply {
@@ -242,7 +243,7 @@ internal class VaultPinPad(
                 dispatch()
             }
         }
-        if (!orbit) addView(submit, LayoutParams(-1, -2).apply { topMargin = style.dp(10) })
+        if (!autoVerify) addView(submit, LayoutParams(-1, -2).apply { topMargin = style.dp(10) })
         update()
     }
 
@@ -280,6 +281,7 @@ internal class VaultPatternPad(
     private val style: VaultStyle,
     hideTrail: Boolean,
     private val orbit: Boolean = false,
+    private val autoVerify: Boolean = orbit,
     private val onSubmit: (CharArray) -> Unit
 ) : LinearLayout(context), VaultInput {
     private val dots = PatternDots()
@@ -297,7 +299,7 @@ internal class VaultPatternPad(
         addView(board, LayoutParams(-1, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
         addView(count, LayoutParams(-1, -2).apply { bottomMargin = style.dp(12) })
         actions.addView(style.button(context.getString(R.string.text_clear_pattern), click = ::clear).apply {
-            if (orbit) visibility = View.GONE
+            if (autoVerify) visibility = View.GONE
         })
         submit = style.button(context.getString(R.string.text_continue), emphasized = true) {
             if (dots.size >= 4) {
@@ -333,7 +335,7 @@ internal class VaultPatternPad(
     private fun update() {
         count.visibility = if (orbit && !board.discrete) View.GONE else View.VISIBLE
         count.text = if (dots.size == 0) context.getString(R.string.pattern_choice_instructions) else context.getString(R.string.pattern_dots_selected, dots.size)
-        submit.visibility = if (!orbit || board.discrete) View.VISIBLE else View.GONE
+        submit.visibility = if (!autoVerify || board.discrete) View.VISIBLE else View.GONE
         submit.isEnabled = dots.size >= 4
         submit.alpha = if (submit.isEnabled) 1f else .58f
         board.redraw()
@@ -423,10 +425,10 @@ internal class VaultPatternPad(
                     track(event.x, event.y)
                     stop()
                     invalidate()
-                    if (orbit && dots.size >= 4) {
+                    if (autoVerify && dots.size >= 4) {
                         NuviaHaptics.perform(this@VaultPatternPad)
                         onSubmit(dots.secret())
-                    } else if (orbit) clear()
+                    } else if (autoVerify) clear()
                 }
                 MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> clear()
             }

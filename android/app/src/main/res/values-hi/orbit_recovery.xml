@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="orbit_vault_intro_title">सिर्फ़ आपके लिए एक जगह</string>
+    <string name="orbit_vault_intro_body">अपनी निजी फ़ोटो और वीडियो एन्क्रिप्ट किए गए निजी वॉल्ट में रखें।</string>
+    <string name="orbit_protect_access">अपनी पहुँच सुरक्षित रखें</string>
+    <string name="orbit_recovery_explanation">पिन या पैटर्न भूलने की स्थिति के लिए बायोमेट्रिक रिकवरी चालू करें।</string>
+    <string name="orbit_recovery_warning">अगर आप लॉक की जानकारी भूल जाते हैं और रिकवरी का कोई तरीका काम नहीं करता, तो निजी फ़ाइलों तक पहुँच हमेशा के लिए खो सकती है।</string>
+    <string name="orbit_enable_recovery">बायोमेट्रिक रिकवरी चालू करें</string>
+    <string name="orbit_continue_without_recovery">रिकवरी के बिना जारी रखें</string>
+    <string name="orbit_recovery_enabled">चालू है</string>
+    <string name="orbit_recovery_action_required">कार्रवाई ज़रूरी है</string>
+    <string name="orbit_recovery_unavailable">उपलब्ध नहीं</string>
+    <string name="orbit_enable_recovery_short">रिकवरी चालू करें</string>
+</resources>

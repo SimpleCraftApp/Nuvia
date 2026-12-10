@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="orbit_vault_intro_title">自分だけのスペース</string>
+    <string name="orbit_vault_intro_body">写真や動画を暗号化されたプライベート保管庫に保存できます。</string>
+    <string name="orbit_protect_access">アクセスを保護</string>
+    <string name="orbit_recovery_explanation">PIN やパターンを忘れた場合に備え、生体認証による復旧を有効にしましょう。</string>
+    <string name="orbit_recovery_warning">利用できる復旧方法がない状態で認証情報を忘れると、ファイルに二度とアクセスできなくなる場合があります。</string>
+    <string name="orbit_enable_recovery">生体認証による復旧を有効にする</string>
+    <string name="orbit_continue_without_recovery">復旧を設定せずに続ける</string>
+    <string name="orbit_recovery_enabled">有効</string>
+    <string name="orbit_recovery_action_required">対応が必要</string>
+    <string name="orbit_recovery_unavailable">利用できません</string>
+    <string name="orbit_enable_recovery_short">復旧を有効にする</string>
+</resources>

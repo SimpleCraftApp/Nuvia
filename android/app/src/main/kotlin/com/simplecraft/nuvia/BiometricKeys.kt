@@ -59,6 +59,20 @@ internal open class BiometricKeys(private val domain: SecurityDomain, private va
         }
     }
 
+    internal fun recoveryKeyInvalid(record: VaultRecord): Boolean = try {
+        val sealed = requireNotNull(record.recovery)
+        val key = store().getKey(alias, null)
+        if (key == null) true else {
+            Cipher.getInstance("AES/GCM/NoPadding").init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, sealed, 0, 12))
+            false
+        }
+    } catch (_: android.security.keystore.KeyPermanentlyInvalidatedException) {
+        true
+    } catch (_: Exception) {
+        // A temporarily unavailable Keystore is not evidence of permanent invalidation.
+        false
+    }
+
     open fun remove() { runCatching { store().deleteEntry(alias) } }
 
     companion object { const val ENVELOPE = 12 + VaultDerivation.VERIFIER_BYTES + 16 }

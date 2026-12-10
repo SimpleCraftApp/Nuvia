@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="orbit_vault_intro_title">Ein Bereich nur für dich</string>
+    <string name="orbit_vault_intro_body">Bewahre persönliche Fotos und Videos im verschlüsselten Privattresor auf.</string>
+    <string name="orbit_protect_access">Schütze deinen Zugang</string>
+    <string name="orbit_recovery_explanation">Aktiviere die biometrische Wiederherstellung, falls du deine PIN oder dein Muster vergisst.</string>
+    <string name="orbit_recovery_warning">Ohne funktionierende Wiederherstellung kannst du dauerhaft den Zugriff auf private Dateien verlieren, wenn du deine Zugangsdaten vergisst.</string>
+    <string name="orbit_enable_recovery">Biometrische Wiederherstellung aktivieren</string>
+    <string name="orbit_continue_without_recovery">Ohne Wiederherstellung fortfahren</string>
+    <string name="orbit_recovery_enabled">Aktiviert</string>
+    <string name="orbit_recovery_action_required">Handlung erforderlich</string>
+    <string name="orbit_recovery_unavailable">Nicht verfügbar</string>
+    <string name="orbit_enable_recovery_short">Wiederherstellung aktivieren</string>
+</resources>

@@ -43,6 +43,7 @@ class PrivateBrowsingUiTest {
             ActivityScenario.launch(VaultActivity::class.java).use { scenario ->
                 waitFor(scenario, "Set up Private Vault")
                 scenario.onActivity { activity ->
+                    tap(activity, "Set up Private Vault")
                     tap(activity, "4-digit PIN")
                     submitPin(activity)
                     submitPin(activity)

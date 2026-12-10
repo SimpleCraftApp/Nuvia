@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="orbit_vault_intro_title">Um espaço só seu</string>
+    <string name="orbit_vault_intro_body">Guarde fotos e vídeos pessoais em um Cofre privado criptografado.</string>
+    <string name="orbit_protect_access">Proteja seu acesso</string>
+    <string name="orbit_recovery_explanation">Ative a recuperação biométrica caso esqueça seu PIN ou padrão.</string>
+    <string name="orbit_recovery_warning">Se você esquecer sua credencial sem um método de recuperação funcional, poderá perder para sempre o acesso aos arquivos privados.</string>
+    <string name="orbit_enable_recovery">Ativar recuperação biométrica</string>
+    <string name="orbit_continue_without_recovery">Continuar sem recuperação</string>
+    <string name="orbit_recovery_enabled">Ativada</string>
+    <string name="orbit_recovery_action_required">Ação necessária</string>
+    <string name="orbit_recovery_unavailable">Indisponível</string>
+    <string name="orbit_enable_recovery_short">Ativar recuperação</string>
+</resources>

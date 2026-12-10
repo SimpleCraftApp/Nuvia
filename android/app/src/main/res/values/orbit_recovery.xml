@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="orbit_vault_intro_title">A space of your own</string>
+    <string name="orbit_vault_intro_body">Keep personal photos and videos in an encrypted Private Vault.</string>
+    <string name="orbit_protect_access">Protect your access</string>
+    <string name="orbit_recovery_explanation">Enable biometric recovery in case you forget your PIN or pattern.</string>
+    <string name="orbit_recovery_warning">Without a working recovery method, forgetting your credential could permanently prevent access to your private files.</string>
+    <string name="orbit_enable_recovery">Enable biometric recovery</string>
+    <string name="orbit_continue_without_recovery">Continue without recovery</string>
+    <string name="orbit_recovery_enabled">Enabled</string>
+    <string name="orbit_recovery_action_required">Action required</string>
+    <string name="orbit_recovery_unavailable">Unavailable</string>
+    <string name="orbit_enable_recovery_short">Enable recovery</string>
+</resources>

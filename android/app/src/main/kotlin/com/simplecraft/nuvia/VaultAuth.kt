@@ -258,7 +258,8 @@ internal data class VaultProfile(
     val waitMillis: Long = 0,
     val enabled: Boolean = false,
     val biometrics: Boolean = false,
-    val recovery: Boolean = false
+    val recovery: Boolean = false,
+    val recoveryKeyInvalid: Boolean = false
 )
 
 internal enum class VaultOutcome { STATE, ACCEPTED, WRONG, WAIT, SAVED, RECOVERY_READY, LOCKED, UNAVAILABLE }
@@ -584,7 +585,9 @@ internal class VaultEngine(
 
     private fun reply(outcome: VaultOutcome, record: VaultRecord?, now: VaultClock) =
         VaultReply(outcome, VaultProfile(record?.credential?.method, record?.options ?: VaultOptions(),
-            record?.retries?.remaining(now) ?: 0, record?.enabled == true, record?.biometric != null, record?.recovery != null))
+            record?.retries?.remaining(now) ?: 0, record?.enabled == true, record?.biometric != null, record?.recovery != null,
+            record?.recovery != null && outcome in recoveryStatusOutcomes &&
+                recoveryBiometrics?.recoveryKeyInvalid(record) == true))
 
     private inline fun protected(block: () -> VaultReply): VaultReply = try {
         block()
@@ -593,3 +596,5 @@ internal class VaultEngine(
         VaultReply(VaultOutcome.UNAVAILABLE, VaultProfile())
     }
 }
+
+private val recoveryStatusOutcomes = setOf(VaultOutcome.STATE, VaultOutcome.ACCEPTED, VaultOutcome.SAVED)

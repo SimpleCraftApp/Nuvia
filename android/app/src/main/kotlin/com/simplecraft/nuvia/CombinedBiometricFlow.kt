@@ -13,6 +13,29 @@ internal fun VaultProfile.biometricSummary(context: android.content.Context) = w
     else -> context.getString(R.string.text_unlock_faster_and_securely_reset_your_pin_or)
 }
 
+internal enum class RecoveryStatus(val label: Int) {
+    RECOMMENDED(R.string.text_recommended),
+    ENABLED(R.string.orbit_recovery_enabled),
+    ACTION_REQUIRED(R.string.orbit_recovery_action_required),
+    UNAVAILABLE(R.string.orbit_recovery_unavailable);
+
+    companion object {
+        fun resolve(configured: Boolean, invalid: Boolean, available: Boolean) = when {
+            configured && invalid -> ACTION_REQUIRED
+            !available -> UNAVAILABLE
+            configured -> ENABLED
+            else -> RECOMMENDED
+        }
+    }
+}
+
+internal fun VaultProfile.recoveryStatus(context: android.content.Context): RecoveryStatus {
+    val available = androidx.biometric.BiometricManager.from(context).canAuthenticate(
+        androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
+    ) == androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS
+    return RecoveryStatus.resolve(recovery, recoveryKeyInvalid, available)
+}
+
 internal class CombinedBiometricFlow(
     private val host: Activity,
     private val prompt: BiometricDialog,

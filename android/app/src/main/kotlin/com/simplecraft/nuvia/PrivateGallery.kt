@@ -849,6 +849,9 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             addView(selectionDelete, actionSize(8))
             addView(action(VaultGlyph.MORE_VERTICAL, host.getString(R.string.copy_organize_selection), onClick = ::actions), actionSize(8))
         }.also { root.addView(it, LinearLayout.LayoutParams(-1, -2)) }
+        if (!albums && parent == null && search.isBlank() && valid() && host.canShowRecoveryBanner()) {
+            root.addView(recoveryBanner())
+        }
         val albumsLayout = albums
         val default = if (host.resources.configuration.smallestScreenWidthDp >= 490) 4 else 3
         var preference = GalleryPreferences.privateGridColumns(host, default)
@@ -947,6 +950,28 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private fun showDock(immediately: Boolean = false) {
         dockTravel.show()
         navigationDock?.setScrollHidden(false, immediately)
+    }
+
+    private fun recoveryBanner() = LinearLayout(host).apply {
+        orientation = LinearLayout.VERTICAL
+        val banner = this
+        background = style.flat(style.raised, 16)
+        setPadding(style.dp(16), 0, style.dp(8), style.dp(6))
+        addView(LinearLayout(host).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(style.text(host.getString(R.string.orbit_protect_access), 15f, strong = true),
+                LinearLayout.LayoutParams(0, -2, 1f))
+            addView(action(VaultGlyph.CLOSE, host.getString(R.string.action_close)) {
+                if (valid()) {
+                    host.dismissRecoveryBanner()
+                    banner.visibility = View.GONE
+                }
+            }, actionSize())
+        })
+        addView(style.text(host.getString(R.string.orbit_recovery_explanation), 13f, style.secondary))
+        addView(style.button(host.getString(R.string.orbit_enable_recovery_short)) {
+            if (valid()) host.openRecoverySettings()
+        })
     }
 
     private fun configureGridInteraction(grid: PrivateMediaGrid, preference: () -> Int, save: (Int) -> Unit) {

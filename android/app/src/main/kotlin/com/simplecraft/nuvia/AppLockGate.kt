@@ -266,5 +266,5 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
 
 internal fun appCredentialInput(activity: Activity, style: VaultStyle, method: VaultMethod,
                                 hideTrail: Boolean, orbit: Boolean = false, submit: (CharArray) -> Unit): View =
-    if (method == VaultMethod.PATTERN) VaultPatternPad(activity,style,hideTrail,orbit,submit)
-    else VaultPinPad(activity,style,method.digits,orbit,submit)
+    if (method == VaultMethod.PATTERN) VaultPatternPad(activity,style,hideTrail,orbit,onSubmit = submit)
+    else VaultPinPad(activity,style,method.digits,orbit,onSubmit = submit)

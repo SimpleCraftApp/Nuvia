@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="orbit_vault_intro_title">專屬空間</string>
+    <string name="orbit_vault_intro_body">將私人相片和影片儲存在加密的私人保管庫中。</string>
+    <string name="orbit_protect_access">保護存取權限</string>
+    <string name="orbit_recovery_explanation">啟用生物辨識復原，以備忘記 PIN 碼或圖案時使用。</string>
+    <string name="orbit_recovery_warning">如果忘記解鎖憑證，且沒有可用的復原方式，你可能會永遠無法存取私人檔案。</string>
+    <string name="orbit_enable_recovery">啟用生物辨識復原</string>
+    <string name="orbit_continue_without_recovery">不設定復原，繼續</string>
+    <string name="orbit_recovery_enabled">已啟用</string>
+    <string name="orbit_recovery_action_required">需要處理</string>
+    <string name="orbit_recovery_unavailable">無法使用</string>
+    <string name="orbit_enable_recovery_short">啟用復原</string>
+</resources>

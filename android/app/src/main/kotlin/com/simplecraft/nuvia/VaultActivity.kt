@@ -282,7 +282,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             else if (backup.hasSelection && !session.isUnlocked()) showUnlock()
             else if (!backup.resumeSelected() && !backup.resumeOutcome()) backup.status()
         } else if (profile.method == null) {
-            if (target == Target.SETTINGS) showSettings() else chooseMethod()
+            if (target == Target.SETTINGS) showSettings() else showVaultIntro()
         } else if (!session.isUnlocked()) {
             showUnlock()
         } else if (target == Target.SHELL && moveFlow.resume()) {
@@ -390,17 +390,18 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         confirmation?.fill('\u0000')
         confirmation = null
         credential(if (profile.method == null) getString(R.string.text_set_up_private_vault) else getString(R.string.text_change_credential),
-            getString(R.string.text_choose_how_to_unlock_private_vault), compact = true,
+            getString(R.string.text_choose_how_to_unlock_private_vault), compact = true, orbit = profile.method == null,
             onBack = { if (target == Target.SETTINGS) showSettings() else finish() })
             .addCredentialChoices(style) { method -> if (active && !busy) credentialInput(method) }
     }
 
     private fun credentialInput(method: VaultMethod, message: String? = null) {
+        val creating = profile.method == null && target != Target.BACKUPS
         val confirming = confirmation != null
         val title = if (confirming) getString(R.string.credential_confirm, getString(method.label)) else getString(R.string.credential_create, getString(method.label))
         credential(title, message ?: if (confirming) getString(R.string.text_enter_the_same_credential_again) else
-            getString(R.string.text_choose_a_credential_that_is_unique_to_nuvia)).actions.apply {
-            addInput(method, profile.options.hideTrail) { secret ->
+            getString(R.string.text_choose_a_credential_that_is_unique_to_nuvia), orbit = creating).actions.apply {
+            addInput(method, profile.options.hideTrail, orbit = creating) { secret ->
                 val first = confirmation
                 if (first == null) {
                     confirmation = secret
@@ -416,7 +417,11 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
                         val token = session.token()
                         progress(getString(R.string.copy_saving_credential))
                         request(secret, { setCredential(method, secret, token) }) { reply ->
-                            if (reply.outcome == VaultOutcome.ACCEPTED && session.grant(token)) route()
+                            if (reply.outcome == VaultOutcome.ACCEPTED && session.grant(token)) {
+                                if (creating && profile.recoveryStatus(this@VaultActivity) == RecoveryStatus.RECOMMENDED) {
+                                    showRecoveryRecommendation()
+                                } else route()
+                            }
                             else showSettings(getString(R.string.text_credential_was_not_changed_verify_the_current_credential))
                         }
                     }
@@ -433,14 +438,60 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         return error == 0
     }
 
+    private fun showVaultIntro() {
+        val surface = credential(getString(R.string.orbit_vault_intro_title),
+            getString(R.string.orbit_vault_intro_body), orbit = true,
+            onBack = { if (target == Target.SETTINGS) showSettings() else finish() })
+        surface.actions.addView(style.button(getString(R.string.text_set_up_private_vault), true, ::chooseMethod))
+    }
+
+    private fun showRecoveryRecommendation(acknowledging: Boolean = false) {
+        if (!active || !appAuthorized || !session.isUnlocked()) return
+        val surface = credential(getString(R.string.orbit_protect_access),
+            getString(if (acknowledging) R.string.orbit_recovery_warning else R.string.orbit_recovery_explanation),
+            orbit = true, onBack = { if (acknowledging) showRecoveryRecommendation() else showRecoveryRecommendation(true) })
+        if (!acknowledging) {
+            surface.actions.addView(style.text(getString(R.string.orbit_recovery_warning), 13f, style.secondary).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, 0, 0, style.dp(12))
+            })
+            surface.actions.addView(style.button(getString(R.string.orbit_enable_recovery), true, ::openRecoverySettings))
+        }
+        surface.actions.addView(style.button(getString(R.string.orbit_continue_without_recovery), acknowledging) {
+            if (acknowledging) {
+                dismissRecoveryBanner()
+                target = Target.SHELL
+                showVault()
+            } else showRecoveryRecommendation(true)
+        })
+    }
+
+    private fun recoveryPreferences() = getSharedPreferences("nuvia_vault_recommendations", MODE_PRIVATE)
+
+    internal fun canShowRecoveryBanner(): Boolean = active && appAuthorized && session.isUnlocked() &&
+        !profile.recovery && !recoveryPreferences().getBoolean("recovery_dismissed", false) &&
+        profile.recoveryStatus(this) == RecoveryStatus.RECOMMENDED
+
+    internal fun dismissRecoveryBanner() {
+        if (active && appAuthorized && session.isUnlocked()) {
+            recoveryPreferences().edit().putBoolean("recovery_dismissed", true).apply()
+        }
+    }
+
+    internal fun openRecoverySettings() {
+        if (!active || !appAuthorized || busy || !session.isUnlocked()) return
+        target = Target.SETTINGS
+        showSettings(message = null, revealRecovery = true)
+    }
+
     private fun showSettings() = showSettings(null)
 
-    private fun showSettings(message: String?) {
+    private fun showSettings(message: String?, revealRecovery: Boolean = false) {
         val method = profile.method
         if (method != null && !session.isUnlocked()) return showUnlock()
         screen(getString(R.string.copy_private_vault), message) {
             if (method == null) {
-                addView(style.setting(getString(R.string.text_set_up_private_vault), getString(R.string.text_create_your_vault_pin_or_pattern), VaultGlyph.LOCK, ::chooseMethod))
+                addView(style.setting(getString(R.string.text_set_up_private_vault), getString(R.string.text_create_your_vault_pin_or_pattern), VaultGlyph.LOCK, ::showVaultIntro))
                 return@screen
             }
             addView(style.groupHeading(getString(R.string.vault_access_heading)))
@@ -452,11 +503,17 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             addView(style.setting(getString(R.string.vault_change_credential_method), getString(R.string.credential_current, getString(method.label)), VaultGlyph.KEY) {
                 showUnlock(fresh = ::chooseMethod)
             })
-            addView(style.settingWithBadge(getString(R.string.copy_biometric_unlock_recovery),
+            val recoveryRow = style.settingWithBadge(getString(R.string.copy_biometric_unlock_recovery),
                 profile.biometricSummary(this@VaultActivity), VaultGlyph.SHIELD,
-                    if (profile.biometrics && profile.recovery) null else getString(R.string.text_recommended)) { anchor ->
+                    getString(profile.recoveryStatus(this@VaultActivity).label)) { anchor ->
                 biometricFlow.confirm(profile, anchor) { verified -> showUnlock(fresh = verified) }
-            })
+            }
+            addView(recoveryRow)
+            if (revealRecovery) recoveryRow.post {
+                if (recoveryRow.isAttachedToWindow && active && session.isUnlocked()) {
+                    recoveryRow.requestRectangleOnScreen(android.graphics.Rect(0, 0, recoveryRow.width, recoveryRow.height), true)
+                }
+            }
             addView(style.groupHeading(getString(R.string.vault_protection_heading)))
             addView(style.setting(getString(R.string.copy_automatic_locking), getString(profile.options.autoLock.label), VaultGlyph.CLOCK, ::chooseLock))
             if (method == VaultMethod.PATTERN) addView(style.setting(getString(R.string.copy_pattern_trail),
@@ -471,12 +528,6 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             addView(style.groupHeading(getString(R.string.copy_important_information)))
             addView(style.infoPanel(getString(R.string.text_keep_your_vault_credential_safe),
                 getString(R.string.text_without_previously_enabled_biometric_recovery_a_forgotten_pin)))
-            addView(style.groupHeading(getString(R.string.text_keep_your_memories_protected)))
-            note(getString(R.string.text_create_encrypted_backups_regularly_to_protect_private_media))
-            addView(style.setting(getString(R.string.backup_vault_title), null, VaultGlyph.VAULT) {
-                target = Target.BACKUPS
-                backup.status()
-            })
         }
     }
 
@@ -685,9 +736,9 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = style.dp(8) })
     }
 
-    private fun LinearLayout.addInput(method: VaultMethod, hideTrail: Boolean, submit: (CharArray) -> Unit) {
-        val pad = if (method == VaultMethod.PATTERN) VaultPatternPad(this@VaultActivity, style, hideTrail, onSubmit = submit)
-        else VaultPinPad(this@VaultActivity, style, method.digits, onSubmit = submit)
+    private fun LinearLayout.addInput(method: VaultMethod, hideTrail: Boolean, orbit: Boolean = false, submit: (CharArray) -> Unit) {
+        val pad = if (method == VaultMethod.PATTERN) VaultPatternPad(this@VaultActivity, style, hideTrail, orbit, autoVerify = false, onSubmit = submit)
+        else VaultPinPad(this@VaultActivity, style, method.digits, orbit, autoVerify = false, onSubmit = submit)
         input = pad as VaultInput
         val column = object : FrameLayout(this@VaultActivity) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

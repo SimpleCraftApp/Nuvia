@@ -163,6 +163,7 @@ class VaultActivityTest {
                         assertEquals(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS, form.importantForContentCapture)
                     }
                 }
+                button(activity, "Set up Private Vault").performClick()
                 assertFalse(views(activity.window.decorView).filterIsInstance<TextView>().any { it.text == "6-digit PIN" })
                 pressMethod(activity, "4-digit PIN")
                 for (digit in "0857") button(activity, digit.toString()).performClick()
