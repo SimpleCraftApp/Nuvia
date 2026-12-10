@@ -6,7 +6,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.widget.LinearLayout
 
 /** A native window barrier. Protected content is invisible to rendering, input and accessibility. */
@@ -31,7 +30,7 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
     private var started = false
     private var exposed = false
     private var busy = false
-    private var ownsSecureFlag = false
+    private val capture by lazy { CaptureProtection.of(activity) }
     private var overlay: View? = null
     private var input: VaultInput? = null
     private var retry: Runnable? = null
@@ -59,7 +58,7 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
         lock.unsubscribe(watcher)
         lock.abandon(owner)
         clearChallenge()
-        if (lock.profile?.options?.protectScreens != false && lock.requiresGate) conceal()
+        if (!lock.allowed || protectRecents()) conceal()
     }
 
     fun stop() {
@@ -83,7 +82,14 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
     }
 
     fun contentChanged() {
-        if (overlay != null || !lock.allowed) setContentVisible(false)
+        if (overlay != null || !lock.allowed) {
+            capture.require(this, true)
+            setContentVisible(false)
+        }
+    }
+
+    fun windowFocused() {
+        if (overlay != null || !lock.allowed) capture.require(this, true)
     }
 
     fun localeChanged() {
@@ -95,7 +101,10 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
         if (lock.allowed) {
             clearChallenge()
             removeOverlay()
-            previewProtection()
+            if (Build.VERSION.SDK_INT >= 33 && activity !is VaultActivity) {
+                activity.setRecentsScreenshotEnabled(!protectRecents())
+            }
+            capture.require(this, false)
             if (!exposed) {
                 exposed = true
                 reveal()
@@ -108,7 +117,8 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
     }
 
     private fun conceal() {
-        secure()
+        capture.require(this, true)
+        if (Build.VERSION.SDK_INT >= 33) activity.setRecentsScreenshotEnabled(false)
         setContentVisible(false)
         if (overlay == null) show(activity.getString(R.string.copy_opening_nuvia)) {}
     }
@@ -117,25 +127,8 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
         activity.findViewById<ViewGroup>(android.R.id.content)?.visibility = if (visible) View.VISIBLE else View.INVISIBLE
     }
 
-    private fun secure() {
-        if (activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE == 0) {
-            activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            ownsSecureFlag = true
-        }
-    }
-
-    private fun previewProtection() {
-        val prevent = lock.profile?.let { it.enabled && it.options.protectScreens } == true
-        if (Build.VERSION.SDK_INT >= 33) {
-            if (activity !is VaultActivity) activity.setRecentsScreenshotEnabled(!prevent)
-        }
-        val keepSecure = (Build.VERSION.SDK_INT < 33 && prevent) || activity is AppLockSettingsActivity
-        if (keepSecure) secure()
-        else if (ownsSecureFlag) {
-            activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            ownsSecureFlag = false
-        }
-    }
+    private fun protectRecents(): Boolean =
+        lock.profile?.let { it.enabled && it.options.protectScreens } == true
 
     private fun removeBack() {
         if (Build.VERSION.SDK_INT >= 33) backCallback?.let(activity.onBackInvokedDispatcher::unregisterOnBackInvokedCallback)
@@ -244,6 +237,7 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
     }
 
     private fun install(view: View) {
+        capture.require(this, true)
         val decor = activity.window.decorView as ViewGroup
         overlay?.let(decor::removeView)
         view.isClickable = true

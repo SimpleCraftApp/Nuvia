@@ -110,8 +110,6 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private var actionAnchor: WeakReference<View>? = null
     private var gallerySurface: FrameLayout? = null
     private var galleryMenu: AnchoredViewerMenu? = null
-    private val menuProtection = Any()
-    private val trackPanelProtection = Any()
     private val searchProtection = Any()
     private var searchField: VaultSearchField? = null
     private var queuedSearch: Runnable? = null
@@ -241,7 +239,6 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         gallerySurface?.removeAllViews()
         gallerySurface = null
         galleryMenu = null
-        host.protectPrivatePanel(menuProtection, false)
         host.protectPrivatePanel(searchProtection, false)
         returnOffset = null
         navigationDock = null
@@ -374,7 +371,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
 
     private fun lockVault() {
         val reduced = NuviaVisualTheme.reducedMotion(host)
-        host.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        host.setSecure(true)
         service.session.lock()
         close()
         if (host.isFinishing || reduced) {
@@ -501,6 +498,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 rows.addView(row)
             }
         }
+        val menuProtection = Any()
         host.protectPrivatePanel(menuProtection, true)
         val shown = menu.showPanel(anchor, ScrollView(host).apply {
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
@@ -2268,6 +2266,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             }
         }
         host.setAdaptiveContentView(canvas)
+        host.protectVaultMedia()
         canvas.requestApplyInsets()
         visibility(visible)
         var rendererReady = false
@@ -2443,6 +2442,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         val title = if (audio) host.getString(R.string.text_audio_tracks) else host.getString(R.string.text_subtitles)
         if (tracks.isEmpty()) {
             val menu = viewerOverflow ?: return
+            val trackPanelProtection = Any()
             host.protectPrivatePanel(trackPanelProtection, true)
             val shown = menu.showPanel(actionAnchor?.get(), ScrollView(host).apply {
                 addView(LinearLayout(host).apply {

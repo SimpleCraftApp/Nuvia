@@ -162,6 +162,11 @@ class MainActivity : FlutterFragmentActivity() {
         gate.resume()
         if (gate.allowed) startup?.mark("galleryAuthorized")
     }
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) gate.windowFocused()
+    }
+
     override fun onPause() {
         iconPicker?.dismiss()
         iconPicker = null

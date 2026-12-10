@@ -49,6 +49,7 @@ class PrivateBrowsingUiTest {
                     submitPin(activity)
                 }
                 waitFor(scenario, "No private media yet")
+                assertCapture(scenario, expected = false)
                 val access = vault.session.storageAccess()
                 val folders = vault.storage.catalog(access) { catalog ->
                     val parent = catalog.create("Field notes", null)
@@ -236,8 +237,18 @@ class PrivateBrowsingUiTest {
                             source, CancellationSignal(), { _, _ -> }) {}
                     }
                 } finally { clip.delete() }
+                val saved = java.util.concurrent.CountDownLatch(1)
+                scenario.onActivity {
+                    val token = vault.session.token()
+                    vault.dispatch(operation = { options(VaultOptions(protectScreens = false), token) }) {
+                        assertEquals(VaultOutcome.SAVED, it.outcome)
+                        saved.countDown()
+                    }
+                }
+                assertTrue(saved.await(10, java.util.concurrent.TimeUnit.SECONDS))
                 scenario.recreate()
                 waitFor(scenario, "Unlock Private Vault")
+                assertCapture(scenario, expected = false)
                 scenario.onActivity { submitPin(it, explicit = false) }
                 waitFor(scenario, "Private Vault")
                 scenario.onActivity { tap(it, "Albums") }
@@ -252,6 +263,18 @@ class PrivateBrowsingUiTest {
                     tree(activity.window.decorView).filterIsInstance<androidx.media3.ui.PlayerView>()
                         .any { it.player?.playbackState == androidx.media3.common.Player.STATE_READY }
                 }
+                val captureAllowed = android.os.Build.VERSION.SDK_INT >= 33
+                assertCapture(scenario, expected = captureAllowed)
+                val firstPanel = Any()
+                val secondPanel = Any()
+                scenario.onActivity {
+                    it.protectPrivatePanel(firstPanel, true)
+                    it.protectPrivatePanel(secondPanel, true)
+                    it.protectPrivatePanel(firstPanel, false)
+                }
+                assertCapture(scenario, expected = false)
+                scenario.onActivity { it.protectPrivatePanel(secondPanel, false) }
+                assertCapture(scenario, expected = captureAllowed)
                 lateinit var slider: ViewerLevels
                 scenario.onActivity { activity ->
                     val pager = tree(activity.window.decorView).filterIsInstance<ViewerPager>().first { it.isShown }

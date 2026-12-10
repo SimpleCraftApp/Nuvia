@@ -1,0 +1,3 @@
+<resources>
+    <string name="vault_capture_explanation">スクリーンショットや画面録画を許可すると、暗号化された保管庫の外にコピーが作成されることがあります。最近使ったアプリのプレビューと機密性の高いセキュリティ画面は引き続き保護されます。</string>
+</resources>

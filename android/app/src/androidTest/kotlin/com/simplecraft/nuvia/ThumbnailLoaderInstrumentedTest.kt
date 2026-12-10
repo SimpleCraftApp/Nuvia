@@ -100,9 +100,20 @@ class ThumbnailLoaderInstrumentedTest {
             val unrelatedData = requireNotNull(unrelated.await())
             val decoded = BitmapFactory.decodeByteArray(data, 0, data.size)
             try {
-                assertTrue(decoded.width <= 128)
-                assertTrue(decoded.height <= 128)
-                assertTrue(Color.green(decoded.getPixel(decoded.width / 2, decoded.height / 2)) > 200)
+                val center = decoded.getPixel(decoded.width / 2, decoded.height / 2)
+                val raw = resolver.loadThumbnail(uri, android.util.Size(128, 128), null)
+                val providerSize = "${raw.width}x${raw.height}"
+                val providerColor = try {
+                    raw.getPixel(raw.width / 2, raw.height / 2)
+                } finally { raw.recycle() }
+                val dimensions = "Provider $providerSize, encoded ${decoded.width}x${decoded.height}"
+                assertTrue(dimensions, decoded.width <= 128)
+                assertTrue(dimensions, decoded.height <= 128)
+                assertTrue(
+                    "Provider center=0x${providerColor.toUInt().toString(16)}, " +
+                        "encoded center=0x${center.toUInt().toString(16)}",
+                    Color.green(center) > 200,
+                )
             } finally { decoded.recycle() }
             fixture.runOnMainSync {
                 assertArrayEquals(data, loader.cached(key))
