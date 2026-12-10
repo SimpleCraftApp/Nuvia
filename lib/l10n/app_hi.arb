@@ -413,5 +413,21 @@
   "internalStorage": "इंटरनल स्टोरेज",
   "folderSourceCount": "{volume} · {count}",
   "rateUs": "ऐप को रेट करें",
-  "playListingUnavailable": "Nuvia का स्टोर पेज उपलब्ध नहीं है।"
+  "playListingUnavailable": "Nuvia का स्टोर पेज उपलब्ध नहीं है।",
+  "proHeadline": "साथ मिलकर, एक बेहतर गैलरी।",
+  "proIntro": "अगर Nuvia आपकी रोज़मर्रा की ज़िंदगी का हिस्सा बन गया है, तो उसके आगे के विकास में सहयोग करें।",
+  "proPurpose": "Nuvia को सुंदर, तेज़, निजी और बारीकी से तैयार रखने में हमारी मदद करें।",
+  "proIndependent": "स्वतंत्र विकास में सहयोग करें",
+  "proIndependentBody": "Nuvia को बेहतर बनाते रहने में SimpleCraft की मदद करें।",
+  "proAdFree": "हमेशा विज्ञापन-मुक्त",
+  "proAdFreeBody": "बिना रुकावट अपनी यादों का आनंद लें।",
+  "proPersonalization": "खास मनपसंद रूप",
+  "proPersonalizationBody": "समर्थकों के लिए खास आइकन और उभार रंग।",
+  "proRecognition": "Pro समर्थक बैज",
+  "proRecognitionBody": "हमारे आभार की एक छोटी-सी निशानी।",
+  "proSupport": "Nuvia का समर्थन करें",
+  "proUnavailable": "खरीदारी अभी उपलब्ध नहीं है।",
+  "proPurchaseInfo": "एक बार की खरीदारी। कोई सदस्यता नहीं। हमेशा विज्ञापन-मुक्त।",
+  "proOptional": "आपके सहयोग की हमें कद्र है। यह पूरी तरह वैकल्पिक है।",
+  "proRestore": "खरीदारियाँ बहाल करें"
 }

@@ -413,5 +413,21 @@
   "internalStorage": "Penyimpanan internal",
   "folderSourceCount": "{volume} · {count}",
   "rateUs": "Beri nilai",
-  "playListingUnavailable": "Halaman Nuvia tidak tersedia."
+  "playListingUnavailable": "Halaman Nuvia tidak tersedia.",
+  "proHeadline": "Bersama, jadikan galeri lebih baik.",
+  "proIntro": "Jika Nuvia sudah menjadi bagian dari keseharian Anda, pertimbangkan untuk mendukung pengembangannya.",
+  "proPurpose": "Bantu kami menjaga Nuvia tetap indah, cepat, menjaga privasi, dan dirancang dengan cermat.",
+  "proIndependent": "Dukung pengembangan independen",
+  "proIndependentBody": "Bantu SimpleCraft terus menyempurnakan Nuvia.",
+  "proAdFree": "Selalu bebas iklan",
+  "proAdFreeBody": "Nikmati kenangan Anda tanpa gangguan.",
+  "proPersonalization": "Personalisasi eksklusif",
+  "proPersonalizationBody": "Ikon dan warna aksen khusus untuk pendukung.",
+  "proRecognition": "Lencana pendukung Pro",
+  "proRecognitionBody": "Tanda kecil terima kasih dari kami.",
+  "proSupport": "Dukung Nuvia",
+  "proUnavailable": "Pembelian belum tersedia.",
+  "proPurchaseInfo": "Pembelian satu kali. Tanpa langganan. Selalu bebas iklan.",
+  "proOptional": "Dukungan Anda kami hargai dan sepenuhnya sukarela.",
+  "proRestore": "Pulihkan pembelian"
 }

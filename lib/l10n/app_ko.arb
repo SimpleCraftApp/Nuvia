@@ -413,5 +413,21 @@
   "internalStorage": "내부 저장소",
   "folderSourceCount": "{volume} · {count}",
   "rateUs": "앱 평가하기",
-  "playListingUnavailable": "Nuvia 스토어 페이지를 사용할 수 없습니다."
+  "playListingUnavailable": "Nuvia 스토어 페이지를 사용할 수 없습니다.",
+  "proHeadline": "함께 만드는 더 나은 갤러리.",
+  "proIntro": "Nuvia가 일상의 일부가 되었다면, 지속적인 개발을 후원해 주세요.",
+  "proPurpose": "아름답고 빠르며 개인정보를 존중하는 Nuvia를 세심하게 만들어 가는 데 힘이 됩니다.",
+  "proIndependent": "독립 개발 후원",
+  "proIndependentBody": "SimpleCraft가 Nuvia를 계속 개선할 수 있게 도와주세요.",
+  "proAdFree": "언제나 광고 없이",
+  "proAdFreeBody": "방해 없이 소중한 추억을 즐기세요.",
+  "proPersonalization": "후원자 전용 꾸미기",
+  "proPersonalizationBody": "후원자를 위한 특별한 아이콘과 강조 색상.",
+  "proRecognition": "Pro 후원자 배지",
+  "proRecognitionBody": "감사의 마음을 담은 작은 표시입니다.",
+  "proSupport": "Nuvia 후원하기",
+  "proUnavailable": "아직 구매할 수 없습니다.",
+  "proPurchaseInfo": "한 번만 구매. 구독 없음. 언제나 광고 없음.",
+  "proOptional": "후원은 언제나 자율이며, 보내 주시는 마음에 감사드립니다.",
+  "proRestore": "구매 복원"
 }

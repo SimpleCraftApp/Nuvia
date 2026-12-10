@@ -74,7 +74,8 @@ import 'app_localizations_zh.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -82,7 +83,8 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations);
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -94,12 +96,13 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
@@ -119,7 +122,7 @@ abstract class AppLocalizations {
     Locale('ta'),
     Locale('zh'),
     Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans'),
-    Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')
+    Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
   ];
 
   /// No description provided for @createDeviceAlbum.
@@ -204,7 +207,13 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{done} completed · {skipped} skipped · {failed} failed · {remaining} unprocessed · {unknown} uncertain'**
-  String albumTransferResult(int done, int skipped, int failed, int remaining, int unknown);
+  String albumTransferResult(
+    int done,
+    int skipped,
+    int failed,
+    int remaining,
+    int unknown,
+  );
 
   /// No description provided for @language.
   ///
@@ -2605,9 +2614,106 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The Nuvia listing is unavailable.'**
   String get playListingUnavailable;
+
+  /// No description provided for @proHeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'A better gallery, together.'**
+  String get proHeadline;
+
+  /// No description provided for @proIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'If Nuvia has become a part of your everyday life, consider supporting its continued development.'**
+  String get proIntro;
+
+  /// No description provided for @proPurpose.
+  ///
+  /// In en, this message translates to:
+  /// **'Help us keep Nuvia beautiful, fast, private and thoughtfully crafted.'**
+  String get proPurpose;
+
+  /// No description provided for @proIndependent.
+  ///
+  /// In en, this message translates to:
+  /// **'Support independent development'**
+  String get proIndependent;
+
+  /// No description provided for @proIndependentBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Help SimpleCraft continue improving Nuvia.'**
+  String get proIndependentBody;
+
+  /// No description provided for @proAdFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Always ad-free'**
+  String get proAdFree;
+
+  /// No description provided for @proAdFreeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Enjoy your memories without interruptions.'**
+  String get proAdFreeBody;
+
+  /// No description provided for @proPersonalization.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclusive personalization'**
+  String get proPersonalization;
+
+  /// No description provided for @proPersonalizationBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Special supporter icons and accent colors.'**
+  String get proPersonalizationBody;
+
+  /// No description provided for @proRecognition.
+  ///
+  /// In en, this message translates to:
+  /// **'Pro supporter badge'**
+  String get proRecognition;
+
+  /// No description provided for @proRecognitionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A small symbol of our appreciation.'**
+  String get proRecognitionBody;
+
+  /// No description provided for @proSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Support Nuvia'**
+  String get proSupport;
+
+  /// No description provided for @proUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchases are not available yet.'**
+  String get proUnavailable;
+
+  /// No description provided for @proPurchaseInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time purchase. No subscription. Always ad-free.'**
+  String get proPurchaseInfo;
+
+  /// No description provided for @proOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Your support is appreciated, never required.'**
+  String get proOptional;
+
+  /// No description provided for @proRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore purchases'**
+  String get proRestore;
 }
 
-class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -2616,57 +2722,90 @@ class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> 
   }
 
   @override
-  bool isSupported(Locale locale) => <String>['ar', 'bn', 'de', 'en', 'es', 'fr', 'hi', 'id', 'ja', 'ko', 'pt', 'ru', 'ta', 'zh'].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>[
+    'ar',
+    'bn',
+    'de',
+    'en',
+    'es',
+    'fr',
+    'hi',
+    'id',
+    'ja',
+    'ko',
+    'pt',
+    'ru',
+    'ta',
+    'zh',
+  ].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
-
   // Lookup logic when language+script codes are specified.
   switch (locale.languageCode) {
-    case 'zh': {
-  switch (locale.scriptCode) {
-    case 'Hans': return AppLocalizationsZhHans();
-case 'Hant': return AppLocalizationsZhHant();
-   }
-  break;
-   }
+    case 'zh':
+      {
+        switch (locale.scriptCode) {
+          case 'Hans':
+            return AppLocalizationsZhHans();
+          case 'Hant':
+            return AppLocalizationsZhHant();
+        }
+        break;
+      }
   }
 
   // Lookup logic when language+country codes are specified.
   switch (locale.languageCode) {
-    case 'pt': {
-  switch (locale.countryCode) {
-    case 'BR': return AppLocalizationsPtBr();
-   }
-  break;
-   }
+    case 'pt':
+      {
+        switch (locale.countryCode) {
+          case 'BR':
+            return AppLocalizationsPtBr();
+        }
+        break;
+      }
   }
 
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'ar': return AppLocalizationsAr();
-    case 'bn': return AppLocalizationsBn();
-    case 'de': return AppLocalizationsDe();
-    case 'en': return AppLocalizationsEn();
-    case 'es': return AppLocalizationsEs();
-    case 'fr': return AppLocalizationsFr();
-    case 'hi': return AppLocalizationsHi();
-    case 'id': return AppLocalizationsId();
-    case 'ja': return AppLocalizationsJa();
-    case 'ko': return AppLocalizationsKo();
-    case 'pt': return AppLocalizationsPt();
-    case 'ru': return AppLocalizationsRu();
-    case 'ta': return AppLocalizationsTa();
-    case 'zh': return AppLocalizationsZh();
+    case 'ar':
+      return AppLocalizationsAr();
+    case 'bn':
+      return AppLocalizationsBn();
+    case 'de':
+      return AppLocalizationsDe();
+    case 'en':
+      return AppLocalizationsEn();
+    case 'es':
+      return AppLocalizationsEs();
+    case 'fr':
+      return AppLocalizationsFr();
+    case 'hi':
+      return AppLocalizationsHi();
+    case 'id':
+      return AppLocalizationsId();
+    case 'ja':
+      return AppLocalizationsJa();
+    case 'ko':
+      return AppLocalizationsKo();
+    case 'pt':
+      return AppLocalizationsPt();
+    case 'ru':
+      return AppLocalizationsRu();
+    case 'ta':
+      return AppLocalizationsTa();
+    case 'zh':
+      return AppLocalizationsZh();
   }
 
   throw FlutterError(
     'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
     'an issue with the localizations generation tool. Please file an issue '
     'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.'
+    'that was used.',
   );
 }

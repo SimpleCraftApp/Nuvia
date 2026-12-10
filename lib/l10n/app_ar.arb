@@ -413,5 +413,21 @@
   "internalStorage": "التخزين الداخلي",
   "folderSourceCount": "{volume} · {count}",
   "rateUs": "قيّم التطبيق",
-  "playListingUnavailable": "صفحة Nuvia غير متاحة."
+  "playListingUnavailable": "صفحة Nuvia غير متاحة.",
+  "proHeadline": "معًا نحو معرض أفضل.",
+  "proIntro": "إذا أصبح Nuvia جزءًا من يومك، يمكنك دعم استمرار تطويره.",
+  "proPurpose": "ساعدنا في الحفاظ على جمال Nuvia وسرعته وخصوصيته والعناية بتفاصيله.",
+  "proIndependent": "ادعم التطوير المستقل",
+  "proIndependentBody": "ساعد SimpleCraft على مواصلة تحسين Nuvia.",
+  "proAdFree": "بلا إعلانات دائمًا",
+  "proAdFreeBody": "استمتع بذكرياتك دون مقاطعة.",
+  "proPersonalization": "تخصيص حصري",
+  "proPersonalizationBody": "أيقونات وألوان تمييز خاصة بالداعمين.",
+  "proRecognition": "شارة داعم Pro",
+  "proRecognitionBody": "عربون تقدير صغير منّا.",
+  "proSupport": "ادعم Nuvia",
+  "proUnavailable": "الشراء غير متاح بعد.",
+  "proPurchaseInfo": "شراء لمرة واحدة. بلا اشتراك. بلا إعلانات دائمًا.",
+  "proOptional": "نقدّر دعمك، وهو اختياري تمامًا.",
+  "proRestore": "استعادة المشتريات"
 }

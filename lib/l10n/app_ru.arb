@@ -413,5 +413,21 @@
   "internalStorage": "Внутреннее хранение",
   "folderSourceCount": "{volume} — {count}",
   "rateUs": "Оцените приложение",
-  "playListingUnavailable": "Страница Nuvia недоступна."
+  "playListingUnavailable": "Страница Nuvia недоступна.",
+  "proHeadline": "Вместе сделаем галерею лучше.",
+  "proIntro": "Если Nuvia стала частью вашей повседневной жизни, вы можете поддержать её развитие.",
+  "proPurpose": "Помогите нам сохранить Nuvia красивой, быстрой, приватной и продуманной.",
+  "proIndependent": "Поддержите независимую разработку",
+  "proIndependentBody": "Помогите SimpleCraft улучшать Nuvia.",
+  "proAdFree": "Всегда без рекламы",
+  "proAdFreeBody": "Просматривайте свои воспоминания без перерывов.",
+  "proPersonalization": "Эксклюзивное оформление",
+  "proPersonalizationBody": "Особые значки и акцентные цвета для тех, кто нас поддерживает.",
+  "proRecognition": "Значок поддержки Pro",
+  "proRecognitionBody": "Небольшой знак нашей благодарности.",
+  "proSupport": "Поддержать Nuvia",
+  "proUnavailable": "Покупки пока недоступны.",
+  "proPurchaseInfo": "Разовая покупка. Без подписки. Всегда без рекламы.",
+  "proOptional": "Мы ценим вашу поддержку, и она полностью добровольна.",
+  "proRestore": "Восстановить покупки"
 }

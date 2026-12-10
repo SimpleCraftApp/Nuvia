@@ -413,5 +413,21 @@
   "internalStorage": "内部存储",
   "folderSourceCount": "{volume} · {count}",
   "rateUs": "为应用评分",
-  "playListingUnavailable": "Nuvia 的商店页面不可用。"
+  "playListingUnavailable": "Nuvia 的商店页面不可用。",
+  "proHeadline": "一起打造更好的图库。",
+  "proIntro": "如果 Nuvia 已成为你日常生活的一部分，欢迎支持它的持续开发。",
+  "proPurpose": "帮助我们让 Nuvia 保持美观、流畅，保护隐私，并继续打磨每个细节。",
+  "proIndependent": "支持独立开发",
+  "proIndependentBody": "帮助 SimpleCraft 持续改进 Nuvia。",
+  "proAdFree": "永久无广告",
+  "proAdFreeBody": "不受打扰，尽情回顾珍贵回忆。",
+  "proPersonalization": "专属个性化",
+  "proPersonalizationBody": "支持者专属图标和强调色。",
+  "proRecognition": "Pro 支持者徽章",
+  "proRecognitionBody": "一份小小的谢意。",
+  "proSupport": "支持 Nuvia",
+  "proUnavailable": "暂未开放购买。",
+  "proPurchaseInfo": "一次性购买。无需订阅。永久无广告。",
+  "proOptional": "感谢你的支持，是否支持完全由你决定。",
+  "proRestore": "恢复购买"
 }

@@ -413,5 +413,21 @@
   "internalStorage": "Interne Lagerung",
   "folderSourceCount": "{volume} · {count}",
   "rateUs": "Bewerte uns",
-  "playListingUnavailable": "Der Eintrag für Nuvia ist nicht verfügbar."
+  "playListingUnavailable": "Der Eintrag für Nuvia ist nicht verfügbar.",
+  "proHeadline": "Gemeinsam für eine bessere Galerie.",
+  "proIntro": "Wenn Nuvia zu deinem Alltag gehört, kannst du seine Weiterentwicklung unterstützen.",
+  "proPurpose": "Hilf uns, Nuvia schön, schnell, privat und sorgfältig gestaltet zu halten.",
+  "proIndependent": "Unabhängige Entwicklung unterstützen",
+  "proIndependentBody": "Hilf SimpleCraft, Nuvia weiter zu verbessern.",
+  "proAdFree": "Immer werbefrei",
+  "proAdFreeBody": "Genieße deine Erinnerungen ohne Unterbrechungen.",
+  "proPersonalization": "Exklusive Gestaltung",
+  "proPersonalizationBody": "Besondere Symbole und Akzentfarben für Unterstützende.",
+  "proRecognition": "Pro-Abzeichen",
+  "proRecognitionBody": "Ein kleines Zeichen unserer Wertschätzung.",
+  "proSupport": "Nuvia unterstützen",
+  "proUnavailable": "Käufe sind noch nicht verfügbar.",
+  "proPurchaseInfo": "Einmaliger Kauf. Kein Abo. Immer werbefrei.",
+  "proOptional": "Wir freuen uns über deine freiwillige Unterstützung.",
+  "proRestore": "Käufe wiederherstellen"
 }
