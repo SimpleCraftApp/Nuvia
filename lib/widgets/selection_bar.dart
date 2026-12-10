@@ -95,8 +95,10 @@ class GallerySelectionBar extends StatelessWidget {
             builder: (context, constraints) {
               final labelWidth =
                   MediaQuery.textScalerOf(context).scale(16 * factor) * 5.25;
-              final inline =
-                  constraints.maxWidth >= touch * 4 + 8 * 4 + labelWidth;
+              final compactWidth = touch * 4 + 8 * 4 + labelWidth;
+              final inline = constraints.maxWidth >= compactWidth;
+              final shareDeleteGap = (8 + constraints.maxWidth - compactWidth)
+                  .clamp(8.0, 18.0);
               return Row(
                 children: [
                   SelectionActionButton(
@@ -135,7 +137,7 @@ class GallerySelectionBar extends StatelessWidget {
                       emphasized: true,
                       onPressed: onShare,
                     ),
-                    const SizedBox(width: 8),
+                    SizedBox(width: shareDeleteGap),
                     Builder(
                       builder:
                           (anchor) => SelectionActionButton(

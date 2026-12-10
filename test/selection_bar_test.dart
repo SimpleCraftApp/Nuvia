@@ -37,7 +37,7 @@ void main() {
     ),
   );
 
-  testWidgets('phone-width selection separates share and delete by 8 dp', (
+  testWidgets('phone-width selection separates share and delete by 18 dp', (
     tester,
   ) async {
     await mount(tester, width: 390, remove: () {});
@@ -48,7 +48,7 @@ void main() {
     for (final target in [close, share, delete, more]) {
       expect(target.size, const Size(48, 48));
     }
-    expect(delete.left - share.right, 8);
+    expect(delete.left - share.right, 18);
     expect(more.left - delete.right, 8);
     expect(find.text('12 selected'), findsOneWidget);
   });

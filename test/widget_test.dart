@@ -702,6 +702,19 @@ void main() {
       await tester.longPress(find.byKey(ValueKey(gallery.items.first.uri)));
       await tester.tap(find.byKey(ValueKey(gallery.items.last.uri)));
       await tester.pumpAndSettle();
+      final share = tester.getRect(find.byIcon(Icons.share_outlined));
+      final remove = tester.getRect(find.byTooltip('Remove selected media'));
+      final shareButton = tester.getRect(
+        find.ancestor(
+          of: find.byIcon(Icons.share_outlined),
+          matching: find.byType(IconButton),
+        ),
+      );
+      expect(shareButton.contains(share.center), isTrue);
+      expect(shareButton.width, greaterThanOrEqualTo(48));
+      expect(remove.width, greaterThanOrEqualTo(48));
+      expect(remove.left - shareButton.right, 18);
+
       Future<void> chooseDelete() async {
         await tester.tap(find.byTooltip('Remove selected media'));
         await tester.pumpAndSettle();

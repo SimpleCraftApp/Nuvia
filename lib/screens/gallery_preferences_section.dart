@@ -568,6 +568,7 @@ Future<void> resetGalleryPreferences(
     context: context,
     builder:
         (dialog) => AlertDialog(
+          scrollable: true,
           title: Text(dialog.l10n.resetGalleryPreferences),
           content: Text(
             dialog
