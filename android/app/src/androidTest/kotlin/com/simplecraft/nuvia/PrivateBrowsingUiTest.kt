@@ -76,7 +76,7 @@ class PrivateBrowsingUiTest {
 
                 scenario.recreate()
                 waitFor(scenario, "Unlock Private Vault")
-                scenario.onActivity { submitPin(it) }
+                scenario.onActivity { submitPin(it, explicit = false) }
                 waitFor(scenario, "Private Vault")
                 scenario.onActivity { tap(it, "Albums") }
                 waitFor(scenario, "Field notes")
@@ -235,7 +235,7 @@ class PrivateBrowsingUiTest {
                 } finally { clip.delete() }
                 scenario.recreate()
                 waitFor(scenario, "Unlock Private Vault")
-                scenario.onActivity { submitPin(it) }
+                scenario.onActivity { submitPin(it, explicit = false) }
                 waitFor(scenario, "Private Vault")
                 scenario.onActivity { tap(it, "Albums") }
                 waitFor(scenario, "Field notes")
@@ -323,9 +323,9 @@ class PrivateBrowsingUiTest {
         else assertTrue(grid.performItemClick(cell, position, grid.getItemIdAtPosition(position)))
     }
 
-    private fun submitPin(activity: VaultActivity) {
+    private fun submitPin(activity: VaultActivity, explicit: Boolean = true) {
         for (digit in "4826") tap(activity, digit.toString())
-        tap(activity, "Continue")
+        if (explicit) tap(activity, "Continue")
     }
 
     private fun tap(activity: VaultActivity, label: String) {
