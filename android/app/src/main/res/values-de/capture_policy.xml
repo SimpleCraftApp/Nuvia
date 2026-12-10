@@ -1,3 +1,3 @@
 <resources>
-    <string name="vault_capture_explanation">Screenshots oder Bildschirmaufnahmen können Kopien außerhalb des verschlüsselten Tresors erzeugen. Vorschauen zuletzt verwendeter Apps und sensible Sicherheitsbildschirme bleiben geschützt.</string>
+    <string name="vault_capture_explanation">Screenshots und Bildschirmaufnahmen im Tresor sind gesperrt, um Vorschauen zuletzt verwendeter Apps zu schützen.</string>
 </resources>

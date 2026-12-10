@@ -263,8 +263,7 @@ class PrivateBrowsingUiTest {
                     tree(activity.window.decorView).filterIsInstance<androidx.media3.ui.PlayerView>()
                         .any { it.player?.playbackState == androidx.media3.common.Player.STATE_READY }
                 }
-                val captureAllowed = android.os.Build.VERSION.SDK_INT >= 33
-                assertCapture(scenario, expected = captureAllowed)
+                assertCapture(scenario, expected = false)
                 val firstPanel = Any()
                 val secondPanel = Any()
                 scenario.onActivity {
@@ -274,7 +273,7 @@ class PrivateBrowsingUiTest {
                 }
                 assertCapture(scenario, expected = false)
                 scenario.onActivity { it.protectPrivatePanel(secondPanel, false) }
-                assertCapture(scenario, expected = captureAllowed)
+                assertCapture(scenario, expected = false)
                 lateinit var slider: ViewerLevels
                 scenario.onActivity { activity ->
                     val pager = tree(activity.window.decorView).filterIsInstance<ViewerPager>().first { it.isShown }

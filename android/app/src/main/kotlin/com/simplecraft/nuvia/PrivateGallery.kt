@@ -371,7 +371,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
 
     private fun lockVault() {
         val reduced = NuviaVisualTheme.reducedMotion(host)
-        host.setSecure(true)
+        host.protectVaultWindow()
         service.session.lock()
         close()
         if (host.isFinishing || reduced) {
@@ -2266,7 +2266,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             }
         }
         host.setAdaptiveContentView(canvas)
-        host.protectVaultMedia()
+        host.protectVaultWindow()
         canvas.requestApplyInsets()
         visibility(visible)
         var rendererReady = false

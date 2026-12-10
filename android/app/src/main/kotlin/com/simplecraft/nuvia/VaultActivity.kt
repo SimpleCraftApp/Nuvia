@@ -68,7 +68,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != Intent.ACTION_SCREEN_OFF) return
-            setSecure(true)
+            protectVaultWindow()
             moveFlow.pause(screenLocked = true)
             session.pause()
             session.lock()
@@ -103,7 +103,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
             intent.getBooleanExtra(EXTRAS_SETTINGS, false) -> Target.SETTINGS
             else -> Target.SHELL
         }
-        setSecure(true)
+        protectVaultWindow()
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         if (NuviaVisualTheme.reducedMotion(this)) window.setWindowAnimations(0)
         style.applySystemBars(window)
@@ -147,7 +147,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun revokeVault() {
-        setSecure(true)
+        protectVaultWindow()
         appAuthorized = false
         active = false
         session.lock()
@@ -163,13 +163,13 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         if (!hasFocus) backup.hideKey()
         else {
             appGate.windowFocused()
-            applyScreenProtection()
+            protectVaultWindow()
             if (!busy) moveFlow.resume()
         }
     }
 
     override fun onPause() {
-        setSecure(true)
+        protectVaultWindow()
         appAuthorized = false
         active = false
         session.pause()
@@ -189,7 +189,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     override fun finish() {
-        setSecure(true)
+        protectVaultWindow()
         session.lock()
         moveFlow.pause(screenLocked = true)
         backup.discardOutcome()
@@ -199,7 +199,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     override fun onDestroy() {
-        setSecure(true)
+        protectVaultWindow()
         clearGallery()
         session.lock()
         backup.close()
@@ -226,20 +226,10 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private val capture by lazy { CaptureProtection.of(this) }
-    private var secureSurface = true
 
-    internal fun protectVaultMedia() {
-        setSecure(profile.options.protectScreens)
-    }
-
-    internal fun setSecure(secure: Boolean) {
-        secureSurface = secure
-        applyScreenProtection()
-    }
-
-    private fun applyScreenProtection() {
-        capture.require(this, secureSurface || Build.VERSION.SDK_INT < 33 ||
-            !active || !appAuthorized || !session.isUnlocked())
+    internal fun protectVaultWindow() {
+        // Overview can show a running task surface even with saved snapshots disabled.
+        capture.require(this, true)
     }
 
     /** Inline panels own protection until their dismissal has completed. */
@@ -307,7 +297,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         input = null
         countdown?.let(main::removeCallbacks)
         countdown = null
-        setSecure(true)
+        protectVaultWindow()
         return CredentialSurface(this, style, SecurityDomain.PRIVATE_VAULT, title, instructions,
             onBack = onBack, compact = compact, orbit = orbit).also {
             setAdaptiveContentView(it)
@@ -527,12 +517,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
                 if (profile.options.hideTrail) getString(R.string.text_hidden) else getString(R.string.text_visible), VaultGlyph.KEY) {
                 save(profile.options.copy(hideTrail = !profile.options.hideTrail))
             })
-            if (Build.VERSION.SDK_INT >= 33) {
-                addView(style.setting(getString(R.string.text_screenshot_protection), if (profile.options.protectScreens) getString(R.string.text_on) else getString(R.string.text_off), VaultGlyph.SHIELD) {
-                    save(profile.options.copy(protectScreens = !profile.options.protectScreens))
-                })
-                note(getString(R.string.vault_capture_explanation))
-            } else note(getString(R.string.text_screenshot_protection_is_on_for_this_android_version))
+            note(getString(R.string.vault_capture_explanation))
             addView(style.groupHeading(getString(R.string.copy_important_information)))
             addView(style.infoPanel(getString(R.string.text_keep_your_vault_credential_safe),
                 getString(R.string.text_without_previously_enabled_biometric_recovery_a_forgotten_pin)))
@@ -604,7 +589,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     private fun showVault(unlock: VaultUnlockTrace? = null, moveMessage: String? = null) {
         if (!session.isUnlocked()) return showUnlock()
         clearGallery()
-        setSecure(true)
+        protectVaultWindow()
         val ui = PrivateGallery(this, service, style)
         gallery = ui
         val sources = picked
@@ -618,7 +603,6 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         moveRequested = false
         ui.start(unlock) {
             if (gallery !== ui || !active || !appAuthorized || !appGate.allowed || !session.isUnlocked()) return@start
-            protectVaultMedia()
             moveMessage?.let(ui::announceCompletedMove)
             if (sources.isNotEmpty()) {
                 if (moving) ui.confirmMove(sources, album, fingerprints, receipt)
@@ -630,7 +614,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     internal fun startMove(sources: List<String>, album: java.util.UUID?, expected: Map<String, Pair<Long?, Long?>>,
                            receipt: VaultTransferReceipt?) {
         if (moveAccess() == null) return
-        setSecure(true)
+        protectVaultWindow()
         clearGallery()
         moveFlow.start(sources, album, expected, receipt)
     }
@@ -701,7 +685,7 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         input = null
         countdown?.let(main::removeCallbacks)
         countdown = null
-        setSecure(true)
+        protectVaultWindow()
         val root = ReadableScrollView(this, style.dp(680)).apply {
             isFillViewport = true
             setBackgroundColor(style.surface)
