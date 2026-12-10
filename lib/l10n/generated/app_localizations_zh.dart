@@ -1498,9 +1498,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get proIntro => '如果 Nuvia 已成为你日常的一部分，欢迎帮助我们让它继续保持美观、流畅，并保护隐私。';
 
   @override
-  String get proPurpose => '帮助我们让 Nuvia 保持美观、流畅，保护隐私，并继续打磨每个细节。';
-
-  @override
   String get proIndependent => '支持独立开发';
 
   @override
@@ -1531,10 +1528,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get proUnavailable => '暂未开放购买。';
 
   @override
-  String get proPurchaseInfo => '一次性购买。无需订阅。永久无广告。';
-
-  @override
-  String get proOptional => '感谢你的支持，是否支持完全由你决定。';
+  String get proPurchaseInfo => '一次性购买 · 无需订阅';
 
   @override
   String get proRestore => '恢复购买';
@@ -3034,9 +3028,6 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get proIntro => '如果 Nuvia 已成为你日常的一部分，欢迎帮助我们让它继续保持美观、流畅，并保护隐私。';
 
   @override
-  String get proPurpose => '帮助我们让 Nuvia 保持美观、流畅，保护隐私，并继续打磨每个细节。';
-
-  @override
   String get proIndependent => '支持独立开发';
 
   @override
@@ -3067,10 +3058,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get proUnavailable => '暂未开放购买。';
 
   @override
-  String get proPurchaseInfo => '一次性购买。无需订阅。永久无广告。';
-
-  @override
-  String get proOptional => '感谢你的支持，是否支持完全由你决定。';
+  String get proPurchaseInfo => '一次性购买 · 无需订阅';
 
   @override
   String get proRestore => '恢复购买';
@@ -4570,9 +4558,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get proIntro => '如果 Nuvia 已成為你日常的一部分，歡迎幫助我們讓它保持美觀、流暢，並尊重隱私。';
 
   @override
-  String get proPurpose => '幫助我們讓 Nuvia 保持美觀、流暢，尊重隱私，並用心打磨每個細節。';
-
-  @override
   String get proIndependent => '支持獨立開發';
 
   @override
@@ -4603,10 +4588,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get proUnavailable => '目前尚未開放購買。';
 
   @override
-  String get proPurchaseInfo => '單次購買。無須訂閱。永久無廣告。';
-
-  @override
-  String get proOptional => '感謝你的支持，是否支持完全由你決定。';
+  String get proPurchaseInfo => '單次購買 · 無須訂閱';
 
   @override
   String get proRestore => '回復購買';

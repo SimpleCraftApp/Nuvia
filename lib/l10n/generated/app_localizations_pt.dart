@@ -1582,10 +1582,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'Se o Nuvia faz parte do seu dia a dia, ajude a mantê-lo bonito, rápido e privado.';
 
   @override
-  String get proPurpose =>
-      'Ajude a manter o Nuvia bonito, rápido, privado e bem cuidado.';
-
-  @override
   String get proIndependent => 'Apoie o desenvolvimento independente';
 
   @override
@@ -1618,11 +1614,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get proUnavailable => 'As compras ainda não estão disponíveis.';
 
   @override
-  String get proPurchaseInfo =>
-      'Compra única. Sem assinatura. Sempre sem anúncios.';
-
-  @override
-  String get proOptional => 'Seu apoio é bem-vindo e totalmente opcional.';
+  String get proPurchaseInfo => 'Compra única · Sem assinatura';
 
   @override
   String get proRestore => 'Restaurar compras';
@@ -3206,10 +3198,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Se o Nuvia faz parte do seu dia a dia, ajude a mantê-lo bonito, rápido e privado.';
 
   @override
-  String get proPurpose =>
-      'Ajude a manter o Nuvia bonito, rápido, privado e bem cuidado.';
-
-  @override
   String get proIndependent => 'Apoie o desenvolvimento independente';
 
   @override
@@ -3242,11 +3230,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get proUnavailable => 'As compras ainda não estão disponíveis.';
 
   @override
-  String get proPurchaseInfo =>
-      'Compra única. Sem assinatura. Sempre sem anúncios.';
-
-  @override
-  String get proOptional => 'Seu apoio é bem-vindo e totalmente opcional.';
+  String get proPurchaseInfo => 'Compra única · Sem assinatura';
 
   @override
   String get proRestore => 'Restaurar compras';

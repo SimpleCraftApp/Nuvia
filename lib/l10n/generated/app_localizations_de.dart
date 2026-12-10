@@ -1578,10 +1578,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wenn Nuvia zu deinem Alltag gehört, hilf uns, die Galerie schön, schnell und privat zu halten.';
 
   @override
-  String get proPurpose =>
-      'Hilf uns, Nuvia schön, schnell, privat und sorgfältig gestaltet zu halten.';
-
-  @override
   String get proIndependent => 'Unabhängige Entwicklung unterstützen';
 
   @override
@@ -1615,11 +1611,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get proUnavailable => 'Käufe sind noch nicht verfügbar.';
 
   @override
-  String get proPurchaseInfo => 'Einmaliger Kauf. Kein Abo. Immer werbefrei.';
-
-  @override
-  String get proOptional =>
-      'Wir freuen uns über deine freiwillige Unterstützung.';
+  String get proPurchaseInfo => 'Einmaliger Kauf · Kein Abo';
 
   @override
   String get proRestore => 'Käufe wiederherstellen';

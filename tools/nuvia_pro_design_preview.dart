@@ -57,7 +57,7 @@ class _SupporterDesignPreview extends StatelessWidget {
                 ),
                 const SizedBox(height: 22),
                 Text(
-                  'Thank you for supporting Nuvia.',
+                  'Thank you for your support.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.displaySmall?.copyWith(
                     height: 1.08,
@@ -66,7 +66,7 @@ class _SupporterDesignPreview extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Your support helps us continue building software that puts people, privacy and quality first.',
+                  'You’re helping us continue creating beautiful, private and thoughtfully crafted software.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyLarge?.copyWith(color: muted),
                 ),
@@ -80,7 +80,10 @@ class _SupporterDesignPreview extends StatelessWidget {
                 Text(
                   'With appreciation, SimpleCraft.',
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: muted,
+                    fontStyle: FontStyle.italic,
+                  ),
                 ),
                 const SizedBox(height: 30),
                 Text(

@@ -1560,10 +1560,6 @@ class AppLocalizationsBn extends AppLocalizations {
       'Nuvia আপনার দিনের অংশ হলে, একে সুন্দর, দ্রুত ও গোপনীয়তা-সচেতন রাখতে সাহায্য করুন।';
 
   @override
-  String get proPurpose =>
-      'Nuvia-কে সুন্দর, দ্রুত, গোপনীয়তা-সচেতন ও যত্নে তৈরি রাখতে সাহায্য করুন।';
-
-  @override
   String get proIndependent => 'স্বাধীন উন্নয়নে সহায়তা করুন';
 
   @override
@@ -1596,12 +1592,7 @@ class AppLocalizationsBn extends AppLocalizations {
   String get proUnavailable => 'কেনাকাটা এখনও চালু হয়নি।';
 
   @override
-  String get proPurchaseInfo =>
-      'একবারের কেনাকাটা। কোনো সাবস্ক্রিপশন নেই। সব সময় বিজ্ঞাপনমুক্ত।';
-
-  @override
-  String get proOptional =>
-      'আপনার সহায়তার জন্য আমরা কৃতজ্ঞ। সহায়তা করা সম্পূর্ণ ঐচ্ছিক।';
+  String get proPurchaseInfo => 'একবারের কেনাকাটা · কোনো সাবস্ক্রিপশন নেই';
 
   @override
   String get proRestore => 'কেনাকাটা পুনরুদ্ধার করুন';

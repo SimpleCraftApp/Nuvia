@@ -1564,10 +1564,6 @@ class AppLocalizationsHi extends AppLocalizations {
       'अगर Nuvia आपके दिन का हिस्सा है, तो इसे सुंदर, तेज़ और निजी बनाए रखने में हमारी मदद करें।';
 
   @override
-  String get proPurpose =>
-      'Nuvia को सुंदर, तेज़, निजी और बारीकी से तैयार रखने में हमारी मदद करें।';
-
-  @override
   String get proIndependent => 'स्वतंत्र विकास में सहयोग करें';
 
   @override
@@ -1599,12 +1595,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get proUnavailable => 'खरीदारी अभी उपलब्ध नहीं है।';
 
   @override
-  String get proPurchaseInfo =>
-      'एक बार की खरीदारी। कोई सदस्यता नहीं। हमेशा विज्ञापन-मुक्त।';
-
-  @override
-  String get proOptional =>
-      'आपके सहयोग की हमें कद्र है। यह पूरी तरह वैकल्पिक है।';
+  String get proPurchaseInfo => 'एक बार की खरीदारी · कोई सदस्यता नहीं';
 
   @override
   String get proRestore => 'खरीदारियाँ बहाल करें';

@@ -1591,10 +1591,6 @@ class AppLocalizationsAr extends AppLocalizations {
       'إذا كان Nuvia جزءًا من يومك، ساعدنا في الحفاظ على جماله وسرعته واحترامه لخصوصيتك.';
 
   @override
-  String get proPurpose =>
-      'ساعدنا في الحفاظ على جمال Nuvia وسرعته وخصوصيته والعناية بتفاصيله.';
-
-  @override
   String get proIndependent => 'ادعم التطوير المستقل';
 
   @override
@@ -1625,11 +1621,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get proUnavailable => 'الشراء غير متاح بعد.';
 
   @override
-  String get proPurchaseInfo =>
-      'شراء لمرة واحدة. بلا اشتراك. بلا إعلانات دائمًا.';
-
-  @override
-  String get proOptional => 'نقدّر دعمك، وهو اختياري تمامًا.';
+  String get proPurchaseInfo => 'شراء لمرة واحدة · بلا اشتراك';
 
   @override
   String get proRestore => 'استعادة المشتريات';

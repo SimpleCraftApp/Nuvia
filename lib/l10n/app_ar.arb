@@ -416,7 +416,6 @@
   "playListingUnavailable": "صفحة Nuvia غير متاحة.",
   "proHeadline": "معًا نحو معرض أفضل.",
   "proIntro": "إذا كان Nuvia جزءًا من يومك، ساعدنا في الحفاظ على جماله وسرعته واحترامه لخصوصيتك.",
-  "proPurpose": "ساعدنا في الحفاظ على جمال Nuvia وسرعته وخصوصيته والعناية بتفاصيله.",
   "proIndependent": "ادعم التطوير المستقل",
   "proIndependentBody": "ساعد SimpleCraft على مواصلة تحسين Nuvia.",
   "proAdFree": "بلا إعلانات دائمًا",
@@ -427,7 +426,6 @@
   "proRecognitionBody": "عربون تقدير صغير منّا.",
   "proSupport": "ادعم Nuvia",
   "proUnavailable": "الشراء غير متاح بعد.",
-  "proPurchaseInfo": "شراء لمرة واحدة. بلا اشتراك. بلا إعلانات دائمًا.",
-  "proOptional": "نقدّر دعمك، وهو اختياري تمامًا.",
+  "proPurchaseInfo": "شراء لمرة واحدة · بلا اشتراك",
   "proRestore": "استعادة المشتريات"
 }

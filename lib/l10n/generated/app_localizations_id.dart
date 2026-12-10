@@ -1558,10 +1558,6 @@ class AppLocalizationsId extends AppLocalizations {
       'Jika Nuvia menemani keseharian Anda, bantu kami menjaganya tetap indah, cepat, dan menghormati privasi.';
 
   @override
-  String get proPurpose =>
-      'Bantu kami menjaga Nuvia tetap indah, cepat, menjaga privasi, dan dirancang dengan cermat.';
-
-  @override
   String get proIndependent => 'Dukung pengembangan independen';
 
   @override
@@ -1594,12 +1590,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get proUnavailable => 'Pembelian belum tersedia.';
 
   @override
-  String get proPurchaseInfo =>
-      'Pembelian satu kali. Tanpa langganan. Selalu bebas iklan.';
-
-  @override
-  String get proOptional =>
-      'Dukungan Anda kami hargai dan sepenuhnya sukarela.';
+  String get proPurchaseInfo => 'Pembelian satu kali · Tanpa langganan';
 
   @override
   String get proRestore => 'Pulihkan pembelian';

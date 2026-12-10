@@ -416,7 +416,6 @@
   "playListingUnavailable": "Nuvia 的商店页面不可用。",
   "proHeadline": "一起打造更好的图库。",
   "proIntro": "如果 Nuvia 已成为你日常的一部分，欢迎帮助我们让它继续保持美观、流畅，并保护隐私。",
-  "proPurpose": "帮助我们让 Nuvia 保持美观、流畅，保护隐私，并继续打磨每个细节。",
   "proIndependent": "支持独立开发",
   "proIndependentBody": "帮助 SimpleCraft 持续改进 Nuvia。",
   "proAdFree": "永久无广告",
@@ -427,7 +426,6 @@
   "proRecognitionBody": "一份小小的谢意。",
   "proSupport": "支持 Nuvia",
   "proUnavailable": "暂未开放购买。",
-  "proPurchaseInfo": "一次性购买。无需订阅。永久无广告。",
-  "proOptional": "感谢你的支持，是否支持完全由你决定。",
+  "proPurchaseInfo": "一次性购买 · 无需订阅",
   "proRestore": "恢复购买"
 }

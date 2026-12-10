@@ -1517,9 +1517,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get proIntro => 'Nuvia が日常の一部なら、美しく、軽快で、プライバシーを守るギャラリーづくりを応援してください。';
 
   @override
-  String get proPurpose => '美しく、軽快で、プライバシーを大切にした Nuvia を、これからも丁寧に作り続ける力になります。';
-
-  @override
   String get proIndependent => '独立した開発を支援';
 
   @override
@@ -1550,10 +1547,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get proUnavailable => '購入はまだご利用いただけません。';
 
   @override
-  String get proPurchaseInfo => '買い切り。定期購入なし。いつでも広告なし。';
-
-  @override
-  String get proOptional => 'ご支援は任意です。応援していただけるとうれしいです。';
+  String get proPurchaseInfo => '買い切り · 定期購入なし';
 
   @override
   String get proRestore => '購入を復元';

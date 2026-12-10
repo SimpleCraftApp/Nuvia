@@ -2627,12 +2627,6 @@ abstract class AppLocalizations {
   /// **'If Nuvia is part of your day, help us keep it beautiful, fast and private.'**
   String get proIntro;
 
-  /// No description provided for @proPurpose.
-  ///
-  /// In en, this message translates to:
-  /// **'Help us keep Nuvia beautiful, fast, private and thoughtfully crafted.'**
-  String get proPurpose;
-
   /// No description provided for @proIndependent.
   ///
   /// In en, this message translates to:
@@ -2696,14 +2690,8 @@ abstract class AppLocalizations {
   /// No description provided for @proPurchaseInfo.
   ///
   /// In en, this message translates to:
-  /// **'One-time purchase. No subscription. Always ad-free.'**
+  /// **'One-time purchase · No subscription'**
   String get proPurchaseInfo;
-
-  /// No description provided for @proOptional.
-  ///
-  /// In en, this message translates to:
-  /// **'Your support is appreciated, never required.'**
-  String get proOptional;
 
   /// No description provided for @proRestore.
   ///
