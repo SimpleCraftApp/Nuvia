@@ -132,6 +132,47 @@ class ThumbnailLoaderInstrumentedTest {
         }
     }
 
+    @Test fun allocationFailureCompletesAndPreTrimDecodeCannotRefillCache() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val resolver = instrumentation.targetContext.contentResolver
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val attempts = java.util.concurrent.atomic.AtomicInteger()
+        val loader = ThumbnailLoader(resolver, Handler(Looper.getMainLooper()), lowRam = true) { _, _ ->
+            when (attempts.incrementAndGet()) {
+                1 -> throw OutOfMemoryError("synthetic bitmap allocation failure")
+                2 -> {
+                    started.countDown()
+                    check(release.await(10, TimeUnit.SECONDS))
+                }
+            }
+            Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+        }
+        val key = ThumbnailLoader.Key(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, 1, 128)
+        try {
+            val failure = Result()
+            instrumentation.runOnMainSync { loader.load(1, key, ThumbnailPriority.VISIBLE, false, failure) }
+            assertNull(failure.await())
+
+            val beforeTrim = key.copy(modified = 2)
+            val pending = Result()
+            instrumentation.runOnMainSync { loader.load(2, beforeTrim, ThumbnailPriority.VISIBLE, false, pending) }
+            assertTrue(started.await(10, TimeUnit.SECONDS))
+            instrumentation.runOnMainSync { loader.trim() }
+            release.countDown()
+            assertNotNull(pending.await())
+            instrumentation.runOnMainSync { assertNull(loader.cached(beforeTrim)) }
+
+            val recovered = Result()
+            instrumentation.runOnMainSync { loader.load(3, beforeTrim, ThumbnailPriority.VISIBLE, false, recovered) }
+            assertNotNull(recovered.await())
+            instrumentation.runOnMainSync { assertNotNull(loader.cached(beforeTrim)) }
+        } finally {
+            release.countDown()
+            instrumentation.runOnMainSync { loader.close() }
+        }
+    }
+
     private class Result : MethodChannel.Result {
         private val delivered = CountDownLatch(1)
         private var value: ByteArray? = null

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nuvia/app/app.dart';
 import 'package:nuvia/app/preferences.dart';
 import 'package:nuvia/app/privacy.dart';
+import 'package:nuvia/media/album_actions.dart';
 import 'package:nuvia/media/gallery_client.dart';
 import 'package:nuvia/media/gallery_layout.dart';
 import 'package:nuvia/media/gallery_options.dart';
@@ -328,6 +329,77 @@ void main() {
     expect(gallery.lastFilter, favoriteGalleryItems);
     await tester.tap(find.byKey(ValueKey(favorite.uri)));
     expect(gallery.openedFilter, favoriteGalleryItems);
+  });
+
+  testWidgets('clears the open folder picker when access is revoked', (
+    tester,
+  ) async {
+    final gallery =
+        FakeGallery()
+          ..deviceAlbums = [
+            DeviceAlbum.fromMap({
+              'volume': 'external_primary',
+              'bucket': '7',
+              'name': 'Test folder',
+              'count': 1,
+              'cover': mediaRow(1),
+            }),
+          ];
+    addTearDown(gallery.events.close);
+    await tester.pumpWidget(
+      NuviaApp(
+        preferences: PreferencesController(channel: channel),
+        gallery: gallery,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Folder'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Folder'));
+    await tester.pumpAndSettle();
+    expect(find.text('Test folder'), findsOneWidget);
+    gallery.mode = AccessMode.none;
+    gallery.events.add(null);
+    await tester.pumpAndSettle();
+    expect(find.text('Test folder'), findsNothing);
+    expect(find.text('No accessible folders'), findsOneWidget);
+  });
+
+  testWidgets('clears the album destination when access is revoked', (
+    tester,
+  ) async {
+    final gallery =
+        FakeGallery()
+          ..deviceAlbums = [
+            DeviceAlbum.fromMap({
+              'volume': 'external_primary',
+              'bucket': '7',
+              'name': 'Test destination',
+              'count': 1,
+              'cover': mediaRow(1),
+              'path': 'Pictures/Test destination/',
+            }),
+          ];
+    addTearDown(gallery.events.close);
+    await tester.pumpWidget(
+      NuviaApp(
+        preferences: PreferencesController(channel: channel),
+        gallery: gallery,
+      ),
+    );
+    final session = GallerySession(gallery);
+    addTearDown(session.dispose);
+    await tester.pumpAndSettle();
+    final context = tester.element(find.byType(Scaffold).first);
+    unawaited(chooseDeviceAlbum(context, session, move: false));
+    await tester.pumpAndSettle();
+    expect(find.text('Test destination'), findsOneWidget);
+
+    gallery.mode = AccessMode.none;
+    gallery.events.add(null);
+    await tester.pumpAndSettle();
+    expect(find.text('Test destination'), findsNothing);
+    expect(find.text('No albums yet'), findsOneWidget);
   });
 
   testWidgets(

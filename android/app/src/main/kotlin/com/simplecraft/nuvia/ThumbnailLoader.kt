@@ -14,11 +14,18 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 /** Request, result and cache bookkeeping stay on main. Only admitted decoding reaches the workers. */
-internal class ThumbnailLoader(private val resolver: ContentResolver, private val main: Handler, lowRam: Boolean) {
+internal class ThumbnailLoader(
+    private val resolver: ContentResolver,
+    private val main: Handler,
+    lowRam: Boolean,
+    private val readProvider: (Key, CancellationSignal) -> Bitmap = { key, signal ->
+        resolver.loadThumbnail(key.uri, Size(key.edge, key.edge), signal)
+    },
+) {
     data class Key(val uri: Uri, val modified: Long, val edge: Int, val generation: Long = 0)
     private data class Client(val priority: ThumbnailPriority, val result: MethodChannel.Result)
     private class Work(val video: Boolean, val probe: Boolean, val expensive: Boolean,
-                       val telemetry: ThumbnailTelemetry.Ticket?) {
+                       val telemetry: ThumbnailTelemetry.Ticket?, val cacheGeneration: Int) {
         val signal = CancellationSignal()
         val clients = mutableMapOf<Int, Client>()
         var retry: Runnable? = null
@@ -36,6 +43,7 @@ internal class ThumbnailLoader(private val resolver: ContentResolver, private va
     private val queued = linkedMapOf<Key, Work>()
     private val running = mutableMapOf<Work, ThumbnailDemand>()
     private var closed = false
+    private var cacheGeneration = 0
     private val cache = object : LruCache<Key, ByteArray>((if (lowRam) 4 else 8) * 1024 * 1024) {
         override fun sizeOf(key: Key, value: ByteArray) = value.size + 256
     }
@@ -46,12 +54,12 @@ internal class ThumbnailLoader(private val resolver: ContentResolver, private va
     fun load(id: Int, key: Key, priority: ThumbnailPriority, video: Boolean, result: MethodChannel.Result,
              probe: Boolean = false, expensive: Boolean = false) {
         if (closed) { result.success(null); return }
+        cancel(id)
         cache.get(key)?.let {
             ThumbnailTelemetry.hit(privateMedia = false)
             result.success(it)
             return
         }
-        cancel(id)
         if (android.os.SystemClock.uptimeMillis() < (cooldown.get(key) ?: 0)) {
             result.success(null)
             return
@@ -74,7 +82,7 @@ internal class ThumbnailLoader(private val resolver: ContentResolver, private va
             discard(replace)
         }
         requests[id] = key
-        val work = Work(video, probe, expensive, ticket)
+        val work = Work(video, probe, expensive, ticket, cacheGeneration)
         work.clients[id] = Client(priority, result)
         pending[key] = work
         queued[key] = work
@@ -106,7 +114,7 @@ internal class ThumbnailLoader(private val resolver: ContentResolver, private va
                     } else null
                     val bitmap = preview ?: run {
                         val before = System.nanoTime()
-                        try { resolver.loadThumbnail(key.uri, Size(key.edge, key.edge), work.signal) }
+                        try { readProvider(key, work.signal) }
                         finally { work.telemetry?.provider(System.nanoTime() - before) }
                     }
                     try {
@@ -161,8 +169,9 @@ internal class ThumbnailLoader(private val resolver: ContentResolver, private va
 
     private fun complete(key: Key, work: Work, bytes: ByteArray?, outcome: ThumbnailOutcome) {
         pending.remove(key)
-        if (bytes != null) cache.put(key, bytes)
-        else if (!outcome.cancellation) cooldown.put(key, android.os.SystemClock.uptimeMillis() +
+        if (bytes != null) {
+            if (work.cacheGeneration == cacheGeneration) cache.put(key, bytes)
+        } else if (!outcome.cancellation) cooldown.put(key, android.os.SystemClock.uptimeMillis() +
             if (outcome == ThumbnailOutcome.SOURCE_IO) 1500L else 30000L)
         work.telemetry?.retryResult(work.attempts, bytes != null)
         work.telemetry?.finish(if (bytes == null) outcome else ThumbnailOutcome.COMPLETED)
@@ -223,10 +232,16 @@ internal class ThumbnailLoader(private val resolver: ContentResolver, private va
         cooldown.evictAll()
     }
 
-    fun trim() = cache.evictAll()
+    fun trim() {
+        cacheGeneration++
+        cache.evictAll()
+    }
 
     // Keep the most recent entries through a short foreground return.
-    fun trimForBackground() = cache.trimToSize(cache.maxSize() / 2)
+    fun trimForBackground() {
+        cacheGeneration++
+        cache.trimToSize(cache.maxSize() / 2)
+    }
 
     fun cachedBytes() = cache.size()
 
