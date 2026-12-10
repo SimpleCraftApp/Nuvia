@@ -47,12 +47,24 @@ internal object GalleryPreferences {
         context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
     }
 
+    internal val supporterAccents = mapOf(-3 to 0xead0a0, -4 to 0xe0b596, -5 to 0xe7c3bd)
+
+    fun supporterAccent(context: Context): Int? = if (NuviaPro.owned()) {
+        context.getSharedPreferences(STORE, Context.MODE_PRIVATE).getInt("supporterAccent", 0)
+            .takeIf { it in supporterAccents }
+    } else null
+
+    fun clearSupporterAccent(context: Context) {
+        context.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit().remove("supporterAccent").apply()
+    }
+
     fun load(context: Context): Map<String, Any?> {
         val prefs = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
         val result = mutableMapOf<String, Any?>()
         for ((key, options) in strings) result[key] = prefs.getString(key, options.first())
         for ((key, default) in booleans) result[key] = prefs.getBoolean(key, default)
         for ((key, default) in integers) result[key] = prefs.getInt(key, default)
+        result["supporterAccent"] = supporterAccent(context)
         result["navigationBar"] = prefs.getString("navigationBar", null)?.let { encoded ->
             runCatching {
                 val json = org.json.JSONObject(encoded)
@@ -82,6 +94,7 @@ internal object GalleryPreferences {
         value is Boolean -> key in booleans
         value is String -> strings[key]?.contains(value) == true
         value is Int -> when (key) {
+            "supporterAccent" -> value in supporterAccents
             "accentRgb" -> value in -1..0xffffff
             "galleryColumns" -> value in 2..5
             "interfaceScale" -> value in 85..120 && value % 5 == 0
@@ -93,7 +106,9 @@ internal object GalleryPreferences {
 
     fun save(context: Context, key: String?, value: Any?): Boolean {
         if (key == null || !isValid(key, value)) return false
+        if (key == "supporterAccent" && !NuviaPro.owned()) return false
         val edit = context.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit()
+        if (key == "accentRgb" || key == "dynamicColor" && value == true) edit.remove("supporterAccent")
         when (value) {
             is Map<*, *> -> edit.putString(key, org.json.JSONObject(value).toString())
             is Boolean -> edit.putBoolean(key, value)
@@ -113,7 +128,7 @@ internal object GalleryPreferences {
 
     internal fun removeGalleryKeys(prefs: android.content.SharedPreferences) {
         val editor = prefs.edit()
-        (strings.keys + booleans.keys + integers.keys + setOf("navigationBar", "privateGridColumns")).forEach { editor.remove(it) }
+        (strings.keys + booleans.keys + integers.keys + setOf("navigationBar", "privateGridColumns", "supporterAccent")).forEach { editor.remove(it) }
         editor.apply()
     }
 

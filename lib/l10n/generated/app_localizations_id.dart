@@ -1551,7 +1551,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get playListingUnavailable => 'Halaman Nuvia tidak tersedia.';
 
   @override
-  String get proHeadline => 'Bersama, jadikan galeri lebih baik.';
+  String get proHeadline => '|Bersama|, jadikan galeri lebih baik.';
 
   @override
   String get proIntro =>
@@ -1594,4 +1594,56 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get proRestore => 'Pulihkan pembelian';
+
+  @override
+  String get proChecking => 'Memeriksa pembelian…';
+
+  @override
+  String get proCheckout => 'Membuka Google Play…';
+
+  @override
+  String get proPending =>
+      'Pembayaran tertunda. Manfaat aktif setelah pembayaran selesai.';
+
+  @override
+  String get proRestoring => 'Memulihkan pembelian…';
+
+  @override
+  String get proRestored => 'Pembelian dipulihkan.';
+
+  @override
+  String get proNoPurchase => 'Pembelian Nuvia Pro tidak ditemukan.';
+
+  @override
+  String get proCanceled => 'Pembelian dibatalkan.';
+
+  @override
+  String get proFailed =>
+      'Penagihan Google Play tidak tersedia. Coba lagi nanti.';
+
+  @override
+  String get proFinalizing => 'Menyelesaikan pembelian…';
+
+  @override
+  String get proUnconfirmed =>
+      'Google Play tidak dapat mengonfirmasi pembelian.';
+
+  @override
+  String get proThanks => 'Terima kasih atas dukungan Anda.';
+
+  @override
+  String get proThanksBody =>
+      'Anda membantu kami terus membuat aplikasi yang indah, menjaga privasi, dan dirancang dengan cermat.';
+
+  @override
+  String get proSignoff => 'Salam hangat, SimpleCraft.';
+
+  @override
+  String get proRewardChampagne => 'Sampanye';
+
+  @override
+  String get proRewardBronze => 'Perunggu';
+
+  @override
+  String get proRewardRose => 'Sampanye rosé';
 }

@@ -1,0 +1,11 @@
+<resources>
+    <color name="nuvia_veil_champagne_left">#ead0a0</color>
+    <color name="nuvia_veil_champagne_right">#c5a16a</color>
+    <color name="nuvia_veil_champagne_background">#362b20</color>
+    <color name="nuvia_veil_bronze_left">#e0b596</color>
+    <color name="nuvia_veil_bronze_right">#bf855f</color>
+    <color name="nuvia_veil_bronze_background">#37251f</color>
+    <color name="nuvia_veil_rose_champagne_left">#e7c3bd</color>
+    <color name="nuvia_veil_rose_champagne_right">#c88f86</color>
+    <color name="nuvia_veil_rose_champagne_background">#3a292e</color>
+</resources>

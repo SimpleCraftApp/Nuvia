@@ -19,6 +19,7 @@ import 'privacy.dart';
 import 'theme.dart';
 import 'fluid_motion.dart';
 import 'haptics.dart';
+import 'pro_support.dart';
 
 class NuviaApp extends StatefulWidget {
   const NuviaApp({
@@ -38,6 +39,7 @@ class NuviaApp extends StatefulWidget {
 class _NuviaAppState extends State<NuviaApp> with WidgetsBindingObserver {
   (int?, InterfaceFont, double)? _style;
   bool? _amoled;
+  bool _wasPro = false;
   ThemeData? _light;
   ThemeData? _dark;
 
@@ -47,10 +49,22 @@ class _NuviaAppState extends State<NuviaApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    ProSupport.status.addListener(_syncSupporter);
+    ProSupport.attach();
+  }
+
+  void _syncSupporter() {
+    final owned = ProSupport.status.value.owned;
+    if (owned != _wasPro) {
+      _wasPro = owned;
+      unawaited(preferences.load());
+    }
   }
 
   @override
   void dispose() {
+    ProSupport.status.removeListener(_syncSupporter);
+    ProSupport.detach();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

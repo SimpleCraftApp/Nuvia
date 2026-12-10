@@ -2618,7 +2618,7 @@ abstract class AppLocalizations {
   /// No description provided for @proHeadline.
   ///
   /// In en, this message translates to:
-  /// **'A better gallery, together.'**
+  /// **'A better gallery, |together.|'**
   String get proHeadline;
 
   /// No description provided for @proIntro.
@@ -2698,6 +2698,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restore purchases'**
   String get proRestore;
+
+  /// No description provided for @proChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking purchase…'**
+  String get proChecking;
+
+  /// No description provided for @proCheckout.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening Google Play…'**
+  String get proCheckout;
+
+  /// No description provided for @proPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment pending. Benefits unlock after payment completes.'**
+  String get proPending;
+
+  /// No description provided for @proRestoring.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring purchases…'**
+  String get proRestoring;
+
+  /// No description provided for @proRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase restored.'**
+  String get proRestored;
+
+  /// No description provided for @proNoPurchase.
+  ///
+  /// In en, this message translates to:
+  /// **'No Nuvia Pro purchase found.'**
+  String get proNoPurchase;
+
+  /// No description provided for @proCanceled.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase canceled.'**
+  String get proCanceled;
+
+  /// No description provided for @proFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Play billing is unavailable. Try again later.'**
+  String get proFailed;
+
+  /// No description provided for @proFinalizing.
+  ///
+  /// In en, this message translates to:
+  /// **'Finishing your purchase…'**
+  String get proFinalizing;
+
+  /// No description provided for @proUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Play could not confirm ownership.'**
+  String get proUnconfirmed;
+
+  /// No description provided for @proThanks.
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you for your support.'**
+  String get proThanks;
+
+  /// No description provided for @proThanksBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You’re helping us continue creating beautiful, private and thoughtfully crafted software.'**
+  String get proThanksBody;
+
+  /// No description provided for @proSignoff.
+  ///
+  /// In en, this message translates to:
+  /// **'With appreciation, SimpleCraft.'**
+  String get proSignoff;
+
+  /// No description provided for @proRewardChampagne.
+  ///
+  /// In en, this message translates to:
+  /// **'Champagne'**
+  String get proRewardChampagne;
+
+  /// No description provided for @proRewardBronze.
+  ///
+  /// In en, this message translates to:
+  /// **'Bronze'**
+  String get proRewardBronze;
+
+  /// No description provided for @proRewardRose.
+  ///
+  /// In en, this message translates to:
+  /// **'Rose champagne'**
+  String get proRewardRose;
 }
 
 class _AppLocalizationsDelegate

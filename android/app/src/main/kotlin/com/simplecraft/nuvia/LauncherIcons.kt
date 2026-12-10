@@ -18,7 +18,7 @@ import android.widget.TextView
 import androidx.core.view.ViewCompat
 import java.util.concurrent.Executors
 
-internal enum class LauncherIcon(val title: Int, val icon: Int) {
+internal enum class LauncherIcon(val title: Int, val icon: Int, val supporter: Boolean = false) {
     Default(R.string.text_default, R.mipmap.ic_launcher),
     Mint(R.string.launcher_mint, R.mipmap.ic_launcher_mint),
     Charcoal(R.string.launcher_charcoal, R.mipmap.ic_launcher_charcoal),
@@ -29,7 +29,12 @@ internal enum class LauncherIcon(val title: Int, val icon: Int) {
     Lavender(R.string.launcher_lavender, R.mipmap.ic_launcher_lavender),
     Silver(R.string.launcher_silver, R.mipmap.ic_launcher_silver),
     Gold(R.string.launcher_gold, R.mipmap.ic_launcher_gold),
-    Forest(R.string.launcher_forest, R.mipmap.ic_launcher_forest);
+    Forest(R.string.launcher_forest, R.mipmap.ic_launcher_forest),
+    Champagne(R.string.pro_reward_champagne, R.mipmap.ic_launcher_champagne, true),
+    Bronze(R.string.pro_reward_bronze, R.mipmap.ic_launcher_bronze, true),
+    RoseChampagne(R.string.pro_reward_rose, R.mipmap.ic_launcher_rose_champagne, true);
+
+    fun available(owned: Boolean) = !supporter || owned
 
     fun component(context: Context) = ComponentName(context.packageName, context.packageName + ".Launcher" + name)
 }
@@ -39,8 +44,11 @@ internal object LauncherIcons {
     private const val SELECTED = "selected"
     private val executor = Executors.newSingleThreadExecutor()
     private fun prefs(context: Context) = context.getSharedPreferences("nuvia_launcher_icon", Context.MODE_PRIVATE)
-    fun selected(context: Context): LauncherIcon =
+    fun available() = LauncherIcon.entries.filter { it.available(NuviaPro.owned()) }
+    private fun stored(context: Context): LauncherIcon =
         LauncherIcon.entries.firstOrNull { it.name == prefs(context).getString(SELECTED, null) } ?: LauncherIcon.Default
+
+    fun selected(context: Context) = stored(context).takeIf { it.available(NuviaPro.owned()) } ?: LauncherIcon.Default
 
     fun previewContext(context: Context): Context {
         val configuration = Configuration(context.resources.configuration)
@@ -52,7 +60,7 @@ internal object LauncherIcons {
 
     fun choices(previews: Context) = mapOf(
         "selected" to selected(previews).name,
-        "choices" to LauncherIcon.entries.map { icon ->
+        "choices" to available().map { icon ->
             mapOf("id" to icon.name, "title" to previews.getString(icon.title),
                 "art" to AboutNuvia.iconBytes(requireNotNull(previews.getDrawable(icon.icon))))
         }
@@ -61,9 +69,10 @@ internal object LauncherIcons {
     fun reconcile(context: Context) {
         val app = context.applicationContext
         executor.execute {
-            val pending = prefs(app).getString(JOURNAL, null) ?: return@execute
+            val pending = prefs(app).getString(JOURNAL, null)
+            if (pending == null && stored(app).available(NuviaPro.owned())) return@execute
             val desired = LauncherIcon.entries.firstOrNull { it.name == pending } ?: LauncherIcon.Default
-            apply(app, desired)
+            apply(app, desired.takeIf { it.available(NuviaPro.owned()) } ?: LauncherIcon.Default)
         }
     }
 
@@ -77,6 +86,7 @@ internal object LauncherIcons {
     }
 
     private fun apply(app: Context, desired: LauncherIcon): Boolean = runCatching {
+        if (!desired.available(NuviaPro.owned())) return false
         val journal = prefs(app)
         if (!journal.edit().putString(JOURNAL, desired.name).commit()) return false
         val manager = app.packageManager
@@ -123,7 +133,7 @@ internal class LauncherIconPicker(private val owner: Activity) {
         val count = if (screen.screenWidthDp < 330 || screen.fontScale * style.factor > 1.35f) 2 else 3
         val grid = GridLayout(owner).apply { columnCount = count; useDefaultMargins = false }
         val previewContext = LauncherIcons.previewContext(owner)
-        for ((index, icon) in LauncherIcon.entries.withIndex()) {
+        for ((index, icon) in LauncherIcons.available().withIndex()) {
             val cell = LinearLayout(owner).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER

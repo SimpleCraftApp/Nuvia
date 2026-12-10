@@ -1588,7 +1588,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get playListingUnavailable => 'La fiche de Nuvia est indisponible.';
 
   @override
-  String get proHeadline => 'Une meilleure galerie, ensemble.';
+  String get proHeadline => 'Une meilleure galerie, |ensemble.|';
 
   @override
   String get proIntro =>
@@ -1631,4 +1631,55 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get proRestore => 'Restaurer les achats';
+
+  @override
+  String get proChecking => 'Vérification de l’achat…';
+
+  @override
+  String get proCheckout => 'Ouverture de Google Play…';
+
+  @override
+  String get proPending =>
+      'Paiement en attente. Les avantages seront activés après le paiement.';
+
+  @override
+  String get proRestoring => 'Restauration des achats…';
+
+  @override
+  String get proRestored => 'Achat restauré.';
+
+  @override
+  String get proNoPurchase => 'Aucun achat de Nuvia Pro trouvé.';
+
+  @override
+  String get proCanceled => 'Achat annulé.';
+
+  @override
+  String get proFailed =>
+      'Le paiement Google Play est indisponible. Réessayez plus tard.';
+
+  @override
+  String get proFinalizing => 'Finalisation de l’achat…';
+
+  @override
+  String get proUnconfirmed => 'Google Play n’a pas pu confirmer votre achat.';
+
+  @override
+  String get proThanks => 'Merci pour votre soutien.';
+
+  @override
+  String get proThanksBody =>
+      'Vous nous aidez à créer des applications soignées, élégantes et respectueuses de votre vie privée.';
+
+  @override
+  String get proSignoff => 'Avec toute notre reconnaissance, SimpleCraft.';
+
+  @override
+  String get proRewardChampagne => 'Champagne';
+
+  @override
+  String get proRewardBronze => 'Bronze';
+
+  @override
+  String get proRewardRose => 'Champagne rosé';
 }

@@ -5,6 +5,7 @@ import '../l10n/localization.dart';
 import '../media/gallery_options.dart';
 import 'interface_preferences.dart';
 import 'navigation_preferences.dart';
+import 'pro_support.dart';
 
 enum Appearance { system, light, dark, amoled }
 
@@ -35,6 +36,7 @@ class PreferencesController extends ChangeNotifier {
   int _languageRevision = 0;
   bool _savingLanguage = false;
   int accentRgb = -1;
+  int? supporterAccent;
   Set<GalleryLabel> labels = {
     GalleryLabel.durations,
     GalleryLabel.animatedBadges,
@@ -42,7 +44,9 @@ class PreferencesController extends ChangeNotifier {
   };
   int? systemAccent;
   int? get accent =>
-      dynamicColor
+      ProSupport.status.value.owned && proAccents.containsKey(supporterAccent)
+          ? 0xff000000 | proAccents[supporterAccent]!
+          : dynamicColor
           ? systemAccent
           : accentRgb < 0
           ? null
@@ -118,6 +122,7 @@ class PreferencesController extends ChangeNotifier {
             .firstOrNull ??
         StartupTab.photos;
     lastTab = values['lastTab'] == 1 ? 1 : 0;
+    supporterAccent = values['supporterAccent'] as int?;
     final rgb = values['accentRgb'];
     accentRgb = rgb is int && rgb >= 0 && rgb <= 0xffffff ? rgb : -1;
     labels = {
@@ -187,6 +192,7 @@ class PreferencesController extends ChangeNotifier {
   }
 
   void setDynamicColor(bool value) {
+    if (value) supporterAccent = null;
     dynamicColor = value;
     notifyListeners();
     _save('dynamicColor', value);
@@ -243,7 +249,25 @@ class PreferencesController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setSupporterAccent(int id) async {
+    if (!ProSupport.status.value.owned || !proAccents.containsKey(id)) return;
+    try {
+      await _channel.invokeMethod<void>('savePreference', {
+        'key': 'supporterAccent',
+        'value': id,
+      });
+      if (!ProSupport.status.value.owned) return;
+      supporterAccent = id;
+      notifyListeners();
+    } on PlatformException {
+      // Ownership may have been withdrawn since the picker opened.
+    } on MissingPluginException {
+      // No supporter selection can be persisted.
+    }
+  }
+
   void setAccent(int rgb) {
+    supporterAccent = null;
     accentRgb = rgb;
     dynamicColor = false;
     notifyListeners();

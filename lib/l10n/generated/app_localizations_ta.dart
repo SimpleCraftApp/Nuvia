@@ -1568,7 +1568,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get playListingUnavailable => 'Nuvia கடைப் பக்கம் கிடைக்கவில்லை.';
 
   @override
-  String get proHeadline => 'ஒன்றாக, ஒரு சிறந்த கேலரி.';
+  String get proHeadline => '|ஒன்றாக|, ஒரு சிறந்த கேலரி.';
 
   @override
   String get proIntro =>
@@ -1611,4 +1611,55 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get proRestore => 'வாங்கியவற்றை மீட்டெடு';
+
+  @override
+  String get proChecking => 'வாங்கியதைச் சரிபார்க்கிறது…';
+
+  @override
+  String get proCheckout => 'Google Play திறக்கிறது…';
+
+  @override
+  String get proPending =>
+      'பணம் செலுத்துவது நிலுவையில் உள்ளது. செலுத்திய பின் பலன்கள் கிடைக்கும்.';
+
+  @override
+  String get proRestoring => 'வாங்கியவற்றை மீட்டெடுக்கிறது…';
+
+  @override
+  String get proRestored => 'வாங்கியது மீட்டெடுக்கப்பட்டது.';
+
+  @override
+  String get proNoPurchase => 'Nuvia Pro வாங்கிய பதிவு எதுவும் கிடைக்கவில்லை.';
+
+  @override
+  String get proCanceled => 'வாங்குவது ரத்து செய்யப்பட்டது.';
+
+  @override
+  String get proFailed =>
+      'Google Play கட்டணச் சேவை கிடைக்கவில்லை. பிறகு மீண்டும் முயலுங்கள்.';
+
+  @override
+  String get proFinalizing => 'வாங்குவதை நிறைவு செய்கிறது…';
+
+  @override
+  String get proUnconfirmed => 'வாங்கியதை Google Play உறுதிசெய்ய முடியவில்லை.';
+
+  @override
+  String get proThanks => 'உங்கள் ஆதரவுக்கு நன்றி.';
+
+  @override
+  String get proThanksBody =>
+      'அழகான, தனியுரிமையை மதிக்கும் மென்பொருளை அக்கறையுடன் தொடர்ந்து உருவாக்க நீங்கள் உதவுகிறீர்கள்.';
+
+  @override
+  String get proSignoff => 'நன்றியுடன், SimpleCraft.';
+
+  @override
+  String get proRewardChampagne => 'ஷாம்பெயின்';
+
+  @override
+  String get proRewardBronze => 'வெண்கலம்';
+
+  @override
+  String get proRewardRose => 'ரோஸ் ஷாம்பெயின்';
 }
