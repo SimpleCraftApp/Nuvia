@@ -20,9 +20,6 @@ class BackupWindowProtectionTest {
 
     @Test fun backupWindowsLaunchAndKeepSystemCaptureDisabled() {
         ActivityScenario.launch(PublicBackupActivity::class.java).use { it.onActivity(::checkProtection) }
-        val cloud = Intent(context, CloudBackupActivity::class.java)
-            .putExtra(CloudBackupActivity.ARG_KIND, CloudArchiveKind.GALLERY.name)
-        ActivityScenario.launch<CloudBackupActivity>(cloud).use { it.onActivity(::checkProtection) }
         val vault = Intent(context, VaultActivity::class.java)
             .putExtra(VaultActivity.EXTRAS_BACKUPS, true)
         ActivityScenario.launch<VaultActivity>(vault).use { it.onActivity(::checkProtection) }

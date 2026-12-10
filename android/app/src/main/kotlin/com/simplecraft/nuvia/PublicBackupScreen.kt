@@ -34,7 +34,7 @@ internal class PublicBackupScreen(private val host: PublicBackupActivity) {
         if (args.isEmpty()) host.getString(resource) else host.getString(resource, *args)
 
     fun home(message: Int?, date: Long, name: String?, create: () -> Unit, check: () -> Unit,
-             restore: () -> Unit, cloud: () -> Unit) = page(R.string.public_backup_title, host::finish) {
+             restore: () -> Unit) = page(R.string.public_backup_title, host::finish) {
         if (message != null) note(string(message))
         addView(style.groupHeading(string(R.string.public_backup_last)))
         if (date == 0L) note(string(R.string.text_no_verified_backup_yet))
@@ -42,7 +42,6 @@ internal class PublicBackupScreen(private val host: PublicBackupActivity) {
         action(R.string.backup_create_gallery, true, create)
         addView(style.setting(string(R.string.backup_verify_gallery), null, VaultGlyph.CHECK, check))
         addView(style.setting(string(R.string.backup_restore_gallery), null, VaultGlyph.DOWNLOAD, restore))
-        addView(style.setting(string(R.string.cloud_backup), null, VaultGlyph.ARROW, cloud))
         addView(style.text(string(R.string.backup_privacy_title), 14f, strong = true)
             .apply { setPadding(0, style.dp(12), 0, style.dp(4)) })
         note(string(R.string.backup_privacy_body))
@@ -320,7 +319,7 @@ internal class PublicBackupScreen(private val host: PublicBackupActivity) {
         scroll.requestApplyInsets()
     }
 
-    fun wrongType(kind: CloudArchiveKind, cancel: () -> Unit, choose: () -> Unit) =
+    fun wrongType(kind: BackupArchiveKind, cancel: () -> Unit, choose: () -> Unit) =
         page(kind.wrongTitle, cancel) {
             note(string(kind.wrongBody))
             action(R.string.backup_choose_another, true, choose)
@@ -366,7 +365,6 @@ internal class PublicBackupScreen(private val host: PublicBackupActivity) {
             R.string.backup_gallery_q1 to R.string.backup_gallery_a1,
             R.string.backup_gallery_q2 to R.string.backup_gallery_a2,
             R.string.backup_gallery_q3 to R.string.backup_gallery_a3,
-            R.string.backup_gallery_q4 to R.string.backup_privacy_body,
         )) {
             addView(View(host).apply { setBackgroundColor(style.outline) }, -1, style.dp(1))
             val text = style.text(string(a), 14f, style.secondary).apply {

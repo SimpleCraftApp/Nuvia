@@ -3,8 +3,6 @@
     <string name="backup_vault_title">Privaten Tresor sichern und wiederherstellen</string>
     <string name="backup_vault_subtitle">Sichere deine privaten Fotos und Videos.</string>
     <string name="backup_gallery_subtitle">Sichere Galeriedateien, Favoriten und unterstützte Einstellungen.</string>
-    <string name="backup_vault_cloud">Cloud Backup für Cloud Backup</string>
-    <string name="backup_gallery_cloud">Galerie Cloud Backup</string>
     <string name="backup_create_vault">Tresor-Sicherung erstellen</string>
     <string name="backup_verify_vault">Tresor-Sicherung prüfen</string>
     <string name="backup_restore_vault">Tresor-Sicherung wiederherstellen</string>
@@ -12,22 +10,18 @@
     <string name="backup_verify_gallery">Galeriesicherung prüfen</string>
     <string name="backup_restore_gallery">Galeriesicherung wiederherstellen</string>
     <string name="backup_privacy_title">Deine Daten bleiben deine.</string>
-    <string name="backup_privacy_body">Sicherungen werden auf deinem Gerät verschlüsselt. Cloud-Speicher ist optional. Dateien werden nur hochgeladen, wenn du es veranlasst.</string>
+    <string name="backup_privacy_body">Sicherungen werden auf deinem Gerät verschlüsselt.</string>
     <string name="backup_vault_q1">Was enthält eine Vault Backup?</string>
     <string name="backup_vault_q2">Kann ich auf ein anderes Gerät wiederherstellen?</string>
-    <string name="backup_cloud_q">Wie wird Cloud Backup geschützt?</string>
     <string name="backup_gallery_q1">Was enthält eine Galerie Backup?</string>
     <string name="backup_gallery_a1">ausgewählte Galerie Medien, Albums, Favoriten und unterstützte Präferenzen.</string>
     <string name="backup_gallery_q2">Gibt es meine private Vault?</string>
     <string name="backup_gallery_a2">Private Vault hat eine eigene separate Backup.</string>
     <string name="backup_gallery_q3">Wird die Wiederherstellung meine bestehenden Fotos ersetzen?</string>
     <string name="backup_gallery_a3">Nuvia Skips Dateien mit identischem Inhalt. Wenn ein Name bereits mit unterschiedlichem Inhalt existiert, werden beide Dateien gespeichert.</string>
-    <string name="backup_gallery_q4">Sind meine Fotos automatisch hochgeladen?</string>
     <string name="backup_wrong_vault">Dies ist eine Tresor-Sicherung</string>
     <string name="backup_wrong_gallery">Dies ist eine Galeriesicherung</string>
     <string name="backup_use_vault">Öffne die Datei über „Privaten Tresor sichern und wiederherstellen“.</string>
     <string name="backup_use_gallery">Öffne die Datei über „Galerie sichern und wiederherstellen“.</string>
     <string name="backup_choose_another">Wählen Sie eine andere Datei</string>
-    <string name="backup_google_unavailable">Google Drive ist in diesem Bau nicht verfügbar.Lokale Backups sind verfügbar.</string>
-    <string name="backup_play_unavailable">Google Play Services sind für Google Drive erforderlich.</string>
 </resources>

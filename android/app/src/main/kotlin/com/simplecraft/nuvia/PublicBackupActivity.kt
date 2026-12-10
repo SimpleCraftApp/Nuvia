@@ -138,19 +138,9 @@ class PublicBackupActivity : FragmentActivity() {
         clearHeld()
         inventory = null
         screen.home(message, history.getLong("date", 0), history.getString("name", null), ::loadInventory,
-            { pick(Request(BackupAction.VERIFY)) }, { pick(Request(BackupAction.RESTORE)) }, ::openCloud)
+            { pick(Request(BackupAction.VERIFY)) }, { pick(Request(BackupAction.RESTORE)) })
     }
 
-    private fun openCloud() {
-        val code = picker.begin(Request(BackupAction.RESTORE)) ?: return
-        try {
-            startActivityForResult(Intent(this, CloudBackupActivity::class.java)
-                .putExtra(CloudBackupActivity.ARG_KIND, CloudArchiveKind.GALLERY.name), code)
-        } catch (_: RuntimeException) {
-            picker.take(code)
-            home(R.string.cloud_transfer_failed)
-        }
-    }
 
     private fun loadInventory() {
         selection = PublicBackupMedia.Selection(true, null, false, false)
@@ -228,7 +218,7 @@ class PublicBackupActivity : FragmentActivity() {
 
     private fun inspect(action: BackupAction, uri: Uri) {
         execute(action, task = { signal, _, _ ->
-            SafPublicBackupDocument(this, uri, signal).read().use(CloudArchiveKind.GALLERY::inspect)
+            SafPublicBackupDocument(this, uri, signal).read().use(BackupArchiveKind.GALLERY::inspect)
         }, failure = {
             if (it is WrongBackupType) screen.wrongType(it.actual, ::homePage) { pick(Request(action)) }
             else home(if (it is IllegalArgumentException) R.string.public_backup_format_hint else errorLabel(action, it))

@@ -3,8 +3,6 @@
     <string name="backup_vault_title">ব্যক্তিগত ভল্টের ব্যাকআপ ও পুনরুদ্ধার</string>
     <string name="backup_vault_subtitle">ব্যক্তিগত ছবি ও ভিডিও নিরাপদে ব্যাকআপ নিন।</string>
     <string name="backup_gallery_subtitle">গ্যালারির মিডিয়া, পছন্দের তালিকা ও সমর্থিত সেটিংসের ব্যাকআপ নিন।</string>
-    <string name="backup_vault_cloud">Cloud Backup সার্ভিস</string>
-    <string name="backup_gallery_cloud">গ্যালারি Cloud Backup</string>
     <string name="backup_create_vault">ভল্টের ব্যাকআপ তৈরি করুন</string>
     <string name="backup_verify_vault">ভল্টের ব্যাকআপ যাচাই করুন</string>
     <string name="backup_restore_vault">ভল্টের ব্যাকআপ পুনরুদ্ধার করুন</string>
@@ -12,22 +10,18 @@
     <string name="backup_verify_gallery">গ্যালারির ব্যাকআপ যাচাই করুন</string>
     <string name="backup_restore_gallery">গ্যালারির ব্যাকআপ পুনরুদ্ধার করুন</string>
     <string name="backup_privacy_title">আপনার ডেটা আপনারই থাকে।</string>
-    <string name="backup_privacy_body">আপনার ডিভাইসেই ব্যাকআপ এনক্রিপ্ট করা হয়। ক্লাউড স্টোরেজ ঐচ্ছিক এবং কিছুই স্বয়ংক্রিয়ভাবে আপলোড হয় না।</string>
+    <string name="backup_privacy_body">আপনার ডিভাইসেই ব্যাকআপ এনক্রিপ্ট করা হয়।</string>
     <string name="backup_vault_q1">একটি Vault সার্ভিস কি রয়েছে?</string>
     <string name="backup_vault_q2">আমি কি অন্য ডিভাইসে ফেরত দিতে পারি?</string>
-    <string name="backup_cloud_q">Cloud Backup কিভাবে সুরক্ষিত?</string>
     <string name="backup_gallery_q1">একটি গ্যালারি রেকর্ড কি রয়েছে?</string>
     <string name="backup_gallery_a1">নির্বাচিত গ্যালারি মিডিয়া, অ্যালবাম, পছন্দ এবং সমর্থিত পছন্দ।</string>
     <string name="backup_gallery_q2">এটা কি আমার ব্যক্তিগত ওয়াল্টের মধ্যে রয়েছে?</string>
     <string name="backup_gallery_a2">Private Vault নিজের নিজস্ব ব্যাকআপ আছে।</string>
     <string name="backup_gallery_q3">ফটোগ্রাফি কি আমার বর্তমান ফটোগ্রাফি বদলে দেবে?</string>
     <string name="backup_gallery_a3">Nuvia একই সামগ্রী সঙ্গে ফাইলগুলি স্কিপ করে. যদি একটি নাম বিভিন্ন সামগ্রী সঙ্গে ইতিমধ্যে আছে, তাহলে দুটি ফাইল সংরক্ষিত হয়.</string>
-    <string name="backup_gallery_q4">আমার ছবি কি স্বয়ংক্রিয়ভাবে আপলোড করা হয়?</string>
     <string name="backup_wrong_vault">এটি ব্যক্তিগত ভল্টের ব্যাকআপ</string>
     <string name="backup_wrong_gallery">এটি গ্যালারির ব্যাকআপ</string>
     <string name="backup_use_vault">ব্যক্তিগত ভল্টের ব্যাকআপ ও পুনরুদ্ধার থেকে এই ফাইল খুলুন।</string>
     <string name="backup_use_gallery">গ্যালারি ব্যাকআপ ও পুনরুদ্ধার থেকে এই ফাইল খুলুন।</string>
     <string name="backup_choose_another">অন্য ফাইল নির্বাচন করুন</string>
-    <string name="backup_google_unavailable">গুগল ড্রাইভ এই নির্মাণের মধ্যে পাওয়া যায় না. স্থানীয় সাবস্ক্রিপ পাওয়া যায়।</string>
-    <string name="backup_play_unavailable">গুগল ড্রাইভের জন্য Google Play পরিষেবা প্রয়োজন।</string>
 </resources>

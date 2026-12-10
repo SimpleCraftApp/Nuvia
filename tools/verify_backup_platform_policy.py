@@ -36,17 +36,14 @@ def main() -> None:
 
     activities = {entry.attrib[ANDROID + "name"].rsplit(".", 1)[-1]: entry
                   for entry in app.findall("activity")}
-    for name in ("CloudBackupActivity", "PublicBackupActivity", "VaultActivity"):
+    for name in ("PublicBackupActivity", "VaultActivity"):
         assert activities[name].attrib[ANDROID + "exported"] == "false"
-    callback = activities["CloudBackupRedirectActivity"]
-    assert callback.attrib[ANDROID + "exported"] == "true"
-    assert callback.attrib[ANDROID + "noHistory"] == "true"
-    routes = callback.findall("intent-filter/data")
-    assert len(routes) == 1
-    assert routes[0].attrib[ANDROID + "scheme"] == "msauth"
+    assert not any("CloudBackup" in name for name in activities)
+    assert all(entry.get(ANDROID + "scheme") != "msauth" for entry in app.iter("data"))
+    assert all(entry.get(ANDROID + "name") != "android.permission.INTERNET"
+               for entry in manifest if entry.tag.startswith("uses-permission"))
     package = manifest.attrib["package"]
     assert package == "com.simplecraft.nuvia"
-    assert routes[0].attrib[ANDROID + "host"] == package
     sharing = [provider for provider in app.findall("provider")
                if provider.attrib[ANDROID + "authorities"] == package + ".publicshares"]
     assert len(sharing) == 1

@@ -13,22 +13,15 @@ Android assigns each application ID its own data and Keystore namespace. The new
 
 NPB1 (passphrase or recovery key) and NVB1/NVB2 portable archive identifiers, authenticated headers, key derivation, stream encodings and checks are unchanged. The migration does not copy or decrypt legacy app-private files. The credential and Vault wrapping key alias strings retain their historical `com.aylinlabs.nuvia` prefixes. Android scopes those labels to the calling app, and changing them is independent of portable archive compatibility.
 
-## Register cloud providers
+## Provider migration history
 
-| Provider | Required registration for SimpleCraft Nuvia |
-| --- | --- |
-| Google Drive | In the existing Google Cloud project, add an Android OAuth client for `com.simplecraft.nuvia` and the SHA-1 of the installed signer. Keep Drive enabled, configure the consent screen and test users, and retain the `drive.file` scope. Set `NUVIA_GOOGLE_DRIVE_CONFIGURED=1` only when the matching Android client exists. |
-| Microsoft OneDrive | In the existing Microsoft Entra public-client registration, add the Android platform for `com.simplecraft.nuvia` with the signing certificate's Base64 SHA-1. Register `msauth://com.simplecraft.nuvia/<URI-escaped-signature-hash>`. Keep delegated `Files.ReadWrite.AppFolder` and the supported account types. Set `NUVIA_ONEDRIVE_CLIENT_ID` to the public registration UUID. |
-
-The testing signer's SHA-1 is `47:1A:AE:D4:93:0D:A7:99:C3:E9:BC:F6:79:85:A8:61:39:1D:46:79`. Its Entra signature value is `Rxqu1JMNp5nD6bz2eYWoYTkdRnk=` and its redirect is `msauth://com.simplecraft.nuvia/Rxqu1JMNp5nD6bz2eYWoYTkdRnk%3D`. Register store-delivered APKs with the Play app-signing fingerprint when it differs from the testing or upload key. Retain the old client and redirect registrations while the old package is supported. The testing APK ships with both provider registrations disabled until the new package has configured credentials. [Google Identity authorization](https://developer.android.com/identity/authorization) · [Microsoft mobile redirect setup](https://learn.microsoft.com/en-us/entra/identity-platform/scenario-mobile-app-configuration) · [Play app signing](https://developer.android.com/studio/publish/app-signing)
-
-Both installations use separate authorization state. After registering the new package, authorize with the same provider account and verify visibility of existing encrypted backups. A new Google Cloud project or Entra public client can change the app-specific access to existing files. If needed, download or export the encrypted archive in the legacy installation and restore it locally in SimpleCraft Nuvia. [Drive file scope](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) · [OneDrive app folders](https://learn.microsoft.com/en-us/graph/onedrive-sharepoint-appfolder)
+Stage 8E.4C removed the optional provider integrations. Existing encrypted archives can still be opened through the matching Gallery or Vault workflow. If an archive is stored remotely, retrieve it independently and select it in Android’s document picker.
 
 ## Identifier audit
 
 - The Gradle namespace and application ID, app/test package directories, Flutter platform channels, custom clipboard tag, Android build checks and instrumentation selectors use the SimpleCraft ID.
 - The share provider and Microsoft callback host derive from the application ID in the manifest. `PublicShareCopies` uses the running package's authority. The callback still requires the current package's redirect, a live attempt, matching state and PKCE. The new flow rejects the old callback host.
-- Launcher aliases remain package-relative. Private screens and cloud backup entry points retain their existing export restrictions. R8's Tesseract JNI rule names a third-party class and remains in force.
+- Launcher aliases remain package-relative. Private screens retain their existing export restrictions. R8's Tesseract JNI rule names a third-party class and remains in force.
 - Remaining legacy strings identify app-local Keystore labels, negative callback tests, migration instructions, or documented old APKs. Third-party license and attribution files were preserved.
 
 ## Local validation and release

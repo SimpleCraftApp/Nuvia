@@ -3,8 +3,6 @@
     <string name="backup_vault_title">プライベート保管庫のバックアップと復元</string>
     <string name="backup_vault_subtitle">プライベートな写真や動画を安全にバックアップします。</string>
     <string name="backup_gallery_subtitle">ギャラリーのメディア、お気に入り、対応する設定をバックアップします。</string>
-    <string name="backup_vault_cloud">クラウドバックアップ</string>
-    <string name="backup_gallery_cloud">ギャラリー クラウド バックアップ</string>
     <string name="backup_create_vault">保管庫のバックアップを作成</string>
     <string name="backup_verify_vault">保管庫のバックアップを確認</string>
     <string name="backup_restore_vault">保管庫のバックアップを復元</string>
@@ -12,22 +10,18 @@
     <string name="backup_verify_gallery">ギャラリーのバックアップを確認</string>
     <string name="backup_restore_gallery">ギャラリーのバックアップを復元</string>
     <string name="backup_privacy_title">データはあなたのものです。</string>
-    <string name="backup_privacy_body">バックアップは端末上で暗号化されます。クラウドの利用は任意で、アップロードは手動で開始した場合にのみ行われます。</string>
+    <string name="backup_privacy_body">バックアップは端末上で暗号化されます。</string>
     <string name="backup_vault_q1">Vault バックアップには何が含まれていますか?</string>
     <string name="backup_vault_q2">別のデバイスに復元できますか?</string>
-    <string name="backup_cloud_q">クラウドバックアップはどのように保護されていますか?</string>
     <string name="backup_gallery_q1">ギャラリーバックアップには何が含まれていますか?</string>
     <string name="backup_gallery_a1">選択したギャラリーメディア、アルバム、お気に入りおよびサポートされた好み。</string>
     <string name="backup_gallery_q2">私のプライベートワルトは含まれていますか?</string>
     <string name="backup_gallery_a2">Private Vault は独自のバックアップを持っています。</string>
     <string name="backup_gallery_q3">復元は既存の写真を置き換えるだろうか。</string>
     <string name="backup_gallery_a3">Nuvia は同じコンテンツを持つファイルをスキーします. 名前がすでに異なるコンテンツを持つ場合、両方のファイルが保存されます。</string>
-    <string name="backup_gallery_q4">私の写真は自動的にアップロードされますか?</string>
     <string name="backup_wrong_vault">プライベート保管庫のバックアップです</string>
     <string name="backup_wrong_gallery">ギャラリーのバックアップです</string>
     <string name="backup_use_vault">このファイルはプライベート保管庫のバックアップと復元から開いてください。</string>
     <string name="backup_use_gallery">このファイルはギャラリーのバックアップと復元から開いてください。</string>
     <string name="backup_choose_another">別のファイルを選択</string>
-    <string name="backup_google_unavailable">Google ドライブはこの構築では利用できません. 地元のバックアップが利用可能です。</string>
-    <string name="backup_play_unavailable">Google Play サービスは Google Drive に必要です。</string>
 </resources>

@@ -189,13 +189,6 @@ class AppLockActivityTest {
         assertFalse(shares.exported)
         assertTrue(shares.grantUriPermissions)
 
-        fun handlesRedirect(host: String) = manager.queryIntentActivities(
-            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("msauth://$host/test"))
-                .addCategory(Intent.CATEGORY_BROWSABLE).setPackage(packageName), 0,
-        ).any { it.activityInfo.name == CloudBackupRedirectActivity::class.java.name }
-
-        assertTrue(handlesRedirect(packageName))
-        assertFalse(handlesRedirect("com.aylinlabs.nuvia"))
     }
 
     private fun assertBackIsBelowBars(activity: Activity) {
