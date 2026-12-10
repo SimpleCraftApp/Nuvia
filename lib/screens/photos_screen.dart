@@ -1,4 +1,5 @@
 import '../l10n/localization.dart';
+import 'nuvia_pro.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -202,6 +203,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
       onStarted: () => _wordmarkPlayed = true,
     ),
     actions: [
+      ProBadge(compact: true, reduceMotion: preferences.reduceMotion),
       Builder(
         builder:
             (button) => IconButton(

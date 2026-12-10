@@ -758,5 +758,19 @@
     }
   },
   "rateUs": "Rate us",
-  "playListingUnavailable": "The Nuvia listing is unavailable."
+  "playListingUnavailable": "The Nuvia listing is unavailable.",
+  "proHeadline": "A better gallery, together.",
+  "proIntro": "If Nuvia is part of your day, help us keep it beautiful, fast and private.",
+  "proIndependent": "Support independent development",
+  "proIndependentBody": "Help SimpleCraft continue improving Nuvia.",
+  "proAdFree": "Always ad-free",
+  "proAdFreeBody": "Enjoy your memories without interruptions.",
+  "proPersonalization": "Exclusive personalization",
+  "proPersonalizationBody": "Special supporter icons and accent colors.",
+  "proRecognition": "Pro supporter badge",
+  "proRecognitionBody": "A small symbol of our appreciation.",
+  "proSupport": "Support Nuvia",
+  "proUnavailable": "Purchases are not available yet.",
+  "proPurchaseInfo": "One-time purchase · No subscription",
+  "proRestore": "Restore purchases"
 }

@@ -413,5 +413,19 @@
   "internalStorage": "內部儲存",
   "folderSourceCount": "{volume} · {count}",
   "rateUs": "為應用程式評分",
-  "playListingUnavailable": "Nuvia 的商店頁面無法使用。"
+  "playListingUnavailable": "Nuvia 的商店頁面無法使用。",
+  "proHeadline": "一起打造更好的相簿。",
+  "proIntro": "如果 Nuvia 已成為你日常的一部分，歡迎幫助我們讓它保持美觀、流暢，並尊重隱私。",
+  "proIndependent": "支持獨立開發",
+  "proIndependentBody": "幫助 SimpleCraft 持續改進 Nuvia。",
+  "proAdFree": "永久無廣告",
+  "proAdFreeBody": "不受打擾，盡情回顧珍貴回憶。",
+  "proPersonalization": "專屬個人化",
+  "proPersonalizationBody": "支持者專屬圖示和強調色。",
+  "proRecognition": "Pro 支持者徽章",
+  "proRecognitionBody": "一份小小的謝意。",
+  "proSupport": "支持 Nuvia",
+  "proUnavailable": "目前尚未開放購買。",
+  "proPurchaseInfo": "單次購買 · 無須訂閱",
+  "proRestore": "回復購買"
 }

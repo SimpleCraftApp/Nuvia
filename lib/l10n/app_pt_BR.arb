@@ -413,5 +413,19 @@
   "internalStorage": "Armazenamento interno",
   "folderSourceCount": "{volume} · {count}",
   "rateUs": "Avalie o app",
-  "playListingUnavailable": "A página do Nuvia não está disponível."
+  "playListingUnavailable": "A página do Nuvia não está disponível.",
+  "proHeadline": "Uma galeria melhor, juntos.",
+  "proIntro": "Se o Nuvia faz parte do seu dia a dia, ajude a mantê-lo bonito, rápido e privado.",
+  "proIndependent": "Apoie o desenvolvimento independente",
+  "proIndependentBody": "Ajude a SimpleCraft a continuar melhorando o Nuvia.",
+  "proAdFree": "Sempre sem anúncios",
+  "proAdFreeBody": "Aproveite suas lembranças sem interrupções.",
+  "proPersonalization": "Personalização exclusiva",
+  "proPersonalizationBody": "Ícones e cores de destaque especiais para apoiadores.",
+  "proRecognition": "Selo de apoiador Pro",
+  "proRecognitionBody": "Um pequeno gesto de agradecimento.",
+  "proSupport": "Apoiar o Nuvia",
+  "proUnavailable": "As compras ainda não estão disponíveis.",
+  "proPurchaseInfo": "Compra única · Sem assinatura",
+  "proRestore": "Restaurar compras"
 }
