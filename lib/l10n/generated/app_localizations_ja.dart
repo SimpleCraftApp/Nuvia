@@ -1514,7 +1514,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get proHeadline => '一緒に、もっと良いギャラリーへ。';
 
   @override
-  String get proIntro => 'Nuvia が日常の一部になっていたら、今後の開発を応援していただけるとうれしいです。';
+  String get proIntro => 'Nuvia が日常の一部なら、美しく、軽快で、プライバシーを守るギャラリーづくりを応援してください。';
 
   @override
   String get proPurpose => '美しく、軽快で、プライバシーを大切にした Nuvia を、これからも丁寧に作り続ける力になります。';

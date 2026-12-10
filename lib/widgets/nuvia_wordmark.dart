@@ -278,3 +278,30 @@ final _letters = <Path>[
     ..lineTo(371.0, 114.0)
     ..close(),
 ];
+
+/// The standalone Veil mark, excluding the letters and entrance animation.
+class NuviaVeilMark extends StatelessWidget {
+  const NuviaVeilMark({super.key, required this.color});
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: const Size.square(40),
+    painter: _VeilMarkPainter(color),
+  );
+}
+
+class _VeilMarkPainter extends CustomPainter {
+  const _VeilMarkPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 100, size.height / 100);
+    canvas.drawPath(_WordmarkPainter._veilOutline, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_VeilMarkPainter oldDelegate) =>
+      oldDelegate.color != color;
+}

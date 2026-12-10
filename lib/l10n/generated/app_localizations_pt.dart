@@ -1579,7 +1579,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get proIntro =>
-      'Se o Nuvia faz parte do seu dia a dia, considere apoiar seu desenvolvimento.';
+      'Se o Nuvia faz parte do seu dia a dia, ajude a mantê-lo bonito, rápido e privado.';
 
   @override
   String get proPurpose =>
@@ -3203,7 +3203,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get proIntro =>
-      'Se o Nuvia faz parte do seu dia a dia, considere apoiar seu desenvolvimento.';
+      'Se o Nuvia faz parte do seu dia a dia, ajude a mantê-lo bonito, rápido e privado.';
 
   @override
   String get proPurpose =>

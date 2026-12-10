@@ -2624,7 +2624,7 @@ abstract class AppLocalizations {
   /// No description provided for @proIntro.
   ///
   /// In en, this message translates to:
-  /// **'If Nuvia has become a part of your everyday life, consider supporting its continued development.'**
+  /// **'If Nuvia is part of your day, help us keep it beautiful, fast and private.'**
   String get proIntro;
 
   /// No description provided for @proPurpose.

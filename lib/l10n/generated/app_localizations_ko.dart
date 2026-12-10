@@ -1517,7 +1517,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get proHeadline => '함께 만드는 더 나은 갤러리.';
 
   @override
-  String get proIntro => 'Nuvia가 일상의 일부가 되었다면, 지속적인 개발을 후원해 주세요.';
+  String get proIntro =>
+      'Nuvia가 일상의 일부라면, 아름답고 빠르며 개인정보를 존중하는 갤러리를 만드는 데 힘을 보태 주세요.';
 
   @override
   String get proPurpose => '아름답고 빠르며 개인정보를 존중하는 Nuvia를 세심하게 만들어 가는 데 힘이 됩니다.';

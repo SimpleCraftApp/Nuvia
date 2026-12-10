@@ -45,7 +45,7 @@ class SettingsScreen extends StatelessWidget {
           children: [
             ScreenHeader(
               title: context.l10n.settings,
-              actions: const [ProBadge()],
+              actions: [ProBadge(reduceMotion: preferences.reduceMotion)],
             ),
             StorageDashboard(active: active),
             GeneralPreferencesSection(preferences: preferences),

@@ -203,7 +203,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
       onStarted: () => _wordmarkPlayed = true,
     ),
     actions: [
-      const ProBadge(compact: true),
+      ProBadge(compact: true, reduceMotion: preferences.reduceMotion),
       Builder(
         builder:
             (button) => IconButton(

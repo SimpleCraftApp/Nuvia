@@ -1495,7 +1495,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get proHeadline => '一起打造更好的图库。';
 
   @override
-  String get proIntro => '如果 Nuvia 已成为你日常生活的一部分，欢迎支持它的持续开发。';
+  String get proIntro => '如果 Nuvia 已成为你日常的一部分，欢迎帮助我们让它继续保持美观、流畅，并保护隐私。';
 
   @override
   String get proPurpose => '帮助我们让 Nuvia 保持美观、流畅，保护隐私，并继续打磨每个细节。';
@@ -3031,7 +3031,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get proHeadline => '一起打造更好的图库。';
 
   @override
-  String get proIntro => '如果 Nuvia 已成为你日常生活的一部分，欢迎支持它的持续开发。';
+  String get proIntro => '如果 Nuvia 已成为你日常的一部分，欢迎帮助我们让它继续保持美观、流畅，并保护隐私。';
 
   @override
   String get proPurpose => '帮助我们让 Nuvia 保持美观、流畅，保护隐私，并继续打磨每个细节。';
@@ -4567,7 +4567,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get proHeadline => '一起打造更好的相簿。';
 
   @override
-  String get proIntro => '如果 Nuvia 已成為你日常生活的一部分，歡迎支持我們繼續開發。';
+  String get proIntro => '如果 Nuvia 已成為你日常的一部分，歡迎幫助我們讓它保持美觀、流暢，並尊重隱私。';
 
   @override
   String get proPurpose => '幫助我們讓 Nuvia 保持美觀、流暢，尊重隱私，並用心打磨每個細節。';

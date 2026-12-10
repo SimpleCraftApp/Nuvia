@@ -1572,7 +1572,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get proIntro =>
-      'Nuvia உங்கள் அன்றாட வாழ்வின் ஒரு பகுதியாக இருந்தால், அதன் தொடர்ச்சியான மேம்பாட்டை ஆதரிக்கலாம்.';
+      'Nuvia உங்கள் அன்றாட வாழ்வின் ஒரு பகுதியாக இருந்தால், அதை அழகாகவும் வேகமாகவும் தனியுரிமையுடனும் வைத்திருக்க உதவுங்கள்.';
 
   @override
   String get proPurpose =>

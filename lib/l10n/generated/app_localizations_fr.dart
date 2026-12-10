@@ -1592,7 +1592,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get proIntro =>
-      'Si Nuvia fait partie de votre quotidien, vous pouvez soutenir son développement.';
+      'Si Nuvia fait partie de votre quotidien, aidez-nous à la garder belle, rapide et respectueuse de votre vie privée.';
 
   @override
   String get proPurpose =>

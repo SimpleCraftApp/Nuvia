@@ -1586,7 +1586,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get proIntro =>
-      'Si Nuvia ya forma parte de tu día a día, considera apoyar su desarrollo.';
+      'Si Nuvia forma parte de tu día a día, ayúdanos a mantenerla bonita, rápida y privada.';
 
   @override
   String get proPurpose =>
