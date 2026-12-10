@@ -72,7 +72,7 @@ class AppLockActivityTest {
                 awaitText(scenario,"Unlock Nuvia")
                 scenario.onActivity {
                     assertTrue(it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
-                    pin(it,"7319")
+                    pin(it,"7319", explicit = false)
                 }
                 awaitText(scenario,"Disable App Lock")
             }
@@ -96,7 +96,7 @@ class AppLockActivityTest {
 
             ActivityScenario.launch(AppLockSettingsActivity::class.java).use { scenario ->
                 awaitText(scenario,"Unlock Nuvia")
-                scenario.onActivity { pin(it,"7319") }
+                scenario.onActivity { pin(it,"7319", explicit = false) }
                 awaitText(scenario,"Disable App Lock")
                 scenario.onActivity { press(it,"Disable App Lock"); pin(it,"0000") }
                 awaitText(scenario,"That PIN didn’t match.")
@@ -220,9 +220,9 @@ class AppLockActivityTest {
         point(path.last(), MotionEvent.ACTION_UP)
     }
 
-    private fun pin(activity: Activity, digits: String) {
+    private fun pin(activity: Activity, digits: String, explicit: Boolean = true) {
         for (digit in digits) press(activity,digit.toString())
-        press(activity,"Continue")
+        if (explicit) press(activity,"Continue")
     }
 
     private fun press(activity: Activity, label: String) {

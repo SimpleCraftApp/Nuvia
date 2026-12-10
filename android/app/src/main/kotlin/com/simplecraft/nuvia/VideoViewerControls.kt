@@ -378,6 +378,8 @@ internal class VideoViewerControls(
         view.animate().scaleX(1f).scaleY(1f).setDuration(ViewerMotion.TOUCH).start()
     }
 
+    fun hasKeyboardFocus(): Boolean = !isInTouchMode && hasFocus()
+
     override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean =
         hitTargetsVisible && super.dispatchTouchEvent(event)
 

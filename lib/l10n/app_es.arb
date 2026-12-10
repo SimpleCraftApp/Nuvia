@@ -411,5 +411,7 @@
   "launchLegacy": "Informe anterior",
   "resetActiveFilters": "Reiniciar filtros ({count} activos)",
   "internalStorage": "Almacenamiento interno",
-  "folderSourceCount": "{volume} · {count}"
+  "folderSourceCount": "{volume} · {count}",
+  "rateUs": "Valóranos",
+  "playListingUnavailable": "La ficha de Nuvia no está disponible."
 }

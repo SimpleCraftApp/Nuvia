@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="orbit_vault_intro_title">உங்களுக்கென ஓர் இடம்</string>
+    <string name="orbit_vault_intro_body">உங்கள் தனிப்பட்ட படங்களையும் வீடியோக்களையும் மறைகுறியாக்கப்பட்ட தனிப்பட்ட பெட்டகத்தில் வையுங்கள்.</string>
+    <string name="orbit_protect_access">உங்கள் அணுகலைப் பாதுகாக்கவும்</string>
+    <string name="orbit_recovery_explanation">பின் அல்லது வடிவத்தை மறந்தால் பயன்படுத்த உயிரளவியல் மீட்டெடுப்பை இயக்கவும்.</string>
+    <string name="orbit_recovery_warning">பூட்டைத் திறக்கும் விவரத்தை மறந்து, செயல்படும் மீட்டெடுப்பு முறை இல்லையெனில், தனிப்பட்ட கோப்புகளுக்கான அணுகலை நிரந்தரமாக இழக்கலாம்.</string>
+    <string name="orbit_enable_recovery">உயிரளவியல் மீட்டெடுப்பை இயக்கவும்</string>
+    <string name="orbit_continue_without_recovery">மீட்டெடுப்பு இல்லாமல் தொடரவும்</string>
+    <string name="orbit_recovery_enabled">இயக்கப்பட்டுள்ளது</string>
+    <string name="orbit_recovery_action_required">நடவடிக்கை தேவை</string>
+    <string name="orbit_recovery_unavailable">கிடைக்கவில்லை</string>
+    <string name="orbit_enable_recovery_short">மீட்டெடுப்பை இயக்கவும்</string>
+</resources>

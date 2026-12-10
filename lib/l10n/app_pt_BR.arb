@@ -411,5 +411,7 @@
   "launchLegacy": "Relatório anterior",
   "resetActiveFilters": "Reinicie os filtros ({count} ativos)",
   "internalStorage": "Armazenamento interno",
-  "folderSourceCount": "{volume} · {count}"
+  "folderSourceCount": "{volume} · {count}",
+  "rateUs": "Avalie o app",
+  "playListingUnavailable": "A página do Nuvia não está disponível."
 }

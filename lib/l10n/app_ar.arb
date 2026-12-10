@@ -411,5 +411,7 @@
   "launchLegacy": "التقرير السابق",
   "resetActiveFilters": "مرشحات إعادة التثبيت ({count} نشطة)",
   "internalStorage": "التخزين الداخلي",
-  "folderSourceCount": "{volume} · {count}"
+  "folderSourceCount": "{volume} · {count}",
+  "rateUs": "قيّم التطبيق",
+  "playListingUnavailable": "صفحة Nuvia غير متاحة."
 }

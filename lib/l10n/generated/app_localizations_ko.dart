@@ -1437,4 +1437,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
     return '$volume · $countString';
   }
+
+  @override
+  String get rateUs => '앱 평가하기';
+
+  @override
+  String get playListingUnavailable => 'Nuvia 스토어 페이지를 사용할 수 없습니다.';
 }

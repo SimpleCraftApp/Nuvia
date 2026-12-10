@@ -70,6 +70,7 @@ void main() {
                 'privacyPolicy': address,
               };
             }
+            if (call.method == 'openPlayListing') return false;
             if (call.method == 'openPrivacyPolicy') {
               launches++;
               expect(call.arguments, isNull);
@@ -95,14 +96,21 @@ void main() {
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
 
-      await tapSetting(tester, 'About Nuvia');
-      final pickerPolicy = find.text('Privacy Policy').last;
-      await Scrollable.ensureVisible(tester.element(pickerPolicy));
-      await tester.pumpAndSettle();
-      await tester.tap(pickerPolicy);
-      await tester.pumpAndSettle();
+      await tapSetting(tester, 'Privacy Policy');
       expect(launches, 3);
       expect(find.text(address), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+
+      await tapSetting(tester, 'Rate us');
+      expect(find.byType(SnackBar), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      await tapSetting(tester, 'About Nuvia');
+      expect(find.text('Open source licenses'), findsOneWidget);
+      expect(find.text('Privacy Policy'), findsOneWidget);
+      expect(find.text('Send feedback'), findsOneWidget);
     },
   );
 

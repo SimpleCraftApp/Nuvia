@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="orbit_vault_intro_title">Ваше личное пространство</string>
+    <string name="orbit_vault_intro_body">Храните личные фото и видео в зашифрованном хранилище.</string>
+    <string name="orbit_protect_access">Защитите доступ</string>
+    <string name="orbit_recovery_explanation">Включите восстановление по биометрии на случай, если забудете PIN-код или графический ключ.</string>
+    <string name="orbit_recovery_warning">Если вы забудете код или ключ и не сможете восстановить доступ, доступ к личным файлам может быть потерян навсегда.</string>
+    <string name="orbit_enable_recovery">Включить восстановление по биометрии</string>
+    <string name="orbit_continue_without_recovery">Продолжить без восстановления</string>
+    <string name="orbit_recovery_enabled">Включено</string>
+    <string name="orbit_recovery_action_required">Требуется действие</string>
+    <string name="orbit_recovery_unavailable">Недоступно</string>
+    <string name="orbit_enable_recovery_short">Включить восстановление</string>
+</resources>

@@ -1437,4 +1437,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
     return '$volume · $countString';
   }
+
+  @override
+  String get rateUs => 'アプリを評価';
+
+  @override
+  String get playListingUnavailable => 'Nuvia のストアページは利用できません。';
 }

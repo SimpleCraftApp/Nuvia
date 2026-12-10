@@ -35,6 +35,7 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 private const val THUMBNAIL_STORAGE_WAIT_MS = 60L
+private const val BROWSE_STORAGE_WAIT_MS = 250L
 
 // The Vault viewer owns Media3 track selection and playback of authenticated streams.
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -705,7 +706,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         unlock?.mark(UnlockStep.COLLECTION_SURFACE)
         work({
             val query: (VaultCatalog) -> BrowsePage = { catalog -> readPage(catalog, album, albums, offset) }
-            if (opening) store.openCollection(access, query) else store.catalog(access, query)
+            if (opening) store.openCollection(access, query)
+            else store.catalog(access, CancellationSignal(), BROWSE_STORAGE_WAIT_MS, query)
         }, { page ->
             busy = false
             setPage(page)
@@ -849,6 +851,9 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             addView(selectionDelete, actionSize(8))
             addView(action(VaultGlyph.MORE_VERTICAL, host.getString(R.string.copy_organize_selection), onClick = ::actions), actionSize(8))
         }.also { root.addView(it, LinearLayout.LayoutParams(-1, -2)) }
+        if (!albums && parent == null && search.isBlank() && valid() && host.canShowRecoveryBanner()) {
+            root.addView(recoveryBanner())
+        }
         val albumsLayout = albums
         val default = if (host.resources.configuration.smallestScreenWidthDp >= 490) 4 else 3
         var preference = GalleryPreferences.privateGridColumns(host, default)
@@ -947,6 +952,28 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private fun showDock(immediately: Boolean = false) {
         dockTravel.show()
         navigationDock?.setScrollHidden(false, immediately)
+    }
+
+    private fun recoveryBanner() = LinearLayout(host).apply {
+        orientation = LinearLayout.VERTICAL
+        val banner = this
+        background = style.flat(style.raised, 16)
+        setPadding(style.dp(16), 0, style.dp(8), style.dp(6))
+        addView(LinearLayout(host).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(style.text(host.getString(R.string.orbit_protect_access), 15f, strong = true),
+                LinearLayout.LayoutParams(0, -2, 1f))
+            addView(action(VaultGlyph.CLOSE, host.getString(R.string.action_close)) {
+                if (valid()) {
+                    host.dismissRecoveryBanner()
+                    banner.visibility = View.GONE
+                }
+            }, actionSize())
+        })
+        addView(style.text(host.getString(R.string.orbit_recovery_explanation), 13f, style.secondary))
+        addView(style.button(host.getString(R.string.orbit_enable_recovery_short)) {
+            if (valid()) host.openRecoverySettings()
+        })
     }
 
     private fun configureGridInteraction(grid: PrivateMediaGrid, preference: () -> Int, save: (Int) -> Unit) {
@@ -1255,7 +1282,11 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         }?.offset ?: 0
         busy = true
         navigationDock?.select(target)
-        work({ store.catalog(access) { catalog -> readPage(catalog, null, target, position, "", false) } }, { page ->
+        work({
+            store.catalog(access, CancellationSignal(), BROWSE_STORAGE_WAIT_MS) { catalog ->
+                readPage(catalog, null, target, position, "", false)
+            }
+        }, { page ->
             busy = false
             albums = target
             parent = null
@@ -2175,10 +2206,11 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         )
         var subtitleInset: Boolean? = null
         val tick = Runnable { update() }
-        val hide = Runnable {
-            if (dialog?.isShowing != true && privateDetails == null && !menu.showing &&
-                !controls.scrubbing && player?.isPlaying == true) visibility(false)
-        }
+        fun mayHideControls() = active() && !closing && visible && player?.isPlaying == true &&
+            dialog?.isShowing != true && privateDetails == null && !menu.showing &&
+            !controls.scrubbing && !controls.hasKeyboardFocus() &&
+            !host.getSystemService(android.view.accessibility.AccessibilityManager::class.java).isTouchExplorationEnabled
+        val hide = Runnable { if (mayHideControls()) visibility(false) }
         cancelViewerCallbacks = { main.removeCallbacks(tick); main.removeCallbacks(hide) }
         update = {
             main.removeCallbacks(tick)
@@ -2207,15 +2239,10 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     subtitleInset = visible
                     playerView?.subtitles(if (visible) .25f else .08f)
                 }
-                if (visible && state?.playing == true) {
-                    main.postDelayed(tick, 200L)
-                    if (!controls.scrubbing && dialog?.isShowing != true && privateDetails == null &&
-                        !menu.showing && !controls.hasFocus() && !main.hasCallbacks(hide) &&
-                        !host.getSystemService(android.view.accessibility.AccessibilityManager::class.java).isTouchExplorationEnabled) {
-                        main.postDelayed(hide, 3_200L)
-                    }
-                } else main.removeCallbacks(hide)
-            }
+                if (visible && state?.playing == true) main.postDelayed(tick, 200L)
+                if (!mayHideControls()) main.removeCallbacks(hide)
+                else if (!main.hasCallbacks(hide)) main.postDelayed(hide, 3_200L)
+            } else main.removeCallbacks(hide)
         }
         controls.caption(item.name, null)
         canvas.addView(controls, FrameLayout.LayoutParams(-1, -1))

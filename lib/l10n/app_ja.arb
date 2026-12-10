@@ -411,5 +411,7 @@
   "launchLegacy": "以前のレポート",
   "resetActiveFilters": "リセット フィルター ({count} アクティブ)",
   "internalStorage": "内部ストレージ",
-  "folderSourceCount": "{volume} · {count}"
+  "folderSourceCount": "{volume} · {count}",
+  "rateUs": "アプリを評価",
+  "playListingUnavailable": "Nuvia のストアページは利用できません。"
 }

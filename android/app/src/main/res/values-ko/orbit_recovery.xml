@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="orbit_vault_intro_title">나만의 공간</string>
+    <string name="orbit_vault_intro_body">개인 사진과 동영상을 암호화된 비공개 보관함에 보관하세요.</string>
+    <string name="orbit_protect_access">접근 권한 보호</string>
+    <string name="orbit_recovery_explanation">PIN이나 패턴을 잊었을 때를 대비해 생체 인증 복구를 켜세요.</string>
+    <string name="orbit_recovery_warning">사용할 수 있는 복구 방법 없이 잠금 정보를 잊으면 비공개 파일에 영구적으로 접근하지 못할 수 있습니다.</string>
+    <string name="orbit_enable_recovery">생체 인증 복구 켜기</string>
+    <string name="orbit_continue_without_recovery">복구 없이 계속</string>
+    <string name="orbit_recovery_enabled">사용 설정됨</string>
+    <string name="orbit_recovery_action_required">조치 필요</string>
+    <string name="orbit_recovery_unavailable">사용할 수 없음</string>
+    <string name="orbit_enable_recovery_short">복구 켜기</string>
+</resources>

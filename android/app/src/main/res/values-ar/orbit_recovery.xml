@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="orbit_vault_intro_title">مساحة خاصة بك</string>
+    <string name="orbit_vault_intro_body">احتفظ بصورك وفيديوهاتك الشخصية في خزنة خاصة مشفّرة.</string>
+    <string name="orbit_protect_access">احمِ إمكانية الوصول</string>
+    <string name="orbit_recovery_explanation">فعّل الاسترداد بالقياسات الحيوية تحسّبًا لنسيان رقم التعريف الشخصي أو النمط.</string>
+    <string name="orbit_recovery_warning">إذا نسيت بيانات فتح القفل ولم تتوفر طريقة استرداد تعمل، فقد تفقد الوصول إلى ملفاتك الخاصة نهائيًا.</string>
+    <string name="orbit_enable_recovery">تفعيل الاسترداد بالقياسات الحيوية</string>
+    <string name="orbit_continue_without_recovery">المتابعة دون إعداد الاسترداد</string>
+    <string name="orbit_recovery_enabled">مفعّل</string>
+    <string name="orbit_recovery_action_required">يلزم اتخاذ إجراء</string>
+    <string name="orbit_recovery_unavailable">غير متاح</string>
+    <string name="orbit_enable_recovery_short">تفعيل الاسترداد</string>
+</resources>

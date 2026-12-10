@@ -411,5 +411,7 @@
   "launchLegacy": "Laporan sebelumnya",
   "resetActiveFilters": "Reset filter ({count} aktif)",
   "internalStorage": "Penyimpanan internal",
-  "folderSourceCount": "{volume} · {count}"
+  "folderSourceCount": "{volume} · {count}",
+  "rateUs": "Beri nilai",
+  "playListingUnavailable": "Halaman Nuvia tidak tersedia."
 }

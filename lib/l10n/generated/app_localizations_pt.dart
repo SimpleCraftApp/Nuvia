@@ -1453,6 +1453,12 @@ class AppLocalizationsPt extends AppLocalizations {
 
     return '$volume · $countString';
   }
+
+  @override
+  String get rateUs => 'Avalie o app';
+
+  @override
+  String get playListingUnavailable => 'A página do Nuvia não está disponível.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -2904,4 +2910,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
     return '$volume · $countString';
   }
+
+  @override
+  String get rateUs => 'Avalie o app';
+
+  @override
+  String get playListingUnavailable => 'A página do Nuvia não está disponível.';
 }

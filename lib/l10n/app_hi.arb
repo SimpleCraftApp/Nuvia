@@ -411,5 +411,7 @@
   "launchLegacy": "पुरानी रिपोर्ट",
   "resetActiveFilters": "फ़िल्टर रीसेट करें ({count} चालू)",
   "internalStorage": "इंटरनल स्टोरेज",
-  "folderSourceCount": "{volume} · {count}"
+  "folderSourceCount": "{volume} · {count}",
+  "rateUs": "ऐप को रेट करें",
+  "playListingUnavailable": "Nuvia का स्टोर पेज उपलब्ध नहीं है।"
 }

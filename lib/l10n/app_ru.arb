@@ -411,5 +411,7 @@
   "launchLegacy": "Ранее доклад",
   "resetActiveFilters": "Сброс фильтров ({count} активных)",
   "internalStorage": "Внутреннее хранение",
-  "folderSourceCount": "{volume} — {count}"
+  "folderSourceCount": "{volume} — {count}",
+  "rateUs": "Оцените приложение",
+  "playListingUnavailable": "Страница Nuvia недоступна."
 }

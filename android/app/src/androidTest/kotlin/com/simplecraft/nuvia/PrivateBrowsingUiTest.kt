@@ -43,6 +43,7 @@ class PrivateBrowsingUiTest {
             ActivityScenario.launch(VaultActivity::class.java).use { scenario ->
                 waitFor(scenario, "Set up Private Vault")
                 scenario.onActivity { activity ->
+                    tap(activity, "Set up Private Vault")
                     tap(activity, "4-digit PIN")
                     submitPin(activity)
                     submitPin(activity)
@@ -75,12 +76,15 @@ class PrivateBrowsingUiTest {
 
                 scenario.recreate()
                 waitFor(scenario, "Unlock Private Vault")
-                scenario.onActivity { submitPin(it) }
-                waitFor(scenario, "Private Vault")
+                scenario.onActivity { submitPin(it, explicit = false) }
+                waitFor(scenario) { activity ->
+                    tree(activity.window.decorView).any { it is GridView && it.isShown && it.isLaidOut } &&
+                        visible(activity, "Albums")
+                }
                 scenario.onActivity { tap(it, "Albums") }
-                waitFor(scenario, "Field notes")
+                waitForCell(scenario, "Field notes")
                 scenario.onActivity { activity -> item(activity, "Field notes") }
-                waitFor(scenario, "Night walk")
+                waitForCell(scenario, "Night walk")
                 scenario.onActivity { activity -> item(activity, "Night walk") }
                 waitFor(scenario, "Bridge.png")
                 fun loadedImages(activity: VaultActivity) = tree(grid(activity))
@@ -202,7 +206,7 @@ class PrivateBrowsingUiTest {
                 waitFor(scenario, "Bridge.png")
                 waitFor(scenario) { loadedImages(it).size == 3 }
                 scenario.onActivity { tap(it, "Back") }
-                waitFor(scenario, "Night walk")
+                waitForCell(scenario, "Night walk")
                 scenario.onActivity { activity ->
                     item(activity, "Night walk", long = true)
                     assertTrue(visible(activity, "Organize selection"))
@@ -212,7 +216,7 @@ class PrivateBrowsingUiTest {
                     tap(activity, "Clear selection")
                 }
                 instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-                waitFor(scenario, "Field notes")
+                waitForCell(scenario, "Field notes")
                 scenario.onActivity { activity ->
                     val count = tree(grid(activity)).filterIsInstance<TextView>()
                         .first { it.isShown && it.text == "1 item" }
@@ -234,12 +238,12 @@ class PrivateBrowsingUiTest {
                 } finally { clip.delete() }
                 scenario.recreate()
                 waitFor(scenario, "Unlock Private Vault")
-                scenario.onActivity { submitPin(it) }
+                scenario.onActivity { submitPin(it, explicit = false) }
                 waitFor(scenario, "Private Vault")
                 scenario.onActivity { tap(it, "Albums") }
-                waitFor(scenario, "Field notes")
+                waitForCell(scenario, "Field notes")
                 scenario.onActivity { item(it, "Field notes") }
-                waitFor(scenario, "Night walk")
+                waitForCell(scenario, "Night walk")
                 scenario.onActivity { item(it, "Night walk") }
                 waitFor(scenario, "Test clip.mkv")
                 scenario.onActivity { item(it, "Test clip.mkv") }
@@ -322,9 +326,9 @@ class PrivateBrowsingUiTest {
         else assertTrue(grid.performItemClick(cell, position, grid.getItemIdAtPosition(position)))
     }
 
-    private fun submitPin(activity: VaultActivity) {
+    private fun submitPin(activity: VaultActivity, explicit: Boolean = true) {
         for (digit in "4826") tap(activity, digit.toString())
-        tap(activity, "Continue")
+        if (explicit) tap(activity, "Continue")
     }
 
     private fun tap(activity: VaultActivity, label: String) {
@@ -344,8 +348,27 @@ class PrivateBrowsingUiTest {
             if (ready) return
             SystemClock.sleep(40)
         } while (SystemClock.uptimeMillis() < until)
-        error("Private gallery did not reach the expected UI state")
+        var state = ""
+        scenario.onActivity { activity ->
+            val views = tree(activity.window.decorView).filter { it.isShown }.toList()
+            val knownLabels = listOf("Unlock Private Vault", "Photos", "Albums", "No private media yet",
+                "Field notes", "Night walk", activity.getString(R.string.text_the_vault_is_busy_try_again),
+                activity.getString(R.string.text_operation_could_not_finish_check_access_and_available))
+            val labels = knownLabels.filter { label -> views.any { matches(it, label) } }
+            val grids = views.filterIsInstance<GridView>().map { "${it.count} items, ${it.childCount} laid out" }
+            state = "labels=$labels grids=$grids"
+        }
+        error("Private gallery did not reach the expected UI state ($state)")
     }
+
+    private fun waitForCell(scenario: ActivityScenario<VaultActivity>, title: String) =
+        waitFor(scenario) { activity ->
+            tree(activity.window.decorView).filterIsInstance<GridView>().any { grid ->
+                grid.isShown && (0 until grid.childCount).any { index ->
+                    grid.getChildAt(index).contentDescription?.startsWith(title) == true
+                }
+            }
+        }
 
     private fun visible(activity: VaultActivity, label: String) =
         tree(activity.window.decorView).any { it.isShown && matches(it, label) }

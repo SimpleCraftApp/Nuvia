@@ -411,5 +411,7 @@
   "launchLegacy": "முந்தைய பதிவு",
   "resetActiveFilters": "புதுப்பிக்கப்பட்ட வடிகட்டிகள் ({count} active)",
   "internalStorage": "Internal சேமிப்பு",
-  "folderSourceCount": "{volume} · {count}"
+  "folderSourceCount": "{volume} · {count}",
+  "rateUs": "செயலியை மதிப்பிடுங்கள்",
+  "playListingUnavailable": "Nuvia கடைப் பக்கம் கிடைக்கவில்லை."
 }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="orbit_vault_intro_title">Un espace rien qu’à vous</string>
+    <string name="orbit_vault_intro_body">Gardez vos photos et vidéos personnelles dans un coffre privé chiffré.</string>
+    <string name="orbit_protect_access">Protégez votre accès</string>
+    <string name="orbit_recovery_explanation">Activez la récupération biométrique au cas où vous oublieriez votre code PIN ou votre schéma.</string>
+    <string name="orbit_recovery_warning">Si vous oubliez votre code ou schéma sans méthode de récupération utilisable, vous pourriez perdre définitivement l’accès à vos fichiers privés.</string>
+    <string name="orbit_enable_recovery">Activer la récupération biométrique</string>
+    <string name="orbit_continue_without_recovery">Continuer sans récupération</string>
+    <string name="orbit_recovery_enabled">Activée</string>
+    <string name="orbit_recovery_action_required">Action requise</string>
+    <string name="orbit_recovery_unavailable">Indisponible</string>
+    <string name="orbit_enable_recovery_short">Activer la récupération</string>
+</resources>

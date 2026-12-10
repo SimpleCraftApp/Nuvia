@@ -411,5 +411,7 @@
   "launchLegacy": "Früherer Bericht",
   "resetActiveFilters": "Reset-Filter ({count} aktiv)",
   "internalStorage": "Interne Lagerung",
-  "folderSourceCount": "{volume} · {count}"
+  "folderSourceCount": "{volume} · {count}",
+  "rateUs": "Bewerte uns",
+  "playListingUnavailable": "Der Eintrag für Nuvia ist nicht verfügbar."
 }

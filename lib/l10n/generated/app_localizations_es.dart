@@ -1453,4 +1453,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
     return '$volume · $countString';
   }
+
+  @override
+  String get rateUs => 'Valóranos';
+
+  @override
+  String get playListingUnavailable => 'La ficha de Nuvia no está disponible.';
 }

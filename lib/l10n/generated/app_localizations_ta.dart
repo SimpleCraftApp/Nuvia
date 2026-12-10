@@ -1445,4 +1445,10 @@ class AppLocalizationsTa extends AppLocalizations {
 
     return '$volume · $countString';
   }
+
+  @override
+  String get rateUs => 'செயலியை மதிப்பிடுங்கள்';
+
+  @override
+  String get playListingUnavailable => 'Nuvia கடைப் பக்கம் கிடைக்கவில்லை.';
 }
