@@ -177,9 +177,9 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
                     retry = surface.retryTimer(wait, handler) { prompt(explicitWait = 0) }.also { it.run() }
                 } else {
                     val surface = credential(activity.getString(R.string.unlock_nuvia),
-                        if (pattern) activity.getString(R.string.enrolled_pattern_instructions) else activity.getString(R.string.app_lock_pin_instructions, method.digits))
+                        if (pattern) activity.getString(R.string.enrolled_pattern_instructions) else activity.getString(R.string.app_lock_pin_instructions, method.digits), orbit = true)
                     surface.message(message, error = message != null)
-                    val control = appCredentialInput(activity, style, method, requireNotNull(profile).options.hideTrail) { secret ->
+                    val control = appCredentialInput(activity, style, method, requireNotNull(profile).options.hideTrail, orbit = true) { secret ->
                         if (busy || !activityResumed) { secret.fill('\u0000'); return@appCredentialInput }
                         input?.clear()
                         busy = true
@@ -233,8 +233,8 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
         }
     }
 
-    private fun credential(title: String, instructions: String? = null): CredentialSurface {
-        val view = CredentialSurface(activity, style, SecurityDomain.APP_LOCK, title, instructions)
+    private fun credential(title: String, instructions: String? = null, orbit: Boolean = false): CredentialSurface {
+        val view = CredentialSurface(activity, style, SecurityDomain.APP_LOCK, title, instructions, orbit = orbit)
         install(view)
         return view
     }
@@ -265,6 +265,6 @@ internal class AppLockGate(private val activity: Activity, private val reveal: (
 }
 
 internal fun appCredentialInput(activity: Activity, style: VaultStyle, method: VaultMethod,
-                                hideTrail: Boolean, submit: (CharArray) -> Unit): View =
-    if (method == VaultMethod.PATTERN) VaultPatternPad(activity,style,hideTrail,submit)
-    else VaultPinPad(activity,style,method.digits,submit)
+                                hideTrail: Boolean, orbit: Boolean = false, submit: (CharArray) -> Unit): View =
+    if (method == VaultMethod.PATTERN) VaultPatternPad(activity,style,hideTrail,orbit,submit)
+    else VaultPinPad(activity,style,method.digits,orbit,submit)

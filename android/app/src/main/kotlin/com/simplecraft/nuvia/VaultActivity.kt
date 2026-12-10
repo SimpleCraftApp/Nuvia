@@ -295,14 +295,14 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun credential(title: String, instructions: String? = null, compact: Boolean = false,
-                           onBack: () -> Unit = ::finish): CredentialSurface {
+                           orbit: Boolean = false, onBack: () -> Unit = ::finish): CredentialSurface {
         input?.clear()
         input = null
         countdown?.let(main::removeCallbacks)
         countdown = null
         setSecure(true)
         return CredentialSurface(this, style, SecurityDomain.PRIVATE_VAULT, title, instructions,
-            onBack = onBack, compact = compact).also {
+            onBack = onBack, compact = compact, orbit = orbit).also {
             setAdaptiveContentView(it)
             appGate.contentChanged()
             it.requestApplyInsets()
@@ -323,10 +323,11 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
         val pattern = method == VaultMethod.PATTERN
         val surface = credential(
             if (fresh == null) getString(R.string.unlock_private_vault) else getString(R.string.verify_identity),
-            if (pattern) getString(R.string.enrolled_pattern_instructions) else getString(R.string.vault_pin_instructions, method.digits)
+            if (pattern) getString(R.string.enrolled_pattern_instructions) else getString(R.string.vault_pin_instructions, method.digits),
+            orbit = fresh == null
         )
         surface.message(message, error = message != null)
-        val pad = appCredentialInput(this, style, method, profile.options.hideTrail) { secret ->
+        val pad = appCredentialInput(this, style, method, profile.options.hideTrail, orbit = fresh == null) { secret ->
             if (!active || busy || isFinishing) {
                 secret.fill('\u0000')
                 return@appCredentialInput
@@ -685,8 +686,8 @@ class VaultActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun LinearLayout.addInput(method: VaultMethod, hideTrail: Boolean, submit: (CharArray) -> Unit) {
-        val pad = if (method == VaultMethod.PATTERN) VaultPatternPad(this@VaultActivity, style, hideTrail, submit)
-        else VaultPinPad(this@VaultActivity, style, method.digits, submit)
+        val pad = if (method == VaultMethod.PATTERN) VaultPatternPad(this@VaultActivity, style, hideTrail, onSubmit = submit)
+        else VaultPinPad(this@VaultActivity, style, method.digits, onSubmit = submit)
         input = pad as VaultInput
         val column = object : FrameLayout(this@VaultActivity) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

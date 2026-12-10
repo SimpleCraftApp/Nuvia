@@ -19,7 +19,8 @@ internal class CredentialSurface(
     title: String,
     instructions: String? = null,
     onBack: () -> Unit = activity::finish,
-    compact: Boolean = false
+    compact: Boolean = false,
+    private val orbit: Boolean = false
 ) : ReadableScrollView(activity, style.dp(520)) {
     val actions = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
@@ -28,9 +29,10 @@ internal class CredentialSurface(
     private val feedback = style.text("", 13f, style.secondary, strong = true).apply {
         gravity = Gravity.CENTER
         minimumHeight = style.dp(28)
-        visibility = View.GONE
+        visibility = if (orbit) View.INVISIBLE else View.GONE
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
+    private var orbitPad: VaultPinPad? = null
     private var disabled: Map<View, Boolean> = emptyMap()
 
     init {
@@ -47,35 +49,42 @@ internal class CredentialSurface(
             setPadding(gutter, style.dp(4), gutter, style.dp(12))
             addView(LinearLayout(activity).apply {
                 gravity = Gravity.CENTER_VERTICAL
-                addView(style.backButton(activity, onBack))
+                addView(style.backButton(activity, onBack).apply {
+                    if (orbit) background = style.flatRipple(style.surface, 24)
+                })
                 addView(View(activity), LinearLayout.LayoutParams(0, 1, 1f))
-                addView(style.text(if (isVault) context.getString(R.string.copy_private_vault) else context.getString(R.string.text_app_lock), 12f, style.secondary, true))
+                if (!orbit) addView(style.text(if (isVault) context.getString(R.string.copy_private_vault) else context.getString(R.string.text_app_lock), 12f, style.secondary, true))
             }, LinearLayout.LayoutParams(-1, -2))
-            addView((if (isVault) VaultGlyph.LOCK else VaultGlyph.SHIELD).view(activity, style.accent, 27).apply {
+            if (orbit) addView(View(activity), LinearLayout.LayoutParams(1, style.dp(12), 2f))
+            if (!orbit || isVault) addView((if (isVault) VaultGlyph.LOCK else VaultGlyph.SHIELD).view(activity, style.accent, 27).apply {
                 background = style.panel(if (isVault) style.selection else style.surface, 8)
-            }, LinearLayout.LayoutParams(style.dp(51), style.dp(51)).apply {
-                topMargin = style.dp(25)
-                bottomMargin = style.dp(16)
+            }, LinearLayout.LayoutParams(style.dp(if (orbit) 42 else 51), style.dp(if (orbit) 42 else 51)).apply {
+                if (orbit) gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = style.dp(if (orbit) 0 else 25)
+                bottomMargin = style.dp(if (orbit) 10 else 16)
             })
             addView(style.text(title, NuviaVisualTheme.TITLE, strong = true).apply {
-                typeface = NuviaVisualTheme.typeface(activity, 790)
+                if (orbit) gravity = Gravity.CENTER
+                typeface = NuviaVisualTheme.typeface(activity, if (orbit) 720 else 790)
                 isAccessibilityHeading = true
                 letterSpacing = -.035f
             })
             if (instructions != null) addView(style.text(instructions, 14f, style.secondary).apply {
+                if (orbit) gravity = Gravity.CENTER
                 setPadding(0, style.dp(6), 0, 0)
             })
             addView(View(activity), LinearLayout.LayoutParams(1, style.dp(if (compact) 18 else 16),
-                if (compact) 0f else 1f))
+                if (compact || orbit) 0f else 1f))
             addView(feedback, LinearLayout.LayoutParams(-1, -2))
             addView(actions, LinearLayout.LayoutParams(-1, -2))
+            if (orbit) addView(View(activity), LinearLayout.LayoutParams(1, style.dp(8), 1f))
         }
         addView(column, FrameLayout.LayoutParams(-1, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
     }
 
     fun message(text: String?, error: Boolean = false) {
         feedback.text = text.orEmpty()
-        feedback.visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
+        feedback.visibility = if (!text.isNullOrEmpty()) View.VISIBLE else if (orbit) View.INVISIBLE else View.GONE
         feedback.setTextColor(if (error) style.error else style.secondary)
     }
 
@@ -119,6 +128,7 @@ internal class CredentialSurface(
     }
 
     fun addCredential(view: View) {
+        orbitPad = (view as? VaultPinPad)?.takeIf { it.orbit }
         val slot = object : FrameLayout(context) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 val width = minOf(MeasureSpec.getSize(widthMeasureSpec), style.uiDp(328))
@@ -130,18 +140,29 @@ internal class CredentialSurface(
     }
 
     fun addFooter(fingerprint: (() -> Unit)?, recovery: (() -> Unit)?, pattern: Boolean) {
-        if (fingerprint == null && recovery == null) return
+        val pin = orbitPad
+        if (fingerprint != null && pin != null) pin.bindBiometric(fingerprint)
+        if ((fingerprint == null || pin != null) && recovery == null) return
         actions.addView(LinearLayout(context).apply {
             gravity = Gravity.CENTER
-            if (resources.configuration.fontScale > 1.3f) orientation = LinearLayout.VERTICAL
+            if (orbit || resources.configuration.fontScale > 1.3f) orientation = LinearLayout.VERTICAL
             fun add(title: String, action: () -> Unit) {
                 addView(style.button(title, click = action).apply {
                     textSize = 12f
                     setTextColor(style.accent)
-                    background = style.ripple(style.surface)
+                    background = if (orbit) style.flatRipple(style.surface, 24) else style.ripple(style.surface)
                 }, LinearLayout.LayoutParams(-2, -2))
             }
-            if (fingerprint != null) add(context.getString(R.string.use_fingerprint), fingerprint)
+            if (fingerprint != null && pin == null) {
+                if (orbit) {
+                    addView(VaultGlyph.FINGERPRINT.view(context, style.accent, 23).apply {
+                        background = style.ripple(style.surface, 40)
+                        contentDescription = context.getString(R.string.use_fingerprint)
+                        isFocusable = true
+                        setOnClickListener { fingerprint() }
+                    }, LinearLayout.LayoutParams(style.touch, style.touch).apply { gravity = Gravity.CENTER_HORIZONTAL })
+                } else add(context.getString(R.string.use_fingerprint), fingerprint)
+            }
             if (recovery != null) add(if (pattern) context.getString(R.string.forgot_pattern) else context.getString(R.string.forgot_pin), recovery)
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = style.dp(6) })
     }

@@ -139,31 +139,39 @@ internal class VaultPinPad(
     context: Context,
     private val style: VaultStyle,
     private val digits: Int,
+    internal val orbit: Boolean = false,
     private val onSubmit: (CharArray) -> Unit
 ) : LinearLayout(context), VaultInput {
     private val secret = CharArray(digits)
     private var size = 0
     private lateinit var submit: Button
+    private var biometricKey: Button? = null
+
+    fun bindBiometric(action: () -> Unit) {
+        biometricKey?.apply { visibility = View.VISIBLE; setOnClickListener { action() } }
+    }
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val indicators = object : View(context) {
         override fun onDraw(canvas: Canvas) {
-            val gap = style.uiDp(19)
+            val gap = style.uiDp(if (orbit) 22 else 19)
             val center = (width - (digits - 1) * gap) / 2f
             for (i in 0 until digits) {
                 dotPaint.color = if (i < size) style.accent else style.controlOutline
                 dotPaint.style = if (i < size) Paint.Style.FILL else Paint.Style.STROKE
                 dotPaint.strokeWidth = style.dp(17) / 10f
-                canvas.drawCircle(center + i * gap, height / 2f, style.uiDp(13) / 2f, dotPaint)
+                canvas.drawCircle(center + i * gap, height / 2f, style.uiDp(if (orbit) 11 else 13) / 2f, dotPaint)
             }
         }
     }.apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES }
 
     init {
         orientation = VERTICAL
+        layoutDirection = LAYOUT_DIRECTION_LTR
         addView(indicators, LayoutParams(-1, style.dp(34)))
         for (row in listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"),
-            listOf(context.getString(R.string.text_clear), "0", "⌫"))) {
+            listOf(if (orbit) "" else context.getString(R.string.text_clear), "0", "⌫"))) {
             addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER
                 for (value in row) {
                     addView(style.button(value) {
                         when (value) {
@@ -172,17 +180,58 @@ internal class VaultPinPad(
                                 secret[--size] = '\u0000'
                                 update()
                             }
-                            else -> if (size < digits) {
+                            else -> if (value.isNotEmpty() && size < digits) {
                                 secret[size++] = value[0]
                                 update()
+                                if (orbit && size == digits) dispatch()
                             }
                         }
                     }.apply {
                         background = style.flatRipple(if (value == context.getString(R.string.text_clear) || value == "⌫") style.surface else style.raised, 8)
                         textSize = (if (value == context.getString(R.string.text_clear)) 12f else 26f) * style.factor
                         typeface = NuviaVisualTheme.typeface(context, if (value == context.getString(R.string.text_clear)) 780 else 670)
+                        if (orbit) {
+                            val base = GradientDrawable().apply {
+                                shape = GradientDrawable.OVAL
+                                setColor(style.surface)
+                                setStroke(style.dp(1), style.controlOutline)
+                            }
+                            background = RippleDrawable(ColorStateList.valueOf(style.selection), base, null)
+                            setPadding(0, 0, 0, 0)
+                            textSize = 24f * style.factor
+                            typeface = NuviaVisualTheme.typeface(context, 400)
+                            if (!NuviaVisualTheme.reducedMotion(context)) {
+                                setOnTouchListener { target, event ->
+                                    when (event.actionMasked) {
+                                        MotionEvent.ACTION_DOWN -> target.animate().scaleX(.97f).scaleY(.97f).setDuration(100).start()
+                                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> target.animate().scaleX(1f).scaleY(1f)
+                                            .setInterpolator(android.view.animation.PathInterpolator(.23f, 1f, .32f, 1f)).setDuration(155).start()
+                                    }
+                                    false
+                                }
+                            }
+                            if (value == "⌫") {
+                                text = ""
+                                setCompoundDrawablesWithIntrinsicBounds(null, VaultGlyph.BACKSPACE.drawable(style.dp(23)).apply {
+                                    colorFilter = android.graphics.PorterDuffColorFilter(style.secondary, android.graphics.PorterDuff.Mode.SRC_IN)
+                                }, null, null)
+                                val inset = (maxOf(style.touch, style.uiDp(56)) - style.dp(23)) / 2
+                                setPadding(0, inset, 0, inset)
+                            }
+                            if (value.isEmpty()) {
+                                biometricKey = this
+                                visibility = View.INVISIBLE
+                                contentDescription = context.getString(R.string.use_fingerprint)
+                                setCompoundDrawablesWithIntrinsicBounds(null, VaultGlyph.FINGERPRINT.drawable(style.dp(23)).apply {
+                                    colorFilter = android.graphics.PorterDuffColorFilter(style.accent, android.graphics.PorterDuff.Mode.SRC_IN)
+                                }, null, null)
+                                val inset = (maxOf(style.touch, style.uiDp(56)) - style.dp(23)) / 2
+                                setPadding(0, inset, 0, inset)
+                            }
+                        }
                         if (value == "⌫") contentDescription = context.getString(R.string.text_backspace)
-                    }, LayoutParams(0, maxOf(style.touch, style.uiDp(49)), 1f).apply {
+                    }, (if (orbit) LayoutParams(maxOf(style.touch, style.uiDp(56)), maxOf(style.touch, style.uiDp(56)))
+                        else LayoutParams(0, maxOf(style.touch, style.uiDp(49)), 1f)).apply {
                         setMargins(style.dp(3), style.dp(3), style.dp(3), style.dp(3))
                     })
                 }
@@ -190,12 +239,16 @@ internal class VaultPinPad(
         }
         submit = style.button(context.getString(R.string.text_continue), emphasized = true) {
             if (size == digits) {
-                NuviaHaptics.perform(this)
-                onSubmit(secret.copyOf())
+                dispatch()
             }
         }
-        addView(submit, LayoutParams(-1, -2).apply { topMargin = style.dp(10) })
+        if (!orbit) addView(submit, LayoutParams(-1, -2).apply { topMargin = style.dp(10) })
         update()
+    }
+
+    private fun dispatch() {
+        NuviaHaptics.perform(this)
+        onSubmit(secret.copyOf())
     }
 
     private fun update(animate: Boolean = size > 0) {
@@ -226,6 +279,7 @@ internal class VaultPatternPad(
     context: Context,
     private val style: VaultStyle,
     hideTrail: Boolean,
+    private val orbit: Boolean = false,
     private val onSubmit: (CharArray) -> Unit
 ) : LinearLayout(context), VaultInput {
     private val dots = PatternDots()
@@ -242,7 +296,9 @@ internal class VaultPatternPad(
         orientation = VERTICAL
         addView(board, LayoutParams(-1, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
         addView(count, LayoutParams(-1, -2).apply { bottomMargin = style.dp(12) })
-        actions.addView(style.button(context.getString(R.string.text_clear_pattern), click = ::clear))
+        actions.addView(style.button(context.getString(R.string.text_clear_pattern), click = ::clear).apply {
+            if (orbit) visibility = View.GONE
+        })
         submit = style.button(context.getString(R.string.text_continue), emphasized = true) {
             if (dots.size >= 4) {
                 NuviaHaptics.perform(this)
@@ -275,7 +331,9 @@ internal class VaultPatternPad(
     }
 
     private fun update() {
+        count.visibility = if (orbit && !board.discrete) View.GONE else View.VISIBLE
         count.text = if (dots.size == 0) context.getString(R.string.pattern_choice_instructions) else context.getString(R.string.pattern_dots_selected, dots.size)
+        submit.visibility = if (!orbit || board.discrete) View.VISIBLE else View.GONE
         submit.isEnabled = dots.size >= 4
         submit.alpha = if (submit.isEnabled) 1f else .58f
         board.redraw()
@@ -284,12 +342,14 @@ internal class VaultPatternPad(
     private inner class Board(context: Context, private val hideTrail: Boolean) : FrameLayout(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = this@VaultPatternPad.style.accent
-            strokeWidth = this@VaultPatternPad.style.dp(3).toFloat()
+            strokeWidth = this@VaultPatternPad.style.dp(if (orbit) 2 else 3).toFloat()
             strokeCap = Paint.Cap.ROUND
         }
         private val dotsPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val touchExploration = context.getSystemService(AccessibilityManager::class.java)
         private var pointer = -1
+        var discrete = false
+            private set
         private var x = 0f
         private var y = 0f
 
@@ -305,7 +365,7 @@ internal class VaultPatternPad(
                         contentDescription = context.getString(R.string.pattern_dot, dot + 1)
                         gravity = Gravity.CENTER
                         isFocusable = true
-                        setOnClickListener { append(dot) }
+                        setOnClickListener { discrete = true; append(dot); update() }
                     }
                     line.addView(label, LinearLayout.LayoutParams(0, -1, 1f))
                 }
@@ -344,6 +404,7 @@ internal class VaultPatternPad(
             if (!isEnabled) return false
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    discrete = false
                     clear()
                     parent.requestDisallowInterceptTouchEvent(true)
                     pointer = event.getPointerId(0)
@@ -362,6 +423,10 @@ internal class VaultPatternPad(
                     track(event.x, event.y)
                     stop()
                     invalidate()
+                    if (orbit && dots.size >= 4) {
+                        NuviaHaptics.perform(this@VaultPatternPad)
+                        onSubmit(dots.secret())
+                    } else if (orbit) clear()
                 }
                 MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> clear()
             }
