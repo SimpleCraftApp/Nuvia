@@ -1553,7 +1553,7 @@ class AppLocalizationsBn extends AppLocalizations {
   String get playListingUnavailable => 'Nuvia-এর স্টোর পৃষ্ঠা উপলভ্য নয়।';
 
   @override
-  String get proHeadline => 'একসঙ্গে, আরও ভালো গ্যালারি।';
+  String get proHeadline => '|একসঙ্গে|, আরও ভালো গ্যালারি।';
 
   @override
   String get proIntro =>
@@ -1596,4 +1596,55 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get proRestore => 'কেনাকাটা পুনরুদ্ধার করুন';
+
+  @override
+  String get proChecking => 'কেনাকাটা যাচাই করা হচ্ছে…';
+
+  @override
+  String get proCheckout => 'Google Play খোলা হচ্ছে…';
+
+  @override
+  String get proPending =>
+      'পেমেন্ট অপেক্ষমাণ। পেমেন্ট সম্পন্ন হলে সুবিধাগুলো চালু হবে।';
+
+  @override
+  String get proRestoring => 'কেনাকাটা পুনরুদ্ধার করা হচ্ছে…';
+
+  @override
+  String get proRestored => 'কেনাকাটা পুনরুদ্ধার হয়েছে।';
+
+  @override
+  String get proNoPurchase => 'Nuvia Pro কেনার কোনো রেকর্ড পাওয়া যায়নি।';
+
+  @override
+  String get proCanceled => 'কেনাকাটা বাতিল হয়েছে।';
+
+  @override
+  String get proFailed =>
+      'Google Play-এর পেমেন্ট পরিষেবা এখন উপলভ্য নয়। পরে আবার চেষ্টা করুন।';
+
+  @override
+  String get proFinalizing => 'কেনাকাটা সম্পন্ন করা হচ্ছে…';
+
+  @override
+  String get proUnconfirmed => 'Google Play কেনাকাটা নিশ্চিত করতে পারেনি।';
+
+  @override
+  String get proThanks => 'আপনার সহায়তার জন্য ধন্যবাদ।';
+
+  @override
+  String get proThanksBody =>
+      'আপনার সহায়তায় আমরা সুন্দর, গোপনীয়তা-সচেতন ও যত্নে তৈরি সফটওয়্যার বানিয়ে যেতে পারছি।';
+
+  @override
+  String get proSignoff => 'কৃতজ্ঞতাসহ, SimpleCraft।';
+
+  @override
+  String get proRewardChampagne => 'শ্যাম্পেন';
+
+  @override
+  String get proRewardBronze => 'ব্রোঞ্জ';
+
+  @override
+  String get proRewardRose => 'গোলাপি শ্যাম্পেন';
 }
