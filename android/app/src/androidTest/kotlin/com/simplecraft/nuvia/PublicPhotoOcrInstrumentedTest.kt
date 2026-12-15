@@ -118,12 +118,17 @@ class PublicPhotoOcrInstrumentedTest {
                         .replace(Regex("\\s+"), " ").trim() }
                     val actual = normalize(raw)
                     val truth = normalize(expected)
+                    val vocab = (truth.split(" ") + actual.split(" ")).distinct()
+                    fun words(s: String) = if (s.isEmpty()) "" else s.split(" ").map { vocab.indexOf(it).toChar() }.joinToString("")
                     val errorRate = distance(actual, truth).toDouble() / truth.length.coerceAtLeast(1)
                     SystemClock.sleep(500)
                     instrument.sendStatus(Activity.RESULT_OK, Bundle().apply {
                         putString("ocr_fixture", sample.name)
                         putLong("elapsedMs", elapsed)
                         putDouble("characterErrorRate", errorRate)
+                        putDouble("wordErrorRate", distance(words(actual), words(truth)).toDouble() / words(truth).length.coerceAtLeast(1))
+                        putBoolean("miss", actual.isEmpty() && truth.isNotEmpty())
+                        putBoolean("falsePositive", actual.isNotEmpty() && truth.isEmpty())
                         putLong("baselinePssKiB", baseline)
                         putLong("peakPssKiB", peak.get())
                         putLong("settledPssKiB", Debug.getPss())
