@@ -33,6 +33,42 @@ class VaultFavoritesScaleTest {
                     }
                     db.favorite(favorites)
                     previous = count
+                    // Exercise the v66 schema on a freshly populated, encrypted fixture only.
+                    val sql = VaultCatalog::class.java.getDeclaredField("db").apply {
+                        isAccessible = true
+                    }.get(db) as net.zetetic.database.sqlcipher.SQLiteDatabase
+                    fun scalar(q: String) = sql.rawQuery(q, null).use { check(it.moveToFirst()); it.getLong(0) }
+                    fun indexCount() = scalar("SELECT count(*) FROM sqlite_master WHERE name='favorites_date'")
+                    sql.execSQL("DROP INDEX favorites_date")
+                    val saved = db.page(null, false, PrivateSort.NEWEST, 0, global = true, favorites = true)
+                    if (count == 50000) {
+                        // Free pages released by DROP INDEX would otherwise let creation succeed.
+                        sql.execSQL("VACUUM")
+                        assertEquals(0L, scalar("PRAGMA freelist_count"))
+                        val oldLimit = scalar("PRAGMA max_page_count")
+                        try {
+                            val pages = scalar("PRAGMA page_count")
+                            assertEquals(pages, scalar("PRAGMA max_page_count=$pages"))
+                            VaultCatalog.ensureFavoritesIndex(sql)
+                            assertEquals(0L, indexCount())
+                            assertEquals(saved, db.page(null, false, PrivateSort.NEWEST, 0, global = true, favorites = true))
+                        } finally { scalar("PRAGMA max_page_count=$oldLimit") }
+                    }
+                    sql.beginTransaction()
+                    try { VaultCatalog.ensureFavoritesIndex(sql) } finally { sql.endTransaction() }
+                    assertEquals(0L, indexCount())
+                    val creation = List(10) {
+                        if (it > 0) sql.execSQL("DROP INDEX favorites_date")
+                        val start = System.nanoTime()
+                        VaultCatalog.ensureFavoritesIndex(sql)
+                        (System.nanoTime() - start) / 1000
+                    }.sorted()
+                    assertEquals(1L, indexCount())
+                    assertEquals(saved, db.page(null, false, PrivateSort.NEWEST, 0, global = true, favorites = true))
+                    val plan = sql.rawQuery("EXPLAIN QUERY PLAN SELECT * FROM item WHERE state='ready' AND favorite=1 AND mime!='album' ORDER BY taken DESC,id DESC LIMIT 49", null).use {
+                        check(it.moveToFirst()); it.getString(3)
+                    }
+                    assertTrue(plan, plan.contains("favorites_date"))
                     val times = List(21) {
                         val start = System.nanoTime()
                         val results = db.page(null, false, PrivateSort.NEWEST, 0, global = true, favorites = true)
@@ -43,6 +79,9 @@ class VaultFavoritesScaleTest {
                     }
                     instrument.sendStatus(Activity.RESULT_OK, Bundle().apply {
                         putInt("rows", count)
+                        putString("plan", plan)
+                        putLong("indexMedianUs", (creation[4] + creation[5]) / 2)
+                        putLong("indexP95Us", creation.last())
                         putLong("medianUs", times.sorted()[10] / 1000)
                         putLong("catalogBytes", File(home, "collection/index").length())
                     })
