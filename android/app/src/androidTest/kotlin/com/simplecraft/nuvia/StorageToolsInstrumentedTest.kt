@@ -107,6 +107,58 @@ class StorageToolsInstrumentedTest {
         }
     }
 
+    @Test fun similarPhotosUsesProviderThumbnailsAndReleasesCancelledReview() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val resolver = context.contentResolver
+        val source = MediaKind.IMAGE.collection(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val fixture = UUID.randomUUID().toString()
+        val created = mutableListOf<Uri>()
+        val scratch = File(context.cacheDir, "similar-$fixture")
+        val media = StorageMedia(context) { listOf(MediaKind.IMAGE) }
+        val signal = CancellationSignal()
+        val image = Bitmap.createBitmap(256, 192, Bitmap.Config.ARGB_8888)
+        try {
+            val rows = listOf(95, 50, 80).mapIndexed { index, quality ->
+                val uri = requireNotNull(resolver.insert(source, ContentValues().apply {
+                    put(C.DISPLAY_NAME, "sample-$index.jpg")
+                    put(C.RELATIVE_PATH, "Pictures/$fixture/")
+                    put(C.MIME_TYPE, "image/jpeg")
+                    put(C.IS_PENDING, 1)
+                }))
+                created += uri
+                for (x in 0 until 256) for (y in 0 until 192) {
+                    val gray = if (index == 2) x else 255 - x
+                    image.setPixel(x, y, Color.rgb(gray, gray, gray))
+                }
+                requireNotNull(resolver.openOutputStream(uri)).use {
+                    check(image.compress(Bitmap.CompressFormat.JPEG, quality, it))
+                }
+                resolver.update(uri, ContentValues().apply { put(C.IS_PENDING, 0) }, null, null)
+                val probe = StorageItem(FavoriteIdentity(uri.toString(), null, null), "", 0L, 0L, null, "")
+                requireNotNull(media.current(probe, false, signal))
+            }
+            val detector = DuplicateScan({ _, visit -> rows.forEach { visit(it) } }, resolver, scratch)
+            val result = detector.similar(resolver, signal) {}
+            try {
+                assertTrue(result.similar)
+                assertEquals(1, result.copies)
+                assertEquals(rows.first(), result.keeper(rows[1]))
+                assertNull(result.keeper(rows.last()))
+                assertNull(result.keeper(rows[1].copy(bytes = 1)))
+            } finally {
+                result.close()
+            }
+            assertThrows(android.os.OperationCanceledException::class.java) {
+                detector.similar(resolver, signal) { if (it == 2) signal.cancel() }
+            }
+            assertTrue(scratch.listFiles().orEmpty().isEmpty())
+        } finally {
+            image.recycle()
+            created.forEach { resolver.delete(it, null, null) }
+            scratch.delete()
+        }
+    }
+
     @Test fun readsDeviceCapacityAndVerifiesOnlyDisposableMedia() {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val context = instrument.targetContext

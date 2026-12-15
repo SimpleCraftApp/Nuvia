@@ -36,6 +36,11 @@ class SearchFavoritesTest {
             val filter = MediaFilter("clip_100%!", MediaType.photos, added - 86_400_000, added + 86_400_000)
             val row = repo.page(listOf(MediaKind.IMAGE), 1, null, bucket, signal, sort, filter = filter).single()
             assertEquals(first.toString(), row["uri"])
+            val metadata = filter.copy(search = "clip_100%! size>0 width>=32 height<=24 is:landscape ext:jpg")
+            assertEquals(listOf(first.toString(), second.toString()),
+                repo.page(listOf(MediaKind.IMAGE), 10, null, bucket, signal, sort, filter = metadata).map { it["uri"] })
+            assertTrue(repo.page(listOf(MediaKind.IMAGE), 10, null, bucket, signal, sort,
+                filter = filter.copy(search = "duration>5m")).isEmpty())
             val pivot = OrderKey(row["orderValue"], row["id"] as Long, false)
             val after = repo.page(listOf(MediaKind.IMAGE), 1, pivot, bucket, signal, sort, filter = filter).single()
             assertEquals(second.toString(), after["uri"])
