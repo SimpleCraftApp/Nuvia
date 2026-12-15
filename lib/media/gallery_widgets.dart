@@ -166,9 +166,12 @@ class MediaThumbnail extends StatefulWidget {
     required this.item,
     required this.edge,
     this.active = true,
-  }) : _session = session;
+  }) : _session = session,
+       fit = BoxFit.cover;
 
+  final BoxFit fit;
   const MediaThumbnail.storage({
+    this.fit = BoxFit.cover,
     super.key,
     required this.item,
     required this.edge,
@@ -379,7 +382,7 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
         widget.item.generationModified,
       )),
       image: image,
-      fit: BoxFit.cover,
+      fit: widget.fit,
       width: double.infinity,
       height: double.infinity,
       excludeFromSemantics: true,

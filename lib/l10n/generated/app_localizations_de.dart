@@ -481,7 +481,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String storageUsage(String used, String total, String available) {
-    return '$used von $total verwendet · $available verfügbar';
+    return '$used von $total belegt · $available frei';
   }
 
   @override
@@ -1210,7 +1210,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Verfügbar beim Sortieren nach Datum.';
 
   @override
-  String get deviceStorage => 'Gerätespeicherung';
+  String get deviceStorage => 'Gerätespeicher';
 
   @override
   String get retryStorageOverview => 'Übersicht über die Lagerung von Replika';
@@ -1672,8 +1672,23 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get similarReview =>
-      'Prüfe jedes Foto. Ähnliche Bilder können sich unterscheiden. Die größte Datei bleibt erhalten.';
+      'Prüfe jedes Foto. Ähnliche Bilder können sich unterscheiden.';
 
   @override
   String get noSimilarPhotos => 'Keine ähnlichen Fotos gefunden';
+
+  @override
+  String get filterLandscape => 'Querformat';
+
+  @override
+  String get filterPortrait => 'Hochformat';
+
+  @override
+  String get filterWidth => 'Breite';
+
+  @override
+  String get filterHeight => 'Höhe';
+
+  @override
+  String get referencePhoto => 'Zum Vergleich behalten';
 }

@@ -694,7 +694,7 @@ class _StoragePageState extends State<_StoragePage>
     });
   }
 
-  Widget _file(_Row row, {bool keep = false}) {
+  Widget _file(_Row row, {bool keep = false, _Row? reference}) {
     final uri = row['uri'] as String;
     final size = storageBytes(context, row['size'] as int);
     final expiry = row['expires'] as int?;
@@ -713,7 +713,7 @@ class _StoragePageState extends State<_StoragePage>
       if (duplicate && duration > Duration.zero)
         '${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}',
       if (keep)
-        _similar ? context.l10n.largestFilesFirst : context.l10n.keepOriginal,
+        _similar ? context.l10n.referencePhoto : context.l10n.keepOriginal,
       if (date != null)
         context.l10n.expiresOn(
           MaterialLocalizations.of(context).formatCompactDate(date),
@@ -739,11 +739,51 @@ class _StoragePageState extends State<_StoragePage>
                         builder:
                             (context) => AlertDialog(
                               title: title,
-                              content: AspectRatio(
-                                aspectRatio: 1,
-                                child: MediaThumbnail.storage(
-                                  item: _mediaItem(row),
-                                  edge: 512,
+                              scrollable: true,
+                              content: SizedBox(
+                                width: 680,
+                                child: Wrap(
+                                  alignment: WrapAlignment.center,
+                                  spacing: 12,
+                                  runSpacing: 12,
+                                  children: [
+                                    for (final photo in [
+                                      if (reference != null) reference,
+                                      row,
+                                    ])
+                                      SizedBox(
+                                        width: reference == null ? 460 : 316,
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            AspectRatio(
+                                              aspectRatio: 1,
+                                              child: InteractiveViewer(
+                                                maxScale: 4,
+                                                child: MediaThumbnail.storage(
+                                                  item: _mediaItem(photo),
+                                                  edge: 512,
+                                                  fit: BoxFit.contain,
+                                                ),
+                                              ),
+                                            ),
+                                            Text(
+                                              identical(photo, reference)
+                                                  ? context.l10n.referencePhoto
+                                                  : photo['name'] as String,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            Text(
+                                              storageBytes(
+                                                context,
+                                                photo['size'] as int,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
                               actions: [
@@ -1395,7 +1435,8 @@ class _StoragePageState extends State<_StoragePage>
                 ),
                 children: [
                   _file(group.first, keep: true),
-                  for (final row in group.skip(1)) _file(row),
+                  for (final row in group.skip(1))
+                    _file(row, reference: _similar ? group.first : null),
                 ],
               ),
             );

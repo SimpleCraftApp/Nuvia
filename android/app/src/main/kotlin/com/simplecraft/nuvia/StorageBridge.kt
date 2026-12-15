@@ -233,7 +233,8 @@ internal class StorageBridge(
                             require(call.argument<Boolean>("similar") == true)
                             require(PhotoSignature.compatible(keeper, item))
                             val original = PhotoSignature.read(activity.contentResolver, keeper, signal)
-                            require(original.resembles(PhotoSignature.read(activity.contentResolver, item, signal)))
+                            val candidate = PhotoSignature.read(activity.contentResolver, item, signal)
+                            require(candidate.orientations().any { it.resembles(original) })
                         } else require(detector.same(keeper, item, signal))
                         require(media.current(keeper, false, signal) == keeper && media.current(item, false, signal) == item)
                     }

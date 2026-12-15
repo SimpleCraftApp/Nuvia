@@ -117,7 +117,7 @@
   "storagePhotoSize": "写真 {size}",
   "storageVideoSize": "ビデオ {size}",
   "storageOtherSize": "他の使用 {size}",
-  "storageUsage": "{used} of {total} 使用 · {available} 利用可能",
+  "storageUsage": "{total} 中 {used} 使用中 · 空き {available}",
   "cacheCleared": "{size} ディスクにリリース",
   "cacheBreakdown": "ディスク上の {disk} · メモリ上の {memory}",
   "verifiedCopiesSize": "{size} 確認されたコピー",
@@ -335,7 +335,7 @@
   "name": "名称",
   "size": "サイズ",
   "availableWhenSortingByDate": "日付によって分類する場合に利用可能です。",
-  "deviceStorage": "デバイスストレージ",
+  "deviceStorage": "デバイスのストレージ",
   "retryStorageOverview": "リトリーストレージ概要",
   "readingInternalStorage": "内部ストレージの読み方...",
   "freeUpSpace": "自由空間",
@@ -445,6 +445,11 @@
   "proRewardBronze": "ブロンズ",
   "proRewardRose": "ロゼシャンパン",
   "similarPhotos": "似ている写真",
-  "similarReview": "写真ごとに違いがないか確認してください。ファイルサイズが最大の写真は残ります。",
-  "noSimilarPhotos": "似ている写真はありません"
+  "similarReview": "写真ごとに違いがないか確認してください。",
+  "noSimilarPhotos": "似ている写真はありません",
+  "filterLandscape": "横向き",
+  "filterPortrait": "縦向き",
+  "filterWidth": "幅",
+  "filterHeight": "高さ",
+  "referencePhoto": "比較用に残す"
 }

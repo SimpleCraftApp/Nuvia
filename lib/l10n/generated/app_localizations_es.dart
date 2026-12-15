@@ -488,7 +488,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String storageUsage(String used, String total, String available) {
-    return '$used de $total utilizado · $available disponible';
+    return '$used de $total en uso · $available disponibles';
   }
 
   @override
@@ -1219,7 +1219,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Disponible cuando se clasifica por fecha.';
 
   @override
-  String get deviceStorage => 'Almacenamiento de dispositivos';
+  String get deviceStorage => 'Almacenamiento del dispositivo';
 
   @override
   String get retryStorageOverview => 'Resumen del almacenamiento de la entrada';
@@ -1682,9 +1682,23 @@ class AppLocalizationsEs extends AppLocalizations {
   String get similarPhotos => 'Fotos similares';
 
   @override
-  String get similarReview =>
-      'Revisa cada foto. Las imágenes pueden variar. Se conserva el archivo de mayor tamaño.';
+  String get similarReview => 'Revisa cada foto. Las imágenes pueden variar.';
 
   @override
   String get noSimilarPhotos => 'No se encontraron fotos similares';
+
+  @override
+  String get filterLandscape => 'Horizontal';
+
+  @override
+  String get filterPortrait => 'Vertical';
+
+  @override
+  String get filterWidth => 'Ancho';
+
+  @override
+  String get filterHeight => 'Alto';
+
+  @override
+  String get referencePhoto => 'Conservar para comparar';
 }

@@ -1647,9 +1647,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get similarPhotos => 'Similar photos';
 
   @override
-  String get similarReview =>
-      'Review each photo. Similar images may differ. The largest file is kept.';
+  String get similarReview => 'Review each photo. Similar images may differ.';
 
   @override
   String get noSimilarPhotos => 'No similar photos found';
+
+  @override
+  String get filterLandscape => 'Landscape';
+
+  @override
+  String get filterPortrait => 'Portrait';
+
+  @override
+  String get filterWidth => 'Width';
+
+  @override
+  String get filterHeight => 'Height';
+
+  @override
+  String get referencePhoto => 'Keep for comparison';
 }

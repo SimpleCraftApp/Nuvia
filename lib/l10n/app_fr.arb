@@ -117,7 +117,7 @@
   "storagePhotoSize": "Photos {size}",
   "storageVideoSize": "Vidéos {size}",
   "storageOtherSize": "Autres utilisations {size}",
-  "storageUsage": "{used} de {total} utilisé · {available} disponible",
+  "storageUsage": "{used} sur {total} utilisés · {available} disponibles",
   "cacheCleared": "Cache nettoyée. {size} libéré sur disque.",
   "cacheBreakdown": "{disk} sur disque · {memory} en mémoire",
   "verifiedCopiesSize": "{size} en copies vérifiées",
@@ -335,7 +335,7 @@
   "name": "Dénomination",
   "size": "Taille",
   "availableWhenSortingByDate": "Disponible lors du tri par date.",
-  "deviceStorage": "Stockage des périphériques",
+  "deviceStorage": "Stockage de l’appareil",
   "retryStorageOverview": "Aperçu du stockage de réessayer",
   "readingInternalStorage": "Lecture de stockage interne...",
   "freeUpSpace": "Espace libre",
@@ -445,6 +445,11 @@
   "proRewardBronze": "Bronze",
   "proRewardRose": "Champagne rosé",
   "similarPhotos": "Photos similaires",
-  "similarReview": "Vérifiez chaque photo. Les images peuvent différer. Le fichier le plus volumineux est conservé.",
-  "noSimilarPhotos": "Aucune photo similaire"
+  "similarReview": "Vérifiez chaque photo. Les images peuvent différer.",
+  "noSimilarPhotos": "Aucune photo similaire",
+  "filterLandscape": "Paysage",
+  "filterPortrait": "Portrait",
+  "filterWidth": "Largeur",
+  "filterHeight": "Hauteur",
+  "referencePhoto": "Conserver pour comparer"
 }

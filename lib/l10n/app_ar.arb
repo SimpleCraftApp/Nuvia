@@ -117,7 +117,7 @@
   "storagePhotoSize": "صور {size}",
   "storageVideoSize": "الفيديوهات {size}",
   "storageOtherSize": "غيرها من المستخدمين {size}",
-  "storageUsage": "{used} من {total} المستخدمة · {available} متاحة",
+  "storageUsage": "المستخدم {used} من {total} · المتاح {available}",
   "cacheCleared": "{size} مجانا على القرص.",
   "cacheBreakdown": "{disk} على القرص · {memory} في الذاكرة",
   "verifiedCopiesSize": "{size} في نسخ مصدقة",
@@ -335,7 +335,7 @@
   "name": "الاسم",
   "size": "حجم",
   "availableWhenSortingByDate": "متوفر عند تصنيف حسب التاريخ.",
-  "deviceStorage": "أجهزة التخزين",
+  "deviceStorage": "مساحة تخزين الجهاز",
   "retryStorageOverview": "إعادة التخزين نظرة عامة",
   "readingInternalStorage": "قراءة التخزين الداخلي ...",
   "freeUpSpace": "مجانا الفضاء",
@@ -445,6 +445,11 @@
   "proRewardBronze": "برونزي",
   "proRewardRose": "شمبانيا وردي",
   "similarPhotos": "صور متشابهة",
-  "similarReview": "راجع كل صورة، فقد تختلف التفاصيل. سيتم الاحتفاظ بالملف الأكبر حجمًا.",
-  "noSimilarPhotos": "لم يتم العثور على صور متشابهة"
+  "similarReview": "راجع كل صورة، فقد تختلف التفاصيل.",
+  "noSimilarPhotos": "لم يتم العثور على صور متشابهة",
+  "filterLandscape": "أفقي",
+  "filterPortrait": "عمودي",
+  "filterWidth": "العرض",
+  "filterHeight": "الارتفاع",
+  "referencePhoto": "الاحتفاظ للمقارنة"
 }

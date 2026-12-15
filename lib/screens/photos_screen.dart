@@ -151,8 +151,22 @@ class _PhotosScreenState extends State<PhotosScreen> {
                 _searching
                     ? (term) {
                       final current = _searchField.text.trim();
-                      if (current.split(RegExp(r'\s+')).contains(term)) return;
-                      final next = '$current $term'.trim();
+                      final words = current.split(RegExp(r'\s+'));
+                      if (words.contains(term)) return;
+                      if (term.startsWith('ext:')) {
+                        words.removeWhere(
+                          (w) => w.toLowerCase().startsWith('ext:'),
+                        );
+                      } else if (term == 'is:portrait' ||
+                          term == 'is:landscape') {
+                        words.removeWhere(
+                          (w) => const {
+                            'is:portrait',
+                            'is:landscape',
+                          }.contains(w.toLowerCase()),
+                        );
+                      }
+                      final next = [...words, term].join(' ').trim();
                       if (next.length > 200) return;
                       _searchField.value = TextEditingValue(
                         text: next,

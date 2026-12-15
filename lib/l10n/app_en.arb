@@ -790,6 +790,11 @@
   "proRewardBronze": "Bronze",
   "proRewardRose": "Rose champagne",
   "similarPhotos": "Similar photos",
-  "similarReview": "Review each photo. Similar images may differ. The largest file is kept.",
-  "noSimilarPhotos": "No similar photos found"
+  "similarReview": "Review each photo. Similar images may differ.",
+  "noSimilarPhotos": "No similar photos found",
+  "filterLandscape": "Landscape",
+  "filterPortrait": "Portrait",
+  "filterWidth": "Width",
+  "filterHeight": "Height",
+  "referencePhoto": "Keep for comparison"
 }

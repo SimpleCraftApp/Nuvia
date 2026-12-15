@@ -99,22 +99,28 @@ class GalleryFilterBar extends StatelessWidget {
                           onSelected: onSearchTerm,
                           itemBuilder:
                               (_) => [
-                                for (final term in const [
-                                  'size>100MB',
-                                  'duration>5m',
-                                  'is:4k',
-                                  'is:landscape',
-                                  'is:portrait',
-                                  'ext:jpg',
-                                  'width>=1920',
-                                  'height>=1080',
-                                ])
+                                for (final term
+                                    in <String, String>{
+                                      'size>100MB':
+                                          '${context.l10n.size} > 100 MB',
+                                      'duration>5m':
+                                          '${context.l10n.videoDuration} > 5:00',
+                                      'is:4k': '4K · ≥ 3840 px',
+                                      'is:landscape':
+                                          context.l10n.filterLandscape,
+                                      'is:portrait':
+                                          context.l10n.filterPortrait,
+                                      'ext:jpg': 'JPEG (.jpg)',
+                                      'ext:png': 'PNG',
+                                      'ext:webp': 'WebP',
+                                      'width>=1920':
+                                          '${context.l10n.filterWidth} ≥ 1920 px',
+                                      'height>=1080':
+                                          '${context.l10n.filterHeight} ≥ 1080 px',
+                                    }.entries)
                                   PopupMenuItem(
-                                    value: term,
-                                    child: Text(
-                                      term,
-                                      textDirection: TextDirection.ltr,
-                                    ),
+                                    value: term.key,
+                                    child: Text(term.value),
                                   ),
                               ],
                         ),

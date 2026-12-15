@@ -43,9 +43,29 @@ class SettingsScreen extends StatelessWidget {
             bottom: NuviaTokens.gutter + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
-            ScreenHeader(
-              title: context.l10n.settings,
-              actions: [ProBadge(reduceMotion: preferences.reduceMotion)],
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                NuviaTokens.gutter,
+                10,
+                12,
+                8,
+              ),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      context.l10n.settings,
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                  ),
+                  ProBadge(reduceMotion: preferences.reduceMotion),
+                ],
+              ),
             ),
             StorageDashboard(active: active),
             GeneralPreferencesSection(preferences: preferences),

@@ -117,7 +117,7 @@
   "storagePhotoSize": "Фотографии {size}",
   "storageVideoSize": "Видео {size}",
   "storageOtherSize": "Использовано {size}",
-  "storageUsage": "{used} из {total} использовано · {available} доступно",
+  "storageUsage": "Занято {used} из {total} · доступно {available}",
   "cacheCleared": "Кэш очищен. {size} освобожден на диске.",
   "cacheBreakdown": "{disk} на диске · {memory} в памяти",
   "verifiedCopiesSize": "{size} в проверенных экземплярах",
@@ -335,7 +335,7 @@
   "name": "Имя",
   "size": "Размер",
   "availableWhenSortingByDate": "Доступен при сортировке по дате.",
-  "deviceStorage": "Устройство хранения данных",
+  "deviceStorage": "Память устройства",
   "retryStorageOverview": "Обзор систем хранения данных",
   "readingInternalStorage": "Чтение внутреннего хранилища...",
   "freeUpSpace": "Свободное пространство",
@@ -445,6 +445,11 @@
   "proRewardBronze": "Бронза",
   "proRewardRose": "Розовое шампанское",
   "similarPhotos": "Похожие фото",
-  "similarReview": "Проверьте каждое фото. Снимки могут отличаться. Самый большой файл сохранится.",
-  "noSimilarPhotos": "Похожие фото не найдены"
+  "similarReview": "Проверьте каждое фото. Снимки могут отличаться.",
+  "noSimilarPhotos": "Похожие фото не найдены",
+  "filterLandscape": "Альбомная",
+  "filterPortrait": "Книжная",
+  "filterWidth": "Ширина",
+  "filterHeight": "Высота",
+  "referencePhoto": "Оставить для сравнения"
 }

@@ -117,7 +117,7 @@
   "storagePhotoSize": "ছবি {size}",
   "storageVideoSize": "ভিডিও {size}",
   "storageOtherSize": "অন্যান্য ব্যবহৃত {size}",
-  "storageUsage": "{used} এর মধ্যে {total} ব্যবহৃত · {available} পাওয়া যায়",
+  "storageUsage": "{total} এর মধ্যে {used} ব্যবহৃত · {available} খালি",
   "cacheCleared": "ডিভাইসের মধ্যে মুক্ত {size}।",
   "cacheBreakdown": "{disk} ডিভাইস · {memory} মেমিনে",
   "verifiedCopiesSize": "{size} সতর্কিত কপি",
@@ -335,7 +335,7 @@
   "name": "নাম",
   "size": "বড়",
   "availableWhenSortingByDate": "তারিখ অনুযায়ী তালিকা করা হয়।",
-  "deviceStorage": "ডিভাইস স্টোরেজ",
+  "deviceStorage": "ডিভাইসের স্টোরেজ",
   "retryStorageOverview": "Retry স্টোরেজ সাবধান",
   "readingInternalStorage": "ইন্টারন্যাশনাল স্টোরেজ ...",
   "freeUpSpace": "বিনামূল্যে স্থান",
@@ -445,6 +445,11 @@
   "proRewardBronze": "ব্রোঞ্জ",
   "proRewardRose": "গোলাপি শ্যাম্পেন",
   "similarPhotos": "একই রকম ছবি",
-  "similarReview": "প্রতিটি ছবি দেখুন। ছবিগুলিতে পার্থক্য থাকতে পারে। সবচেয়ে বড় ফাইলটি রাখা হবে।",
-  "noSimilarPhotos": "একই রকম ছবি পাওয়া যায়নি"
+  "similarReview": "প্রতিটি ছবি দেখুন। ছবিগুলিতে পার্থক্য থাকতে পারে।",
+  "noSimilarPhotos": "একই রকম ছবি পাওয়া যায়নি",
+  "filterLandscape": "আড়াআড়ি",
+  "filterPortrait": "লম্বালম্বি",
+  "filterWidth": "প্রস্থ",
+  "filterHeight": "উচ্চতা",
+  "referencePhoto": "তুলনার জন্য রাখুন"
 }

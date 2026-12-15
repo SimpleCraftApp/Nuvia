@@ -117,7 +117,7 @@
   "storagePhotoSize": "사진 {size}",
   "storageVideoSize": "비디오 {size}",
   "storageOtherSize": "다른 사용 {size}",
-  "storageUsage": "{used} 의 {total} 사용 · {available} 이용 가능",
+  "storageUsage": "{total} 중 {used} 사용 중 · {available} 사용 가능",
   "cacheCleared": "Cache 삭제되었습니다. {size} 디스크에 무료입니다.",
   "cacheBreakdown": "{disk} 디스크 · {memory} 메모리",
   "verifiedCopiesSize": "{size} 인증된 복사본",
@@ -335,7 +335,7 @@
   "name": "이름",
   "size": "크기",
   "availableWhenSortingByDate": "날짜에 따라 분류할 때 사용할 수 있습니다.",
-  "deviceStorage": "장치 저장소",
+  "deviceStorage": "기기 저장공간",
   "retryStorageOverview": "리트리 스토리지 리뷰",
   "readingInternalStorage": "내부 저장소 읽기 ...",
   "freeUpSpace": "자유 공간",
@@ -445,6 +445,11 @@
   "proRewardBronze": "브론즈",
   "proRewardRose": "로제 샴페인",
   "similarPhotos": "비슷한 사진",
-  "similarReview": "사진마다 차이가 있을 수 있으니 각각 확인하세요. 용량이 가장 큰 파일은 유지됩니다.",
-  "noSimilarPhotos": "비슷한 사진이 없습니다"
+  "similarReview": "사진마다 차이가 있을 수 있으니 각각 확인하세요.",
+  "noSimilarPhotos": "비슷한 사진이 없습니다",
+  "filterLandscape": "가로 방향",
+  "filterPortrait": "세로 방향",
+  "filterWidth": "너비",
+  "filterHeight": "높이",
+  "referencePhoto": "비교용으로 유지"
 }

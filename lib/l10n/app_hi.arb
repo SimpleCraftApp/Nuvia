@@ -445,6 +445,11 @@
   "proRewardBronze": "कांस्य",
   "proRewardRose": "गुलाबी शैम्पेन",
   "similarPhotos": "मिलती-जुलती फ़ोटो",
-  "similarReview": "हर फ़ोटो देखें। तस्वीरों में अंतर हो सकता है। सबसे बड़ी फ़ाइल रखी जाएगी।",
-  "noSimilarPhotos": "मिलती-जुलती फ़ोटो नहीं मिलीं"
+  "similarReview": "हर फ़ोटो देखें। तस्वीरों में अंतर हो सकता है।",
+  "noSimilarPhotos": "मिलती-जुलती फ़ोटो नहीं मिलीं",
+  "filterLandscape": "लैंडस्केप",
+  "filterPortrait": "पोर्ट्रेट",
+  "filterWidth": "चौड़ाई",
+  "filterHeight": "ऊँचाई",
+  "referencePhoto": "तुलना के लिए रखें"
 }

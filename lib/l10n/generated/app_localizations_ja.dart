@@ -457,7 +457,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String storageUsage(String used, String total, String available) {
-    return '$used of $total 使用 · $available 利用可能';
+    return '$total 中 $used 使用中 · 空き $available';
   }
 
   @override
@@ -1156,7 +1156,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get availableWhenSortingByDate => '日付によって分類する場合に利用可能です。';
 
   @override
-  String get deviceStorage => 'デバイスストレージ';
+  String get deviceStorage => 'デバイスのストレージ';
 
   @override
   String get retryStorageOverview => 'リトリーストレージ概要';
@@ -1604,8 +1604,23 @@ class AppLocalizationsJa extends AppLocalizations {
   String get similarPhotos => '似ている写真';
 
   @override
-  String get similarReview => '写真ごとに違いがないか確認してください。ファイルサイズが最大の写真は残ります。';
+  String get similarReview => '写真ごとに違いがないか確認してください。';
 
   @override
   String get noSimilarPhotos => '似ている写真はありません';
+
+  @override
+  String get filterLandscape => '横向き';
+
+  @override
+  String get filterPortrait => '縦向き';
+
+  @override
+  String get filterWidth => '幅';
+
+  @override
+  String get filterHeight => '高さ';
+
+  @override
+  String get referencePhoto => '比較用に残す';
 }

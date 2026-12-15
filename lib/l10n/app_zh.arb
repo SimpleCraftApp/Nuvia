@@ -117,7 +117,7 @@
   "storagePhotoSize": "照片 {size}",
   "storageVideoSize": "视频 {size}",
   "storageOtherSize": "其他使用 {size}",
-  "storageUsage": "{used} 的 {total} 使用 · {available} 可用",
+  "storageUsage": "共 {total}，已用 {used} · 可用 {available}",
   "cacheCleared": "Cache 清除. {size} 在磁盘上免费。",
   "cacheBreakdown": "{disk} 在磁盘上 · {memory} 在内存中",
   "verifiedCopiesSize": "{size} 已验证的副本",
@@ -335,7 +335,7 @@
   "name": "姓名",
   "size": "尺寸",
   "availableWhenSortingByDate": "按日期分类时可用。",
-  "deviceStorage": "设备存储",
+  "deviceStorage": "设备存储空间",
   "retryStorageOverview": "Retry 存储概述",
   "readingInternalStorage": "阅读内部存储...",
   "freeUpSpace": "自由空间",
@@ -445,6 +445,11 @@
   "proRewardBronze": "古铜色",
   "proRewardRose": "玫瑰香槟",
   "similarPhotos": "相似照片",
-  "similarReview": "照片可能存在差异，请逐张检查。将保留最大的文件。",
-  "noSimilarPhotos": "未找到相似照片"
+  "similarReview": "照片可能存在差异，请逐张检查。",
+  "noSimilarPhotos": "未找到相似照片",
+  "filterLandscape": "横向",
+  "filterPortrait": "纵向",
+  "filterWidth": "宽度",
+  "filterHeight": "高度",
+  "referencePhoto": "保留以供比较"
 }

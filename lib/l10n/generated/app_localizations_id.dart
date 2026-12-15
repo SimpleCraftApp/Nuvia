@@ -468,7 +468,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String storageUsage(String used, String total, String available) {
-    return '$used dari $total digunakan · $available tersedia';
+    return '$used dari $total terpakai · $available tersedia';
   }
 
   @override
@@ -1191,7 +1191,7 @@ class AppLocalizationsId extends AppLocalizations {
       'Tersedia saat disusun berdasarkan tanggal.';
 
   @override
-  String get deviceStorage => 'Penyimpanan Device';
+  String get deviceStorage => 'Penyimpanan perangkat';
 
   @override
   String get retryStorageOverview => 'Retry Penyimpanan Penilaian';
@@ -1651,9 +1651,23 @@ class AppLocalizationsId extends AppLocalizations {
   String get similarPhotos => 'Foto serupa';
 
   @override
-  String get similarReview =>
-      'Periksa setiap foto. Gambar bisa berbeda. File terbesar akan disimpan.';
+  String get similarReview => 'Periksa setiap foto. Gambar bisa berbeda.';
 
   @override
   String get noSimilarPhotos => 'Tidak ada foto serupa';
+
+  @override
+  String get filterLandscape => 'Lanskap';
+
+  @override
+  String get filterPortrait => 'Potret';
+
+  @override
+  String get filterWidth => 'Lebar';
+
+  @override
+  String get filterHeight => 'Tinggi';
+
+  @override
+  String get referencePhoto => 'Simpan sebagai pembanding';
 }

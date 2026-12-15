@@ -4,6 +4,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SimilarPhotosTest {
+    @Test fun quarterTurnsKeepTheSameBandsAndColorSamples() {
+        val original = PhotoSignature(IntArray(81) { ((it * 41 + 7) % 255) * 0x010101 })
+        assertEquals(4, original.orientations().size)
+        for (rotated in original.orientations()) {
+            assertTrue(rotated.orientations().any {
+                it.bands() == original.bands() && it.resembles(original)
+            })
+        }
+    }
+
     @Test fun brightnessShiftIsNotConfusedWithDifferentContentOrFlatColors() {
         fun sample(seed: Int, shift: Int = 0) = PhotoSignature(IntArray(72) {
             (((it * (seed + 13) + seed * 39) % 230) + shift) * 0x010101

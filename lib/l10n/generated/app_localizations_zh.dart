@@ -456,7 +456,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String storageUsage(String used, String total, String available) {
-    return '$used 的 $total 使用 · $available 可用';
+    return '共 $total，已用 $used · 可用 $available';
   }
 
   @override
@@ -1142,7 +1142,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get availableWhenSortingByDate => '按日期分类时可用。';
 
   @override
-  String get deviceStorage => '设备存储';
+  String get deviceStorage => '设备存储空间';
 
   @override
   String get retryStorageOverview => 'Retry 存储概述';
@@ -1585,10 +1585,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get similarPhotos => '相似照片';
 
   @override
-  String get similarReview => '照片可能存在差异，请逐张检查。将保留最大的文件。';
+  String get similarReview => '照片可能存在差异，请逐张检查。';
 
   @override
   String get noSimilarPhotos => '未找到相似照片';
+
+  @override
+  String get filterLandscape => '横向';
+
+  @override
+  String get filterPortrait => '纵向';
+
+  @override
+  String get filterWidth => '宽度';
+
+  @override
+  String get filterHeight => '高度';
+
+  @override
+  String get referencePhoto => '保留以供比较';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -2043,7 +2058,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String storageUsage(String used, String total, String available) {
-    return '$used 的 $total 使用 · $available 可用';
+    return '共 $total，已用 $used · 可用 $available';
   }
 
   @override
@@ -2729,7 +2744,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get availableWhenSortingByDate => '按日期分类时可用。';
 
   @override
-  String get deviceStorage => '设备存储';
+  String get deviceStorage => '设备存储空间';
 
   @override
   String get retryStorageOverview => 'Retry 存储概述';
@@ -3172,10 +3187,25 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get similarPhotos => '相似照片';
 
   @override
-  String get similarReview => '照片可能存在差异，请逐张检查。将保留最大的文件。';
+  String get similarReview => '照片可能存在差异，请逐张检查。';
 
   @override
   String get noSimilarPhotos => '未找到相似照片';
+
+  @override
+  String get filterLandscape => '横向';
+
+  @override
+  String get filterPortrait => '纵向';
+
+  @override
+  String get filterWidth => '宽度';
+
+  @override
+  String get filterHeight => '高度';
+
+  @override
+  String get referencePhoto => '保留以供比较';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -3630,7 +3660,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String storageUsage(String used, String total, String available) {
-    return '$used 的 $total 使用 · $available 可用';
+    return '共 $total，已使用 $used · 可用 $available';
   }
 
   @override
@@ -4316,7 +4346,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get availableWhenSortingByDate => '按日期分類時可用。';
 
   @override
-  String get deviceStorage => '裝置儲存';
+  String get deviceStorage => '裝置儲存空間';
 
   @override
   String get retryStorageOverview => 'Retry 儲存概述';
@@ -4759,8 +4789,23 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get similarPhotos => '相似照片';
 
   @override
-  String get similarReview => '照片可能有差異，請逐張檢查。將保留最大的檔案。';
+  String get similarReview => '照片可能有差異，請逐張檢查。';
 
   @override
   String get noSimilarPhotos => '找不到相似照片';
+
+  @override
+  String get filterLandscape => '橫向';
+
+  @override
+  String get filterPortrait => '直向';
+
+  @override
+  String get filterWidth => '寬度';
+
+  @override
+  String get filterHeight => '高度';
+
+  @override
+  String get referencePhoto => '保留以供比較';
 }

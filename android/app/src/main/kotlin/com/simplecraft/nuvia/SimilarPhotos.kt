@@ -6,7 +6,7 @@ import android.os.CancellationSignal
 import android.util.Size
 import kotlin.math.abs
 
-/** 9x8 RGB samples. Hash bands only shortlist candidates, never establish file equality. */
+/** 9x9 RGB samples. Hash bands only shortlist candidates, never establish file equality. */
 internal class PhotoSignature(private val pixels: IntArray) {
     private fun light(i: Int): Int {
         val color = pixels[i]
@@ -33,8 +33,28 @@ internal class PhotoSignature(private val pixels: IntArray) {
                 error += delta * delta
             }
         }
-        return max - min >= 32 && error <= 72 * 3 * 14 * 14
+        return max - min >= 32 && error <= pixels.size * 3 * 14 * 14
     }
+
+    // Resolve orientation from the rendered provider thumbnail, which may already
+    // incorporate EXIF. Never rotate the user's pixels or trust EXIF twice.
+    fun orientations(): List<PhotoSignature> {
+        if (pixels.size != 81) return listOf(this)
+        // A one-dimensional ramp cannot reliably distinguish reversal from inversion.
+        val textured = (9..80).any { abs(light(it) - light(it - 9)) > 8 } &&
+            (1..80).any { it % 9 != 0 && abs(light(it) - light(it - 1)) > 8 }
+        return listOf(this, rotate(1), rotate(3)) + if (textured) listOf(rotate(2)) else emptyList()
+    }
+
+    private fun rotate(turns: Int) = PhotoSignature(IntArray(81) {
+        val x = it % 9
+        val y = it / 9
+        pixels[when (turns) {
+            1 -> (8 - x) * 9 + y
+            2 -> 80 - it
+            else -> x * 9 + 8 - y
+        }]
+    })
 
     companion object {
         fun read(resolver: ContentResolver, item: StorageItem, signal: CancellationSignal): PhotoSignature {
@@ -43,13 +63,13 @@ internal class PhotoSignature(private val pixels: IntArray) {
             try {
                 signal.throwIfCanceled()
                 // Scale before a possible hardware-to-software copy.
-                val scaled = Bitmap.createScaledBitmap(source, 9, 8, true)
+                val scaled = Bitmap.createScaledBitmap(source, 9, 9, true)
                 try {
-                    val pixels = IntArray(72)
+                    val pixels = IntArray(81)
                     val readable = if (scaled.config == Bitmap.Config.HARDWARE) {
                         scaled.copy(Bitmap.Config.ARGB_8888, false) ?: throw java.io.IOException()
                     } else scaled
-                    try { readable.getPixels(pixels, 0, 9, 0, 0, 9, 8) }
+                    try { readable.getPixels(pixels, 0, 9, 0, 0, 9, 9) }
                     finally { if (readable !== scaled) readable.recycle() }
                     return PhotoSignature(pixels)
                 } finally { if (scaled !== source) scaled.recycle() }
@@ -60,7 +80,11 @@ internal class PhotoSignature(private val pixels: IntArray) {
             if (a.identity.video || b.identity.video || a.identity.uri == b.identity.uri) return false
             val x = (a.width ?: return false).toDouble() * (b.height ?: return false)
             val y = (b.width ?: return false).toDouble() * (a.height ?: return false)
-            return x > 0 && y > 0 && abs(x - y) <= .04 * maxOf(x, y)
+            if (x <= 0 || y <= 0) return false
+            val rotatedX = a.width.toDouble() * b.width
+            val rotatedY = a.height.toDouble() * b.height
+            return abs(x - y) <= .04 * maxOf(x, y) ||
+                abs(rotatedX - rotatedY) <= .04 * maxOf(rotatedX, rotatedY)
         }
     }
 }

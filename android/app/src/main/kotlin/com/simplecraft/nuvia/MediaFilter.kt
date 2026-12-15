@@ -87,8 +87,8 @@ internal data class MediaFilter(
         private fun metadataTerm(word: String, video: Boolean): Selection? {
             val normalized = word.lowercase().map { it.digitToIntOrNull()?.digitToChar() ?: it }.joinToString("")
             when (normalized) {
-                "is:portrait" -> return Selection("${C.HEIGHT} > ${C.WIDTH}")
-                "is:landscape" -> return Selection("${C.WIDTH} > ${C.HEIGHT}")
+                "is:portrait" -> return Selection("(${C.WIDTH} > 0 AND ${C.HEIGHT} > ${C.WIDTH})")
+                "is:landscape" -> return Selection("(${C.HEIGHT} > 0 AND ${C.WIDTH} > ${C.HEIGHT})")
                 "is:4k" -> return Selection("(${C.WIDTH} >= 3840 OR ${C.HEIGHT} >= 3840)")
             }
             extension.matchEntire(normalized)?.let {

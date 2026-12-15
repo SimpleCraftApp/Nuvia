@@ -13,6 +13,7 @@ import 'app_localizations_es.dart';
 import 'app_localizations_fr.dart';
 import 'app_localizations_hi.dart';
 import 'app_localizations_id.dart';
+import 'app_localizations_it.dart';
 import 'app_localizations_ja.dart';
 import 'app_localizations_ko.dart';
 import 'app_localizations_pt.dart';
@@ -114,6 +115,7 @@ abstract class AppLocalizations {
     Locale('fr'),
     Locale('hi'),
     Locale('id'),
+    Locale('it'),
     Locale('ja'),
     Locale('ko'),
     Locale('pt'),
@@ -2804,7 +2806,7 @@ abstract class AppLocalizations {
   /// No description provided for @similarReview.
   ///
   /// In en, this message translates to:
-  /// **'Review each photo. Similar images may differ. The largest file is kept.'**
+  /// **'Review each photo. Similar images may differ.'**
   String get similarReview;
 
   /// No description provided for @noSimilarPhotos.
@@ -2812,6 +2814,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No similar photos found'**
   String get noSimilarPhotos;
+
+  /// No description provided for @filterLandscape.
+  ///
+  /// In en, this message translates to:
+  /// **'Landscape'**
+  String get filterLandscape;
+
+  /// No description provided for @filterPortrait.
+  ///
+  /// In en, this message translates to:
+  /// **'Portrait'**
+  String get filterPortrait;
+
+  /// No description provided for @filterWidth.
+  ///
+  /// In en, this message translates to:
+  /// **'Width'**
+  String get filterWidth;
+
+  /// No description provided for @filterHeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Height'**
+  String get filterHeight;
+
+  /// No description provided for @referencePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep for comparison'**
+  String get referencePhoto;
 }
 
 class _AppLocalizationsDelegate
@@ -2833,6 +2865,7 @@ class _AppLocalizationsDelegate
     'fr',
     'hi',
     'id',
+    'it',
     'ja',
     'ko',
     'pt',
@@ -2890,6 +2923,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
       return AppLocalizationsHi();
     case 'id':
       return AppLocalizationsId();
+    case 'it':
+      return AppLocalizationsIt();
     case 'ja':
       return AppLocalizationsJa();
     case 'ko':

@@ -25,18 +25,24 @@ class VeilIconResourcesTest {
             val context = app.createConfigurationContext(configuration)
             val response = LauncherIcons.choices(context)
             val choices = response["choices"] as List<*>
-            assertEquals(icons.size, choices.size)
+            assertEquals(14, icons.size)
+            val permitted = icons.filter { !it.supporter || NuviaPro.owned() }
+            assertEquals(permitted.map { it.name }, choices.map { (it as Map<*, *>)["id"] })
+            assertEquals(if (NuviaPro.owned()) 14 else 11, choices.size)
             assertEquals(LauncherIcons.selected(app).name, response["selected"])
             val images = mutableMapOf<LauncherIcon, ByteArray>()
-            for ((index, icon) in icons.withIndex()) {
+            for (icon in icons) {
                 val alias = app.packageManager.getActivityInfo(icon.component(app), PackageManager.MATCH_DISABLED_COMPONENTS)
                 assertEquals(icon.name, icon.icon, alias.iconResource)
                 val adaptive = context.getDrawable(icon.icon) as AdaptiveIconDrawable
                 assertTrue(icon.name, adaptive.foreground is VectorDrawable)
                 if (Build.VERSION.SDK_INT >= 33) assertTrue(icon.name, adaptive.monochrome is VectorDrawable)
-                val choice = choices[index] as Map<*, *>
-                assertEquals(icon.name, choice["id"])
-                val art = choice["art"] as ByteArray
+                val rendered = AboutNuvia.iconBytes(adaptive)
+                val choice = choices.map { it as Map<*, *> }.singleOrNull { it["id"] == icon.name }
+                if (icon in permitted) {
+                    assertArrayEquals(rendered, requireNotNull(choice)["art"] as ByteArray)
+                } else assertNull(choice)
+                val art = rendered
                 images[icon] = art
                 val bitmap = requireNotNull(BitmapFactory.decodeByteArray(art, 0, art.size))
                 try {
@@ -44,7 +50,11 @@ class VeilIconResourcesTest {
                     assertEquals(96, bitmap.height)
                     val pixels = IntArray(bitmap.width * bitmap.height)
                     bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-                    val color = if (icon == LauncherIcon.Default) "mint" else icon.name.lowercase(Locale.ROOT)
+                    val color = when (icon) {
+                        LauncherIcon.Default -> "mint"
+                        LauncherIcon.RoseChampagne -> "rose_champagne"
+                        else -> icon.name.lowercase(Locale.ROOT)
+                    }
                     for (part in listOf("background", "left", "right")) {
                         val resource = context.resources.getIdentifier("nuvia_veil_${color}_$part", "color", app.packageName)
                         assertTrue("${icon.name} missing $part in mode $mode", context.getColor(resource) in pixels)

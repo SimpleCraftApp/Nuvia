@@ -12,6 +12,7 @@ const shippedLocaleTags = {
   'es',
   'pt-BR',
   'fr',
+  'it',
   'de',
   'ru',
   'bn',

@@ -486,7 +486,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String storageUsage(String used, String total, String available) {
-    return '$used de $total usado · $available disponível';
+    return '$used de $total em uso · $available disponíveis';
   }
 
   @override
@@ -1214,7 +1214,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get availableWhenSortingByDate => 'Disponível por data.';
 
   @override
-  String get deviceStorage => 'Armazenagem de dispositivos';
+  String get deviceStorage => 'Armazenamento do dispositivo';
 
   @override
   String get retryStorageOverview => 'Retentar visão geral do armazenamento';
@@ -1676,10 +1676,25 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get similarReview =>
-      'Confira cada foto. As imagens podem ter diferenças. O maior arquivo será mantido.';
+      'Confira cada foto. As imagens podem ter diferenças.';
 
   @override
   String get noSimilarPhotos => 'Nenhuma foto semelhante encontrada';
+
+  @override
+  String get filterLandscape => 'Paisagem';
+
+  @override
+  String get filterPortrait => 'Retrato';
+
+  @override
+  String get filterWidth => 'Largura';
+
+  @override
+  String get filterHeight => 'Altura';
+
+  @override
+  String get referencePhoto => 'Manter para comparação';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -2164,7 +2179,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String storageUsage(String used, String total, String available) {
-    return '$used de $total usado · $available disponível';
+    return '$used de $total em uso · $available disponíveis';
   }
 
   @override
@@ -2892,7 +2907,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get availableWhenSortingByDate => 'Disponível por data.';
 
   @override
-  String get deviceStorage => 'Armazenagem de dispositivos';
+  String get deviceStorage => 'Armazenamento do dispositivo';
 
   @override
   String get retryStorageOverview => 'Retentar visão geral do armazenamento';
@@ -3354,8 +3369,23 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get similarReview =>
-      'Confira cada foto. As imagens podem ter diferenças. O maior arquivo será mantido.';
+      'Confira cada foto. As imagens podem ter diferenças.';
 
   @override
   String get noSimilarPhotos => 'Nenhuma foto semelhante encontrada';
+
+  @override
+  String get filterLandscape => 'Paisagem';
+
+  @override
+  String get filterPortrait => 'Retrato';
+
+  @override
+  String get filterWidth => 'Largura';
+
+  @override
+  String get filterHeight => 'Altura';
+
+  @override
+  String get referencePhoto => 'Manter para comparação';
 }

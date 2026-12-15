@@ -1654,9 +1654,23 @@ class AppLocalizationsHi extends AppLocalizations {
   String get similarPhotos => 'मिलती-जुलती फ़ोटो';
 
   @override
-  String get similarReview =>
-      'हर फ़ोटो देखें। तस्वीरों में अंतर हो सकता है। सबसे बड़ी फ़ाइल रखी जाएगी।';
+  String get similarReview => 'हर फ़ोटो देखें। तस्वीरों में अंतर हो सकता है।';
 
   @override
   String get noSimilarPhotos => 'मिलती-जुलती फ़ोटो नहीं मिलीं';
+
+  @override
+  String get filterLandscape => 'लैंडस्केप';
+
+  @override
+  String get filterPortrait => 'पोर्ट्रेट';
+
+  @override
+  String get filterWidth => 'चौड़ाई';
+
+  @override
+  String get filterHeight => 'ऊँचाई';
+
+  @override
+  String get referencePhoto => 'तुलना के लिए रखें';
 }

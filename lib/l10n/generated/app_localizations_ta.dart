@@ -479,12 +479,12 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String storageOtherSize(String size) {
-    return 'மற்ற பயன்படுத்தப்பட்ட $size';
+    return 'மற்றவை $size';
   }
 
   @override
   String storageUsage(String used, String total, String available) {
-    return '$used of $total used · $available கிடைக்கும்';
+    return '$total இல் $used பயன்படுத்தப்பட்டுள்ளது · $available காலியாக உள்ளது';
   }
 
   @override
@@ -590,7 +590,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get emailIsUnavailableOnThisDevice =>
-      'Email இந்த சாதனத்தில் கிடைக்கவில்லை.';
+      'இந்தச் சாதனத்தில் மின்னஞ்சல் வசதி இல்லை.';
 
   @override
   String get close => 'மூடு';
@@ -1040,7 +1040,8 @@ class AppLocalizationsTa extends AppLocalizations {
       'preferences திரும்பப் பெற முடியாது.';
 
   @override
-  String get preferenceStorageIsUnavailable => 'preference storage இல்லாதது.';
+  String get preferenceStorageIsUnavailable =>
+      'அமைப்புகளைச் சேமிக்க முடியவில்லை.';
 
   @override
   String get all => 'அனைத்தும்';
@@ -1208,7 +1209,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get availableWhenSortingByDate => 'அந்நிய செலாவணி அந்நிய செலாவணி';
 
   @override
-  String get deviceStorage => 'Device சேமிப்பு';
+  String get deviceStorage => 'சாதனச் சேமிப்பகம்';
 
   @override
   String get retryStorageOverview => 'Retry Storage பற்றிய தகவல்கள்';
@@ -1668,8 +1669,23 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get similarReview =>
-      'ஒவ்வொரு படத்தையும் சரிபார்க்கவும். வேறுபாடுகள் இருக்கலாம். மிகப்பெரிய கோப்பு தக்கவைக்கப்படும்.';
+      'ஒவ்வொரு படத்தையும் சரிபார்க்கவும். வேறுபாடுகள் இருக்கலாம்.';
 
   @override
   String get noSimilarPhotos => 'ஒத்த படங்கள் இல்லை';
+
+  @override
+  String get filterLandscape => 'கிடைமட்டம்';
+
+  @override
+  String get filterPortrait => 'செங்குத்து';
+
+  @override
+  String get filterWidth => 'அகலம்';
+
+  @override
+  String get filterHeight => 'உயரம்';
+
+  @override
+  String get referencePhoto => 'ஒப்பிடுவதற்காக வைத்திரு';
 }

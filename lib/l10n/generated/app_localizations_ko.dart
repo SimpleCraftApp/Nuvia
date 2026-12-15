@@ -456,7 +456,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String storageUsage(String used, String total, String available) {
-    return '$used 의 $total 사용 · $available 이용 가능';
+    return '$total 중 $used 사용 중 · $available 사용 가능';
   }
 
   @override
@@ -1159,7 +1159,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get availableWhenSortingByDate => '날짜에 따라 분류할 때 사용할 수 있습니다.';
 
   @override
-  String get deviceStorage => '장치 저장소';
+  String get deviceStorage => '기기 저장공간';
 
   @override
   String get retryStorageOverview => '리트리 스토리지 리뷰';
@@ -1609,8 +1609,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get similarPhotos => '비슷한 사진';
 
   @override
-  String get similarReview => '사진마다 차이가 있을 수 있으니 각각 확인하세요. 용량이 가장 큰 파일은 유지됩니다.';
+  String get similarReview => '사진마다 차이가 있을 수 있으니 각각 확인하세요.';
 
   @override
   String get noSimilarPhotos => '비슷한 사진이 없습니다';
+
+  @override
+  String get filterLandscape => '가로 방향';
+
+  @override
+  String get filterPortrait => '세로 방향';
+
+  @override
+  String get filterWidth => '너비';
+
+  @override
+  String get filterHeight => '높이';
+
+  @override
+  String get referencePhoto => '비교용으로 유지';
 }

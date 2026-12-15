@@ -113,6 +113,8 @@ internal class DuplicateScan(
             SQLiteDatabase.openOrCreateDatabase(path, null).use { db ->
                 db.execSQL("CREATE TABLE matches(id INTEGER PRIMARY KEY, uri TEXT UNIQUE, keeper TEXT, copy TEXT)")
                 db.execSQL("CREATE TABLE leaders(uri TEXT PRIMARY KEY,snapshot TEXT,a TEXT,b TEXT,c TEXT,d TEXT)")
+                db.execSQL("CREATE TABLE photos(uri TEXT PRIMARY KEY, pixels INTEGER, bytes INTEGER, snapshot TEXT)")
+                db.execSQL("CREATE INDEX ranking ON photos(pixels DESC,bytes DESC,uri)")
                 val columns = listOf("a","b","c","d")
                 columns.forEach { db.execSQL("CREATE INDEX band_$it ON leaders($it)") }
                 val recent = android.util.LruCache<String, PhotoSignature>(128)
@@ -123,20 +125,39 @@ internal class DuplicateScan(
                     visitBySize(signal) { row ->
                         signal.throwIfCanceled()
                         if (row.identity.video) return@visitBySize true
+                        val area = (row.width ?: 0).toLong() * (row.height ?: 0)
+                        db.execSQL("INSERT OR IGNORE INTO photos VALUES(?,?,?,?)",
+                            arrayOf(row.identity.uri, area, row.bytes, encode(row)))
+                        true
+                    }
+                    db.rawQuery("SELECT snapshot FROM photos ORDER BY pixels DESC,bytes DESC,uri", null, signal).use { rows ->
+                    while (rows.moveToNext()) {
+                        signal.throwIfCanceled()
+                        val row = decode(rows.getString(0))
                         progress(++visited)
                         try {
                             val sample = signature(row)
-                            val bands = sample.bands()
-                            val candidates = linkedSetOf<String>()
+                            val views = sample.orientations()
+                            val hashes = views.map { it.bands() }
+                            val bands = hashes.first()
+                            val candidates = linkedMapOf<String, Int>()
                             for ((i, column) in columns.withIndex()) {
-                                db.rawQuery("SELECT snapshot FROM leaders WHERE $column=? LIMIT 4",
-                                    arrayOf(bands[i]), signal).use { c ->
-                                    while (c.moveToNext()) candidates.add(c.getString(0))
+                                for (band in hashes.map { it[i] }.distinct()) {
+                                    db.rawQuery("SELECT snapshot FROM leaders WHERE $column=? LIMIT 8",
+                                        arrayOf(band), signal).use { c ->
+                                        while (c.moveToNext()) {
+                                        val snapshot = c.getString(0)
+                                        candidates[snapshot] = (candidates[snapshot] ?: 0) + 1
+                                    }
+                                    }
                                 }
                             }
-                            val best = candidates.asSequence().map(::decode).firstOrNull {
+                            val best = candidates.entries.sortedByDescending { it.value }.asSequence()
+                                .take(16).map { decode(it.key) }.firstOrNull {
                                 signal.throwIfCanceled()
-                                PhotoSignature.compatible(it, row) && sample.resembles(signature(it))
+                                PhotoSignature.compatible(it, row) && signature(it).let { leader ->
+                                    views.any { view -> view.resembles(leader) }
+                                }
                             }
                             if (best == null) {
                                 db.execSQL("INSERT OR IGNORE INTO leaders VALUES(?,?,?,?,?,?)",
@@ -157,7 +178,7 @@ internal class DuplicateScan(
                         catch (_: SecurityException) { skipped++ }
                         catch (_: IllegalArgumentException) { skipped++ }
                         catch (_: UnsupportedOperationException) { skipped++ }
-                        true
+                    }
                     }
                     signal.throwIfCanceled()
                     db.setTransactionSuccessful()

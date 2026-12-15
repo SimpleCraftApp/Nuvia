@@ -476,7 +476,7 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String storageUsage(String used, String total, String available) {
-    return '$used এর মধ্যে $total ব্যবহৃত · $available পাওয়া যায়';
+    return '$total এর মধ্যে $used ব্যবহৃত · $available খালি';
   }
 
   @override
@@ -1194,7 +1194,7 @@ class AppLocalizationsBn extends AppLocalizations {
   String get availableWhenSortingByDate => 'তারিখ অনুযায়ী তালিকা করা হয়।';
 
   @override
-  String get deviceStorage => 'ডিভাইস স্টোরেজ';
+  String get deviceStorage => 'ডিভাইসের স্টোরেজ';
 
   @override
   String get retryStorageOverview => 'Retry স্টোরেজ সাবধান';
@@ -1653,8 +1653,23 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get similarReview =>
-      'প্রতিটি ছবি দেখুন। ছবিগুলিতে পার্থক্য থাকতে পারে। সবচেয়ে বড় ফাইলটি রাখা হবে।';
+      'প্রতিটি ছবি দেখুন। ছবিগুলিতে পার্থক্য থাকতে পারে।';
 
   @override
   String get noSimilarPhotos => 'একই রকম ছবি পাওয়া যায়নি';
+
+  @override
+  String get filterLandscape => 'আড়াআড়ি';
+
+  @override
+  String get filterPortrait => 'লম্বালম্বি';
+
+  @override
+  String get filterWidth => 'প্রস্থ';
+
+  @override
+  String get filterHeight => 'উচ্চতা';
+
+  @override
+  String get referencePhoto => 'তুলনার জন্য রাখুন';
 }

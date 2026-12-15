@@ -117,7 +117,7 @@
   "storagePhotoSize": "Gambar {size}",
   "storageVideoSize": "Video {size}",
   "storageOtherSize": "lainnya digunakan {size}",
-  "storageUsage": "{used} dari {total} digunakan · {available} tersedia",
+  "storageUsage": "{used} dari {total} terpakai · {available} tersedia",
   "cacheCleared": "Cache dibersihkan. {size} dibebaskan pada disk.",
   "cacheBreakdown": "{disk} pada cakera · {memory} dalam memori",
   "verifiedCopiesSize": "{size} dalam salinan yang disahkan",
@@ -335,7 +335,7 @@
   "name": "Nama",
   "size": "Ukuran",
   "availableWhenSortingByDate": "Tersedia saat disusun berdasarkan tanggal.",
-  "deviceStorage": "Penyimpanan Device",
+  "deviceStorage": "Penyimpanan perangkat",
   "retryStorageOverview": "Retry Penyimpanan Penilaian",
   "readingInternalStorage": "Membaca penyimpanan internal...",
   "freeUpSpace": "Percuma ruang",
@@ -445,6 +445,11 @@
   "proRewardBronze": "Perunggu",
   "proRewardRose": "Sampanye rosé",
   "similarPhotos": "Foto serupa",
-  "similarReview": "Periksa setiap foto. Gambar bisa berbeda. File terbesar akan disimpan.",
-  "noSimilarPhotos": "Tidak ada foto serupa"
+  "similarReview": "Periksa setiap foto. Gambar bisa berbeda.",
+  "noSimilarPhotos": "Tidak ada foto serupa",
+  "filterLandscape": "Lanskap",
+  "filterPortrait": "Potret",
+  "filterWidth": "Lebar",
+  "filterHeight": "Tinggi",
+  "referencePhoto": "Simpan sebagai pembanding"
 }
