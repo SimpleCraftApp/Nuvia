@@ -3,6 +3,15 @@ import 'gallery_client.dart';
 /// Retains identity fingerprints across page eviction without retaining media rows.
 class GallerySelection {
   final _items = <String, MediaIdentity>{};
+  int _revision = 0;
+  int get revision => _revision;
+
+  bool finishShare(int started, String status, int shared) {
+    if (started != _revision || status != 'shared' || shared <= 0) return false;
+    clear();
+    return true;
+  }
+
   String? anchor;
   bool get isEmpty => _items.isEmpty;
   int get count => _items.length;
@@ -10,6 +19,7 @@ class GallerySelection {
   bool contains(MediaIdentity item) => _items[item.uri] == item;
 
   void toggle(MediaIdentity item) {
+    _revision++;
     if (contains(item)) {
       _items.remove(item.uri);
       if (anchor == item.uri) anchor = null;
@@ -20,6 +30,7 @@ class GallerySelection {
   }
 
   void addAll(Iterable<MediaIdentity> items, {bool replace = false}) {
+    _revision++;
     if (replace) clear();
     for (final item in items) {
       _items[item.uri] = item;
@@ -43,6 +54,7 @@ class GallerySelection {
       _items.values.take(limit).toList(growable: false);
 
   void removeAll(Iterable<String> uris) {
+    _revision++;
     for (final uri in uris) {
       _items.remove(uri);
       if (uri == anchor) anchor = null;
@@ -50,6 +62,7 @@ class GallerySelection {
   }
 
   void clear() {
+    _revision++;
     _items.clear();
     anchor = null;
   }

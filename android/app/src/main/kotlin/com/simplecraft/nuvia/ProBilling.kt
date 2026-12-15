@@ -84,14 +84,14 @@ internal class ProBilling(private val app: Context) {
     fun open() = executor.execute {
         if (!watching) {
             watching = true
-            entitlement.foreground(foreground)
+            if (foreground && state.phase == ProPhase.Unavailable) entitlement.refresh()
         } else entitlement.refresh()
     }
 
     fun foreground(value: Boolean) = executor.execute {
         foreground = value
         if (!value && state.phase == ProPhase.Purchasing) returnFromCheckout = true
-        if (watching || state.owned) entitlement.foreground(value)
+        if (configured) entitlement.foreground(value)
         if (value && returnFromCheckout) {
             returnFromCheckout = false
             val generation = paymentGeneration

@@ -788,6 +788,7 @@ class _MediaTimelineState extends State<MediaTimeline>
       return;
     }
     final batch = _selection.batch(action.limit);
+    final revision = _selection.revision;
     final trash = action == MediaAction.trash;
     final change = trash ? PublicMediaChange.trash : PublicMediaChange.delete;
     if (action != MediaAction.share) {
@@ -840,8 +841,16 @@ class _MediaTimelineState extends State<MediaTimeline>
         action,
         batch,
       );
-      if (!mounted) return;
-      setState(() => _selection.removeAll(result.changed));
+      if (!mounted || _actionRequest != request) return;
+      if (action == MediaAction.share) {
+        if (_selection.revision != revision) return;
+        if (_selection.finishShare(revision, result.status, result.shared)) {
+          widget.dockVisibility?.show();
+          if (result.skipped == 0 && result.failed == 0) return;
+        }
+      } else {
+        setState(() => _selection.removeAll(result.changed));
+      }
       final changed = result.changed.length;
       final summary = <String>[
         if (result.status == 'shared') context.l10n.sharedItems(result.shared),
@@ -876,7 +885,7 @@ class _MediaTimelineState extends State<MediaTimeline>
       }
     } finally {
       progress.cancel();
-      if (mounted) {
+      if (mounted && _actionRequest == request) {
         setState(() {
           _actionRequest = null;
           _actionProgress = null;

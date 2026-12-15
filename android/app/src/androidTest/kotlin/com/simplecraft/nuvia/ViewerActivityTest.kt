@@ -171,6 +171,18 @@ class ViewerActivityTest {
     }
 
     @Test
+    fun initialPhotoHasNoTransportEvenWithBothNeighbors() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val chrome = VideoViewerControls(context, reducedMotion = true, onClose = {}, onPlay = {},
+                onMute = {}, onSpeed = {}, onOptions = {}, onOrientation = {}, onSeek = {}, onScrubbing = {})
+            chrome.render(null, true, true, false, hasPrevious = true, hasNext = true)
+            val transport = (0 until chrome.childCount).map { chrome.getChildAt(it) }
+                .filterIsInstance<android.widget.HorizontalScrollView>().single()
+            assertEquals(View.GONE, transport.visibility)
+        }
+    }
+
+    @Test
     fun rotatedLargePhotoGetsVisibleDetailAndKeepsZoomAfterRecreation() {
         grantAccess()
         val folder = "DCIM/NuviaDetailTest-${System.nanoTime()}/"

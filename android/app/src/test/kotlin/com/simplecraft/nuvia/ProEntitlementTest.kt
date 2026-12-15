@@ -198,6 +198,22 @@ class ProEntitlementTest {
         assertTrue(f.visible.owned)
     }
 
+    @Test fun foregroundDiscoversCompletionWithoutCheckoutOrProPage() {
+        val f = Fixture()
+        f.engine.foreground(true)
+        f.engine.foreground(true)
+        assertEquals(1, f.play.queries.size)
+        val callback = f.play.queries.removeFirst()
+        callback(ProResult.Ok, listOf(record(state = 4)))
+        assertEquals(ProPhase.Pending, f.visible.phase)
+        f.engine.foreground(false)
+        f.engine.foreground(true)
+        f.play.respond(ProResult.Ok, record())
+        callback(ProResult.Ok, emptyList())
+        assertTrue(f.visible.owned)
+        assertEquals(1, f.play.acknowledgments.size)
+    }
+
     @Test fun unconfiguredBuildNeverQueriesOrLaunches() {
         val f = Fixture(configured = false)
         f.engine.foreground(true)

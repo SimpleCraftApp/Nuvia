@@ -106,6 +106,7 @@ internal class ProEntitlement(
     }
 
     fun foreground(value: Boolean) {
+        if (foreground == value) return
         foreground = value
         if (value) refresh()
     }
@@ -119,7 +120,10 @@ internal class ProEntitlement(
         queryActive = true
         val started = ++session
         publish(if (restore) ProPhase.Restoring else if (verified == null) ProPhase.Initializing else ProPhase.Owned)
+        var consumed = false
         gateway.query { result, records ->
+            if (consumed) return@query
+            consumed = true
             queryActive = false
             if (started == session) reconcile(result, records, restore)
             if (pendingRestore) {
