@@ -443,5 +443,8 @@
   "proSignoff": "Con gratitud, SimpleCraft.",
   "proRewardChampagne": "Champán",
   "proRewardBronze": "Bronce",
-  "proRewardRose": "Champán rosado"
+  "proRewardRose": "Champán rosado",
+  "similarPhotos": "Fotos similares",
+  "similarReview": "Revisa cada foto. Las imágenes pueden variar. Se conserva el archivo de mayor tamaño.",
+  "noSimilarPhotos": "No se encontraron fotos similares"
 }

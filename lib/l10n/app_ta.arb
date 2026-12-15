@@ -443,5 +443,8 @@
   "proSignoff": "நன்றியுடன், SimpleCraft.",
   "proRewardChampagne": "ஷாம்பெயின்",
   "proRewardBronze": "வெண்கலம்",
-  "proRewardRose": "ரோஸ் ஷாம்பெயின்"
+  "proRewardRose": "ரோஸ் ஷாம்பெயின்",
+  "similarPhotos": "ஒத்த படங்கள்",
+  "similarReview": "ஒவ்வொரு படத்தையும் சரிபார்க்கவும். வேறுபாடுகள் இருக்கலாம். மிகப்பெரிய கோப்பு தக்கவைக்கப்படும்.",
+  "noSimilarPhotos": "ஒத்த படங்கள் இல்லை"
 }

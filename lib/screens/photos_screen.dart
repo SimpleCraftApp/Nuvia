@@ -147,6 +147,21 @@ class _PhotosScreenState extends State<PhotosScreen> {
           ),
           GalleryFilterBar(
             session: widget.session,
+            onSearchTerm:
+                _searching
+                    ? (term) {
+                      final current = _searchField.text.trim();
+                      if (current.split(RegExp(r'\s+')).contains(term)) return;
+                      final next = '$current $term'.trim();
+                      if (next.length > 200) return;
+                      _searchField.value = TextEditingValue(
+                        text: next,
+                        selection: TextSelection.collapsed(offset: next.length),
+                      );
+                      _queueSearch(next);
+                      _searchFocus.requestFocus();
+                    }
+                    : null,
             type: _type,
             dates: _dates,
             folder: _folder,

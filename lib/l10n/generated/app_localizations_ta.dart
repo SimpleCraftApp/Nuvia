@@ -1662,4 +1662,14 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get proRewardRose => 'ரோஸ் ஷாம்பெயின்';
+
+  @override
+  String get similarPhotos => 'ஒத்த படங்கள்';
+
+  @override
+  String get similarReview =>
+      'ஒவ்வொரு படத்தையும் சரிபார்க்கவும். வேறுபாடுகள் இருக்கலாம். மிகப்பெரிய கோப்பு தக்கவைக்கப்படும்.';
+
+  @override
+  String get noSimilarPhotos => 'ஒத்த படங்கள் இல்லை';
 }

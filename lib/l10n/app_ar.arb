@@ -443,5 +443,8 @@
   "proSignoff": "مع خالص التقدير، SimpleCraft.",
   "proRewardChampagne": "شمبانيا",
   "proRewardBronze": "برونزي",
-  "proRewardRose": "شمبانيا وردي"
+  "proRewardRose": "شمبانيا وردي",
+  "similarPhotos": "صور متشابهة",
+  "similarReview": "راجع كل صورة، فقد تختلف التفاصيل. سيتم الاحتفاظ بالملف الأكبر حجمًا.",
+  "noSimilarPhotos": "لم يتم العثور على صور متشابهة"
 }

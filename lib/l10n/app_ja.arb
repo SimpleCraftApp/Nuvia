@@ -443,5 +443,8 @@
   "proSignoff": "感謝を込めて、SimpleCraft。",
   "proRewardChampagne": "シャンパン",
   "proRewardBronze": "ブロンズ",
-  "proRewardRose": "ロゼシャンパン"
+  "proRewardRose": "ロゼシャンパン",
+  "similarPhotos": "似ている写真",
+  "similarReview": "写真ごとに違いがないか確認してください。ファイルサイズが最大の写真は残ります。",
+  "noSimilarPhotos": "似ている写真はありません"
 }

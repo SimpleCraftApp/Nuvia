@@ -1604,4 +1604,13 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get proRewardRose => '로제 샴페인';
+
+  @override
+  String get similarPhotos => '비슷한 사진';
+
+  @override
+  String get similarReview => '사진마다 차이가 있을 수 있으니 각각 확인하세요. 용량이 가장 큰 파일은 유지됩니다.';
+
+  @override
+  String get noSimilarPhotos => '비슷한 사진이 없습니다';
 }

@@ -332,6 +332,10 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
                         if (db.inTransaction()) db.endTransaction()
                     }
                 }
+                // Sparse Favorites can otherwise walk thousands of non-favorites per page.
+                // Additive, with the same date/id tie-breaker as both chronological sorts.
+                check()
+                db.execSQL("CREATE INDEX IF NOT EXISTS favorites_date ON item(state,taken,id) WHERE favorite=1")
                 if (!installed.exists()) { durableWrite(installed, byteArrayOf(1)); syncDirectory(dir) }
                 return VaultCatalog(db, check, publish)
             } catch (e: Throwable) { db.close(); throw e }

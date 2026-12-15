@@ -2794,6 +2794,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Rose champagne'**
   String get proRewardRose;
+
+  /// No description provided for @similarPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Similar photos'**
+  String get similarPhotos;
+
+  /// No description provided for @similarReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review each photo. Similar images may differ. The largest file is kept.'**
+  String get similarReview;
+
+  /// No description provided for @noSimilarPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'No similar photos found'**
+  String get noSimilarPhotos;
 }
 
 class _AppLocalizationsDelegate

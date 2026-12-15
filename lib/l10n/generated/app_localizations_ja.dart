@@ -1599,4 +1599,13 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get proRewardRose => 'ロゼシャンパン';
+
+  @override
+  String get similarPhotos => '似ている写真';
+
+  @override
+  String get similarReview => '写真ごとに違いがないか確認してください。ファイルサイズが最大の写真は残ります。';
+
+  @override
+  String get noSimilarPhotos => '似ている写真はありません';
 }

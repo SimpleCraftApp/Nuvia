@@ -1677,4 +1677,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get proRewardRose => 'Champán rosado';
+
+  @override
+  String get similarPhotos => 'Fotos similares';
+
+  @override
+  String get similarReview =>
+      'Revisa cada foto. Las imágenes pueden variar. Se conserva el archivo de mayor tamaño.';
+
+  @override
+  String get noSimilarPhotos => 'No se encontraron fotos similares';
 }

@@ -113,7 +113,9 @@ internal class StorageBridge(
                         groups = result
                         firstPage
                     }, { scan = null }, discarded = { it.first.close() }) {
-                        val result = detector.run(it) { n -> checked = n }
+                        val result = if (call.argument<Boolean>("similar") == true) {
+                            detector.similar(activity.contentResolver, it) { n -> checked = n }
+                        } else detector.run(it) { n -> checked = n }
                         try { result to result.page(0, it) }
                         catch (failure: Exception) { result.close(); throw failure }
                     }
@@ -226,7 +228,13 @@ internal class StorageBridge(
                     if (action == "duplicates") {
                         val keeper = verifiedGroups?.keeper(item) ?: error("Scan expired")
                         require(selected.none { it.identity.uri == keeper.identity.uri })
-                        require(media.current(keeper, false, signal) == keeper && detector.same(keeper, item, signal))
+                        require(media.current(keeper, false, signal) == keeper)
+                        if (verifiedGroups.similar) {
+                            require(call.argument<Boolean>("similar") == true)
+                            require(PhotoSignature.compatible(keeper, item))
+                            val original = PhotoSignature.read(activity.contentResolver, keeper, signal)
+                            require(original.resembles(PhotoSignature.read(activity.contentResolver, item, signal)))
+                        } else require(detector.same(keeper, item, signal))
                         require(media.current(keeper, false, signal) == keeper && media.current(item, false, signal) == item)
                     }
                 }

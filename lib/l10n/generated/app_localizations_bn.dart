@@ -1647,4 +1647,14 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get proRewardRose => 'গোলাপি শ্যাম্পেন';
+
+  @override
+  String get similarPhotos => 'একই রকম ছবি';
+
+  @override
+  String get similarReview =>
+      'প্রতিটি ছবি দেখুন। ছবিগুলিতে পার্থক্য থাকতে পারে। সবচেয়ে বড় ফাইলটি রাখা হবে।';
+
+  @override
+  String get noSimilarPhotos => 'একই রকম ছবি পাওয়া যায়নি';
 }

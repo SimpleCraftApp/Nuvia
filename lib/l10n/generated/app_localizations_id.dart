@@ -1646,4 +1646,14 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get proRewardRose => 'Sampanye rosé';
+
+  @override
+  String get similarPhotos => 'Foto serupa';
+
+  @override
+  String get similarReview =>
+      'Periksa setiap foto. Gambar bisa berbeda. File terbesar akan disimpan.';
+
+  @override
+  String get noSimilarPhotos => 'Tidak ada foto serupa';
 }

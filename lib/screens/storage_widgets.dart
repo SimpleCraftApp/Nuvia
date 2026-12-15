@@ -315,6 +315,7 @@ class _StoragePageState extends State<_StoragePage>
   bool _more = false;
   bool _bin = false;
   bool _scanned = false;
+  bool _similar = false;
   bool _duplicateMore = false;
   bool _paging = false;
   bool _refreshDuplicatesOnResume = false;
@@ -430,6 +431,7 @@ class _StoragePageState extends State<_StoragePage>
   Future<void> _scan({bool confirm = true}) async {
     if (_busy) return;
     final proceed =
+        _similar ||
         !confirm ||
         await _confirm(
           context,
@@ -447,7 +449,8 @@ class _StoragePageState extends State<_StoragePage>
       _progress = 0;
     });
     try {
-      if (await _channel.invokeMethod<bool>('originalAccess') != true) {
+      if (!_similar &&
+          await _channel.invokeMethod<bool>('originalAccess') != true) {
         if (mounted) {
           setState(
             () => _error = context.l10n.originalFileAccessIsRequiredForAnExact,
@@ -468,7 +471,9 @@ class _StoragePageState extends State<_StoragePage>
         }
       });
       final request = _request;
-      final result = await _channel.invokeMapMethod<Object?, Object?>('scan');
+      final result = await _channel.invokeMapMethod<Object?, Object?>('scan', {
+        if (_similar) 'similar': true,
+      });
       if (mounted && request == _request && result != null) {
         setState(() {
           _appendMatches(result);
@@ -626,6 +631,7 @@ class _StoragePageState extends State<_StoragePage>
       changed =
           await _channel.invokeMethod<bool>('act', {
             'action': action,
+            if (_similar) 'similar': true,
             'items': items,
           }) ==
           true;
@@ -661,7 +667,7 @@ class _StoragePageState extends State<_StoragePage>
             _scanned = false;
           }
         });
-        if (action == 'duplicates' && changed) {
+        if (action == 'duplicates' && changed && !_similar) {
           if (WidgetsBinding.instance.lifecycleState ==
               AppLifecycleState.resumed) {
             await _scan(confirm: false);
@@ -706,7 +712,8 @@ class _StoragePageState extends State<_StoragePage>
       if (duplicate && width != null && height != null) '$width × $height',
       if (duplicate && duration > Duration.zero)
         '${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}',
-      if (keep) context.l10n.keepOriginal,
+      if (keep)
+        _similar ? context.l10n.largestFilesFirst : context.l10n.keepOriginal,
       if (date != null)
         context.l10n.expiresOn(
           MaterialLocalizations.of(context).formatCompactDate(date),
@@ -1283,11 +1290,46 @@ class _StoragePageState extends State<_StoragePage>
         ]);
       case _View.duplicates:
         tiles.add(
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            children: [
+              for (final similar in [false, true])
+                ChoiceChip(
+                  label: Text(
+                    similar
+                        ? context.l10n.similarPhotos
+                        : context.l10n.exactMatches,
+                  ),
+                  selected: _similar == similar,
+                  onSelected:
+                      _busy || _paging || _similar == similar
+                          ? null
+                          : (_) {
+                            unawaited(_cancel());
+                            setState(() {
+                              _request++;
+                              _similar = similar;
+                              _groups.clear();
+                              _selected.clear();
+                              _error = null;
+                              _scanned = false;
+                            });
+                          },
+                ),
+            ],
+          ),
+        );
+        tiles.add(
           ListTile(
-            title: Text(context.l10n.exactMatches),
+            title: Text(
+              _similar ? context.l10n.similarPhotos : context.l10n.exactMatches,
+            ),
             subtitle: Text(
               _scanning
                   ? context.l10n.scanMediaProgress(_progress)
+                  : _similar
+                  ? context.l10n.similarReview
                   : context
                       .l10n
                       .compareAccessiblePublicPhotosAndVideosOneOriginal,
@@ -1299,7 +1341,9 @@ class _StoragePageState extends State<_StoragePage>
             TextButton.icon(
               onPressed: _scan,
               icon: const Icon(Icons.search),
-              label: Text(context.l10n.findDuplicates),
+              label: Text(
+                _similar ? context.l10n.scanFiles : context.l10n.findDuplicates,
+              ),
             ),
           );
         }
@@ -1317,7 +1361,11 @@ class _StoragePageState extends State<_StoragePage>
             ListTile(
               title: Text(
                 _duplicateCount == 0
-                    ? context.l10n.noExactDuplicatesFound
+                    ? (_similar
+                        ? context.l10n.noSimilarPhotos
+                        : context.l10n.noExactDuplicatesFound)
+                    : _similar
+                    ? storageBytes(context, _duplicateBytes)
                     : context.l10n.verifiedCopiesSize(
                       storageBytes(context, _duplicateBytes),
                     ),
@@ -1337,7 +1385,11 @@ class _StoragePageState extends State<_StoragePage>
             tiles.add(
               ExpansionTile(
                 key: PageStorageKey(group.first['uri']),
-                title: Text(context.l10n.duplicateMatch(i + 1)),
+                title: Text(
+                  _similar
+                      ? '${context.l10n.similarPhotos} · ${i + 1}'
+                      : context.l10n.duplicateMatch(i + 1),
+                ),
                 subtitle: Text(
                   storageBytes(context, group.first['size'] as int),
                 ),

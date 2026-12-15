@@ -1580,6 +1580,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get proRewardRose => '玫瑰香槟';
+
+  @override
+  String get similarPhotos => '相似照片';
+
+  @override
+  String get similarReview => '照片可能存在差异，请逐张检查。将保留最大的文件。';
+
+  @override
+  String get noSimilarPhotos => '未找到相似照片';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -3158,6 +3167,15 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get proRewardRose => '玫瑰香槟';
+
+  @override
+  String get similarPhotos => '相似照片';
+
+  @override
+  String get similarReview => '照片可能存在差异，请逐张检查。将保留最大的文件。';
+
+  @override
+  String get noSimilarPhotos => '未找到相似照片';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -4736,4 +4754,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get proRewardRose => '玫瑰香檳';
+
+  @override
+  String get similarPhotos => '相似照片';
+
+  @override
+  String get similarReview => '照片可能有差異，請逐張檢查。將保留最大的檔案。';
+
+  @override
+  String get noSimilarPhotos => '找不到相似照片';
 }

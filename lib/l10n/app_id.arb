@@ -443,5 +443,8 @@
   "proSignoff": "Salam hangat, SimpleCraft.",
   "proRewardChampagne": "Sampanye",
   "proRewardBronze": "Perunggu",
-  "proRewardRose": "Sampanye rosé"
+  "proRewardRose": "Sampanye rosé",
+  "similarPhotos": "Foto serupa",
+  "similarReview": "Periksa setiap foto. Gambar bisa berbeda. File terbesar akan disimpan.",
+  "noSimilarPhotos": "Tidak ada foto serupa"
 }

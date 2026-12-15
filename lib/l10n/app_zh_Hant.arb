@@ -443,5 +443,8 @@
   "proSignoff": "謹致謝意，SimpleCraft。",
   "proRewardChampagne": "香檳金",
   "proRewardBronze": "古銅色",
-  "proRewardRose": "玫瑰香檳"
+  "proRewardRose": "玫瑰香檳",
+  "similarPhotos": "相似照片",
+  "similarReview": "照片可能有差異，請逐張檢查。將保留最大的檔案。",
+  "noSimilarPhotos": "找不到相似照片"
 }

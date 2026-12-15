@@ -1675,4 +1675,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get proRewardRose => 'شمبانيا وردي';
+
+  @override
+  String get similarPhotos => 'صور متشابهة';
+
+  @override
+  String get similarReview =>
+      'راجع كل صورة، فقد تختلف التفاصيل. سيتم الاحتفاظ بالملف الأكبر حجمًا.';
+
+  @override
+  String get noSimilarPhotos => 'لم يتم العثور على صور متشابهة';
 }

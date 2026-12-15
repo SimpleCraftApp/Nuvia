@@ -1675,4 +1675,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get proRewardRose => 'Розовое шампанское';
+
+  @override
+  String get similarPhotos => 'Похожие фото';
+
+  @override
+  String get similarReview =>
+      'Проверьте каждое фото. Снимки могут отличаться. Самый большой файл сохранится.';
+
+  @override
+  String get noSimilarPhotos => 'Похожие фото не найдены';
 }

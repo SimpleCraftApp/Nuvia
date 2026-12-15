@@ -1642,4 +1642,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get proRewardRose => 'Rose champagne';
+
+  @override
+  String get similarPhotos => 'Similar photos';
+
+  @override
+  String get similarReview =>
+      'Review each photo. Similar images may differ. The largest file is kept.';
+
+  @override
+  String get noSimilarPhotos => 'No similar photos found';
 }

@@ -534,6 +534,7 @@ open class MediaViewerActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun moveVideo(direction: PageDirection) {
+        if (!navigation.current.key.video) return
         if (!resumed || !appGate.allowed || playbackLocked || externallyOpened || detailsSheet != null) return
         val current = navigation.current
         val pageToken = token

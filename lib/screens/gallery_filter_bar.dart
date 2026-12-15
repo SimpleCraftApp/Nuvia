@@ -12,6 +12,7 @@ class GalleryFilterBar extends StatelessWidget {
   const GalleryFilterBar({
     super.key,
     required this.session,
+    this.onSearchTerm,
     required this.type,
     required this.dates,
     required this.folder,
@@ -25,6 +26,7 @@ class GalleryFilterBar extends StatelessWidget {
   });
 
   final GallerySession session;
+  final ValueChanged<String>? onSearchTerm;
   final GalleryMediaType type;
   final DateTimeRange? dates;
   final AlbumKey? folder;
@@ -86,6 +88,37 @@ class GalleryFilterBar extends StatelessWidget {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
+                    if (onSearchTerm != null)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          end: NuviaTokens.gap,
+                        ),
+                        child: PopupMenuButton<String>(
+                          tooltip: context.l10n.searchFilesAndFolders,
+                          icon: const Icon(Icons.filter_list),
+                          onSelected: onSearchTerm,
+                          itemBuilder:
+                              (_) => [
+                                for (final term in const [
+                                  'size>100MB',
+                                  'duration>5m',
+                                  'is:4k',
+                                  'is:landscape',
+                                  'is:portrait',
+                                  'ext:jpg',
+                                  'width>=1920',
+                                  'height>=1080',
+                                ])
+                                  PopupMenuItem(
+                                    value: term,
+                                    child: Text(
+                                      term,
+                                      textDirection: TextDirection.ltr,
+                                    ),
+                                  ),
+                              ],
+                        ),
+                      ),
                     for (final value in GalleryMediaType.values)
                       Padding(
                         padding: const EdgeInsetsDirectional.only(

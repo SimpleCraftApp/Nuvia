@@ -6,7 +6,7 @@ import kotlin.math.min
 
 internal data class OcrPoint(val x: Float, val y: Float)
 
-/** Clockwise ML Kit corners in oriented, normalized photo coordinates. */
+/** Clockwise recognizer corners in oriented, normalized photo coordinates. */
 internal class OcrQuad(val corners: List<OcrPoint>) {
     val bounds = OcrRegion(corners.minOf { it.x }, corners.minOf { it.y },
         corners.maxOf { it.x }, corners.maxOf { it.y })
@@ -123,9 +123,9 @@ internal class OcrDocument(lines: List<OcrLine>) {
         val rtl = directionIsRtl(word.text)
         val symbols = word.symbols
         // A grapheme may span multiple Unicode code points. Only split a word when the
-        // SDK supplied exact, individually located printable ASCII characters.
+        // SDK supplied exact, individually located Latin letters or printable ASCII characters.
         val exact = symbols.isNotEmpty() && symbols.size + first <= MAX_ATOMS &&
-            symbols.all { it.shape != null && it.text.length == 1 && it.text[0] in '!'..'~' } &&
+            symbols.all { it.shape != null && it.text.length == 1 && (it.text[0] in '!'..'~' || (it.text[0] in 'À'..'ɏ' && it.text[0].isLetter())) } &&
             symbols.joinToString("") { it.text } == word.text &&
             (1 until symbols.size).all { i ->
                 shape.alongBaseline(requireNotNull(symbols[i - 1].shape).bounds) <

@@ -443,5 +443,8 @@
   "proSignoff": "С благодарностью, SimpleCraft.",
   "proRewardChampagne": "Шампань",
   "proRewardBronze": "Бронза",
-  "proRewardRose": "Розовое шампанское"
+  "proRewardRose": "Розовое шампанское",
+  "similarPhotos": "Похожие фото",
+  "similarReview": "Проверьте каждое фото. Снимки могут отличаться. Самый большой файл сохранится.",
+  "noSimilarPhotos": "Похожие фото не найдены"
 }

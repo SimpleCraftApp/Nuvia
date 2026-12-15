@@ -1670,6 +1670,16 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get proRewardRose => 'Champanhe rosé';
+
+  @override
+  String get similarPhotos => 'Fotos semelhantes';
+
+  @override
+  String get similarReview =>
+      'Confira cada foto. As imagens podem ter diferenças. O maior arquivo será mantido.';
+
+  @override
+  String get noSimilarPhotos => 'Nenhuma foto semelhante encontrada';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -3338,4 +3348,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get proRewardRose => 'Champanhe rosé';
+
+  @override
+  String get similarPhotos => 'Fotos semelhantes';
+
+  @override
+  String get similarReview =>
+      'Confira cada foto. As imagens podem ter diferenças. O maior arquivo será mantido.';
+
+  @override
+  String get noSimilarPhotos => 'Nenhuma foto semelhante encontrada';
 }

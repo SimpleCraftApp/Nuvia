@@ -1649,4 +1649,14 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get proRewardRose => 'गुलाबी शैम्पेन';
+
+  @override
+  String get similarPhotos => 'मिलती-जुलती फ़ोटो';
+
+  @override
+  String get similarReview =>
+      'हर फ़ोटो देखें। तस्वीरों में अंतर हो सकता है। सबसे बड़ी फ़ाइल रखी जाएगी।';
+
+  @override
+  String get noSimilarPhotos => 'मिलती-जुलती फ़ोटो नहीं मिलीं';
 }

@@ -82,6 +82,31 @@ class OrbitCredentialTest {
         }
     }
 
+    @Test fun recoveryHasItsOwnTargetBelowBiometrics() {
+        ActivityScenario.launch(AppLockSettingsActivity::class.java).use { scenario ->
+            scenario.onActivity { host ->
+                val style = VaultStyle(host)
+                for (domain in listOf(SecurityDomain.APP_LOCK, SecurityDomain.PRIVATE_VAULT)) {
+                    for (pattern in listOf(true, false)) {
+                        val surface = CredentialSurface(host, style, domain, "Test", orbit = true)
+                        if (!pattern) surface.addCredential(VaultPinPad(host, style, 6, orbit = true) {})
+                        surface.addFooter({}, {}, pattern)
+                        measure(surface, style.dp(320), style.dp(300))
+                        val actions = surface.actions
+                        val footer = actions.getChildAt(actions.childCount - 1) as ViewGroup
+                        val recovery = footer.getChildAt(footer.childCount - 1)
+                        assertTrue(recovery.height >= style.dp(48))
+                        if (pattern) {
+                            val fingerprint = footer.getChildAt(0)
+                            assertTrue(fingerprint.height >= style.dp(48))
+                            assertTrue(recovery.top - fingerprint.bottom >= style.dp(12))
+                        } else assertTrue((footer.layoutParams as ViewGroup.MarginLayoutParams).topMargin >= style.dp(18))
+                    }
+                }
+            }
+        }
+    }
+
     @Test fun exportSyntheticNativePreviewViews() {
         ActivityScenario.launch(AppLockSettingsActivity::class.java).use { scenario ->
             scenario.onActivity { host ->
