@@ -19,7 +19,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 
 /** Test-owned marker. No capture is written to disk and no protection is changed by this helper. */
-internal fun <T : Activity> assertCapture(scenario: ActivityScenario<T>, expected: Boolean) {
+internal fun <T : Activity> assertCapture(scenario: ActivityScenario<T>, expected: Boolean, timeoutMs: Long = 4000) {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     val color = Color.rgb(219, 27, 163)
     var marker: View? = null
@@ -39,7 +39,7 @@ internal fun <T : Activity> assertCapture(scenario: ActivityScenario<T>, expecte
         var visible = !expected
         var secure = false
         var sampled = false
-        val deadline = SystemClock.uptimeMillis() + 4000
+        val deadline = SystemClock.uptimeMillis() + timeoutMs
         do {
             instrumentation.waitForIdleSync()
             val point = IntArray(2)
