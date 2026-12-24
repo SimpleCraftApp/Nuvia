@@ -45,16 +45,6 @@ internal object AboutNuvia {
         }
     }
 
-    private fun launchListing(activity: Activity, uri: Uri, packageName: String? = null): Boolean = try {
-        activity.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(packageName)
-            .addCategory(Intent.CATEGORY_BROWSABLE))
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    } catch (_: SecurityException) {
-        false
-    }
-
     fun openPrivacyPolicy(activity: Activity): Boolean {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_POLICY)).addCategory(Intent.CATEGORY_BROWSABLE)
         return try {
