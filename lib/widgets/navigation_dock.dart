@@ -60,6 +60,26 @@ class NuviaNavigationDock extends StatelessWidget {
             : const RoundedRectangleBorder(
               borderRadius: BorderRadius.all(Radius.circular(13)),
             );
+    final labelStyle = NuviaTokens.weight(
+      TextStyle(
+        fontSize: 12 * scale,
+        fontFamily: theme.textTheme.labelMedium?.fontFamily,
+        height: 1.12,
+      ),
+      800,
+    );
+    final measure = TextPainter(
+      text: TextSpan(text: labels[selected], style: labelStyle),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+      maxLines: 1,
+    )..layout();
+    final preferredActive = math.max(
+      _activeWidths[selected] * scale,
+      measure.width.ceilToDouble() + 46 * scale,
+    );
+    measure.dispose();
     final viewport = MediaQuery.sizeOf(context).width;
     final widthLimit = math.max(
       216.0,
@@ -89,7 +109,18 @@ class NuviaNavigationDock extends StatelessWidget {
           alignment: Alignment.bottomCenter,
           heightFactor: 1,
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: widthLimit),
+            constraints: BoxConstraints(
+              maxWidth: math.max(
+                widthLimit,
+                math.min(
+                  viewport - 26,
+                  preferredActive +
+                      2 *
+                          (NuviaInterfaceScale.touch(scale) +
+                              NuviaTokens.dockInset),
+                ),
+              ),
+            ),
             child: SizedBox(
               width: double.infinity,
               height: height,
@@ -104,7 +135,7 @@ class NuviaNavigationDock extends StatelessWidget {
                     builder: (context, constraints) {
                       final width = constraints.maxWidth;
                       final active = math.min(
-                        _activeWidths[selected] * scale,
+                        preferredActive,
                         math.max(
                           0.0,
                           width - 2 * NuviaInterfaceScale.touch(scale),
@@ -299,7 +330,8 @@ class _Destination extends StatelessWidget {
                                   child: Text(
                                     label,
                                     maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                    overflow: TextOverflow.fade,
+                                    softWrap: false,
                                     style: NuviaTokens.weight(
                                       TextStyle(
                                         color: color,

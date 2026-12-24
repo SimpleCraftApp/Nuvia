@@ -12,6 +12,7 @@ class GalleryFilterBar extends StatelessWidget {
   const GalleryFilterBar({
     super.key,
     required this.session,
+    this.onSearchTerm,
     required this.type,
     required this.dates,
     required this.folder,
@@ -25,6 +26,7 @@ class GalleryFilterBar extends StatelessWidget {
   });
 
   final GallerySession session;
+  final ValueChanged<String>? onSearchTerm;
   final GalleryMediaType type;
   final DateTimeRange? dates;
   final AlbumKey? folder;
@@ -86,6 +88,43 @@ class GalleryFilterBar extends StatelessWidget {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
+                    if (onSearchTerm != null)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          end: NuviaTokens.gap,
+                        ),
+                        child: PopupMenuButton<String>(
+                          tooltip: context.l10n.searchFilesAndFolders,
+                          icon: const Icon(Icons.filter_list),
+                          onSelected: onSearchTerm,
+                          itemBuilder:
+                              (_) => [
+                                for (final term
+                                    in <String, String>{
+                                      'size>100MB':
+                                          '${context.l10n.size} > 100 MB',
+                                      'duration>5m':
+                                          '${context.l10n.videoDuration} > 5:00',
+                                      'is:4k': '4K · ≥ 3840 px',
+                                      'is:landscape':
+                                          context.l10n.filterLandscape,
+                                      'is:portrait':
+                                          context.l10n.filterPortrait,
+                                      'ext:jpg': 'JPEG (.jpg)',
+                                      'ext:png': 'PNG',
+                                      'ext:webp': 'WebP',
+                                      'width>=1920':
+                                          '${context.l10n.filterWidth} ≥ 1920 px',
+                                      'height>=1080':
+                                          '${context.l10n.filterHeight} ≥ 1080 px',
+                                    }.entries)
+                                  PopupMenuItem(
+                                    value: term.key,
+                                    child: Text(term.value),
+                                  ),
+                              ],
+                        ),
+                      ),
                     for (final value in GalleryMediaType.values)
                       Padding(
                         padding: const EdgeInsetsDirectional.only(

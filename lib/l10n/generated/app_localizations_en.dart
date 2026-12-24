@@ -1549,97 +1549,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playListingUnavailable => 'The Nuvia listing is unavailable.';
 
   @override
-  String get proHeadline => 'A better gallery, |together.|';
+  String get similarPhotos => 'Similar photos';
 
   @override
-  String get proIntro =>
-      'If Nuvia is part of your day, help us keep it beautiful, fast and private.';
+  String get similarReview => 'Review each photo. Similar images may differ.';
 
   @override
-  String get proIndependent => 'Support independent development';
+  String get noSimilarPhotos => 'No similar photos found';
 
   @override
-  String get proIndependentBody => 'Help SimpleCraft continue improving Nuvia.';
+  String get filterLandscape => 'Landscape';
 
   @override
-  String get proAdFree => 'Always ad-free';
+  String get filterPortrait => 'Portrait';
 
   @override
-  String get proAdFreeBody => 'Enjoy your memories without interruptions.';
+  String get filterWidth => 'Width';
 
   @override
-  String get proPersonalization => 'Exclusive personalization';
+  String get filterHeight => 'Height';
 
   @override
-  String get proPersonalizationBody =>
-      'Special supporter icons and accent colors.';
+  String get referencePhoto => 'Keep for comparison';
 
   @override
-  String get proRecognition => 'Pro supporter badge';
+  String get metalChampagne => 'Champagne';
 
   @override
-  String get proRecognitionBody => 'A small symbol of our appreciation.';
+  String get metalBronze => 'Bronze';
 
   @override
-  String get proSupport => 'Support Nuvia';
-
-  @override
-  String get proUnavailable => 'Purchases are not available yet.';
-
-  @override
-  String get proPurchaseInfo => 'One-time purchase · No subscription';
-
-  @override
-  String get proRestore => 'Restore purchases';
-
-  @override
-  String get proChecking => 'Checking purchase…';
-
-  @override
-  String get proCheckout => 'Opening Google Play…';
-
-  @override
-  String get proPending =>
-      'Payment pending. Benefits unlock after payment completes.';
-
-  @override
-  String get proRestoring => 'Restoring purchases…';
-
-  @override
-  String get proRestored => 'Purchase restored.';
-
-  @override
-  String get proNoPurchase => 'No Nuvia Pro purchase found.';
-
-  @override
-  String get proCanceled => 'Purchase canceled.';
-
-  @override
-  String get proFailed =>
-      'Google Play billing is unavailable. Try again later.';
-
-  @override
-  String get proFinalizing => 'Finishing your purchase…';
-
-  @override
-  String get proUnconfirmed => 'Google Play could not confirm ownership.';
-
-  @override
-  String get proThanks => 'Thank you for your support.';
-
-  @override
-  String get proThanksBody =>
-      'You’re helping us continue creating beautiful, private and thoughtfully crafted software.';
-
-  @override
-  String get proSignoff => 'With appreciation, SimpleCraft.';
-
-  @override
-  String get proRewardChampagne => 'Champagne';
-
-  @override
-  String get proRewardBronze => 'Bronze';
-
-  @override
-  String get proRewardRose => 'Rose champagne';
+  String get metalRose => 'Rose champagne';
 }

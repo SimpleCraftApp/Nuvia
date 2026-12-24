@@ -87,7 +87,7 @@ internal class MediaRepository(
             val candidates = kinds.flatMap kindQuery@ { kind ->
                 val entries = favoriteBatch?.filter { it.video == kind.video }
                 if (entries?.isEmpty() == true) return@kindQuery emptyList()
-                val restrictions = filter.selection() + listOfNotNull(section, entries?.let(::favoriteSelection))
+                val restrictions = filter.selection(kind.video) + listOfNotNull(section, entries?.let(::favoriteSelection))
                 val columns = if (identitiesOnly) identityColumns else
                     (baseColumns + identityColumns + metadata + if (kind.video) arrayOf(C.DURATION) else emptyArray()).distinct().toTypedArray()
                 parts.flatMap partQuery@ { part ->
@@ -134,9 +134,12 @@ internal class MediaRepository(
                 val volumeColumn = cursor.getColumnIndex(C.VOLUME_NAME)
                 val bucketColumn = cursor.getColumnIndex(C.BUCKET_ID)
                 val pathColumn = cursor.getColumnIndex(C.RELATIVE_PATH)
+                val addedColumn = cursor.getColumnIndexOrThrow(C.DATE_ADDED)
+                val idColumn = cursor.getColumnIndexOrThrow(C._ID)
                 while (cursor.moveToNext()) {
                     signal.throwIfCanceled()
-                    val key = cursor.key(kind)
+                    val key = MediaKey(if (cursor.isNull(addedColumn)) null else cursor.getLong(addedColumn),
+                        cursor.getLong(idColumn), kind.video)
                     val album = AlbumKey(
                         cursor.string(volumeColumn) ?: MediaStore.VOLUME_EXTERNAL, cursor.string(bucketColumn))
                     val path = cursor.string(pathColumn)

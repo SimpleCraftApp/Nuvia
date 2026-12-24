@@ -71,7 +71,7 @@ internal class DuplicateScan(
             original(b, signal).use { right -> ExactBytes.same(left, right, signal::throwIfCanceled) }
         }
 
-    class Result(private val file: File, val skipped: Int, val copies: Int, val bytes: Long) {
+    class Result(private val file: File, val skipped: Int, val copies: Int, val bytes: Long, val similar: Boolean = false) {
         private fun <T> read(block: (SQLiteDatabase) -> T): T =
             SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use(block)
 
@@ -101,6 +101,94 @@ internal class DuplicateScan(
         fun close() = RemovableCache.closeScanIndex(file)
     }
 
+    // Only public provider thumbnails. Compare against group leaders, never chain weak matches.
+    fun similar(resolver: ContentResolver, signal: CancellationSignal, progress: (Int) -> Unit): Result {
+        val path = RemovableCache.createScanIndex(scratch)
+        var complete = false
+        var skipped = 0
+        var matches = 0
+        var bytes = 0L
+        var visited = 0
+        try {
+            SQLiteDatabase.openOrCreateDatabase(path, null).use { db ->
+                db.execSQL("CREATE TABLE matches(id INTEGER PRIMARY KEY, uri TEXT UNIQUE, keeper TEXT, copy TEXT)")
+                db.execSQL("CREATE TABLE leaders(uri TEXT PRIMARY KEY,snapshot TEXT,a TEXT,b TEXT,c TEXT,d TEXT)")
+                db.execSQL("CREATE TABLE photos(uri TEXT PRIMARY KEY, pixels INTEGER, bytes INTEGER, snapshot TEXT)")
+                db.execSQL("CREATE INDEX ranking ON photos(pixels DESC,bytes DESC,uri)")
+                val columns = listOf("a","b","c","d")
+                columns.forEach { db.execSQL("CREATE INDEX band_$it ON leaders($it)") }
+                val recent = android.util.LruCache<String, PhotoSignature>(128)
+                fun signature(row: StorageItem): PhotoSignature = recent.get(row.identity.uri)
+                    ?: PhotoSignature.read(resolver, row, signal).also { recent.put(row.identity.uri, it) }
+                db.beginTransaction()
+                try {
+                    visitBySize(signal) { row ->
+                        signal.throwIfCanceled()
+                        if (row.identity.video) return@visitBySize true
+                        val area = (row.width ?: 0).toLong() * (row.height ?: 0)
+                        db.execSQL("INSERT OR IGNORE INTO photos VALUES(?,?,?,?)",
+                            arrayOf(row.identity.uri, area, row.bytes, encode(row)))
+                        true
+                    }
+                    db.rawQuery("SELECT snapshot FROM photos ORDER BY pixels DESC,bytes DESC,uri", null, signal).use { rows ->
+                    while (rows.moveToNext()) {
+                        signal.throwIfCanceled()
+                        val row = decode(rows.getString(0))
+                        progress(++visited)
+                        try {
+                            val sample = signature(row)
+                            val views = sample.orientations()
+                            val hashes = views.map { it.bands() }
+                            val bands = hashes.first()
+                            val candidates = linkedMapOf<String, Int>()
+                            for ((i, column) in columns.withIndex()) {
+                                for (band in hashes.map { it[i] }.distinct()) {
+                                    db.rawQuery("SELECT snapshot FROM leaders WHERE $column=? LIMIT 8",
+                                        arrayOf(band), signal).use { c ->
+                                        while (c.moveToNext()) {
+                                        val snapshot = c.getString(0)
+                                        candidates[snapshot] = (candidates[snapshot] ?: 0) + 1
+                                    }
+                                    }
+                                }
+                            }
+                            val best = candidates.entries.sortedByDescending { it.value }.asSequence()
+                                .take(16).map { decode(it.key) }.firstOrNull {
+                                signal.throwIfCanceled()
+                                PhotoSignature.compatible(it, row) && signature(it).let { leader ->
+                                    views.any { view -> view.resembles(leader) }
+                                }
+                            }
+                            if (best == null) {
+                                db.execSQL("INSERT OR IGNORE INTO leaders VALUES(?,?,?,?,?,?)",
+                                    arrayOf(row.identity.uri, encode(row), *bands.toTypedArray()))
+                            } else {
+                                val values = ContentValues().apply {
+                                    put("uri", row.identity.uri)
+                                    put("keeper", encode(best))
+                                    put("copy", encode(row))
+                                }
+                                if (db.insertWithOnConflict("matches", null, values, SQLiteDatabase.CONFLICT_IGNORE) != -1L) {
+                                    matches++
+                                    bytes += row.bytes
+                                }
+                            }
+                        } catch (e: OperationCanceledException) { throw e }
+                        catch (_: java.io.IOException) { skipped++ }
+                        catch (_: SecurityException) { skipped++ }
+                        catch (_: IllegalArgumentException) { skipped++ }
+                        catch (_: UnsupportedOperationException) { skipped++ }
+                    }
+                    }
+                    signal.throwIfCanceled()
+                    db.setTransactionSuccessful()
+                } finally { db.endTransaction() }
+            }
+            complete = true
+            return Result(path, skipped, matches, bytes, similar = true)
+        } finally { if (!complete) RemovableCache.closeScanIndex(path) }
+    }
+
     /** Media stays in the provider. Both candidate and match metadata are indexed on disk. */
     fun run(signal: CancellationSignal, progress: (Int) -> Unit): Result {
         var visited = 0
@@ -123,13 +211,14 @@ internal class DuplicateScan(
                         fun full(row: StorageItem) = ExactBytes.hash({ original(row, signal) }, Long.MAX_VALUE, signal::throwIfCanceled)
                         val hasPeer = index.rawQuery("SELECT 1 FROM seen WHERE prefix=? AND uri<>? LIMIT 1",
                             arrayOf(prefix, item.identity.uri)).use { it.moveToFirst() }
-                        val digest = if (hasPeer) full(item) else null
+                        // For small files the prefix already covered every byte. Still verify byte-for-byte.
+                        val digest = if (!hasPeer) null else if (item.bytes <= 8192) prefix else full(item)
                         val keeper = if (digest != null) {
                             // The first retained candidate can defer its full hash until a peer appears.
                             val first = index.rawQuery("SELECT snapshot FROM seen WHERE prefix=? AND digest IS NULL",
                                 arrayOf(prefix)).use { if (it.moveToFirst()) decode(it.getString(0)) else null }
                             if (first != null) {
-                                val promoted = readCandidate { full(first) }
+                                val promoted = if (first.bytes <= 8192) prefix else readCandidate { full(first) }
                                 if (promoted == null) {
                                     index.delete("seen", "uri=?", arrayOf(first.identity.uri))
                                     skipped++

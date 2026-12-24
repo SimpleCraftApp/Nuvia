@@ -1,5 +1,7 @@
 # Nuvia
 
+Free, offline-first and open source. All appearance choices are included. Duplicate Finder offers exact matches only.
+
 Nuvia is SimpleCraft's Android gallery for people who want to browse, organize and protect the photos and videos stored on their devices. The app brings together a fast local gallery, an immersive native viewer and a separate Private Vault.
 
 ## Everyday use

@@ -19,6 +19,7 @@ ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
 POSITION = re.compile(r"%(\d+\$)?(?:[-+.,0-9]*)([sdf])")
 MOJIBAKE = re.compile(r"\ufffd|â€|ðŸ|ï¿½|[\u0080-\u009f]")
 PLURAL_CATEGORIES = {
+    "it": {"one", "many", "other"},
     "ar": {"zero", "one", "two", "few", "many", "other"},
     "ru": {"one", "few", "many", "other"},
     "es": {"one", "many", "other"},

@@ -1,5 +1,4 @@
 import '../l10n/localization.dart';
-import 'nuvia_pro.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -147,6 +146,35 @@ class _PhotosScreenState extends State<PhotosScreen> {
           ),
           GalleryFilterBar(
             session: widget.session,
+            onSearchTerm:
+                _searching
+                    ? (term) {
+                      final current = _searchField.text.trim();
+                      final words = current.split(RegExp(r'\s+'));
+                      if (words.contains(term)) return;
+                      if (term.startsWith('ext:')) {
+                        words.removeWhere(
+                          (w) => w.toLowerCase().startsWith('ext:'),
+                        );
+                      } else if (term == 'is:portrait' ||
+                          term == 'is:landscape') {
+                        words.removeWhere(
+                          (w) => const {
+                            'is:portrait',
+                            'is:landscape',
+                          }.contains(w.toLowerCase()),
+                        );
+                      }
+                      final next = [...words, term].join(' ').trim();
+                      if (next.length > 200) return;
+                      _searchField.value = TextEditingValue(
+                        text: next,
+                        selection: TextSelection.collapsed(offset: next.length),
+                      );
+                      _queueSearch(next);
+                      _searchFocus.requestFocus();
+                    }
+                    : null,
             type: _type,
             dates: _dates,
             folder: _folder,
@@ -203,7 +231,6 @@ class _PhotosScreenState extends State<PhotosScreen> {
       onStarted: () => _wordmarkPlayed = true,
     ),
     actions: [
-      ProBadge(compact: true, reduceMotion: preferences.reduceMotion),
       Builder(
         builder:
             (button) => IconButton(

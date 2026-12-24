@@ -40,6 +40,12 @@ void main() {
 
     await layout(true);
     final handle = find.byTooltip('Jump to date');
+    expect(tester.getSize(handle), const Size(48, 48));
+    expect(
+      tester.getRect(find.byType(Scaffold)).right -
+          tester.getRect(handle).right,
+      4,
+    );
     expect(find.text('November 2026'), findsNothing);
     final drag = await tester.startGesture(tester.getCenter(handle));
     await drag.moveBy(const Offset(0, 36));

@@ -133,7 +133,7 @@ class _GalleryTimelineNavigationState extends State<GalleryTimelineNavigation> {
                 NuviaTokens.dockHeight +
                 MediaQuery.viewPaddingOf(context).bottom +
                 20,
-            end: 8,
+            end: 4,
             width: 48,
             child: RepaintBoundary(
               child: AnimatedBuilder(

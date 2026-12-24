@@ -495,7 +495,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String storageUsage(String used, String total, String available) {
-    return '$used из $total использовано · $available доступно';
+    return 'Занято $used из $total · доступно $available';
   }
 
   @override
@@ -1220,7 +1220,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get availableWhenSortingByDate => 'Доступен при сортировке по дате.';
 
   @override
-  String get deviceStorage => 'Устройство хранения данных';
+  String get deviceStorage => 'Память устройства';
 
   @override
   String get retryStorageOverview => 'Обзор систем хранения данных';
@@ -1583,96 +1583,35 @@ class AppLocalizationsRu extends AppLocalizations {
   String get playListingUnavailable => 'Страница Nuvia недоступна.';
 
   @override
-  String get proHeadline => '|Вместе| сделаем галерею лучше.';
+  String get similarPhotos => 'Похожие фото';
 
   @override
-  String get proIntro =>
-      'Если Nuvia стала частью вашего дня, помогите нам сохранить её красивой, быстрой и приватной.';
+  String get similarReview => 'Проверьте каждое фото. Снимки могут отличаться.';
 
   @override
-  String get proIndependent => 'Поддержите независимую разработку';
+  String get noSimilarPhotos => 'Похожие фото не найдены';
 
   @override
-  String get proIndependentBody => 'Помогите SimpleCraft улучшать Nuvia.';
+  String get filterLandscape => 'Альбомная';
 
   @override
-  String get proAdFree => 'Всегда без рекламы';
+  String get filterPortrait => 'Книжная';
 
   @override
-  String get proAdFreeBody => 'Просматривайте свои воспоминания без перерывов.';
+  String get filterWidth => 'Ширина';
 
   @override
-  String get proPersonalization => 'Эксклюзивное оформление';
+  String get filterHeight => 'Высота';
 
   @override
-  String get proPersonalizationBody =>
-      'Особые значки и акцентные цвета для тех, кто нас поддерживает.';
+  String get referencePhoto => 'Оставить для сравнения';
 
   @override
-  String get proRecognition => 'Значок поддержки Pro';
+  String get metalChampagne => 'Шампань';
 
   @override
-  String get proRecognitionBody => 'Небольшой знак нашей благодарности.';
+  String get metalBronze => 'Бронза';
 
   @override
-  String get proSupport => 'Поддержать Nuvia';
-
-  @override
-  String get proUnavailable => 'Покупки пока недоступны.';
-
-  @override
-  String get proPurchaseInfo => 'Разовая покупка · Без подписки';
-
-  @override
-  String get proRestore => 'Восстановить покупки';
-
-  @override
-  String get proChecking => 'Проверяем покупку…';
-
-  @override
-  String get proCheckout => 'Открываем Google Play…';
-
-  @override
-  String get proPending =>
-      'Ожидаем оплату. Преимущества станут доступны после оплаты.';
-
-  @override
-  String get proRestoring => 'Восстанавливаем покупки…';
-
-  @override
-  String get proRestored => 'Покупка восстановлена.';
-
-  @override
-  String get proNoPurchase => 'Покупка Nuvia Pro не найдена.';
-
-  @override
-  String get proCanceled => 'Покупка отменена.';
-
-  @override
-  String get proFailed => 'Платежи Google Play недоступны. Попробуйте позже.';
-
-  @override
-  String get proFinalizing => 'Завершаем покупку…';
-
-  @override
-  String get proUnconfirmed => 'Google Play не удалось подтвердить покупку.';
-
-  @override
-  String get proThanks => 'Спасибо за вашу поддержку.';
-
-  @override
-  String get proThanksBody =>
-      'Вы помогаете нам создавать красивые и продуманные приложения, которые берегут вашу приватность.';
-
-  @override
-  String get proSignoff => 'С благодарностью, SimpleCraft.';
-
-  @override
-  String get proRewardChampagne => 'Шампань';
-
-  @override
-  String get proRewardBronze => 'Бронза';
-
-  @override
-  String get proRewardRose => 'Розовое шампанское';
+  String get metalRose => 'Розовое шампанское';
 }

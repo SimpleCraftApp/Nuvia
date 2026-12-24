@@ -315,6 +315,8 @@ class _StoragePageState extends State<_StoragePage>
   bool _more = false;
   bool _bin = false;
   bool _scanned = false;
+  bool get _similar =>
+      false; // Restricted until screenshot precision is validated.
   bool _duplicateMore = false;
   bool _paging = false;
   bool _refreshDuplicatesOnResume = false;
@@ -430,6 +432,7 @@ class _StoragePageState extends State<_StoragePage>
   Future<void> _scan({bool confirm = true}) async {
     if (_busy) return;
     final proceed =
+        _similar ||
         !confirm ||
         await _confirm(
           context,
@@ -447,7 +450,8 @@ class _StoragePageState extends State<_StoragePage>
       _progress = 0;
     });
     try {
-      if (await _channel.invokeMethod<bool>('originalAccess') != true) {
+      if (!_similar &&
+          await _channel.invokeMethod<bool>('originalAccess') != true) {
         if (mounted) {
           setState(
             () => _error = context.l10n.originalFileAccessIsRequiredForAnExact,
@@ -468,7 +472,9 @@ class _StoragePageState extends State<_StoragePage>
         }
       });
       final request = _request;
-      final result = await _channel.invokeMapMethod<Object?, Object?>('scan');
+      final result = await _channel.invokeMapMethod<Object?, Object?>('scan', {
+        if (_similar) 'similar': true,
+      });
       if (mounted && request == _request && result != null) {
         setState(() {
           _appendMatches(result);
@@ -626,6 +632,7 @@ class _StoragePageState extends State<_StoragePage>
       changed =
           await _channel.invokeMethod<bool>('act', {
             'action': action,
+            if (_similar) 'similar': true,
             'items': items,
           }) ==
           true;
@@ -661,7 +668,7 @@ class _StoragePageState extends State<_StoragePage>
             _scanned = false;
           }
         });
-        if (action == 'duplicates' && changed) {
+        if (action == 'duplicates' && changed && !_similar) {
           if (WidgetsBinding.instance.lifecycleState ==
               AppLifecycleState.resumed) {
             await _scan(confirm: false);
@@ -688,7 +695,7 @@ class _StoragePageState extends State<_StoragePage>
     });
   }
 
-  Widget _file(_Row row, {bool keep = false}) {
+  Widget _file(_Row row, {bool keep = false, _Row? reference}) {
     final uri = row['uri'] as String;
     final size = storageBytes(context, row['size'] as int);
     final expiry = row['expires'] as int?;
@@ -706,7 +713,8 @@ class _StoragePageState extends State<_StoragePage>
       if (duplicate && width != null && height != null) '$width × $height',
       if (duplicate && duration > Duration.zero)
         '${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}',
-      if (keep) context.l10n.keepOriginal,
+      if (keep)
+        _similar ? context.l10n.referencePhoto : context.l10n.keepOriginal,
       if (date != null)
         context.l10n.expiresOn(
           MaterialLocalizations.of(context).formatCompactDate(date),
@@ -732,11 +740,51 @@ class _StoragePageState extends State<_StoragePage>
                         builder:
                             (context) => AlertDialog(
                               title: title,
-                              content: AspectRatio(
-                                aspectRatio: 1,
-                                child: MediaThumbnail.storage(
-                                  item: _mediaItem(row),
-                                  edge: 512,
+                              scrollable: true,
+                              content: SizedBox(
+                                width: 680,
+                                child: Wrap(
+                                  alignment: WrapAlignment.center,
+                                  spacing: 12,
+                                  runSpacing: 12,
+                                  children: [
+                                    for (final photo in [
+                                      if (reference != null) reference,
+                                      row,
+                                    ])
+                                      SizedBox(
+                                        width: reference == null ? 460 : 316,
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            AspectRatio(
+                                              aspectRatio: 1,
+                                              child: InteractiveViewer(
+                                                maxScale: 4,
+                                                child: MediaThumbnail.storage(
+                                                  item: _mediaItem(photo),
+                                                  edge: 512,
+                                                  fit: BoxFit.contain,
+                                                ),
+                                              ),
+                                            ),
+                                            Text(
+                                              identical(photo, reference)
+                                                  ? context.l10n.referencePhoto
+                                                  : photo['name'] as String,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            Text(
+                                              storageBytes(
+                                                context,
+                                                photo['size'] as int,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
                               actions: [
@@ -1284,10 +1332,14 @@ class _StoragePageState extends State<_StoragePage>
       case _View.duplicates:
         tiles.add(
           ListTile(
-            title: Text(context.l10n.exactMatches),
+            title: Text(
+              _similar ? context.l10n.similarPhotos : context.l10n.exactMatches,
+            ),
             subtitle: Text(
               _scanning
                   ? context.l10n.scanMediaProgress(_progress)
+                  : _similar
+                  ? context.l10n.similarReview
                   : context
                       .l10n
                       .compareAccessiblePublicPhotosAndVideosOneOriginal,
@@ -1299,7 +1351,9 @@ class _StoragePageState extends State<_StoragePage>
             TextButton.icon(
               onPressed: _scan,
               icon: const Icon(Icons.search),
-              label: Text(context.l10n.findDuplicates),
+              label: Text(
+                _similar ? context.l10n.scanFiles : context.l10n.findDuplicates,
+              ),
             ),
           );
         }
@@ -1317,7 +1371,11 @@ class _StoragePageState extends State<_StoragePage>
             ListTile(
               title: Text(
                 _duplicateCount == 0
-                    ? context.l10n.noExactDuplicatesFound
+                    ? (_similar
+                        ? context.l10n.noSimilarPhotos
+                        : context.l10n.noExactDuplicatesFound)
+                    : _similar
+                    ? storageBytes(context, _duplicateBytes)
                     : context.l10n.verifiedCopiesSize(
                       storageBytes(context, _duplicateBytes),
                     ),
@@ -1337,13 +1395,18 @@ class _StoragePageState extends State<_StoragePage>
             tiles.add(
               ExpansionTile(
                 key: PageStorageKey(group.first['uri']),
-                title: Text(context.l10n.duplicateMatch(i + 1)),
+                title: Text(
+                  _similar
+                      ? '${context.l10n.similarPhotos} · ${i + 1}'
+                      : context.l10n.duplicateMatch(i + 1),
+                ),
                 subtitle: Text(
                   storageBytes(context, group.first['size'] as int),
                 ),
                 children: [
                   _file(group.first, keep: true),
-                  for (final row in group.skip(1)) _file(row),
+                  for (final row in group.skip(1))
+                    _file(row, reference: _similar ? group.first : null),
                 ],
               ),
             );

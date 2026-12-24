@@ -61,10 +61,10 @@ internal class NuviaVisualTheme(context: Context) {
     val onAccent = if (dark) 0xff1b2028.toInt() else Color.WHITE
     val accent = run {
         val neutral = if (dark) 0xffdbe0e7.toInt() else 0xff252b34.toInt()
-        val supporter = GalleryPreferences.supporterAccent(context)?.let { GalleryPreferences.supporterAccents[it] }
+        val metal = GalleryPreferences.metalAccent(context)?.let { GalleryPreferences.metalAccents[it] }
         val rgb = preferences.getInt("accentRgb", -1)
         var color = when {
-            supporter != null -> 0xff000000.toInt() or supporter
+            metal != null -> 0xff000000.toInt() or metal
             Build.VERSION.SDK_INT >= 31 && preferences.getBoolean("dynamicColor", false) -> context.getColor(android.R.color.system_accent1_500)
             rgb in 0..0xffffff -> Color.BLACK or rgb
             else -> neutral

@@ -250,6 +250,16 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
     }
     companion object {
         init { System.loadLibrary("sqlcipher"); Logger.setTarget(NoopTarget()) }
+        // This index is optional. A full disk must not lock users out of an
+        // otherwise readable catalog. DDL is one atomic SQLite statement.
+        internal fun ensureFavoritesIndex(db: SQLiteDatabase) {
+            try {
+                db.execSQL("CREATE INDEX IF NOT EXISTS favorites_date ON item(state,taken,id) WHERE favorite=1")
+            } catch (_: android.database.sqlite.SQLiteFullException) {
+                // Keep the original query plan until a later open has enough space.
+            }
+        }
+
         fun open(home: File, root: ByteArray, check: () -> Unit, publish: (() -> Unit) -> Unit): VaultCatalog {
             val dir = directory(File(home, "collection"))
             val file = File(dir, "index")
@@ -332,6 +342,11 @@ internal class VaultCatalog private constructor(private val db: SQLiteDatabase, 
                         if (db.inTransaction()) db.endTransaction()
                     }
                 }
+                // Sparse Favorites can otherwise walk thousands of non-favorites per page.
+                // Additive, with the same date/id tie-breaker as both chronological sorts.
+                check()
+                ensureFavoritesIndex(db)
+                check()
                 if (!installed.exists()) { durableWrite(installed, byteArrayOf(1)); syncDirectory(dir) }
                 return VaultCatalog(db, check, publish)
             } catch (e: Throwable) { db.close(); throw e }

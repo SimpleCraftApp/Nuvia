@@ -104,6 +104,10 @@ internal class StorageBridge(
                 "openBinItem" -> openBinItem(call, reply)
                 "originalAccess" -> requestOriginal(reply)
                 "scan" -> {
+                    if (call.argument<Boolean>("similar") == true) {
+                        reply.notImplemented()
+                        return
+                    }
                     if (scan != null) { reply.error("busy", "A scan is already running.", null); return }
                     checked = 0
                     clearMatches()
@@ -226,7 +230,14 @@ internal class StorageBridge(
                     if (action == "duplicates") {
                         val keeper = verifiedGroups?.keeper(item) ?: error("Scan expired")
                         require(selected.none { it.identity.uri == keeper.identity.uri })
-                        require(media.current(keeper, false, signal) == keeper && detector.same(keeper, item, signal))
+                        require(media.current(keeper, false, signal) == keeper)
+                        if (verifiedGroups.similar) {
+                            require(call.argument<Boolean>("similar") == true)
+                            require(PhotoSignature.compatible(keeper, item))
+                            val original = PhotoSignature.read(activity.contentResolver, keeper, signal)
+                            val candidate = PhotoSignature.read(activity.contentResolver, item, signal)
+                            require(candidate.orientations().any { it.resembles(original) })
+                        } else require(detector.same(keeper, item, signal))
                         require(media.current(keeper, false, signal) == keeper && media.current(item, false, signal) == item)
                     }
                 }

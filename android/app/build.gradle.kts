@@ -1,3 +1,8 @@
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.security.cert.X509Certificate
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -11,21 +16,40 @@ fun developmentSigningValue(name: String): String =
     providers.environmentVariable(name).orNull?.takeIf { it.isNotBlank() }
         ?: error("Missing development signing input: $name")
 
-// Google's unmodified SDK brings a diagnostics transport and INTERNET. The
-// default offline artifact does not include it. See docs/stage-8e5a2-play-billing.md.
-val includePlaySdk = providers.environmentVariable("NUVIA_INCLUDE_PLAY_BILLING_SDK").orNull == "1"
-val proBillingEnabled = providers.environmentVariable("NUVIA_PLAY_BILLING_ENABLED").orNull == "1"
-val proBillingKey = providers.environmentVariable("NUVIA_PLAY_BILLING_PUBLIC_KEY").orNull.orEmpty()
-require(!proBillingEnabled || (includePlaySdk && proBillingKey.length in 300..2048 && proBillingKey.matches(Regex("[A-Za-z0-9+/=]+")))) {
-    "Configured billing requires the Base64 Play licensing public key"
+// Store only the path in local.properties. Supply the password for one build.
+val releaseStore = providers.environmentVariable("NUVIA_PRODUCTION_STORE").orNull
+    ?: Properties().apply {
+        rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
+    }.getProperty("nuvia.production.store")
+val releasePassword = providers.environmentVariable("NUVIA_PRODUCTION_PASSWORD").orNull
+val releaseAlias = "nuvia-release"
+val releaseFingerprint = "5fd2721dd53f17e07d2307e5fcd8027e6e5639b4454c5b9bee1e62a8fd557b7b"
+val verifyProductionSigner = tasks.register("verifyProductionSigner") {
+    doLast {
+        val path = releaseStore?.takeIf { it.isNotBlank() }
+            ?: error("Set nuvia.production.store in local.properties or NUVIA_PRODUCTION_STORE.")
+        val password = releasePassword?.takeIf { it.isNotBlank() }?.toCharArray()
+            ?: error("Missing production signing password. See docs/production-signing.md.")
+        try {
+            val store = KeyStore.getInstance("PKCS12")
+            project.file(path).inputStream().use { store.load(it, password) }
+            check(store.isKeyEntry(releaseAlias)) { "Missing production key entry." }
+            val certificate = store.getCertificate(releaseAlias) as X509Certificate
+            certificate.checkValidity()
+            val actual = MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
+                .joinToString("") { "%02x".format(it) }
+            check(actual == releaseFingerprint) { "The supplied key is not Nuvia's production signer." }
+        } finally {
+            password.fill('\u0000')
+        }
+    }
 }
+tasks.matching { it.name in setOf("packageRelease", "validateSigningRelease", "signReleaseBundle", "packageReleaseBundle", "assembleRelease", "bundleRelease") }
+    .configureEach { dependsOn(verifyProductionSigner) }
 
 android {
     namespace = "com.simplecraft.nuvia"
     buildFeatures { buildConfig = true }
-    sourceSets.getByName("main").java.srcDir(
-        if (includePlaySdk) "src/playBilling/kotlin" else "src/offlineBilling/kotlin"
-    )
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
@@ -43,8 +67,6 @@ android {
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("boolean", "PLAY_BILLING_ENABLED", proBillingEnabled.toString())
-        buildConfigField("String", "PLAY_BILLING_KEY", "\"${if (proBillingEnabled) proBillingKey else ""}\"")
         minSdk = 29
         targetSdk = 36
         versionCode = flutter.versionCode
@@ -54,7 +76,16 @@ android {
     // The in-app language selector works offline, including Play-delivered installs.
     bundle.language.enableSplit = false
 
+    val production = signingConfigs.create("production") {
+        storeType = "PKCS12"
+        storeFile = file(releaseStore?.takeIf { it.isNotBlank() } ?: "missing-production-store.p12")
+        storePassword = releasePassword
+        keyAlias = releaseAlias
+        keyPassword = releasePassword
+    }
+
     buildTypes.getByName("release") {
+        signingConfig = production
         isMinifyEnabled = true
         isShrinkResources = true
         proguardFile("ocr-jni.pro")
@@ -95,7 +126,6 @@ dependencies {
             because("Resolve the Android runtime dependency with the fix for GHSA-xxph-c9ww-hj94")
         }
     }
-    if (includePlaySdk) implementation("com.android.billingclient:billing:9.0.0")
     testImplementation("org.json:json:20180813")
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.window:window-java:1.2.0")

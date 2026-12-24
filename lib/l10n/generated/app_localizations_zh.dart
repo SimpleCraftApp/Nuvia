@@ -456,7 +456,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String storageUsage(String used, String total, String available) {
-    return '$used 的 $total 使用 · $available 可用';
+    return '共 $total，已用 $used · 可用 $available';
   }
 
   @override
@@ -1142,7 +1142,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get availableWhenSortingByDate => '按日期分类时可用。';
 
   @override
-  String get deviceStorage => '设备存储';
+  String get deviceStorage => '设备存储空间';
 
   @override
   String get retryStorageOverview => 'Retry 存储概述';
@@ -1492,94 +1492,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String get playListingUnavailable => 'Nuvia 的商店页面不可用。';
 
   @override
-  String get proHeadline => '|一起|打造更好的图库。';
+  String get similarPhotos => '相似照片';
 
   @override
-  String get proIntro => '如果 Nuvia 已成为你日常的一部分，欢迎帮助我们让它继续保持美观、流畅，并保护隐私。';
+  String get similarReview => '照片可能存在差异，请逐张检查。';
 
   @override
-  String get proIndependent => '支持独立开发';
+  String get noSimilarPhotos => '未找到相似照片';
 
   @override
-  String get proIndependentBody => '帮助 SimpleCraft 持续改进 Nuvia。';
+  String get filterLandscape => '横向';
 
   @override
-  String get proAdFree => '永久无广告';
+  String get filterPortrait => '纵向';
 
   @override
-  String get proAdFreeBody => '不受打扰，尽情回顾珍贵回忆。';
+  String get filterWidth => '宽度';
 
   @override
-  String get proPersonalization => '专属个性化';
+  String get filterHeight => '高度';
 
   @override
-  String get proPersonalizationBody => '支持者专属图标和强调色。';
+  String get referencePhoto => '保留以供比较';
 
   @override
-  String get proRecognition => 'Pro 支持者徽章';
+  String get metalChampagne => '香槟金';
 
   @override
-  String get proRecognitionBody => '一份小小的谢意。';
+  String get metalBronze => '古铜色';
 
   @override
-  String get proSupport => '支持 Nuvia';
-
-  @override
-  String get proUnavailable => '暂未开放购买。';
-
-  @override
-  String get proPurchaseInfo => '一次性购买 · 无需订阅';
-
-  @override
-  String get proRestore => '恢复购买';
-
-  @override
-  String get proChecking => '正在验证购买…';
-
-  @override
-  String get proCheckout => '正在打开 Google Play…';
-
-  @override
-  String get proPending => '付款待处理。付款完成后即可解锁权益。';
-
-  @override
-  String get proRestoring => '正在恢复购买…';
-
-  @override
-  String get proRestored => '已恢复购买。';
-
-  @override
-  String get proNoPurchase => '未找到 Nuvia Pro 的购买记录。';
-
-  @override
-  String get proCanceled => '购买已取消。';
-
-  @override
-  String get proFailed => 'Google Play 结算暂不可用，请稍后重试。';
-
-  @override
-  String get proFinalizing => '正在完成购买…';
-
-  @override
-  String get proUnconfirmed => 'Google Play 无法确认购买。';
-
-  @override
-  String get proThanks => '感谢你的支持。';
-
-  @override
-  String get proThanksBody => '有了你的支持，我们能继续用心打造美观、保护隐私的软件。';
-
-  @override
-  String get proSignoff => '谨致谢意，SimpleCraft。';
-
-  @override
-  String get proRewardChampagne => '香槟金';
-
-  @override
-  String get proRewardBronze => '古铜色';
-
-  @override
-  String get proRewardRose => '玫瑰香槟';
+  String get metalRose => '玫瑰香槟';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -2034,7 +1977,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String storageUsage(String used, String total, String available) {
-    return '$used 的 $total 使用 · $available 可用';
+    return '共 $total，已用 $used · 可用 $available';
   }
 
   @override
@@ -2720,7 +2663,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get availableWhenSortingByDate => '按日期分类时可用。';
 
   @override
-  String get deviceStorage => '设备存储';
+  String get deviceStorage => '设备存储空间';
 
   @override
   String get retryStorageOverview => 'Retry 存储概述';
@@ -3070,94 +3013,37 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get playListingUnavailable => 'Nuvia 的商店页面不可用。';
 
   @override
-  String get proHeadline => '|一起|打造更好的图库。';
+  String get similarPhotos => '相似照片';
 
   @override
-  String get proIntro => '如果 Nuvia 已成为你日常的一部分，欢迎帮助我们让它继续保持美观、流畅，并保护隐私。';
+  String get similarReview => '照片可能存在差异，请逐张检查。';
 
   @override
-  String get proIndependent => '支持独立开发';
+  String get noSimilarPhotos => '未找到相似照片';
 
   @override
-  String get proIndependentBody => '帮助 SimpleCraft 持续改进 Nuvia。';
+  String get filterLandscape => '横向';
 
   @override
-  String get proAdFree => '永久无广告';
+  String get filterPortrait => '纵向';
 
   @override
-  String get proAdFreeBody => '不受打扰，尽情回顾珍贵回忆。';
+  String get filterWidth => '宽度';
 
   @override
-  String get proPersonalization => '专属个性化';
+  String get filterHeight => '高度';
 
   @override
-  String get proPersonalizationBody => '支持者专属图标和强调色。';
+  String get referencePhoto => '保留以供比较';
 
   @override
-  String get proRecognition => 'Pro 支持者徽章';
+  String get metalChampagne => '香槟金';
 
   @override
-  String get proRecognitionBody => '一份小小的谢意。';
+  String get metalBronze => '古铜色';
 
   @override
-  String get proSupport => '支持 Nuvia';
-
-  @override
-  String get proUnavailable => '暂未开放购买。';
-
-  @override
-  String get proPurchaseInfo => '一次性购买 · 无需订阅';
-
-  @override
-  String get proRestore => '恢复购买';
-
-  @override
-  String get proChecking => '正在验证购买…';
-
-  @override
-  String get proCheckout => '正在打开 Google Play…';
-
-  @override
-  String get proPending => '付款待处理。付款完成后即可解锁权益。';
-
-  @override
-  String get proRestoring => '正在恢复购买…';
-
-  @override
-  String get proRestored => '已恢复购买。';
-
-  @override
-  String get proNoPurchase => '未找到 Nuvia Pro 的购买记录。';
-
-  @override
-  String get proCanceled => '购买已取消。';
-
-  @override
-  String get proFailed => 'Google Play 结算暂不可用，请稍后重试。';
-
-  @override
-  String get proFinalizing => '正在完成购买…';
-
-  @override
-  String get proUnconfirmed => 'Google Play 无法确认购买。';
-
-  @override
-  String get proThanks => '感谢你的支持。';
-
-  @override
-  String get proThanksBody => '有了你的支持，我们能继续用心打造美观、保护隐私的软件。';
-
-  @override
-  String get proSignoff => '谨致谢意，SimpleCraft。';
-
-  @override
-  String get proRewardChampagne => '香槟金';
-
-  @override
-  String get proRewardBronze => '古铜色';
-
-  @override
-  String get proRewardRose => '玫瑰香槟';
+  String get metalRose => '玫瑰香槟';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -3612,7 +3498,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String storageUsage(String used, String total, String available) {
-    return '$used 的 $total 使用 · $available 可用';
+    return '共 $total，已使用 $used · 可用 $available';
   }
 
   @override
@@ -4298,7 +4184,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get availableWhenSortingByDate => '按日期分類時可用。';
 
   @override
-  String get deviceStorage => '裝置儲存';
+  String get deviceStorage => '裝置儲存空間';
 
   @override
   String get retryStorageOverview => 'Retry 儲存概述';
@@ -4648,92 +4534,35 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get playListingUnavailable => 'Nuvia 的商店頁面無法使用。';
 
   @override
-  String get proHeadline => '|一起|打造更好的相簿。';
+  String get similarPhotos => '相似照片';
 
   @override
-  String get proIntro => '如果 Nuvia 已成為你日常的一部分，歡迎幫助我們讓它保持美觀、流暢，並尊重隱私。';
+  String get similarReview => '照片可能有差異，請逐張檢查。';
 
   @override
-  String get proIndependent => '支持獨立開發';
+  String get noSimilarPhotos => '找不到相似照片';
 
   @override
-  String get proIndependentBody => '幫助 SimpleCraft 持續改進 Nuvia。';
+  String get filterLandscape => '橫向';
 
   @override
-  String get proAdFree => '永久無廣告';
+  String get filterPortrait => '直向';
 
   @override
-  String get proAdFreeBody => '不受打擾，盡情回顧珍貴回憶。';
+  String get filterWidth => '寬度';
 
   @override
-  String get proPersonalization => '專屬個人化';
+  String get filterHeight => '高度';
 
   @override
-  String get proPersonalizationBody => '支持者專屬圖示和強調色。';
+  String get referencePhoto => '保留以供比較';
 
   @override
-  String get proRecognition => 'Pro 支持者徽章';
+  String get metalChampagne => '香檳金';
 
   @override
-  String get proRecognitionBody => '一份小小的謝意。';
+  String get metalBronze => '古銅色';
 
   @override
-  String get proSupport => '支持 Nuvia';
-
-  @override
-  String get proUnavailable => '目前尚未開放購買。';
-
-  @override
-  String get proPurchaseInfo => '單次購買 · 無須訂閱';
-
-  @override
-  String get proRestore => '回復購買';
-
-  @override
-  String get proChecking => '正在驗證購買…';
-
-  @override
-  String get proCheckout => '正在開啟 Google Play…';
-
-  @override
-  String get proPending => '付款處理中。完成付款後即可解鎖權益。';
-
-  @override
-  String get proRestoring => '正在回復購買…';
-
-  @override
-  String get proRestored => '已回復購買。';
-
-  @override
-  String get proNoPurchase => '找不到 Nuvia Pro 的購買記錄。';
-
-  @override
-  String get proCanceled => '購買已取消。';
-
-  @override
-  String get proFailed => 'Google Play 帳單服務暫時無法使用，請稍後再試。';
-
-  @override
-  String get proFinalizing => '正在完成購買…';
-
-  @override
-  String get proUnconfirmed => 'Google Play 無法確認購買。';
-
-  @override
-  String get proThanks => '感謝你的支持。';
-
-  @override
-  String get proThanksBody => '有了你的支持，我們能繼續用心打造美觀、尊重隱私的軟體。';
-
-  @override
-  String get proSignoff => '謹致謝意，SimpleCraft。';
-
-  @override
-  String get proRewardChampagne => '香檳金';
-
-  @override
-  String get proRewardBronze => '古銅色';
-
-  @override
-  String get proRewardRose => '玫瑰香檳';
+  String get metalRose => '玫瑰香檳';
 }

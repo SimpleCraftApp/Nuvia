@@ -5,7 +5,6 @@ import '../l10n/localization.dart';
 import '../media/gallery_options.dart';
 import 'interface_preferences.dart';
 import 'navigation_preferences.dart';
-import 'pro_support.dart';
 
 enum Appearance { system, light, dark, amoled }
 
@@ -18,6 +17,8 @@ enum StartupTab { photos, albums, last }
 enum GalleryLabel { filenames, durations, animatedBadges, headings }
 
 /// Local Android preferences. The channel is injectable for widget tests.
+const metalAccents = {-3: 0xead0a0, -4: 0xe0b596, -5: 0xe7c3bd};
+
 class PreferencesController extends ChangeNotifier {
   PreferencesController({MethodChannel? channel})
     : _channel =
@@ -36,7 +37,7 @@ class PreferencesController extends ChangeNotifier {
   int _languageRevision = 0;
   bool _savingLanguage = false;
   int accentRgb = -1;
-  int? supporterAccent;
+  int? metalAccent;
   Set<GalleryLabel> labels = {
     GalleryLabel.durations,
     GalleryLabel.animatedBadges,
@@ -44,8 +45,8 @@ class PreferencesController extends ChangeNotifier {
   };
   int? systemAccent;
   int? get accent =>
-      ProSupport.status.value.owned && proAccents.containsKey(supporterAccent)
-          ? 0xff000000 | proAccents[supporterAccent]!
+      metalAccents.containsKey(metalAccent)
+          ? 0xff000000 | metalAccents[metalAccent]!
           : dynamicColor
           ? systemAccent
           : accentRgb < 0
@@ -122,7 +123,7 @@ class PreferencesController extends ChangeNotifier {
             .firstOrNull ??
         StartupTab.photos;
     lastTab = values['lastTab'] == 1 ? 1 : 0;
-    supporterAccent = values['supporterAccent'] as int?;
+    metalAccent = values['metalAccent'] as int?;
     final rgb = values['accentRgb'];
     accentRgb = rgb is int && rgb >= 0 && rgb <= 0xffffff ? rgb : -1;
     labels = {
@@ -192,7 +193,7 @@ class PreferencesController extends ChangeNotifier {
   }
 
   void setDynamicColor(bool value) {
-    if (value) supporterAccent = null;
+    if (value) metalAccent = null;
     dynamicColor = value;
     notifyListeners();
     _save('dynamicColor', value);
@@ -249,25 +250,24 @@ class PreferencesController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setSupporterAccent(int id) async {
-    if (!ProSupport.status.value.owned || !proAccents.containsKey(id)) return;
+  Future<void> setMetalAccent(int id) async {
+    if (!metalAccents.containsKey(id)) return;
     try {
       await _channel.invokeMethod<void>('savePreference', {
-        'key': 'supporterAccent',
+        'key': 'metalAccent',
         'value': id,
       });
-      if (!ProSupport.status.value.owned) return;
-      supporterAccent = id;
+      metalAccent = id;
       notifyListeners();
     } on PlatformException {
-      // Ownership may have been withdrawn since the picker opened.
+      // Keep the previous accent if writing fails.
     } on MissingPluginException {
-      // No supporter selection can be persisted.
+      // No accent selection can be persisted.
     }
   }
 
   void setAccent(int rgb) {
-    supporterAccent = null;
+    metalAccent = null;
     accentRgb = rgb;
     dynamicColor = false;
     notifyListeners();

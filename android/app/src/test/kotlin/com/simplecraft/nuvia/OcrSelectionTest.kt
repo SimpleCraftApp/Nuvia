@@ -7,6 +7,12 @@ class OcrSelectionTest {
     private fun shape(x: Float, y: Float, width: Float, height: Float = .06f) =
         OcrQuad.rectangle(OcrRegion(x, y, x + width, y + height))
 
+    @Test fun accentedLatinSymbolsUseRecognizedCharacterBoxes() {
+        val symbols = "café".mapIndexed { i, c -> OcrSymbol(c.toString(), shape(.1f + .06f * i, .1f, .06f)) }
+        val doc = OcrDocument(listOf(OcrLine(0, "café", null, listOf(OcrWord("café", shape(.1f, .1f, .24f), symbols)))))
+        assertEquals("é", doc.selected(OcrRange(3, 4, 0)))
+    }
+
     @Test fun aWordCanExtendIntoAnotherLineAndHandlesCanCross() {
         val document = OcrDocument(listOf(
             OcrLine(0, "First,  next.", null, listOf(

@@ -1,0 +1,800 @@
+{
+  "createDeviceAlbum": "Crea album",
+  "renameDeviceAlbum": "Rinomina album",
+  "deviceAlbumName": "Nome album",
+  "albumCreateLocation": "Scegli una cartella principale in DCIM, Pictures o Movies.",
+  "albumRenameLocation": "Scegli la cartella che contiene questo album.",
+  "deviceAlbumCreated": "Album creato.",
+  "deviceAlbumRenamed": "Album rinominato.",
+  "deviceAlbumConflict": "Nome già in uso.",
+  "deviceAlbumFailed": "Controlla il nome, la cartella e l'accesso all'archiviazione.",
+  "moveToDeviceAlbum": "Sposta in un album",
+  "copyToDeviceAlbum": "Copia in un album",
+  "searchDeviceAlbums": "Cerca album",
+  "albumTransferProgress": "Elaborazione di {current} su {total}",
+  "albumTransferResult": "Completati: {done} · Ignorati: {skipped} · Non riusciti: {failed} · Da elaborare: {remaining} · Incerti: {unknown}",
+  "@albumTransferProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@albumTransferResult": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      },
+      "remaining": {
+        "type": "int"
+      },
+      "unknown": {
+        "type": "int"
+      }
+    }
+  },
+  "@@locale": "it",
+  "language": "Lingua",
+  "systemDefault": "Predefinito di sistema",
+  "appDisplayLanguage": "Lingua di visualizzazione dell'app",
+  "searchLanguages": "Cerca lingue",
+  "noMatchingLanguages": "Nessuna lingua corrispondente",
+  "settings": "Impostazioni",
+  "videoPlayback": "Riproduzione video",
+  "privacySecurity": "Privacy e sicurezza",
+  "privateVault": "Cassaforte privata",
+  "privateVaultSettings": "Credenziali della cassaforte, biometria e protezione dello schermo",
+  "appLock": "Blocco app",
+  "appLockSettings": "Sblocco, blocco automatico e app recenti",
+  "storageBackup": "Spazio e backup",
+  "recycleBin": "Cestino",
+  "reviewTrashedMedia": "Controlla e ripristina i contenuti nel Cestino",
+  "duplicateFinder": "Ricerca duplicati",
+  "compareExactFiles": "Cerca file identici",
+  "encryptedBackup": "Backup e ripristino della Cassaforte privata",
+  "backupVaultMedia": "Esegui un backup sicuro di foto e video privati.",
+  "galleryBackupRestore": "Backup e ripristino della galleria",
+  "backupGalleryMedia": "Esegui il backup di foto e video della galleria, Preferiti e impostazioni supportate.",
+  "preferences": "Preferenze",
+  "performanceDiagnostics": "Diagnostica delle prestazioni",
+  "resetPreferences": "Reimposta preferenze",
+  "restoreAppearanceDefaults": "Ripristina aspetto e galleria predefiniti",
+  "photos": "Foto",
+  "albums": "Album",
+  "favorites": "Preferiti",
+  "mediaManagementAccess": "Accesso alla gestione dei contenuti",
+  "mediaManagementDescription": "Consenti a Nuvia di gestire foto e video senza continue richieste di conferma del sistema. Nuvia chiederà comunque conferma prima di eliminarli.",
+  "accessAllowed": "Consentito",
+  "accessNotAllowed": "Non consentito",
+  "unavailable": "Non disponibile",
+  "accessRequiresAndroid12": "Richiede Android 12",
+  "mediaManagementUnavailable": "Le impostazioni di Android per la gestione dei contenuti non sono disponibili.",
+  "movingToBin": "Spostamento nel Cestino…",
+  "deleting": "Eliminazione…",
+  "restoring": "Ripristino…",
+  "movedToBin": "Spostamento nel Cestino completato.",
+  "permanentlyDeleted": "Eliminazione definitiva completata.",
+  "restored": "Ripristino completato.",
+  "noChangesMade": "Nessuna modifica.",
+  "trashFailed": "Impossibile spostare gli elementi selezionati nel Cestino.",
+  "deleteFailed": "Impossibile eliminare gli elementi selezionati.",
+  "restoreFailed": "Impossibile ripristinare gli elementi selezionati.",
+  "confirmEmptyBin": "Svuotare il Cestino?",
+  "confirmDeletePermanently": "Eliminare definitivamente?",
+  "confirmMoveToBin": "Spostare nel Cestino?",
+  "deletePermanently": "Elimina definitivamente",
+  "moveToBin": "Sposta nel Cestino",
+  "restore": "Ripristina",
+  "cancel": "Annulla",
+  "emptyBinDescription": "Elimina definitivamente i contenuti accessibili nel Cestino, fino a {limit} elementi per conferma. Non potrai ripristinarli.",
+  "@emptyBinDescription": {
+    "placeholders": {
+      "limit": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "deleteMediaDescription": "{count, plural, one{Questo elemento sarà eliminato definitivamente e non potrà essere ripristinato dal Cestino.} many{Questi elementi saranno eliminati definitivamente e non potranno essere ripristinati dal Cestino.} other{Questi elementi saranno eliminati definitivamente e non potranno essere ripristinati dal Cestino.}}",
+  "@deleteMediaDescription": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashMediaDescription": "{count, plural, one{Puoi ripristinare questo elemento dal Cestino prima della scadenza.} many{Puoi ripristinare questi elementi dal Cestino prima della scadenza.} other{Puoi ripristinare questi elementi dal Cestino prima della scadenza.}}",
+  "@trashMediaDescription": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "expiresOn": "Scadenza: {date}",
+  "@expiresOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "selectionCount": "Selezionati: {count}",
+  "@selectionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "photoCount": "{count, plural, one{1 foto} many{{count} foto} other{{count} foto}}",
+  "@photoCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "videoCount": "{count, plural, one{1 video} many{{count} video} other{{count} video}}",
+  "@videoCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "itemCount": "{count, plural, one{1 elemento} many{{count} elementi} other{{count} elementi}}",
+  "@itemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "accentColor": "Colore principale",
+  "customColor": "Colore personalizzato",
+  "general": "Generali",
+  "interfaceFont": "Carattere dell’interfaccia",
+  "interfaceScale": "Dimensioni dell’interfaccia",
+  "adjustTheSizeOfInterfaceElements": "Regola le dimensioni degli elementi dell’interfaccia.",
+  "navigationBar": "Barra di navigazione",
+  "glassSizeAndPosition": "Vetro, dimensioni e posizione",
+  "theme": "Tema",
+  "galleryAppearance": "Aspetto della galleria",
+  "animations": "Animazioni",
+  "interfaceMotion": "Animazioni dell’interfaccia",
+  "hapticFeedback": "Feedback aptico",
+  "feelSubtleVibrationsDuringInteractions": "Leggere vibrazioni durante le interazioni.",
+  "gallery": "Galleria",
+  "photoGrid": "Griglia foto",
+  "columnsPerRow": "Colonne per riga",
+  "albumGrid": "Griglia degli album",
+  "albumCoverSize": "Dimensioni della copertina dell’album",
+  "defaultTab": "Scheda predefinita",
+  "opensOnLaunch": "Si apre all’avvio",
+  "defaultSorting": "Ordinamento predefinito",
+  "timelineGrouping": "Raggruppamento cronologico",
+  "galleryLabels": "Etichette della galleria",
+  "filenamesBadgesAndDateHeadings": "Nomi file, indicatori e intestazioni delle date",
+  "moveToRecycleBin": "Sposta nel Cestino",
+  "searchPhotos": "Cerca foto",
+  "closeSearch": "Chiudi ricerca",
+  "clearSearch": "Cancella la ricerca",
+  "galleryOptions": "Opzioni galleria",
+  "closeGalleryOptions": "Chiudi opzioni galleria",
+  "sortBy": "Ordina per",
+  "sortDetails": "Dettagli ordinamento",
+  "groupBy": "Raggruppa per",
+  "gridColumns": "Colonne della griglia",
+  "selectAll": "Seleziona tutto",
+  "removeMedia": "Rimuovi {items}",
+  "@removeMedia": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "selectedItemCount": "{count, plural, one{1 elemento selezionato} many{{count} elementi selezionati} other{{count} elementi selezionati}}",
+  "@selectedItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "sizeWithUnit": "{amount} {unit}",
+  "@sizeWithUnit": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "storageAvailable": "{size} disponibili",
+  "@storageAvailable": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "storagePhotoSize": "Foto {size}",
+  "@storagePhotoSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "storageVideoSize": "Video {size}",
+  "@storageVideoSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "storageOtherSize": "Altro {size}",
+  "@storageOtherSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "storageUsage": "{used} di {total} in uso · {available} disponibili",
+  "@storageUsage": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      },
+      "available": {
+        "type": "String"
+      }
+    }
+  },
+  "cacheCleared": "Cache svuotata. Spazio liberato: {size}.",
+  "@cacheCleared": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "cacheBreakdown": "{disk} su disco · {memory} in memoria",
+  "@cacheBreakdown": {
+    "placeholders": {
+      "disk": {
+        "type": "String"
+      },
+      "memory": {
+        "type": "String"
+      }
+    }
+  },
+  "verifiedCopiesSize": "{size} in copie verificate",
+  "@verifiedCopiesSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "duplicateGroupSize": "{count, plural, one{1 file · {size}} many{{count} file · {size} ciascuno} other{{count} file · {size} ciascuno}}",
+  "@duplicateGroupSize": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "couldNotSaveThisPreference": "Impossibile salvare questa preferenza.",
+  "playbackSpeed": "Velocità di riproduzione",
+  "removeLocationOnShare": "Rimuovi posizione alla condivisione",
+  "videoDefaults": "Impostazioni video predefinite",
+  "unavailableTapToTryAgain": "Non disponibile. Tocca per riprovare.",
+  "loading": "Caricamento…",
+  "sharesJPEGCopiesWithMetadataRemovedOtherFormatsAreBlocked": "Condivide copie JPEG senza metadati. Gli altri formati sono bloccati.",
+  "autoplayVideos": "Riproduzione automatica dei video",
+  "playWhenOpenedInThePublicGallery": "Riproduci all’apertura nella galleria pubblica",
+  "startMuted": "Avvia senza audio",
+  "openVideosWithSoundOff": "Apri video senza audio",
+  "rememberPosition": "Ricorda posizione",
+  "resumeRecentPublicVideosWhereYouLeftOff": "Riprendi i video pubblici recenti da dove li avevi interrotti",
+  "cropToFill": "Ritaglia per riempire",
+  "fillTheScreenInsteadOfFittingTheEntireFrame": "Riempi lo schermo ritagliando il fotogramma",
+  "repeatVideos": "Ripeti video",
+  "replayTheCurrentVideoWhenItEnds": "Riproduci di nuovo il video al termine",
+  "feedbackInstructions": "Apri l’app email e scrivi a {address}.",
+  "@feedbackInstructions": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutVersion": "Versione {version} · Build {build}",
+  "@aboutVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "build": {
+        "type": "String"
+      }
+    }
+  },
+  "sendFeedback": "Invia feedback",
+  "emailIsUnavailableOnThisDevice": "Nessuna app email disponibile su questo dispositivo.",
+  "close": "Chiudi",
+  "madeWithBySimpleCraft": "Realizzata con ❤️ da SimpleCraft.",
+  "aboutNuvia": "Informazioni su Nuvia",
+  "nuviaLogo": "Logo di Nuvia",
+  "openSourceLicenses": "Licenze open source",
+  "cancelOperation": "Annulla operazione",
+  "clearSelection": "Deseleziona tutto",
+  "shareSelected": "Condividi selezione",
+  "removeSelectedMedia": "Rimuovi contenuti selezionati",
+  "organizeSelection": "Organizza selezione",
+  "selectionActions": "Azioni sulla selezione",
+  "loadingGallery": "Caricamento galleria",
+  "loadingYourGallery": "Caricamento della tua galleria",
+  "galleryIsUnavailable": "Galleria non disponibile",
+  "tryCheckingMediaAccessAgain": "Verifica di nuovo l’accesso ai contenuti.",
+  "retry": "Riprova",
+  "allowAccessToYourMedia": "Consenti accesso a foto e video",
+  "nuviaShowsThePhotosAndVideosYouAllow": "Nuvia mostra le foto e i video a cui consenti l’accesso su questo dispositivo.",
+  "openSettings": "Apri Impostazioni",
+  "allowAccess": "Consenti accesso",
+  "limitedLibraryAccess": "Accesso limitato alla raccolta",
+  "manageAccess": "Gestisci accesso",
+  "finishOrCancelTheCurrentAndroidAction": "Completa o annulla l’operazione Android in corso.",
+  "couldNotCancelThisAction": "Impossibile annullare questa operazione.",
+  "chooseAnEndpointWithinTheCurrentScrollWindow": "Scegli il punto finale nell’intervallo visibile.",
+  "noAccessibleItemsMatchThisSelection": "Nessun elemento accessibile corrisponde alla selezione.",
+  "couldNotFinishSelectingMediaTryAgain": "Impossibile completare la selezione. Riprova.",
+  "mediaManagementIsUnavailable": "Gestione dei contenuti non disponibile.",
+  "restoreTheseItemsBeforeTheyExpire": "Ripristina questi elementi prima della scadenza.",
+  "requiresAndroid11OrLater": "Richiede Android 11 o versioni successive.",
+  "recoveryIsUnavailableAfterPermanentDeletion": "Dopo l’eliminazione definitiva il recupero è impossibile.",
+  "sharing": "Condivisione…",
+  "noChangesMade2": "Nessuna modifica",
+  "nothingSharedOnlySupportedJPEGPhotosCanBe": "Nessuna condivisione. Solo le foto JPEG supportate possono essere condivise senza posizione. Controlla l’accesso e lo spazio disponibile",
+  "noMediaWasChanged": "Nessun contenuto modificato.",
+  "couldnTShareTheSelectedItems": "Impossibile condividere gli elementi selezionati.",
+  "chooseUpTo2000ItemsAtA": "Scegli fino a 2.000 elementi alla volta.",
+  "favoritesAreUpToDate": "Preferiti aggiornati.",
+  "couldNotUpdateFavorites": "Impossibile aggiornare i Preferiti.",
+  "copyToPrivateVault": "Copia nella Cassaforte privata",
+  "createVerifiedEncryptedCopiesOriginalsStayInYour": "Crea copie crittografate e verificate. Gli originali restano nella galleria.",
+  "moveToPrivateVault": "Sposta nella Cassaforte privata",
+  "verifyEncryptedCopiesThenRemoveOriginalsFromThe": "Verifica le copie crittografate, poi rimuovi gli originali dalla galleria con il consenso di Android.",
+  "addToFavorites": "Aggiungi ai Preferiti",
+  "removeFromFavorites": "Rimuovi dai Preferiti",
+  "selectAllMatchingItems": "Seleziona tutte le corrispondenze",
+  "selectRangeInThisWindow": "Seleziona intervallo nella finestra",
+  "androidAccessToTheOriginalWasDeniedOriginals": "Android ha negato l’accesso all’originale. Gli originali sono stati conservati.",
+  "privateVaultCouldNotOpenTryAgain": "Impossibile aprire la Cassaforte privata. Riprova.",
+  "selecting": "Selezione…",
+  "tapTheLastItemInTheRange": "Tocca l’ultimo elemento dell’intervallo",
+  "thatMonthIsOutsideTheLoadedTimeline": "Il mese non rientra nel periodo caricato.",
+  "thisItemIsNoLongerAvailable": "Elemento non più disponibile.",
+  "couldNotLoadMedia": "Impossibile caricare i contenuti",
+  "tryAgainToRefreshYourLibrary": "Riprova ad aggiornare la raccolta.",
+  "noFavoritesYet": "Ancora nessun preferito",
+  "tapTheHeartInTheMediaViewerTo": "Tocca il cuore nel visualizzatore per aggiungere un preferito.",
+  "noMatchingMedia": "Nessun contenuto corrispondente",
+  "tryADifferentSearchOrChangeYourFilters": "Prova un’altra ricerca o modifica i filtri.",
+  "noPhotosOrVideosYet": "Ancora nessuna foto o video",
+  "mediaYouCanAccessWillAppearHereAutomatically": "I contenuti accessibili appariranno qui automaticamente.",
+  "selectDateGroup": "Seleziona gruppo per data",
+  "retryLoadingMedia": "Riprova a caricare i contenuti",
+  "video": "Video",
+  "photo": "Foto",
+  "fastScroll": "Scorrimento rapido",
+  "jumpToDate": "Vai alla data",
+  "jumpToLoadedDates": "Vai alle date caricate",
+  "dateTakenNewestFirst": "Data di scatto · Prima i più recenti",
+  "dateTakenOldestFirst": "Data di scatto · Prima i meno recenti",
+  "dateAddedNewestFirst": "Data di aggiunta · Prima i più recenti",
+  "dateAddedOldestFirst": "Data di aggiunta · Prima i meno recenti",
+  "filenameAToZ": "Nome file · A–Z",
+  "filenameZToA": "Nome file · Z–A",
+  "fileSizeLargestFirst": "Dimensione file · Prima i più grandi",
+  "fileSizeSmallestFirst": "Dimensione file · Prima i più piccoli",
+  "none": "Nessuno",
+  "day": "Giorno",
+  "month": "Mese",
+  "year": "Anno",
+  "unknownDate": "Data sconosciuta",
+  "today": "Oggi",
+  "yesterday": "Ieri",
+  "allMedia": "Tutti i contenuti",
+  "videos": "Video",
+  "gifs": "GIF",
+  "webp": "WebP",
+  "couldNotPrepareTheNextLaunchMeasurement": "Impossibile preparare la prossima misurazione di avvio.",
+  "aProfileTestingBuildIsRequired": "È necessaria una build di test in modalità profilo.",
+  "androidMeasurementsAreUnavailable": "Misurazioni Android non disponibili.",
+  "measuringReturnToTheGalleryToCaptureA": "Misurazione in corso. Torna alla galleria e scorri per registrare una sessione.",
+  "startASessionBrowseTheGalleryThenReturn": "Avvia una sessione, esplora la galleria e torna qui per interrompere la registrazione e copiare il rapporto.",
+  "reportsContainTimingMemoryAndRequestCounts": "I rapporti includono tempi, memoria e numero di richieste.",
+  "stop": "Interrompi",
+  "start": "Avvia",
+  "reset": "Reimposta",
+  "done": "Fine",
+  "performanceReportCopied": "Rapporto sulle prestazioni copiato",
+  "copyReport": "Copia rapporto",
+  "nextLaunchArmed": "Misurazione pronta per il prossimo avvio",
+  "recordNextLaunch": "Registra prossimo avvio",
+  "waitForNextLaunchArmedForACold": "Attendi “Misurazione pronta per il prossimo avvio”. Per un avvio a freddo, apri Impostazioni Android → App → Nuvia → Forza interruzione, poi riapri Nuvia dalla sua icona. Conserva i dati dell’app.",
+  "launchReportCopied": "Rapporto di avvio copiato",
+  "copyLaunchReport": "Copia rapporto di avvio",
+  "frameBudgetEstimatesAndAndroidWindowDeadlinesAre": "Le stime del tempo per fotogramma e le scadenze delle finestre Android sono distinte dalla frequenza di aggiornamento e dagli FPS visualizzati.",
+  "yourGallery": "La tua galleria",
+  "recentPhotos": "Foto recenti",
+  "tuesday18August": "Martedì 18 agosto",
+  "followSystem": "Come il sistema",
+  "light": "Chiaro",
+  "dark": "Scuro",
+  "amoledBlack": "Nero AMOLED",
+  "fullAnimations": "Animazioni complete",
+  "reducedMotion": "Movimento ridotto",
+  "minimalAnimations": "Animazioni ridotte",
+  "lastUsedTab": "Ultima scheda usata",
+  "obsidian": "Ossidiana",
+  "azure": "Azzurro",
+  "orchid": "Orchidea",
+  "copper": "Rame",
+  "rose": "Rosa",
+  "wallpaper": "Sfondo",
+  "selected": "Selezionato",
+  "wallpaperAccent": "Colore dello sfondo",
+  "apply": "Applica",
+  "hexColor": "Colore esadecimale",
+  "sixDigitsFrom09AndAF": "Sei caratteri da 0 a 9 e da A a F",
+  "comfortable": "Ampia",
+  "compact": "Compatta",
+  "groupPhotosByDate": "Raggruppa foto per data",
+  "appliesWhenSortedByDate": "Si applica all’ordinamento per data",
+  "filenames": "Nomi file",
+  "videoDuration": "Durata video",
+  "animatedMediaBadges": "Indicatori dei contenuti animati",
+  "dateHeadings": "Intestazioni delle date",
+  "resetGalleryPreferences": "Reimpostare le preferenze della galleria?",
+  "restoreDefaultAppearanceLanguageStartupAndGalleryDisplay": "Ripristina i valori predefiniti per aspetto, lingua, avvio e visualizzazione della galleria. Contenuti, Preferiti, cassaforte, backup e impostazioni di sicurezza restano invariati.",
+  "preferencesCouldNotBeReset": "Impossibile reimpostare le preferenze.",
+  "preferenceStorageIsUnavailable": "Impossibile accedere alle preferenze.",
+  "all": "Tutti",
+  "favoritesOnly": "Solo Preferiti",
+  "dateRange": "Intervallo di date",
+  "clearDateRange": "Azzera intervallo di date",
+  "folder": "Cartella",
+  "folderSelected": "Cartella selezionata",
+  "clearFolder": "Rimuovi filtro cartella",
+  "chooseFolder": "Scegli la cartella",
+  "retryLoadingFolders": "Riprova a caricare le cartelle",
+  "noAccessibleFolders": "Nessuna cartella accessibile",
+  "private": "Privato",
+  "couldNotLoadAlbums": "Impossibile caricare gli album",
+  "tryAgainToRefreshYourAlbums": "Riprova ad aggiornare gli album.",
+  "noAlbumsYet": "Ancora nessun album",
+  "deviceAlbumsWillAppearHereAutomatically": "Gli album del dispositivo appariranno qui automaticamente.",
+  "deviceAlbums": "Album del dispositivo",
+  "about": "Informazioni su",
+  "writeToSimpleCraft": "Scrivi a SimpleCraft",
+  "privacyPolicy": "Informativa sulla privacy",
+  "privacyPolicyLaunchFailed": "Impossibile aprire l’informativa sulla privacy. Prova ad aprire l’indirizzo in un browser.",
+  "versionAndLicenses": "Versione e licenze",
+  "tinted": "Colorato",
+  "frostedGlass": "Vetro satinato",
+  "soft": "Tenue",
+  "balanced": "Bilanciato",
+  "strong": "Intenso",
+  "auto": "Auto",
+  "disableBottomBarAutoHide": "Mantieni visibile la barra inferiore",
+  "keepTheNavigationBarVisibleWhileScrolling": "Mantieni visibile la barra di navigazione durante lo scorrimento.",
+  "glass": "Vetro",
+  "glassStyle": "Stile del vetro",
+  "glassStrength": "Intensità dell’effetto vetro",
+  "glassColor": "Colore del vetro",
+  "glassBlur": "Sfocatura del vetro",
+  "glassOpacity": "Opacità del vetro",
+  "shapeAndPosition": "Forma e posizione",
+  "roundEnds": "Estremità arrotondate",
+  "glassHeight": "Altezza del vetro",
+  "glassWidth": "Larghezza del vetro",
+  "barPosition": "Posizione della barra",
+  "resetToDefaults": "Ripristina valori predefiniti",
+  "iconChoicesUnavailable": "Icone non disponibili",
+  "nuviaIcon": "Icona Nuvia",
+  "iconChangeFailed": "Cambio icona non riuscito",
+  "yourLauncherMayTakeAMomentToUpdate": "L’aggiornamento dell’icona potrebbe richiedere qualche istante.",
+  "couldnTChangeTheLauncherIconTryAgain": "Impossibile cambiare l’icona dell’app. Riprova.",
+  "appIconOnYourHomeScreen": "Icona dell’app sulla schermata Home",
+  "searchFilesAndFolders": "Cerca file e cartelle",
+  "newest": "Più recenti",
+  "oldest": "Meno recenti",
+  "name": "Nome",
+  "size": "Dimensione",
+  "availableWhenSortingByDate": "Disponibile quando si ordina per data.",
+  "deviceStorage": "Spazio sul dispositivo",
+  "retryStorageOverview": "Ricarica riepilogo dello spazio",
+  "readingInternalStorage": "Lettura della memoria interna…",
+  "freeUpSpace": "Libera spazio",
+  "storageIsUnavailableCheckMediaAccessAndTry": "Memoria non disponibile. Verifica l’accesso ai contenuti e riprova.",
+  "compareOriginalFiles": "Confrontare i file originali?",
+  "nuviaReadsOriginalBytesIncludingEmbeddedLocationWhen": "Per verificare le corrispondenze esatte, Nuvia legge i byte originali, inclusi gli eventuali dati di posizione incorporati. Tutto rimane su questo dispositivo.",
+  "scanFiles": "Scansiona file",
+  "originalFileAccessIsRequiredForAnExact": "Per un confronto esatto serve l’accesso ai file originali.",
+  "scanCancelled": "Scansione annullata.",
+  "couldNotCompareTheseFilesCheckMediaAccess": "Impossibile confrontare i file. Controlla l’accesso ai contenuti e riprova.",
+  "clearRemovableCache": "Svuotare la cache eliminabile?",
+  "clearsExpiredTemporaryFilesAndDecodedThumbnailCache": "Elimina i file temporanei scaduti e la cache delle miniature decodificate. Conserva foto, video, backup, preferenze e dati della cassaforte.",
+  "clearCache": "Svuota cache",
+  "couldNotClearTheCache": "Impossibile svuotare la cache.",
+  "keepOriginal": "Conserva originale",
+  "selectUpTo2000ItemsAtA": "Seleziona fino a 2.000 elementi alla volta.",
+  "couldNotSelectTheRecycleBinTryAgain": "Impossibile selezionare il Cestino. Riprova.",
+  "thisItemIsUnavailableItMayHaveExpired": "Elemento non disponibile. Potrebbe essere scaduto o cambiato.",
+  "expiryUnavailable": "Scadenza non disponibile",
+  "expiringToday": "Scade oggi",
+  "cancelSelection": "Cancella la selezione",
+  "manageRecycleBin": "Gestisci Cestino",
+  "selectItems": "Seleziona elementi",
+  "emptyRecycleBin": "Svuota Cestino",
+  "recycleBinUnavailable": "Cestino non disponibile",
+  "recycleBinRequiresAndroid11": "Il Cestino richiede Android 11",
+  "nothingToRestore": "Niente da ripristinare",
+  "photosAndVideosMovedHereCanBeRestored": "Puoi ripristinare foto e video spostati qui prima della scadenza.",
+  "thisDeviceCannotShowAndroidSRecycleBin": "Questo dispositivo non consente di mostrare il Cestino di Android in Nuvia.",
+  "showsMediaAndroidMakesAvailableToNuviaAndroid": "Mostra i contenuti che Android rende accessibili a Nuvia. Android gestisce le scadenze.",
+  "loadMore": "Carica altro",
+  "largeFiles": "File di grandi dimensioni",
+  "refresh": "Aggiorna",
+  "largePhotosAndVideos": "Foto e video di grandi dimensioni",
+  "reviewFilesOf10MiBOrMore": "Controlla i file di almeno 10 MiB",
+  "compareOriginalFilesOnDemand": "Confronta i file originali su richiesta",
+  "reviewMediaHeldByAndroid": "Controlla i contenuti conservati da Android",
+  "clearApplicationCache": "Svuota cache dell’app",
+  "checkingRemovableCache": "Verifica della cache eliminabile…",
+  "exactMatches": "File identici",
+  "compareAccessiblePublicPhotosAndVideosOneOriginal": "Confronta foto e video pubblici accessibili. Viene sempre conservato un originale per gruppo.",
+  "findDuplicates": "Trova duplicati",
+  "cancelScan": "Annulla scansione",
+  "noExactDuplicatesFound": "Nessun duplicato esatto trovato",
+  "showing256CopiesReviewTheseThenScanAgain": "Sono visibili 256 copie. Controllale, poi ripeti la scansione.",
+  "recycleBinRequiresAndroid11OrLater": "Il Cestino richiede Android 11 o versioni successive.",
+  "reclaimableAfterPermanentRemoval": "Spazio recuperabile dopo l’eliminazione definitiva.",
+  "largestFilesFirst": "Prima i file più grandi",
+  "selectItemsToMoveToTheRecycleBin": "Seleziona gli elementi da spostare nel Cestino.",
+  "noAccessibleFilesHere": "Nessun file accessibile qui",
+  "mediaActionLimit": "Questa operazione supporta fino a {count} elementi. Selezionane meno.",
+  "@mediaActionLimit": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "sharedItems": "Pannello di condivisione aperto per {count} elementi",
+  "@sharedItems": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "trashedItems": "Spostati nel Cestino: {count}",
+  "@trashedItems": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "deletedItems": "Eliminati definitivamente: {count}",
+  "@deletedItems": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "unavailableItems": "Non disponibili: {count}",
+  "@unavailableItems": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "unverifiedItems": "Operazioni non completate o non verificate: {count}",
+  "@unverifiedItems": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "addedFavorites": "Aggiunti ai Preferiti: {count}.",
+  "@addedFavorites": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "removedFavorites": "Rimossi dai Preferiti: {count}.",
+  "@removedFavorites": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "favoritesWithSkipped": "{result} Non disponibili: {count}.",
+  "@favoritesWithSkipped": {
+    "placeholders": {
+      "result": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "selectionScanProgress": "Selezione… Trovati: {count}",
+  "@selectionScanProgress": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "favoriteMediaLabel": "{name}, preferito",
+  "@favoriteMediaLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "jumpToYear": "Vai al {year}",
+  "@jumpToYear": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "daysUntilExpiry": "{count, plural, one{Rimane 1 giorno} many{Giorni rimasti: {count}} other{Giorni rimasti: {count}}}",
+  "@daysUntilExpiry": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "mediaExpiryLabel": "{name}, {expiry}",
+  "@mediaExpiryLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "expiry": {
+        "type": "String"
+      }
+    }
+  },
+  "scanMediaProgress": "Contenuti controllati: {count}",
+  "@scanMediaProgress": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "scanUnreadable": "File da confrontare non leggibili: {count}.",
+  "@scanUnreadable": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "duplicateMatch": "Corrispondenza {number}",
+  "@duplicateMatch": {
+    "placeholders": {
+      "number": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "launchStatus": "Stato avvio: {status}",
+  "@launchStatus": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "launchComplete": "Completato",
+  "launchRecording": "Registrazione",
+  "launchIncomplete": "Incompleto",
+  "launchInterrupted": "Interrotto",
+  "launchLegacy": "Rapporto precedente",
+  "resetActiveFilters": "Azzera filtri ({count} attivi)",
+  "@resetActiveFilters": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "internalStorage": "Memoria interna",
+  "folderSourceCount": "{volume} · {count}",
+  "@folderSourceCount": {
+    "placeholders": {
+      "volume": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "rateUs": "Valutaci",
+  "playListingUnavailable": "La scheda di Nuvia non è disponibile.",
+  "similarPhotos": "Foto simili",
+  "similarReview": "Controlla ogni foto. Immagini simili possono avere dettagli diversi.",
+  "noSimilarPhotos": "Nessuna foto simile trovata",
+  "filterLandscape": "Orizzontale",
+  "filterPortrait": "Verticale",
+  "filterWidth": "Larghezza",
+  "filterHeight": "Altezza",
+  "referencePhoto": "Conserva per il confronto",
+  "metalChampagne": "Champagne",
+  "metalBronze": "Bronzo",
+  "metalRose": "Champagne rosé"
+}

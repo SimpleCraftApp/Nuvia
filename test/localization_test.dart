@@ -203,7 +203,7 @@ void main() {
     expect(text.itemCount(21), '21 элемент');
   });
 
-  test('Flutter exposes exactly the 15 published catalog locales', () {
+  test('Flutter exposes exactly the 16 published catalog locales', () {
     expect(
       nuviaSupportedLocales.map((locale) => locale.toLanguageTag()).toSet(),
       {
@@ -212,6 +212,7 @@ void main() {
         'es',
         'pt-BR',
         'fr',
+        'it',
         'de',
         'ru',
         'bn',

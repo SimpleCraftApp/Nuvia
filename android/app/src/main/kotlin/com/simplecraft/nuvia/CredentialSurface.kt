@@ -145,9 +145,11 @@ internal class CredentialSurface(
         if ((fingerprint == null || pin != null) && recovery == null) return
         actions.addView(LinearLayout(context).apply {
             gravity = Gravity.CENTER
-            if (orbit || resources.configuration.fontScale > 1.3f) orientation = LinearLayout.VERTICAL
+            if (orbit || recovery != null || resources.configuration.fontScale > 1.3f) orientation = LinearLayout.VERTICAL
             fun add(title: String, action: () -> Unit) {
                 addView(style.button(title, click = action).apply {
+                    minimumHeight = maxOf(style.touch, style.dp(48))
+                    isSingleLine = false
                     textSize = 12f
                     setTextColor(style.accent)
                     background = if (orbit) style.flatRipple(style.surface, 24) else style.ripple(style.surface)
@@ -163,8 +165,11 @@ internal class CredentialSurface(
                     }, LinearLayout.LayoutParams(style.touch, style.touch).apply { gravity = Gravity.CENTER_HORIZONTAL })
                 } else add(context.getString(R.string.use_fingerprint), fingerprint)
             }
+            if (recovery != null && fingerprint != null && pin == null) {
+                addView(android.widget.Space(context), LinearLayout.LayoutParams(1, style.dp(14)))
+            }
             if (recovery != null) add(if (pattern) context.getString(R.string.forgot_pattern) else context.getString(R.string.forgot_pin), recovery)
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = style.dp(6) })
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = style.dp(if (pin != null && fingerprint != null) 20 else 6) })
     }
 }
 

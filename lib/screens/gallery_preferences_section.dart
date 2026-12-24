@@ -1,4 +1,3 @@
-import '../app/pro_support.dart';
 import '../l10n/localization.dart';
 import 'interface_settings.dart';
 import 'navigation_settings.dart';
@@ -37,10 +36,10 @@ Map<int, String> _accents(BuildContext context) => {
   0xb286da: context.l10n.orchid,
   0xc68352: context.l10n.copper,
   0xce8293: context.l10n.rose,
-  if (ProSupport.status.value.owned) ...{
-    -3: context.l10n.proRewardChampagne,
-    -4: context.l10n.proRewardBronze,
-    -5: context.l10n.proRewardRose,
+  ...{
+    -3: context.l10n.metalChampagne,
+    -4: context.l10n.metalBronze,
+    -5: context.l10n.metalRose,
   },
 };
 
@@ -98,8 +97,7 @@ class GeneralPreferencesSection extends StatelessWidget {
   Future<void> _pickAccent(BuildContext anchor) async {
     const wallpaper = -2;
     final p = preferences;
-    final current =
-        p.supporterAccent ?? (p.dynamicColor ? wallpaper : p.accentRgb);
+    final current = p.metalAccent ?? (p.dynamicColor ? wallpaper : p.accentRgb);
     await showV4Picker<int>(
       anchor: anchor,
       preferences: p,
@@ -124,8 +122,8 @@ class GeneralPreferencesSection extends StatelessWidget {
                           context,
                           rgb == wallpaper
                               ? p.systemAccent
-                              : proAccents.containsKey(rgb)
-                              ? 0xff000000 | proAccents[rgb]!
+                              : metalAccents.containsKey(rgb)
+                              ? 0xff000000 | metalAccents[rgb]!
                               : rgb < 0
                               ? null
                               : 0xff000000 | rgb,
@@ -135,8 +133,8 @@ class GeneralPreferencesSection extends StatelessWidget {
                     if (rgb == wallpaper) {
                       p.setDynamicColor(true);
                     } else {
-                      if (proAccents.containsKey(rgb)) {
-                        p.setSupporterAccent(rgb);
+                      if (metalAccents.containsKey(rgb)) {
+                        p.setMetalAccent(rgb);
                       } else {
                         p.setAccent(rgb);
                       }
@@ -239,8 +237,8 @@ class GeneralPreferencesSection extends StatelessWidget {
           icon: Icons.color_lens_outlined,
           title: context.l10n.accentColor,
           subtitle:
-              p.supporterAccent != null
-                  ? _accents(context)[p.supporterAccent]
+              p.metalAccent != null
+                  ? _accents(context)[p.metalAccent]
                   : p.dynamicColor
                   ? context.l10n.wallpaperAccent
                   : _accents(context)[p.accentRgb] ?? context.l10n.customColor,

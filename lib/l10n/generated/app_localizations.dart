@@ -13,6 +13,7 @@ import 'app_localizations_es.dart';
 import 'app_localizations_fr.dart';
 import 'app_localizations_hi.dart';
 import 'app_localizations_id.dart';
+import 'app_localizations_it.dart';
 import 'app_localizations_ja.dart';
 import 'app_localizations_ko.dart';
 import 'app_localizations_pt.dart';
@@ -114,6 +115,7 @@ abstract class AppLocalizations {
     Locale('fr'),
     Locale('hi'),
     Locale('id'),
+    Locale('it'),
     Locale('ja'),
     Locale('ko'),
     Locale('pt'),
@@ -2615,185 +2617,71 @@ abstract class AppLocalizations {
   /// **'The Nuvia listing is unavailable.'**
   String get playListingUnavailable;
 
-  /// No description provided for @proHeadline.
+  /// No description provided for @similarPhotos.
   ///
   /// In en, this message translates to:
-  /// **'A better gallery, |together.|'**
-  String get proHeadline;
+  /// **'Similar photos'**
+  String get similarPhotos;
 
-  /// No description provided for @proIntro.
+  /// No description provided for @similarReview.
   ///
   /// In en, this message translates to:
-  /// **'If Nuvia is part of your day, help us keep it beautiful, fast and private.'**
-  String get proIntro;
+  /// **'Review each photo. Similar images may differ.'**
+  String get similarReview;
 
-  /// No description provided for @proIndependent.
+  /// No description provided for @noSimilarPhotos.
   ///
   /// In en, this message translates to:
-  /// **'Support independent development'**
-  String get proIndependent;
+  /// **'No similar photos found'**
+  String get noSimilarPhotos;
 
-  /// No description provided for @proIndependentBody.
+  /// No description provided for @filterLandscape.
   ///
   /// In en, this message translates to:
-  /// **'Help SimpleCraft continue improving Nuvia.'**
-  String get proIndependentBody;
+  /// **'Landscape'**
+  String get filterLandscape;
 
-  /// No description provided for @proAdFree.
+  /// No description provided for @filterPortrait.
   ///
   /// In en, this message translates to:
-  /// **'Always ad-free'**
-  String get proAdFree;
+  /// **'Portrait'**
+  String get filterPortrait;
 
-  /// No description provided for @proAdFreeBody.
+  /// No description provided for @filterWidth.
   ///
   /// In en, this message translates to:
-  /// **'Enjoy your memories without interruptions.'**
-  String get proAdFreeBody;
+  /// **'Width'**
+  String get filterWidth;
 
-  /// No description provided for @proPersonalization.
+  /// No description provided for @filterHeight.
   ///
   /// In en, this message translates to:
-  /// **'Exclusive personalization'**
-  String get proPersonalization;
+  /// **'Height'**
+  String get filterHeight;
 
-  /// No description provided for @proPersonalizationBody.
+  /// No description provided for @referencePhoto.
   ///
   /// In en, this message translates to:
-  /// **'Special supporter icons and accent colors.'**
-  String get proPersonalizationBody;
+  /// **'Keep for comparison'**
+  String get referencePhoto;
 
-  /// No description provided for @proRecognition.
-  ///
-  /// In en, this message translates to:
-  /// **'Pro supporter badge'**
-  String get proRecognition;
-
-  /// No description provided for @proRecognitionBody.
-  ///
-  /// In en, this message translates to:
-  /// **'A small symbol of our appreciation.'**
-  String get proRecognitionBody;
-
-  /// No description provided for @proSupport.
-  ///
-  /// In en, this message translates to:
-  /// **'Support Nuvia'**
-  String get proSupport;
-
-  /// No description provided for @proUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'Purchases are not available yet.'**
-  String get proUnavailable;
-
-  /// No description provided for @proPurchaseInfo.
-  ///
-  /// In en, this message translates to:
-  /// **'One-time purchase · No subscription'**
-  String get proPurchaseInfo;
-
-  /// No description provided for @proRestore.
-  ///
-  /// In en, this message translates to:
-  /// **'Restore purchases'**
-  String get proRestore;
-
-  /// No description provided for @proChecking.
-  ///
-  /// In en, this message translates to:
-  /// **'Checking purchase…'**
-  String get proChecking;
-
-  /// No description provided for @proCheckout.
-  ///
-  /// In en, this message translates to:
-  /// **'Opening Google Play…'**
-  String get proCheckout;
-
-  /// No description provided for @proPending.
-  ///
-  /// In en, this message translates to:
-  /// **'Payment pending. Benefits unlock after payment completes.'**
-  String get proPending;
-
-  /// No description provided for @proRestoring.
-  ///
-  /// In en, this message translates to:
-  /// **'Restoring purchases…'**
-  String get proRestoring;
-
-  /// No description provided for @proRestored.
-  ///
-  /// In en, this message translates to:
-  /// **'Purchase restored.'**
-  String get proRestored;
-
-  /// No description provided for @proNoPurchase.
-  ///
-  /// In en, this message translates to:
-  /// **'No Nuvia Pro purchase found.'**
-  String get proNoPurchase;
-
-  /// No description provided for @proCanceled.
-  ///
-  /// In en, this message translates to:
-  /// **'Purchase canceled.'**
-  String get proCanceled;
-
-  /// No description provided for @proFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Google Play billing is unavailable. Try again later.'**
-  String get proFailed;
-
-  /// No description provided for @proFinalizing.
-  ///
-  /// In en, this message translates to:
-  /// **'Finishing your purchase…'**
-  String get proFinalizing;
-
-  /// No description provided for @proUnconfirmed.
-  ///
-  /// In en, this message translates to:
-  /// **'Google Play could not confirm ownership.'**
-  String get proUnconfirmed;
-
-  /// No description provided for @proThanks.
-  ///
-  /// In en, this message translates to:
-  /// **'Thank you for your support.'**
-  String get proThanks;
-
-  /// No description provided for @proThanksBody.
-  ///
-  /// In en, this message translates to:
-  /// **'You’re helping us continue creating beautiful, private and thoughtfully crafted software.'**
-  String get proThanksBody;
-
-  /// No description provided for @proSignoff.
-  ///
-  /// In en, this message translates to:
-  /// **'With appreciation, SimpleCraft.'**
-  String get proSignoff;
-
-  /// No description provided for @proRewardChampagne.
+  /// No description provided for @metalChampagne.
   ///
   /// In en, this message translates to:
   /// **'Champagne'**
-  String get proRewardChampagne;
+  String get metalChampagne;
 
-  /// No description provided for @proRewardBronze.
+  /// No description provided for @metalBronze.
   ///
   /// In en, this message translates to:
   /// **'Bronze'**
-  String get proRewardBronze;
+  String get metalBronze;
 
-  /// No description provided for @proRewardRose.
+  /// No description provided for @metalRose.
   ///
   /// In en, this message translates to:
   /// **'Rose champagne'**
-  String get proRewardRose;
+  String get metalRose;
 }
 
 class _AppLocalizationsDelegate
@@ -2815,6 +2703,7 @@ class _AppLocalizationsDelegate
     'fr',
     'hi',
     'id',
+    'it',
     'ja',
     'ko',
     'pt',
@@ -2872,6 +2761,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
       return AppLocalizationsHi();
     case 'id':
       return AppLocalizationsId();
+    case 'it':
+      return AppLocalizationsIt();
     case 'ja':
       return AppLocalizationsJa();
     case 'ko':

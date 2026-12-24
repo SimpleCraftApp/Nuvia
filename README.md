@@ -1,148 +1,87 @@
-# Nuvia
+<p align="center"><img src="docs/assets/nuvia.png" width="96" alt="Nuvia Mint Veil"></p>
+<h1 align="center">Nuvia</h1>
 
-Nuvia is a local-first Android gallery for browsing, organizing and viewing photos and videos. A Flutter interface brings together Photos, Albums and Settings, while native Kotlin handles Android media access, image rendering and playback.
+<p align="center">A thoughtfully designed Android gallery where privacy, personal expression and everyday usability come together. Completely free, open source and offline-first.</p>
 
-[![Android CI](https://github.com/SimpleCraftApp/Nuvia/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/SimpleCraftApp/Nuvia/actions/workflows/android.yml)
+<p align="center"><img src="docs/assets/license.svg" alt="GPL-3.0-only"> <img src="docs/assets/android.svg" alt="Android 10+"> <img src="docs/assets/version.svg" alt="1.0.0-rc.1"></p>
 
-**Requires Android 10 or later (API 29).** Nuvia is in active development and offers signed development APKs for device testing.
+<p align="center"><strong><a href="https://github.com/SimpleCraftApp/Nuvia/releases/download/v1.0.0-rc.1/Nuvia-1.0.0-rc.1-arm64-v8a.apk">Download the ARM64 APK from GitHub Releases</a></strong><br>1.0.0-rc.1 · Pre-release · <a href="docs/release-1.0.0-rc.1.md">Release candidate notes</a></p>
 
-## Offline use and privacy
+## A gallery designed around you.
 
-Gallery, Private Vault, Live Text and encrypted backup work offline. The Android document picker lets you choose where an encrypted archive is saved or opened. Google Lens, sharing, support email and the online Privacy Policy open external apps at your request. See [Nuvia’s privacy policy](docs/privacy-policy.md).
+<p align="center">
+  <a href="docs/assets/showcase/01-gallery.webp"><img width="23%" src="docs/assets/showcase/01-gallery.webp" alt="Your memories. Beautifully organized. Photo grid in dark mode"></a>
+  <a href="docs/assets/showcase/02-media-viewer.webp"><img width="23%" src="docs/assets/showcase/02-media-viewer.webp" alt="Every detail matters. Still photo in the full-screen viewer"></a>
+  <a href="docs/assets/showcase/03-private-vault.webp"><img width="23%" src="docs/assets/showcase/03-private-vault.webp" alt="Private by design. Private Vault pattern unlock"></a>
+  <a href="docs/assets/showcase/04-customization.webp"><img width="23%" src="docs/assets/showcase/04-customization.webp" alt="Make it yours. Theme picker with AMOLED black"></a>
+</p>
+<p align="center">
+  <a href="docs/assets/showcase/05-live-text.webp"><img width="23%" src="docs/assets/showcase/05-live-text.webp" alt="Find the words within. Live Text selection on a photograph"></a>
+  <a href="docs/assets/showcase/06-duplicate-finder.webp"><img width="23%" src="docs/assets/showcase/06-duplicate-finder.webp" alt="Less clutter. More memories. Exact duplicate groups"></a>
+  <a href="docs/assets/showcase/07-encrypted-backup.webp"><img width="23%" src="docs/assets/showcase/07-encrypted-backup.webp" alt="Back up on your terms. Separate Vault and Gallery backups"></a>
+  <a href="docs/assets/showcase/08-albums.webp"><img width="23%" src="docs/assets/showcase/08-albums.webp" alt="Made for you. Albums with photographic covers"></a>
+</p>
 
-## Features
+Select any image to see it at full resolution.
 
-### Gallery and organization
+## Core features
 
-- Discover accessible photos, videos and device albums through Android MediaStore. Albums show covers and media counts.
-- Adjust the photo grid from two to five columns as screen width allows, or pinch to change density. Group date-sorted timelines by day, month or year.
-- Sort in either direction by capture date, date added, filename or file size. Capture-date sorting uses date added for items without a valid capture time.
-- Search filenames, media titles and album names offline. Filter by media type, including GIF and WebP, date range or folder. Save items to a local Favorites collection.
-- Gallery and appearance preferences persist. The gallery preserves browsing context during tab switches, viewer visits and routine refreshes within the current session.
+- **Browse your library.** Organize albums, mark favorites, zoom into photographs, play videos and view animated GIF and WebP files.
+- **Read text offline.** Select and copy words in images with bundled Tesseract recognition for English, French, German, Spanish, Portuguese and Indonesian.
+- **Find exact duplicates.** Review byte-verified copies, choose what to move to the Recycle Bin and keep a verified original.
+- **Protect private media.** Store encrypted copies of selected photos and videos in Private Vault. App Lock and Vault have separate access controls.
+- **Back up locally.** Create, verify and restore encrypted Gallery and Private Vault archives separately.
+- **Make it yours.** Choose from 16 interface languages, 14 launcher options, custom fonts, accents, navigation layouts and Light, Dark or AMOLED themes.
 
-### Media management
+## Privacy and security
 
-- Long-press to select items individually, select a range within the loaded window, select a date group, or select all matching items in the active filter or album.
-- Share authorized photos and videos through the Android Sharesheet, up to 100 items per action.
-- Move items to Android’s system trash on Android 11 or later, or confirm permanent deletion. Trash and deletion accept up to 2,000 items per action and use Android’s consent flow where required.
+The release has no Internet permission. No account, ads or analytics. Android controls access to shared media. If you choose a document provider, share an image or launch Google Lens, the receiving app may use its own network connection.
 
-### Photo and video viewer
+A private copy does not remove every existing copy. Verify your backups and store each recovery key or password separately. Restoring a Vault archive requires an initialized, empty Vault with no pending transfers.
 
-- Open media from the gallery with a cached preview when available. Swipe between adjacent photos and videos in the active album, search or filter, and return with Android system Back. Predictive Back is enabled on supported versions.
-- Pinch or double-tap to zoom photos and pan while zoomed. The viewer refines visible detail using JPEG and PNG region decoding where supported. Android supplies decoding for supported animated images and thumbnails for some RAW files.
-- Play videos through Media3, which opens their content URIs directly and prefers hardware decoders. Use scrubbing, 10-second double-tap seeking, playback speeds from 0.5× to 2×, mute, fit or crop, and supported embedded audio and subtitle tracks. The viewer restores the current clip’s position after recreation and resumes paused.
-- Open the media details sheet to inspect and copy available file properties, photo EXIF, and video and audio stream information. Codec and HDR playback depend on Android and device capabilities. An HDR metadata label describes the file’s signaling.
+[Privacy](PRIVACY.md) · [Report a vulnerability privately](SECURITY.md)
 
-### Appearance
+## Installation
 
-Choose the system, light, dark or AMOLED theme, with Manrope typography, an optional device accent on supported Android versions and reduced-motion controls.
+1. On an ARM64 device running Android 10 or later, download the APK and `SHA256SUMS` from the same [release](https://github.com/SimpleCraftApp/Nuvia/releases/tag/v1.0.0-rc.1).
+2. Compare the checksum with `sha256sum Nuvia-1.0.0-rc.1-arm64-v8a.apk` or PowerShell's `Get-FileHash .\Nuvia-1.0.0-rc.1-arm64-v8a.apk`. Check the [signing certificate](docs/release-1.0.0-rc.1.md).
+3. Open the APK. Allow installation for that source if prompted and revoke the allowance afterward. Choose which media Nuvia can access.
 
-## Privacy and Android access
+**Coming from a development build?** The official certificate is different. Keep your old installation intact and [test encrypted recovery on a second device](docs/migration.md). Clearing app data or uninstalling can destroy access to local Vault contents.
 
-Gallery discovery, search, playback and metadata inspection run on the device. Favorites store media references in a local SQLite database without copying the original files. Nuvia uses Android’s scoped-storage APIs and supports selected-media access on Android 14 and later.
+## Architecture
 
-Photo coordinates appear only when the file contains GPS data and Android permits access. The media details sheet offers a separate opt-in for photo location permission. Private Vault supports a separate Nuvia PIN or pattern, a configurable entry, and an authenticated private gallery. See the [Stage 5A security design](docs/stage-5a-security.md) for credential handling and limitations. The [native storage engine](docs/stage-5b-vault-storage.md) supports encrypted objects and metadata. [Private Photos and Albums](docs/stage-5c-private-gallery.md) support verified local import and export, nested albums, and authenticated image and video viewing. Vault imports leave the original in place. The [security and data-loss review](docs/stage-5f-security-audit.md) documents backup limits, recovery behavior and device checks.
+Flutter renders the gallery, settings and navigation. Platform channels connect it to Kotlin activities and Android Views for MediaStore, Media3 playback, authenticated storage and offline OCR. Private Vault uses SQLCipher and Android Keystore. Local Gallery and Vault archives use separate formats.
 
-App Lock and Private Vault each support their own optional strong biometric unlock and PIN or pattern fallback. From Settings → Private Vault → Backups and device transfer, create a passphrase-protected backup, verify a saved file, or restore into an empty vault on another device. Keep the recovery passphrase separately. [Biometrics, encrypted backup and recovery](docs/stage-5e-biometrics-backup-recovery.md)
+## Building from source
 
-## Download a debug build
+Use Flutter 3.29.3 with Dart 3.7.2, JDK 17, Android SDK 36, NDK 26.3.11579264 and Python 3.11+. Configure the Android SDK with Flutter and check `flutter doctor`. Use the included Gradle wrapper. Initial dependency and OCR preparation requires network access on the build machine.
 
-1. Sign in to GitHub and open a successful run of the [Android workflow](https://github.com/SimpleCraftApp/Nuvia/actions/workflows/android.yml?query=branch%3Amain).
-2. Download the `nuvia-development-…` artifact.
-3. Extract the ZIP and install `nuvia-development.apk` on a compatible device.
-
-GitHub Actions retains artifacts for 14 days. See the [development signing guide](docs/development-signing.md) for one-time setup and migration from older APKs.
-
-## Develop Nuvia
-
-Flutter owns the interface, settings and gallery state. A platform channel connects it to Kotlin for MediaStore queries, thumbnail loading, permissions and media actions. The native viewer uses Android ImageDecoder and BitmapRegionDecoder for photos, Media3 for video playback, ExifInterface for photo metadata, and Android MediaExtractor and MediaMetadataRetriever for video metadata. Gallery pages and preview caches are bounded, and the viewer cancels obsolete decode requests.
-
-### Toolchain
-
-Use Git, Flutter 3.29.3, JDK 17, and a configured Android SDK with Platform 35 and Platform Tools. Gradle uses the checked-in wrapper.
-
-| Component | Version or setting |
-| --- | --- |
-| Flutter / bundled Dart | 3.29.3 / 3.7.2 |
-| Gradle / Android Gradle Plugin | 8.11.1 / 8.10.1 |
-| Kotlin Android plugin / Java and Kotlin bytecode target | 2.1.21 / JVM 11 |
-| Android SDK | Minimum 29, compile and target 36 |
-| Android NDK | 26.3.11579264 with the pinned Flutter SDK |
-| Vault streaming encryption | Tink Android 1.16.0, AES-256-GCM-HKDF |
-| Encrypted catalog / biometric prompt | SQLCipher Android 4.17.0 / AndroidX Biometric 1.1.0 |
-| Application ID | `com.simplecraft.nuvia` |
-| AndroidX Media3 / ExifInterface | 1.9.4 / 1.4.2 |
-| Direct hosted Dart packages | `cupertino_icons` 1.0.8, `flutter_lints` 5.0.0 (development) |
-
-See the [Android build configuration](android/app/build.gradle.kts), [Gradle plugin versions](android/settings.gradle.kts) and [Dart dependency lockfile](pubspec.lock).
-
-The SimpleCraft package installs alongside the legacy Nuvia package. To move
-data between the two installations, use the matching encrypted Gallery or
-Private Vault backup and restore flow. See the [identity migration guide](docs/stage-8e4a1-simplecraft-identity.md).
-
-### Build and validate
-
-```bash
-git clone https://github.com/SimpleCraftApp/Nuvia.git
-cd Nuvia
-flutter pub get --enforce-lockfile
-dart format --output=none --set-exit-if-changed lib test
+```sh
+flutter pub get
+python tools/prepare_ocr_benchmark.py .dart_tool/nuvia-ocr
+flutter gen-l10n --arb-dir lib/l10n --template-arb-file app_en.arb --output-dir lib/l10n/generated --no-synthetic-package --preferred-supported-locales=en
+dart format lib/l10n/generated
+python tools/verify_localizations.py
 flutter analyze
 flutter test
 flutter build apk --debug
+cd android
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:lintRelease
 ```
 
-The APK is written to `build/app/outputs/flutter-apk/app-debug.apk`.
-
-After the debug build, run the native tests from the repository root. The instrumentation tests require a connected Android device or emulator. CI runs instrumentation on Android 15 (API 35) and Android 16 (API 36) emulators.
-
-```bash
-./android/gradlew -p android :app:testDebugUnitTest
-./android/gradlew -p android :app:connectedDebugAndroidTest
-```
-
-On Windows PowerShell, use `.\android\gradlew.bat` in place of `./android/gradlew`. The [Android workflow](.github/workflows/android.yml) runs these checks and publishes a signed development APK from `main`.
+Use `gradlew.bat` on Windows. Official ARM64 packaging requires the [production signing configuration](docs/production-signing.md). Independent builds need their own signing identity and cannot update official installations. See [build and validation notes](docs/stage-8f.md) and [component notices](THIRD_PARTY_NOTICES.md).
 
 ## Roadmap
 
-### Implemented milestones
+[Next priorities](ROADMAP.md) include device coverage, accessibility, large libraries and recovery testing. Similar Photos remains disabled while accuracy is evaluated.
 
-| Stage | Scope |
-| --- | --- |
-| 0 | Flutter and native Android foundation |
-| 1 | Interface and appearance system |
-| 2 | Native MediaStore discovery and gallery engine |
-| 2C | Immersive media navigation |
-| 3A | Sorting, timeline grouping and adaptive grid |
-| 3B | Search, filters and Favorites |
-| 3C | Multi-selection and Android media management |
-| 4A | High-resolution photo viewer |
-| 4B | Media3 video playback |
-| 4C | Media metadata and details |
-| 4D | Viewer transitions, paging and resource management |
-| 5A | Privacy settings, configurable Vault entry and independent authentication |
-| 5B | Session-authorized encrypted storage, integrity verification and transaction recovery |
-| 5C | Encrypted private gallery, nested albums, verified media transfers and private playback |
-| 5D | Independent App Lock and screen privacy controls |
-| 5E | Optional strong biometrics, portable encrypted vault backups and empty-vault restoration |
+## Contributing
 
-### Planned work
+Start with the [contribution guide](CONTRIBUTING.md) and [code of conduct](CODE_OF_CONDUCT.md). Use synthetic media in bug reports. Never upload personal albums or backup secrets.
 
-- **5F** — Security hardening and validation.
-- **6** — Photo editing, video trimming and original-preserving export workflows.
-- **7** — More typography, theme and appearance options.
-- **8** — Wider device, accessibility, performance and reliability testing, final branding, release signing and a stable release.
+## Licensing and acknowledgments
 
-Roadmap scope may evolve with implementation and physical-device testing.
+Nuvia application source © SimpleCraft, licensed under the [GNU GPL version 3 only](LICENSE) (`GPL-3.0-only`). Third-party software, fonts, models and promotional materials retain their own terms. Thank you to the Flutter, AndroidX, Media3, SQLCipher and Tesseract communities.
 
-## Feedback
-
-For support or privacy inquiries, email [SimpleCraft support](mailto:simplecraftsupport@gmail.com). Read the [Nuvia Privacy Policy](https://simplecraft.simplecraftsupport.workers.dev/nuvia/privacy/).
-
-When reporting an issue, include your device model, Android version, Nuvia build or commit, steps to reproduce, and the expected and actual behavior. Include relevant diagnostic logs with personal details removed when available. [GitHub Issues](https://github.com/SimpleCraftApp/Nuvia/issues)
-
-Published by [SimpleCraft](https://github.com/SimpleCraftApp). Manrope is distributed under the [SIL Open Font License 1.1](assets/fonts/OFL.txt).
-
-## Production submission
-
-- [ ] After monetization is implemented and before production submission, complete the mandatory final review of the published Privacy Policy and the Google Play Data safety declaration. Reconcile both with the production build's actual data practices, including monetization SDKs, and publish any required updates before submitting.
+[Third-party notices and artwork credits](THIRD_PARTY_NOTICES.md) · [Brand guidance](TRADEMARKS.md) · [Changelog](CHANGELOG.md)

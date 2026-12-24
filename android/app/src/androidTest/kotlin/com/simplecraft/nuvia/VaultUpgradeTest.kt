@@ -112,6 +112,28 @@ class VaultUpgradeTest {
         vault.lock()
     }
 
+    @Test fun upgradePreviewCatalog() {
+        val phase = args.getString("previewPhase") ?: return
+        val version = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
+        check(args.containsKey("nuviaUpgradeId"))
+        try {
+            when (phase) {
+                "seed66", "seed67", "seed68" -> {
+                    assertEquals(phase.removePrefix("seed").toLong(), version)
+                    seed()
+                }
+                "verify68", "verify69" -> {
+                    assertEquals(phase.removePrefix("verify").toLong(), version)
+                    verify()
+                }
+                else -> error("Unexpected preview fixture phase")
+            }
+        } finally {
+            pass.fill('\u0000')
+            if (phase.startsWith("verify")) cleanupFixture()
+        }
+    }
+
     @Test fun preserveAuthenticatedVaultAcrossUpdate() {
         val phase = args.getString("nuviaUpgradePhase")
         try {
@@ -126,14 +148,16 @@ class VaultUpgradeTest {
             }
         } finally {
             pass.fill('\u0000')
-            if (phase != "seed") {
-                val keys = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-                for (key in listOf(alias("storage"), alias("restored")) + SecurityDomain.values().map { alias(it.id) }) {
-                    if (keys.containsAlias(key)) keys.deleteEntry(key)
-                }
-                prefs.edit().remove(prefKey).commit()
-                home.deleteRecursively()
-            }
+            if (phase != "seed") cleanupFixture()
         }
+    }
+
+    private fun cleanupFixture() {
+        val keys = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        for (key in listOf(alias("storage"), alias("restored")) + SecurityDomain.values().map { alias(it.id) }) {
+            if (keys.containsAlias(key)) keys.deleteEntry(key)
+        }
+        prefs.edit().remove(prefKey).commit()
+        home.deleteRecursively()
     }
 }

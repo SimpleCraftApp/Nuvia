@@ -178,6 +178,8 @@ internal class VideoViewerControls(
     }
 
     private val transportScroll = android.widget.HorizontalScrollView(context).apply {
+        // The initial photo render has videoPresent == false, so no transition runs.
+        visibility = GONE
         layoutDirection = LAYOUT_DIRECTION_LTR
         isHorizontalScrollBarEnabled = false
         overScrollMode = OVER_SCROLL_NEVER
@@ -312,8 +314,8 @@ internal class VideoViewerControls(
             requestLayout()
         }
         revealViewerChrome(ordinary || unlocking, reducedMotion)
-        previous.isEnabled = active && hasPrevious
-        next.isEnabled = active && hasNext
+        previous.isEnabled = present && active && hasPrevious
+        next.isEnabled = present && active && hasNext
         lock.isEnabled = active
         details?.visibility = if (hasDetails) VISIBLE else GONE
         favorite?.visibility = if (hasFavorite) VISIBLE else GONE

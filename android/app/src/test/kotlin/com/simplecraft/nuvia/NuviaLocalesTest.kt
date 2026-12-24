@@ -6,7 +6,7 @@ import org.junit.Test
 
 class NuviaLocalesTest {
     @Test fun allLocaleTagsMatchTheSettingsChoices() {
-        val expected = setOf("en", "hi", "es", "pt-BR", "fr", "de", "ru", "bn", "ta",
+        val expected = setOf("en", "hi", "es", "pt-BR", "fr", "it", "de", "ru", "bn", "ta",
             "id", "ja", "ko", "zh-Hans", "zh-Hant", "ar")
         assertEquals(expected, NuviaLocales.supportedTags)
         for (tag in expected) {
