@@ -3,9 +3,9 @@
 
 <p align="center">A thoughtfully designed Android gallery where privacy, personal expression and everyday usability come together. Completely free, open source and offline-first.</p>
 
-<p align="center"><img src="docs/assets/license.svg" alt="GPL-3.0-only"> <img src="docs/assets/android.svg" alt="Android 10+"> <img src="docs/assets/version.svg" alt="1.0.0-rc.1"></p>
+<p align="center"><img src="docs/assets/license.svg" alt="GPL-3.0-only"> <img src="docs/assets/android.svg" alt="Android 10+"> <img src="docs/assets/version.svg" alt="1.0.0-rc.2"></p>
 
-<p align="center"><strong><a href="https://github.com/SimpleCraftApp/Nuvia/releases/download/v1.0.0-rc.1/Nuvia-1.0.0-rc.1-arm64-v8a.apk">Download the ARM64 APK from GitHub Releases</a></strong><br>1.0.0-rc.1 · Pre-release · <a href="docs/release-1.0.0-rc.1.md">Release candidate notes</a></p>
+<p align="center"><strong><a href="https://github.com/SimpleCraftApp/Nuvia/releases/download/v1.0.0-rc.2/Nuvia-1.0.0-rc.2-arm64-v8a.apk">Download the ARM64 APK from GitHub Releases</a></strong><br>1.0.0-rc.2 · Pre-release · <a href="docs/release-1.0.0-rc.2.md">Release candidate notes</a></p>
 
 ## A gallery designed around you.
 
@@ -43,8 +43,8 @@ A private copy does not remove every existing copy. Verify your backups and stor
 
 ## Installation
 
-1. On an ARM64 device running Android 10 or later, download the APK and `SHA256SUMS` from the same [release](https://github.com/SimpleCraftApp/Nuvia/releases/tag/v1.0.0-rc.1).
-2. Compare the checksum with `sha256sum Nuvia-1.0.0-rc.1-arm64-v8a.apk` or PowerShell's `Get-FileHash .\Nuvia-1.0.0-rc.1-arm64-v8a.apk`. Check the [signing certificate](docs/release-1.0.0-rc.1.md).
+1. On an ARM64 device running Android 10 or later, download the APK and `SHA256SUMS` from the same [release](https://github.com/SimpleCraftApp/Nuvia/releases/tag/v1.0.0-rc.2).
+2. Compare the checksum with `sha256sum Nuvia-1.0.0-rc.2-arm64-v8a.apk` or PowerShell's `Get-FileHash .\Nuvia-1.0.0-rc.2-arm64-v8a.apk`. Check the [signing certificate](docs/release-1.0.0-rc.2.md).
 3. Open the APK. Allow installation for that source if prompted and revoke the allowance afterward. Choose which media Nuvia can access.
 
 **Coming from a development build?** The official certificate is different. Keep your old installation intact and [test encrypted recovery on a second device](docs/migration.md). Clearing app data or uninstalling can destroy access to local Vault contents.

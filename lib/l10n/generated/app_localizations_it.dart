@@ -1572,12 +1572,6 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
-  String get rateUs => 'Valutaci';
-
-  @override
-  String get playListingUnavailable => 'La scheda di Nuvia non è disponibile.';
-
-  @override
   String get similarPhotos => 'Foto simili';
 
   @override

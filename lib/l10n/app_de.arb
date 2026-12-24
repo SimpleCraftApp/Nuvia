@@ -412,8 +412,6 @@
   "resetActiveFilters": "Reset-Filter ({count} aktiv)",
   "internalStorage": "Interne Lagerung",
   "folderSourceCount": "{volume} · {count}",
-  "rateUs": "Bewerte uns",
-  "playListingUnavailable": "Der Eintrag für Nuvia ist nicht verfügbar.",
   "similarPhotos": "Ähnliche Fotos",
   "similarReview": "Prüfe jedes Foto. Ähnliche Bilder können sich unterscheiden.",
   "noSimilarPhotos": "Keine ähnlichen Fotos gefunden",

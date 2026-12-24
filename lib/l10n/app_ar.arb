@@ -412,8 +412,6 @@
   "resetActiveFilters": "مرشحات إعادة التثبيت ({count} نشطة)",
   "internalStorage": "التخزين الداخلي",
   "folderSourceCount": "{volume} · {count}",
-  "rateUs": "قيّم التطبيق",
-  "playListingUnavailable": "صفحة Nuvia غير متاحة.",
   "similarPhotos": "صور متشابهة",
   "similarReview": "راجع كل صورة، فقد تختلف التفاصيل.",
   "noSimilarPhotos": "لم يتم العثور على صور متشابهة",

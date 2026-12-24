@@ -412,8 +412,6 @@
   "resetActiveFilters": "Reiniciar filtros ({count} activos)",
   "internalStorage": "Almacenamiento interno",
   "folderSourceCount": "{volume} · {count}",
-  "rateUs": "Valóranos",
-  "playListingUnavailable": "La ficha de Nuvia no está disponible.",
   "similarPhotos": "Fotos similares",
   "similarReview": "Revisa cada foto. Las imágenes pueden variar.",
   "noSimilarPhotos": "No se encontraron fotos similares",

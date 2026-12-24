@@ -412,8 +412,6 @@
   "resetActiveFilters": "Reset filter ({count} aktif)",
   "internalStorage": "Penyimpanan internal",
   "folderSourceCount": "{volume} · {count}",
-  "rateUs": "Beri nilai",
-  "playListingUnavailable": "Halaman Nuvia tidak tersedia.",
   "similarPhotos": "Foto serupa",
   "similarReview": "Periksa setiap foto. Gambar bisa berbeda.",
   "noSimilarPhotos": "Tidak ada foto serupa",

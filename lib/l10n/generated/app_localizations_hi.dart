@@ -1551,12 +1551,6 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get rateUs => 'ऐप को रेट करें';
-
-  @override
-  String get playListingUnavailable => 'Nuvia का स्टोर पेज उपलब्ध नहीं है।';
-
-  @override
   String get similarPhotos => 'मिलती-जुलती फ़ोटो';
 
   @override

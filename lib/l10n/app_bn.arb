@@ -412,8 +412,6 @@
   "resetActiveFilters": "পুনরায় ফিল্টার ({count} সক্রিয়)",
   "internalStorage": "অভ্যন্তরীণ সংরক্ষণ",
   "folderSourceCount": "{volume} · {count}",
-  "rateUs": "অ্যাপটি রেট করুন",
-  "playListingUnavailable": "Nuvia-এর স্টোর পৃষ্ঠা উপলভ্য নয়।",
   "similarPhotos": "একই রকম ছবি",
   "similarReview": "প্রতিটি ছবি দেখুন। ছবিগুলিতে পার্থক্য থাকতে পারে।",
   "noSimilarPhotos": "একই রকম ছবি পাওয়া যায়নি",

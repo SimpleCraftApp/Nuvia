@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0-rc.2 · build 70 · pre-release
+
+Removed Rate us from Settings, its Google Play listing launcher and the associated localized strings. [Release notes](docs/release-1.0.0-rc.2.md).
+
 ## 1.0.0-rc.1 · build 69 · pre-release
 
 - All 14 launcher choices and all appearance colors are available without an account. Existing preference identifiers and launcher aliases remain compatible.

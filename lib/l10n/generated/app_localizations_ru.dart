@@ -1577,12 +1577,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get rateUs => 'Оцените приложение';
-
-  @override
-  String get playListingUnavailable => 'Страница Nuvia недоступна.';
-
-  @override
   String get similarPhotos => 'Похожие фото';
 
   @override

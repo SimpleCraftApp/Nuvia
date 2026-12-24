@@ -1564,13 +1564,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get rateUs => 'Bewerte uns';
-
-  @override
-  String get playListingUnavailable =>
-      'Der Eintrag für Nuvia ist nicht verfügbar.';
-
-  @override
   String get similarPhotos => 'Ähnliche Fotos';
 
   @override

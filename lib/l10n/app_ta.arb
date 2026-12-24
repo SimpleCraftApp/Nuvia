@@ -412,8 +412,6 @@
   "resetActiveFilters": "புதுப்பிக்கப்பட்ட வடிகட்டிகள் ({count} active)",
   "internalStorage": "Internal சேமிப்பு",
   "folderSourceCount": "{volume} · {count}",
-  "rateUs": "செயலியை மதிப்பிடுங்கள்",
-  "playListingUnavailable": "Nuvia கடைப் பக்கம் கிடைக்கவில்லை.",
   "similarPhotos": "ஒத்த படங்கள்",
   "similarReview": "ஒவ்வொரு படத்தையும் சரிபார்க்கவும். வேறுபாடுகள் இருக்கலாம்.",
   "noSimilarPhotos": "ஒத்த படங்கள் இல்லை",

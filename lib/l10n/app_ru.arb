@@ -412,8 +412,6 @@
   "resetActiveFilters": "Сброс фильтров ({count} активных)",
   "internalStorage": "Внутреннее хранение",
   "folderSourceCount": "{volume} — {count}",
-  "rateUs": "Оцените приложение",
-  "playListingUnavailable": "Страница Nuvia недоступна.",
   "similarPhotos": "Похожие фото",
   "similarReview": "Проверьте каждое фото. Снимки могут отличаться.",
   "noSimilarPhotos": "Похожие фото не найдены",

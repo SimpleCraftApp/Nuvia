@@ -1578,12 +1578,6 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get rateUs => 'قيّم التطبيق';
-
-  @override
-  String get playListingUnavailable => 'صفحة Nuvia غير متاحة.';
-
-  @override
   String get similarPhotos => 'صور متشابهة';
 
   @override

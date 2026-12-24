@@ -1543,12 +1543,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get rateUs => 'Rate us';
-
-  @override
-  String get playListingUnavailable => 'The Nuvia listing is unavailable.';
-
-  @override
   String get similarPhotos => 'Similar photos';
 
   @override
