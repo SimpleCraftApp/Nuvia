@@ -1578,104 +1578,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get playListingUnavailable => 'La scheda di Nuvia non è disponibile.';
 
   @override
-  String get proHeadline => 'Una galleria migliore, |insieme.|';
-
-  @override
-  String get proIntro =>
-      'Se Nuvia fa parte della tua giornata, aiutaci a mantenerla bella, veloce e riservata.';
-
-  @override
-  String get proIndependent => 'Sostieni lo sviluppo indipendente';
-
-  @override
-  String get proIndependentBody =>
-      'Aiuta SimpleCraft a continuare a migliorare Nuvia.';
-
-  @override
-  String get proAdFree => 'Sempre senza pubblicità';
-
-  @override
-  String get proAdFreeBody => 'Rivivi i tuoi ricordi senza interruzioni.';
-
-  @override
-  String get proPersonalization => 'Personalizzazione esclusiva';
-
-  @override
-  String get proPersonalizationBody =>
-      'Icone e colori esclusivi per i sostenitori.';
-
-  @override
-  String get proRecognition => 'Distintivo sostenitore Pro';
-
-  @override
-  String get proRecognitionBody =>
-      'Un piccolo simbolo del nostro apprezzamento.';
-
-  @override
-  String get proSupport => 'Sostieni Nuvia';
-
-  @override
-  String get proUnavailable => 'Gli acquisti non sono ancora disponibili.';
-
-  @override
-  String get proPurchaseInfo => 'Acquisto una tantum · Nessun abbonamento';
-
-  @override
-  String get proRestore => 'Ripristina acquisti';
-
-  @override
-  String get proChecking => 'Verifica dell’acquisto…';
-
-  @override
-  String get proCheckout => 'Apertura di Google Play…';
-
-  @override
-  String get proPending =>
-      'Pagamento in sospeso. I vantaggi si attiveranno al completamento del pagamento.';
-
-  @override
-  String get proRestoring => 'Ripristino acquisti…';
-
-  @override
-  String get proRestored => 'Acquisto ripristinato.';
-
-  @override
-  String get proNoPurchase => 'Nessun acquisto di Nuvia Pro trovato.';
-
-  @override
-  String get proCanceled => 'Acquisto annullato.';
-
-  @override
-  String get proFailed =>
-      'Fatturazione Google Play non disponibile. Riprova più tardi.';
-
-  @override
-  String get proFinalizing => 'Completamento dell’acquisto…';
-
-  @override
-  String get proUnconfirmed =>
-      'Google Play non ha potuto confermare l’acquisto.';
-
-  @override
-  String get proThanks => 'Grazie per il tuo sostegno.';
-
-  @override
-  String get proThanksBody =>
-      'Ci aiuti a continuare a creare software bello, attento alla privacy e curato in ogni dettaglio.';
-
-  @override
-  String get proSignoff => 'Con gratitudine, SimpleCraft.';
-
-  @override
-  String get proRewardChampagne => 'Champagne';
-
-  @override
-  String get proRewardBronze => 'Bronzo';
-
-  @override
-  String get proRewardRose => 'Champagne rosé';
-
-  @override
   String get similarPhotos => 'Foto simili';
 
   @override
@@ -1699,4 +1601,13 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get referencePhoto => 'Conserva per il confronto';
+
+  @override
+  String get metalChampagne => 'Champagne';
+
+  @override
+  String get metalBronze => 'Bronzo';
+
+  @override
+  String get metalRose => 'Champagne rosé';
 }

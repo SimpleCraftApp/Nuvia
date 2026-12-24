@@ -118,19 +118,19 @@ class VaultUpgradeTest {
         check(args.containsKey("nuviaUpgradeId"))
         try {
             when (phase) {
-                "seed66", "seed67" -> {
-                    assertEquals(if (phase == "seed66") 66L else 67L, version)
+                "seed66", "seed67", "seed68" -> {
+                    assertEquals(phase.removePrefix("seed").toLong(), version)
                     seed()
                 }
-                "verify68" -> {
-                    assertEquals(68L, version)
+                "verify68", "verify69" -> {
+                    assertEquals(phase.removePrefix("verify").toLong(), version)
                     verify()
                 }
                 else -> error("Unexpected preview fixture phase")
             }
         } finally {
             pass.fill('\u0000')
-            if (phase == "verify68") cleanupFixture()
+            if (phase.startsWith("verify")) cleanupFixture()
         }
     }
 

@@ -552,9 +552,9 @@
     <string name="orbit_recovery_action_required">Azione richiesta</string>
     <string name="orbit_recovery_unavailable">Non disponibile</string>
     <string name="orbit_enable_recovery_short">Attiva recupero</string>
-    <string name="pro_reward_champagne">Champagne</string>
-    <string name="pro_reward_bronze">Bronzo</string>
-    <string name="pro_reward_rose">Champagne rosé</string>
+    <string name="metal_champagne">Champagne</string>
+    <string name="metal_bronze">Bronzo</string>
+    <string name="metal_rose">Champagne rosé</string>
     <string name="public_backup_title">Backup e ripristino della galleria</string>
     <string name="public_backup_last">Ultimo backup pubblico riuscito</string>
     <string name="public_backup_access">Sono inclusi solo foto e video a cui Android consente a Nuvia di accedere. Gli elementi nel Cestino sono esclusi.</string>

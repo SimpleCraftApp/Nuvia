@@ -10,7 +10,8 @@ def sample(im):
     im = im.convert("RGB")
     aspect = im.width / im.height
     im.thumbnail((128,128))
-    pixels = list(im.resize((9,9),Image.Resampling.BILINEAR).getdata())
+    grid = im.resize((9,9),Image.Resampling.BILINEAR)
+    pixels = [grid.getpixel((x,y)) for y in range(9) for x in range(9)]
     light = [(3*r+6*g+b)//10 for r,g,b in pixels]
     bits = sum(int(light[i]>light[i+1]+3)<<j for j in range(64) for i in [j+j//8])
     return aspect, pixels, light, bits
@@ -68,16 +69,26 @@ print(len(rows),outcomes,"cross-file hits",sum(match(a,b) for a,b in pairs),"of"
 # Synthetic screens with the same layout and different records are hard negatives.
 screens = []
 hits = 0
-for i in range(40):
+strict_hits = 0
+
+def strict(a,b):
+    # Host-only experiment. Reject localized channel differences on aligned screens.
+    return match(a,b) and max(abs(x-y) for p,q in zip(a[1],b[1]) for x,y in zip(p,q)) <= 4
+
+for i in range(80):
     im = Image.new('RGB', (360, 720), 'white')
     draw = ImageDraw.Draw(im)
     draw.rectangle((0, 0, 360, 100), fill='#224488')
     for row in range(8):
         y = 120 + row*72
-        draw.rectangle((10, y, 65, y+55), fill=(row*30, (i*47+row*25)%256, i*5))
+        draw.rectangle((10, y, 65, y+55), fill=(row*30, (i*47+row*25)%256, i*5 % 256))
         draw.text((80, y+16), f'Record {100*i+row}', fill='black')
     screens.append(sample(im))
-    hits += match(screens[-1], sample(recompressed(im)))
+    repeat = sample(recompressed(im))
+    hits += match(screens[-1], repeat)
+    strict_hits += strict(screens[-1], repeat)
 print("screen repeats", hits, "of", len(screens), "distinct screen hits",
       sum(match(a,b) for a,b in combinations(screens,2)), "of", len(screens)*(len(screens)-1)//2)
 print("elapsed s", round(perf_counter()-start,3))
+
+print("host-only localized error gate", strict_hits, "repeats and", sum(strict(a,b) for a,b in combinations(screens,2)), "distinct hits")

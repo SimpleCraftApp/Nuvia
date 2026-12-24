@@ -104,6 +104,10 @@ internal class StorageBridge(
                 "openBinItem" -> openBinItem(call, reply)
                 "originalAccess" -> requestOriginal(reply)
                 "scan" -> {
+                    if (call.argument<Boolean>("similar") == true) {
+                        reply.notImplemented()
+                        return
+                    }
                     if (scan != null) { reply.error("busy", "A scan is already running.", null); return }
                     checked = 0
                     clearMatches()
@@ -113,9 +117,7 @@ internal class StorageBridge(
                         groups = result
                         firstPage
                     }, { scan = null }, discarded = { it.first.close() }) {
-                        val result = if (call.argument<Boolean>("similar") == true) {
-                            detector.similar(activity.contentResolver, it) { n -> checked = n }
-                        } else detector.run(it) { n -> checked = n }
+                        val result = detector.run(it) { n -> checked = n }
                         try { result to result.page(0, it) }
                         catch (failure: Exception) { result.close(); throw failure }
                     }

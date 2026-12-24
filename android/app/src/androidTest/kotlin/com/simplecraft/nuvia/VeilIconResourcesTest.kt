@@ -26,9 +26,8 @@ class VeilIconResourcesTest {
             val response = LauncherIcons.choices(context)
             val choices = response["choices"] as List<*>
             assertEquals(14, icons.size)
-            val permitted = icons.filter { !it.supporter || NuviaPro.owned() }
-            assertEquals(permitted.map { it.name }, choices.map { (it as Map<*, *>)["id"] })
-            assertEquals(if (NuviaPro.owned()) 14 else 11, choices.size)
+            assertEquals(icons.map { it.name }, choices.map { (it as Map<*, *>)["id"] })
+            assertEquals(14, choices.size)
             assertEquals(LauncherIcons.selected(app).name, response["selected"])
             val images = mutableMapOf<LauncherIcon, ByteArray>()
             for (icon in icons) {
@@ -39,9 +38,7 @@ class VeilIconResourcesTest {
                 if (Build.VERSION.SDK_INT >= 33) assertTrue(icon.name, adaptive.monochrome is VectorDrawable)
                 val rendered = AboutNuvia.iconBytes(adaptive)
                 val choice = choices.map { it as Map<*, *> }.singleOrNull { it["id"] == icon.name }
-                if (icon in permitted) {
-                    assertArrayEquals(rendered, requireNotNull(choice)["art"] as ByteArray)
-                } else assertNull(choice)
+                assertArrayEquals(rendered, requireNotNull(choice)["art"] as ByteArray)
                 val art = rendered
                 images[icon] = art
                 val bitmap = requireNotNull(BitmapFactory.decodeByteArray(art, 0, art.size))

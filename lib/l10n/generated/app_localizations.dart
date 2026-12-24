@@ -2617,186 +2617,6 @@ abstract class AppLocalizations {
   /// **'The Nuvia listing is unavailable.'**
   String get playListingUnavailable;
 
-  /// No description provided for @proHeadline.
-  ///
-  /// In en, this message translates to:
-  /// **'A better gallery, |together.|'**
-  String get proHeadline;
-
-  /// No description provided for @proIntro.
-  ///
-  /// In en, this message translates to:
-  /// **'If Nuvia is part of your day, help us keep it beautiful, fast and private.'**
-  String get proIntro;
-
-  /// No description provided for @proIndependent.
-  ///
-  /// In en, this message translates to:
-  /// **'Support independent development'**
-  String get proIndependent;
-
-  /// No description provided for @proIndependentBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Help SimpleCraft continue improving Nuvia.'**
-  String get proIndependentBody;
-
-  /// No description provided for @proAdFree.
-  ///
-  /// In en, this message translates to:
-  /// **'Always ad-free'**
-  String get proAdFree;
-
-  /// No description provided for @proAdFreeBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Enjoy your memories without interruptions.'**
-  String get proAdFreeBody;
-
-  /// No description provided for @proPersonalization.
-  ///
-  /// In en, this message translates to:
-  /// **'Exclusive personalization'**
-  String get proPersonalization;
-
-  /// No description provided for @proPersonalizationBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Special supporter icons and accent colors.'**
-  String get proPersonalizationBody;
-
-  /// No description provided for @proRecognition.
-  ///
-  /// In en, this message translates to:
-  /// **'Pro supporter badge'**
-  String get proRecognition;
-
-  /// No description provided for @proRecognitionBody.
-  ///
-  /// In en, this message translates to:
-  /// **'A small symbol of our appreciation.'**
-  String get proRecognitionBody;
-
-  /// No description provided for @proSupport.
-  ///
-  /// In en, this message translates to:
-  /// **'Support Nuvia'**
-  String get proSupport;
-
-  /// No description provided for @proUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'Purchases are not available yet.'**
-  String get proUnavailable;
-
-  /// No description provided for @proPurchaseInfo.
-  ///
-  /// In en, this message translates to:
-  /// **'One-time purchase · No subscription'**
-  String get proPurchaseInfo;
-
-  /// No description provided for @proRestore.
-  ///
-  /// In en, this message translates to:
-  /// **'Restore purchases'**
-  String get proRestore;
-
-  /// No description provided for @proChecking.
-  ///
-  /// In en, this message translates to:
-  /// **'Checking purchase…'**
-  String get proChecking;
-
-  /// No description provided for @proCheckout.
-  ///
-  /// In en, this message translates to:
-  /// **'Opening Google Play…'**
-  String get proCheckout;
-
-  /// No description provided for @proPending.
-  ///
-  /// In en, this message translates to:
-  /// **'Payment pending. Benefits unlock after payment completes.'**
-  String get proPending;
-
-  /// No description provided for @proRestoring.
-  ///
-  /// In en, this message translates to:
-  /// **'Restoring purchases…'**
-  String get proRestoring;
-
-  /// No description provided for @proRestored.
-  ///
-  /// In en, this message translates to:
-  /// **'Purchase restored.'**
-  String get proRestored;
-
-  /// No description provided for @proNoPurchase.
-  ///
-  /// In en, this message translates to:
-  /// **'No Nuvia Pro purchase found.'**
-  String get proNoPurchase;
-
-  /// No description provided for @proCanceled.
-  ///
-  /// In en, this message translates to:
-  /// **'Purchase canceled.'**
-  String get proCanceled;
-
-  /// No description provided for @proFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Google Play billing is unavailable. Try again later.'**
-  String get proFailed;
-
-  /// No description provided for @proFinalizing.
-  ///
-  /// In en, this message translates to:
-  /// **'Finishing your purchase…'**
-  String get proFinalizing;
-
-  /// No description provided for @proUnconfirmed.
-  ///
-  /// In en, this message translates to:
-  /// **'Google Play could not confirm ownership.'**
-  String get proUnconfirmed;
-
-  /// No description provided for @proThanks.
-  ///
-  /// In en, this message translates to:
-  /// **'Thank you for your support.'**
-  String get proThanks;
-
-  /// No description provided for @proThanksBody.
-  ///
-  /// In en, this message translates to:
-  /// **'You’re helping us continue creating beautiful, private and thoughtfully crafted software.'**
-  String get proThanksBody;
-
-  /// No description provided for @proSignoff.
-  ///
-  /// In en, this message translates to:
-  /// **'With appreciation, SimpleCraft.'**
-  String get proSignoff;
-
-  /// No description provided for @proRewardChampagne.
-  ///
-  /// In en, this message translates to:
-  /// **'Champagne'**
-  String get proRewardChampagne;
-
-  /// No description provided for @proRewardBronze.
-  ///
-  /// In en, this message translates to:
-  /// **'Bronze'**
-  String get proRewardBronze;
-
-  /// No description provided for @proRewardRose.
-  ///
-  /// In en, this message translates to:
-  /// **'Rose champagne'**
-  String get proRewardRose;
-
   /// No description provided for @similarPhotos.
   ///
   /// In en, this message translates to:
@@ -2844,6 +2664,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keep for comparison'**
   String get referencePhoto;
+
+  /// No description provided for @metalChampagne.
+  ///
+  /// In en, this message translates to:
+  /// **'Champagne'**
+  String get metalChampagne;
+
+  /// No description provided for @metalBronze.
+  ///
+  /// In en, this message translates to:
+  /// **'Bronze'**
+  String get metalBronze;
+
+  /// No description provided for @metalRose.
+  ///
+  /// In en, this message translates to:
+  /// **'Rose champagne'**
+  String get metalRose;
 }
 
 class _AppLocalizationsDelegate

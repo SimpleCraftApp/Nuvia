@@ -1583,100 +1583,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get playListingUnavailable => 'Страница Nuvia недоступна.';
 
   @override
-  String get proHeadline => '|Вместе| сделаем галерею лучше.';
-
-  @override
-  String get proIntro =>
-      'Если Nuvia стала частью вашего дня, помогите нам сохранить её красивой, быстрой и приватной.';
-
-  @override
-  String get proIndependent => 'Поддержите независимую разработку';
-
-  @override
-  String get proIndependentBody => 'Помогите SimpleCraft улучшать Nuvia.';
-
-  @override
-  String get proAdFree => 'Всегда без рекламы';
-
-  @override
-  String get proAdFreeBody => 'Просматривайте свои воспоминания без перерывов.';
-
-  @override
-  String get proPersonalization => 'Эксклюзивное оформление';
-
-  @override
-  String get proPersonalizationBody =>
-      'Особые значки и акцентные цвета для тех, кто нас поддерживает.';
-
-  @override
-  String get proRecognition => 'Значок поддержки Pro';
-
-  @override
-  String get proRecognitionBody => 'Небольшой знак нашей благодарности.';
-
-  @override
-  String get proSupport => 'Поддержать Nuvia';
-
-  @override
-  String get proUnavailable => 'Покупки пока недоступны.';
-
-  @override
-  String get proPurchaseInfo => 'Разовая покупка · Без подписки';
-
-  @override
-  String get proRestore => 'Восстановить покупки';
-
-  @override
-  String get proChecking => 'Проверяем покупку…';
-
-  @override
-  String get proCheckout => 'Открываем Google Play…';
-
-  @override
-  String get proPending =>
-      'Ожидаем оплату. Преимущества станут доступны после оплаты.';
-
-  @override
-  String get proRestoring => 'Восстанавливаем покупки…';
-
-  @override
-  String get proRestored => 'Покупка восстановлена.';
-
-  @override
-  String get proNoPurchase => 'Покупка Nuvia Pro не найдена.';
-
-  @override
-  String get proCanceled => 'Покупка отменена.';
-
-  @override
-  String get proFailed => 'Платежи Google Play недоступны. Попробуйте позже.';
-
-  @override
-  String get proFinalizing => 'Завершаем покупку…';
-
-  @override
-  String get proUnconfirmed => 'Google Play не удалось подтвердить покупку.';
-
-  @override
-  String get proThanks => 'Спасибо за вашу поддержку.';
-
-  @override
-  String get proThanksBody =>
-      'Вы помогаете нам создавать красивые и продуманные приложения, которые берегут вашу приватность.';
-
-  @override
-  String get proSignoff => 'С благодарностью, SimpleCraft.';
-
-  @override
-  String get proRewardChampagne => 'Шампань';
-
-  @override
-  String get proRewardBronze => 'Бронза';
-
-  @override
-  String get proRewardRose => 'Розовое шампанское';
-
-  @override
   String get similarPhotos => 'Похожие фото';
 
   @override
@@ -1699,4 +1605,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get referencePhoto => 'Оставить для сравнения';
+
+  @override
+  String get metalChampagne => 'Шампань';
+
+  @override
+  String get metalBronze => 'Бронза';
+
+  @override
+  String get metalRose => 'Розовое шампанское';
 }

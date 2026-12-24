@@ -14,7 +14,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
     private companion object { const val LOCAL_BACKUP = 769 }
     private val gate by lazy {
-        AppLockGate(this, { startup?.mark("galleryAuthorized"); gallery?.unlock(); storage?.start(); publishPro() },
+        AppLockGate(this, { startup?.mark("galleryAuthorized"); gallery?.unlock(); storage?.start() },
             { gallery?.stop(); storage?.stop() })
     }
     private var backupResult: MethodChannel.Result? = null
@@ -23,24 +23,6 @@ class MainActivity : FlutterFragmentActivity() {
     private var privacy: PrivacyBridge? = null
     private var performance: PerformanceDiagnostics? = null
     private var startup: StartupRecorder? = null
-    private val pro by lazy { NuviaPro.billing(applicationContext) }
-    private var proChannel: MethodChannel? = null
-    private var proResumed = false
-    private val proListener: (ProState) -> Unit = { publishPro() }
-
-    internal fun canLaunchProCheckout() =
-        proResumed && gate.allowed && hasWindowFocus() && !isFinishing && !isDestroyed
-
-    private fun proState() = pro.state.let {
-        mapOf("phase" to it.phase.name, "owned" to it.owned, "price" to it.price, "configured" to it.configured)
-    }
-
-    private fun publishPro() {
-        if (proChannel != null && gate.allowed && proResumed && !isFinishing && !isDestroyed) {
-            proChannel?.invokeMethod("stateChanged", proState())
-        }
-    }
-
     private var iconPicker: LauncherIconPicker? = null
     private var launchRenderer: FlutterRenderer? = null
     private var languageResources: Resources? = null
@@ -100,23 +82,6 @@ class MainActivity : FlutterFragmentActivity() {
             { gallery?.thumbnailBytes() ?: 0 }, { gallery?.trim() },
             { uri, modified, edge -> gallery?.cachedThumbnail(uri, modified, edge) })
         privacy = PrivacyBridge(this, flutterEngine.dartExecutor.binaryMessenger)
-        proChannel?.setMethodCallHandler(null)
-        proChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.simplecraft.nuvia/pro")
-            .also { channel -> channel.setMethodCallHandler { call, result ->
-                if (!gate.allowed || !proResumed || isFinishing) {
-                    result.success(null)
-                } else when (call.method) {
-                    "state" -> result.success(proState())
-                    "open" -> { pro.open(); result.success(proState()) }
-                    "restore" -> { if (canLaunchProCheckout()) pro.restore(); result.success(null) }
-                    "purchase" -> {
-                        if (canLaunchProCheckout()) pro.purchase(this, call.argument<String>("price"))
-                        result.success(null)
-                    }
-                    else -> result.notImplemented()
-                }
-            } }
-        pro.add(proListener)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.simplecraft.nuvia/platform")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -139,7 +104,7 @@ class MainActivity : FlutterFragmentActivity() {
                     "setLauncherIcon" -> {
                         val value = call.argument<String>("id")
                         val icon = LauncherIcon.entries.firstOrNull { it.name == value }
-                        if (!gate.allowed || isFinishing || icon == null || !icon.available(NuviaPro.owned())) result.success(false)
+                        if (!gate.allowed || isFinishing || icon == null) result.success(false)
                         else if (LauncherIcons.selected(this) == icon) result.success(true)
                         else LauncherIcons.select(this, icon) { result.success(it) }
                     }
@@ -166,7 +131,7 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                     "savePreference" -> {
                         val key = call.argument<String>("key")
-                        if ((key != "supporterAccent" || gate.allowed) && GalleryPreferences.save(this, key, call.argument<Any>("value"))) {
+                        if ((key != "metalAccent" || gate.allowed) && GalleryPreferences.save(this, key, call.argument<Any>("value"))) {
                             if (key == "language") refreshLocaleResources()
                             result.success(null)
                         } else result.error("invalid_preference", "Unsupported preference", null)
@@ -194,9 +159,6 @@ class MainActivity : FlutterFragmentActivity() {
         super.onResume()
         refreshLocaleResources()
         gate.resume()
-        proResumed = true
-        pro.foreground(true)
-        publishPro()
         if (gate.allowed) startup?.mark("galleryAuthorized")
     }
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -205,17 +167,12 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onPause() {
-        proResumed = false
-        pro.foreground(false)
         iconPicker?.dismiss()
         iconPicker = null
         gate.pause()
         super.onPause()
     }
     override fun onDestroy() {
-        pro.remove(proListener)
-        proChannel?.setMethodCallHandler(null)
-        proChannel = null
         launchRenderer?.removeIsDisplayingFlutterUiListener(startupUi)
         launchRenderer = null
         performance?.close()
@@ -274,9 +231,6 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        pro.remove(proListener)
-        proChannel?.setMethodCallHandler(null)
-        proChannel = null
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.simplecraft.nuvia/platform")
             .setMethodCallHandler(null)
         performance?.close()

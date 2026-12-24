@@ -1,5 +1,4 @@
 import '../l10n/localization.dart';
-import 'nuvia_pro.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../app/performance_diagnostics.dart';
@@ -50,21 +49,12 @@ class SettingsScreen extends StatelessWidget {
                 12,
                 8,
               ),
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      context.l10n.settings,
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
-                  ),
-                  ProBadge(reduceMotion: preferences.reduceMotion),
-                ],
+              child: Semantics(
+                header: true,
+                child: Text(
+                  context.l10n.settings,
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
               ),
             ),
             StorageDashboard(active: active),

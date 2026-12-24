@@ -315,7 +315,8 @@ class _StoragePageState extends State<_StoragePage>
   bool _more = false;
   bool _bin = false;
   bool _scanned = false;
-  bool _similar = false;
+  bool get _similar =>
+      false; // Restricted until screenshot precision is validated.
   bool _duplicateMore = false;
   bool _paging = false;
   bool _refreshDuplicatesOnResume = false;
@@ -1329,37 +1330,6 @@ class _StoragePageState extends State<_StoragePage>
           ),
         ]);
       case _View.duplicates:
-        tiles.add(
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            children: [
-              for (final similar in [false, true])
-                ChoiceChip(
-                  label: Text(
-                    similar
-                        ? context.l10n.similarPhotos
-                        : context.l10n.exactMatches,
-                  ),
-                  selected: _similar == similar,
-                  onSelected:
-                      _busy || _paging || _similar == similar
-                          ? null
-                          : (_) {
-                            unawaited(_cancel());
-                            setState(() {
-                              _request++;
-                              _similar = similar;
-                              _groups.clear();
-                              _selected.clear();
-                              _error = null;
-                              _scanned = false;
-                            });
-                          },
-                ),
-            ],
-          ),
-        );
         tiles.add(
           ListTile(
             title: Text(

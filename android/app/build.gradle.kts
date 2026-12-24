@@ -11,21 +11,9 @@ fun developmentSigningValue(name: String): String =
     providers.environmentVariable(name).orNull?.takeIf { it.isNotBlank() }
         ?: error("Missing development signing input: $name")
 
-// Google's unmodified SDK brings a diagnostics transport and INTERNET. The
-// default offline artifact does not include it. See docs/stage-8e5a2-play-billing.md.
-val includePlaySdk = providers.environmentVariable("NUVIA_INCLUDE_PLAY_BILLING_SDK").orNull == "1"
-val proBillingEnabled = providers.environmentVariable("NUVIA_PLAY_BILLING_ENABLED").orNull == "1"
-val proBillingKey = providers.environmentVariable("NUVIA_PLAY_BILLING_PUBLIC_KEY").orNull.orEmpty()
-require(!proBillingEnabled || (includePlaySdk && proBillingKey.length in 300..2048 && proBillingKey.matches(Regex("[A-Za-z0-9+/=]+")))) {
-    "Configured billing requires the Base64 Play licensing public key"
-}
-
 android {
     namespace = "com.simplecraft.nuvia"
     buildFeatures { buildConfig = true }
-    sourceSets.getByName("main").java.srcDir(
-        if (includePlaySdk) "src/playBilling/kotlin" else "src/offlineBilling/kotlin"
-    )
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
@@ -43,8 +31,6 @@ android {
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("boolean", "PLAY_BILLING_ENABLED", proBillingEnabled.toString())
-        buildConfigField("String", "PLAY_BILLING_KEY", "\"${if (proBillingEnabled) proBillingKey else ""}\"")
         minSdk = 29
         targetSdk = 36
         versionCode = flutter.versionCode
@@ -95,7 +81,6 @@ dependencies {
             because("Resolve the Android runtime dependency with the fix for GHSA-xxph-c9ww-hj94")
         }
     }
-    if (includePlaySdk) implementation("com.android.billingclient:billing:9.0.0")
     testImplementation("org.json:json:20180813")
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.window:window-java:1.2.0")

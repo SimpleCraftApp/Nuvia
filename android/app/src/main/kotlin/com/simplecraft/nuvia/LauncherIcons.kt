@@ -18,7 +18,7 @@ import android.widget.TextView
 import androidx.core.view.ViewCompat
 import java.util.concurrent.Executors
 
-internal enum class LauncherIcon(val title: Int, val icon: Int, val supporter: Boolean = false) {
+internal enum class LauncherIcon(val title: Int, val icon: Int) {
     Default(R.string.text_default, R.mipmap.ic_launcher),
     Mint(R.string.launcher_mint, R.mipmap.ic_launcher_mint),
     Charcoal(R.string.launcher_charcoal, R.mipmap.ic_launcher_charcoal),
@@ -30,11 +30,10 @@ internal enum class LauncherIcon(val title: Int, val icon: Int, val supporter: B
     Silver(R.string.launcher_silver, R.mipmap.ic_launcher_silver),
     Gold(R.string.launcher_gold, R.mipmap.ic_launcher_gold),
     Forest(R.string.launcher_forest, R.mipmap.ic_launcher_forest),
-    Champagne(R.string.pro_reward_champagne, R.mipmap.ic_launcher_champagne, true),
-    Bronze(R.string.pro_reward_bronze, R.mipmap.ic_launcher_bronze, true),
-    RoseChampagne(R.string.pro_reward_rose, R.mipmap.ic_launcher_rose_champagne, true);
+    Champagne(R.string.metal_champagne, R.mipmap.ic_launcher_champagne),
+    Bronze(R.string.metal_bronze, R.mipmap.ic_launcher_bronze),
+    RoseChampagne(R.string.metal_rose, R.mipmap.ic_launcher_rose_champagne);
 
-    fun available(owned: Boolean) = !supporter || owned
 
     fun component(context: Context) = ComponentName(context.packageName, context.packageName + ".Launcher" + name)
 }
@@ -44,11 +43,11 @@ internal object LauncherIcons {
     private const val SELECTED = "selected"
     private val executor = Executors.newSingleThreadExecutor()
     private fun prefs(context: Context) = context.getSharedPreferences("nuvia_launcher_icon", Context.MODE_PRIVATE)
-    fun available() = LauncherIcon.entries.filter { it.available(NuviaPro.owned()) }
+    fun available() = LauncherIcon.entries
     private fun stored(context: Context): LauncherIcon =
         LauncherIcon.entries.firstOrNull { it.name == prefs(context).getString(SELECTED, null) } ?: LauncherIcon.Default
 
-    fun selected(context: Context) = stored(context).takeIf { it.available(NuviaPro.owned()) } ?: LauncherIcon.Default
+    fun selected(context: Context) = stored(context)
 
     fun previewContext(context: Context): Context {
         val configuration = Configuration(context.resources.configuration)
@@ -69,10 +68,20 @@ internal object LauncherIcons {
     fun reconcile(context: Context) {
         val app = context.applicationContext
         executor.execute {
+            // Old standalone receipt evidence has no role in access or customization.
+            // Retire only its dedicated key and file, on the existing serial worker.
+            val legacy = java.io.File(app.noBackupFilesDir, "nuvia-pro-receipt-v1")
+            if (legacy.exists() || java.io.File(legacy.path + ".bak").exists()) {
+                runCatching {
+                    java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+                        .deleteEntry("nuvia-pro-evidence-v1")
+                    android.util.AtomicFile(legacy).delete()
+                }
+            }
             val pending = prefs(app).getString(JOURNAL, null)
-            if (pending == null && stored(app).available(NuviaPro.owned())) return@execute
+            if (pending == null) return@execute
             val desired = LauncherIcon.entries.firstOrNull { it.name == pending } ?: LauncherIcon.Default
-            apply(app, desired.takeIf { it.available(NuviaPro.owned()) } ?: LauncherIcon.Default)
+            apply(app, desired)
         }
     }
 
@@ -86,7 +95,6 @@ internal object LauncherIcons {
     }
 
     private fun apply(app: Context, desired: LauncherIcon): Boolean = runCatching {
-        if (!desired.available(NuviaPro.owned())) return false
         val journal = prefs(app)
         if (!journal.edit().putString(JOURNAL, desired.name).commit()) return false
         val manager = app.packageManager
