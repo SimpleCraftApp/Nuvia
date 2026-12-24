@@ -43,3 +43,22 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Local credentials, private data and build output
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+key.properties
+local.properties
+*.apk
+*.aab
+*.hprof
+*.npb
+*.nvb
+*.db
+*.sqlite
+/android/.kotlin/

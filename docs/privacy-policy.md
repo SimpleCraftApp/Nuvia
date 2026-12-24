@@ -8,4 +8,6 @@ Android’s document picker can show folders supplied by other apps, including c
 
 If you choose to share media or extracted text, open Google Lens, email support or visit the online policy, Nuvia hands the selected content or link to another app. The receiving app can use the internet and may process the content under its own privacy policy. The Lens action is available for eligible public Gallery photos.
 
-Contact SimpleCraft at simplecraftsupport@gmail.com for privacy or support inquiries.
+We retain support correspondence only for as long as reasonably necessary to handle your request, meet applicable legal obligations and address security concerns.
+
+Contact **simplecraftsupport@gmail.com** for privacy inquiries and deletion requests concerning correspondence. Never send credentials or private files. See the [published privacy policy](https://simplecraft.simplecraftsupport.workers.dev/nuvia/privacy/).
