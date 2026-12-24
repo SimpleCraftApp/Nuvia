@@ -45,12 +45,6 @@ internal object AboutNuvia {
         }
     }
 
-    fun openPlayListing(activity: Activity): Boolean {
-        val storefront = Uri.parse("market://details?id=com.simplecraft.nuvia")
-        val browser = Uri.parse("https://play.google.com/store/apps/details?id=com.simplecraft.nuvia")
-        return launchListing(activity, storefront, "com.android.vending") || launchListing(activity, browser)
-    }
-
     private fun launchListing(activity: Activity, uri: Uri, packageName: String? = null): Boolean = try {
         activity.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(packageName)
             .addCategory(Intent.CATEGORY_BROWSABLE))
