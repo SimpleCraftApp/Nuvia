@@ -5,7 +5,7 @@
 
 <p align="center"><img src="docs/assets/license.svg" alt="GPL-3.0-only"> <img src="docs/assets/android.svg" alt="Android 10+"> <img src="docs/assets/version.svg" alt="1.0.0-rc.1"></p>
 
-<p align="center"><strong><a href="https://github.com/SimpleCraftApp/Nuvia/releases">Download the ARM64 APK from GitHub Releases</a></strong><br>First public release pending approval · <a href="docs/release-1.0.0-rc.1.md">Release candidate notes</a></p>
+<p align="center"><strong><a href="https://github.com/SimpleCraftApp/Nuvia/releases/download/v1.0.0-rc.1/Nuvia-1.0.0-rc.1-arm64-v8a.apk">Download the ARM64 APK from GitHub Releases</a></strong><br>1.0.0-rc.1 · Pre-release · <a href="docs/release-1.0.0-rc.1.md">Release candidate notes</a></p>
 
 ## A gallery designed around you.
 
@@ -43,11 +43,11 @@ A private copy does not remove every existing copy. Verify your backups and stor
 
 ## Installation
 
-1. On an ARM64 device running Android 10 or later, download the APK and `SHA256SUMS` from the same [release](https://github.com/SimpleCraftApp/Nuvia/releases) once published.
+1. On an ARM64 device running Android 10 or later, download the APK and `SHA256SUMS` from the same [release](https://github.com/SimpleCraftApp/Nuvia/releases/tag/v1.0.0-rc.1).
 2. Compare the checksum with `sha256sum Nuvia-1.0.0-rc.1-arm64-v8a.apk` or PowerShell's `Get-FileHash .\Nuvia-1.0.0-rc.1-arm64-v8a.apk`. Check the [signing certificate](docs/release-1.0.0-rc.1.md).
 3. Open the APK. Allow installation for that source if prompted and revoke the allowance afterward. Choose which media Nuvia can access.
 
-For upgrades, install over the existing app. If Android rejects the signature, stop. Uninstalling or clearing data can destroy access to local Vault contents.
+**Coming from a development build?** The official certificate is different. Keep your old installation intact and [test encrypted recovery on a second device](docs/migration.md). Clearing app data or uninstalling can destroy access to local Vault contents.
 
 ## Architecture
 
@@ -70,7 +70,7 @@ cd android
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:lintRelease
 ```
 
-Use `gradlew.bat` on Windows. From the repository root, use `flutter build apk --release --target-platform android-arm64` for an optimized build. Sign independent builds with your own key. They cannot update official installations. See [build and validation notes](docs/stage-8f.md) and [component notices](THIRD_PARTY_NOTICES.md).
+Use `gradlew.bat` on Windows. Official ARM64 packaging requires the [production signing configuration](docs/production-signing.md). Independent builds need their own signing identity and cannot update official installations. See [build and validation notes](docs/stage-8f.md) and [component notices](THIRD_PARTY_NOTICES.md).
 
 ## Roadmap
 

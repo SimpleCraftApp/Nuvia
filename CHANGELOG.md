@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0-rc.1 · build 69 · unpublished
+## 1.0.0-rc.1 · build 69 · pre-release
 
 - All 14 launcher choices and all appearance colors are available without an account. Existing preference identifiers and launcher aliases remain compatible.
 - Gallery and Settings use their full header space. The app has no checkout, ownership checks or commercial SDK variants.

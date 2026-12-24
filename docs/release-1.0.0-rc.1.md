@@ -1,18 +1,18 @@
 # Nuvia 1.0.0-rc.1
 
-Proposed GitHub pre-release · build 69 · Android 10+ · ARM64 only
+GitHub pre-release · build 69 · Android 10+ · ARM64 only
 
 Browse photos and albums, find exact duplicates, select text offline and store encrypted copies in Private Vault. All launcher variants and accent colors are available to everyone. No account, advertising or Internet permission is required. The interface supports 16 languages and Live Text includes six recognition languages.
 
 ## Install or update
 
-Download `Nuvia-1.0.0-rc.1-arm64-v8a.apk` and `SHA256SUMS` together once approved. Verify with `sha256sum -c SHA256SUMS` and Android Build Tools' `apksigner verify --print-certs Nuvia-1.0.0-rc.1-arm64-v8a.apk`.
+Download the [ARM64 APK](https://github.com/SimpleCraftApp/Nuvia/releases/download/v1.0.0-rc.1/Nuvia-1.0.0-rc.1-arm64-v8a.apk) and [SHA256SUMS](https://github.com/SimpleCraftApp/Nuvia/releases/download/v1.0.0-rc.1/SHA256SUMS). Verify with `sha256sum -c SHA256SUMS` and Android Build Tools' `apksigner verify --print-certs Nuvia-1.0.0-rc.1-arm64-v8a.apk`.
 
-- Package `com.simplecraft.nuvia`, 40,319,150 bytes
-- APK SHA-256 `e1cd821c7fa3212ceb589ddd814bc1088cd0abec0602b96a49df03cd6d770ea5`
-- Certificate SHA-256 `8d6ca48c0f23c62d35ed3d5471436993471a3cee9536a279192f6ad94e8b8ce4`
+- Package `com.simplecraft.nuvia`, 40,380,789 bytes
+- APK SHA-256 `b320491329fcf340c79a940dc689642d547d4e41d689bef83b8f5b7472f55bc9`
+- Certificate SHA-256 `5fd2721dd53f17e07d2307e5fcd8027e6e5639b4454c5b9bee1e62a8fd557b7b`
 
-Verify encrypted backups first and keep passwords or recovery keys separately. Open the APK and install over a matching older SimpleCraft installation. If Android refuses the update, keep the old installation intact. Other package IDs and independently signed builds cannot upgrade in place. Do not clear data. Restoring a Vault archive requires an initialized empty Vault without pending transfers.
+**Existing preview users** — This is the first production certificate. Development builds cannot update in place. Keep the old installation intact. [Verify both encrypted backups on another device](migration.md) before migrating. New users can open the verified APK and follow Android’s installation prompts.
 
 ## Known limits
 

@@ -26,4 +26,4 @@ The eight WebPs use SimpleCraft's Ethereal Editorial masters. The original proje
 
 Screens 01, 02 and 04 use signed v69 emulator captures. The others preserve the approved editorial captures, including the normal native Orbit design preview from the reviewed checkpoint. No live Vault contents or security overrides were used. The Mint Veil artwork, original UI drawing and animation code identify Nuvia. See [brand guidance](TRADEMARKS.md).
 
-Before changing visibility, confirm authority to distribute all contributor work, generated media under the original account terms, historical illustrations, sample video and brand assets. Retain the original provenance record privately. The code license alone does not establish rights to unrelated artwork.
+The owner authorized distribution of this project under GPL-3.0-only. The showcase uses project-generated media, reviewed project branding and attributed assets. No assignment of third-party rights is implied. Retain the original provenance record privately. The code license alone does not establish rights to unrelated artwork.
