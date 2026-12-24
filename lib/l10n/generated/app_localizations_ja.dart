@@ -1505,12 +1505,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get rateUs => 'アプリを評価';
-
-  @override
-  String get playListingUnavailable => 'Nuvia のストアページは利用できません。';
-
-  @override
   String get similarPhotos => '似ている写真';
 
   @override

@@ -412,8 +412,6 @@
   "resetActiveFilters": "重新設定過濾器({count}活躍)",
   "internalStorage": "內部儲存",
   "folderSourceCount": "{volume} · {count}",
-  "rateUs": "為應用程式評分",
-  "playListingUnavailable": "Nuvia 的商店頁面無法使用。",
   "similarPhotos": "相似照片",
   "similarReview": "照片可能有差異，請逐張檢查。",
   "noSimilarPhotos": "找不到相似照片",

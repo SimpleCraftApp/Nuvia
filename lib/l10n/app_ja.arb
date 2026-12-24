@@ -412,8 +412,6 @@
   "resetActiveFilters": "リセット フィルター ({count} アクティブ)",
   "internalStorage": "内部ストレージ",
   "folderSourceCount": "{volume} · {count}",
-  "rateUs": "アプリを評価",
-  "playListingUnavailable": "Nuvia のストアページは利用できません。",
   "similarPhotos": "似ている写真",
   "similarReview": "写真ごとに違いがないか確認してください。",
   "noSimilarPhotos": "似ている写真はありません",

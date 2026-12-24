@@ -10,7 +10,7 @@ concurrency:
   group: android-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  build:
+  android-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -60,6 +60,10 @@ jobs:
           path: build/design-previews/*.png
           if-no-files-found: error
           retention-days: 14
+      - name: Prepare verified OCR inputs for both worktrees
+        run: |
+          python3 tools/prepare_ocr_benchmark.py "$RUNNER_TEMP/nuvia-ocr"
+          echo "NUVIA_TESSERACT_INPUTS=$RUNNER_TEMP/nuvia-ocr" >> "$GITHUB_ENV"
       - name: Build debug APK
         env:
           NUVIA_DEVELOPMENT_SIGNING: '0'
@@ -155,46 +159,13 @@ jobs:
           path: build/security-previews/*.png
           if-no-files-found: error
           retention-days: 14
-      - name: Upload testing-only debug APK
-        if: matrix.api == 35
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: Nuvia-Testing-Debug-APK-${{ github.sha }}
-          path: ${{ runner.temp }}/nuvia-testing/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-  distribute:
-    name: Sign and publish development APK
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    needs: build
-    timeout-minutes: 25
+
+  build:
+    needs: android-tests
+    if: always()
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
-        with:
-          flutter-version: '3.29.3'
-          channel: stable
-          cache: true
-      - run: flutter pub get --enforce-lockfile
-      - name: Build and verify signed development APK
+      - name: Require every Android matrix job to pass
         env:
-          NUVIA_DEV_KEYSTORE_BASE64: ${{ secrets.NUVIA_DEV_KEYSTORE_BASE64 }}
-          NUVIA_DEV_STORE_PASSWORD: ${{ secrets.NUVIA_DEV_STORE_PASSWORD }}
-          NUVIA_DEV_KEY_ALIAS: ${{ secrets.NUVIA_DEV_KEY_ALIAS }}
-          NUVIA_DEV_KEY_PASSWORD: ${{ secrets.NUVIA_DEV_KEY_PASSWORD }}
-          NUVIA_DEV_CERT_SHA256: ${{ vars.NUVIA_DEV_CERT_SHA256 }}
-        run: bash .github/scripts/development-apk.sh publish
-      - name: Upload signed APK
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: nuvia-development-${{ github.run_number }}-${{ github.sha }}
-          path: ${{ runner.temp }}/nuvia-distribution/nuvia-development.apk
-          if-no-files-found: error
-          retention-days: 14
+          MATRIX_RESULT: ${{ needs.android-tests.result }}
+        run: test "$MATRIX_RESULT" = success

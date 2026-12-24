@@ -86,6 +86,10 @@ android {
 
     buildTypes.getByName("release") {
         signingConfig = production
+        // Flutter 3.29 filters its own libraries, but not JNI libraries in AARs.
+        if (providers.gradleProperty("target-platform").orNull == "android-arm64") {
+            ndk.abiFilters.add("arm64-v8a")
+        }
         isMinifyEnabled = true
         isShrinkResources = true
         proguardFile("ocr-jni.pro")

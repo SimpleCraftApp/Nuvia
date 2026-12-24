@@ -1569,12 +1569,6 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get rateUs => 'Avalie o app';
-
-  @override
-  String get playListingUnavailable => 'A página do Nuvia não está disponível.';
-
-  @override
   String get similarPhotos => 'Fotos semelhantes';
 
   @override
@@ -3172,12 +3166,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
     return '$volume · $countString';
   }
-
-  @override
-  String get rateUs => 'Avalie o app';
-
-  @override
-  String get playListingUnavailable => 'A página do Nuvia não está disponível.';
 
   @override
   String get similarPhotos => 'Fotos semelhantes';

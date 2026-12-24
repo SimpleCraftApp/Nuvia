@@ -412,8 +412,6 @@
   "resetActiveFilters": "Réinitialiser les filtres ({count} actifs)",
   "internalStorage": "Stockage interne",
   "folderSourceCount": "{volume} · {count}",
-  "rateUs": "Évaluez l’application",
-  "playListingUnavailable": "La fiche de Nuvia est indisponible.",
   "similarPhotos": "Photos similaires",
   "similarReview": "Vérifiez chaque photo. Les images peuvent différer.",
   "noSimilarPhotos": "Aucune photo similaire",

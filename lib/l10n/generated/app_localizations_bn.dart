@@ -1547,12 +1547,6 @@ class AppLocalizationsBn extends AppLocalizations {
   }
 
   @override
-  String get rateUs => 'অ্যাপটি রেট করুন';
-
-  @override
-  String get playListingUnavailable => 'Nuvia-এর স্টোর পৃষ্ঠা উপলভ্য নয়।';
-
-  @override
   String get similarPhotos => 'একই রকম ছবি';
 
   @override

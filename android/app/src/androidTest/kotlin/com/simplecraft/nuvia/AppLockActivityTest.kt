@@ -81,7 +81,8 @@ class AppLockActivityTest {
                 awaitText(scenario, "Unlock Nuvia")
                 assertCapture(scenario, expected = false)
                 scenario.onActivity { pin(it, "7319", explicit = false) }
-                assertCapture(scenario, expected = true)
+                // Include asynchronous credential verification on software-rendered CI emulators.
+                assertCapture(scenario, expected = true, timeoutMs = 30_000)
                 scenario.recreate()
                 awaitText(scenario, "Unlock Nuvia")
                 assertCapture(scenario, expected = false)

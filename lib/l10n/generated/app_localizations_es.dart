@@ -1576,12 +1576,6 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get rateUs => 'Valóranos';
-
-  @override
-  String get playListingUnavailable => 'La ficha de Nuvia no está disponible.';
-
-  @override
   String get similarPhotos => 'Fotos similares';
 
   @override

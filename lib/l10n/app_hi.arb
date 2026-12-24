@@ -412,8 +412,6 @@
   "resetActiveFilters": "फ़िल्टर रीसेट करें ({count} चालू)",
   "internalStorage": "इंटरनल स्टोरेज",
   "folderSourceCount": "{volume} · {count}",
-  "rateUs": "ऐप को रेट करें",
-  "playListingUnavailable": "Nuvia का स्टोर पेज उपलब्ध नहीं है।",
   "similarPhotos": "मिलती-जुलती फ़ोटो",
   "similarReview": "हर फ़ोटो देखें। तस्वीरों में अंतर हो सकता है।",
   "noSimilarPhotos": "मिलती-जुलती फ़ोटो नहीं मिलीं",

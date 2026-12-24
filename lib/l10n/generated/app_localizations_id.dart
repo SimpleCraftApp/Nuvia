@@ -1545,12 +1545,6 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get rateUs => 'Beri nilai';
-
-  @override
-  String get playListingUnavailable => 'Halaman Nuvia tidak tersedia.';
-
-  @override
   String get similarPhotos => 'Foto serupa';
 
   @override

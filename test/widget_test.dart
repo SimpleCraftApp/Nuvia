@@ -61,6 +61,7 @@ void main() {
     (tester) async {
       const address =
           'https://simplecraft.simplecraftsupport.workers.dev/nuvia/privacy/';
+      var feedbackLaunches = 0;
       var launches = 0;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
@@ -71,7 +72,11 @@ void main() {
                 'privacyPolicy': address,
               };
             }
-            if (call.method == 'openPlayListing') return false;
+            if (call.method == 'composeFeedback') {
+              feedbackLaunches++;
+              expect(call.arguments, isNull);
+              return true;
+            }
             if (call.method == 'openPrivacyPolicy') {
               launches++;
               expect(call.arguments, isNull);
@@ -103,10 +108,9 @@ void main() {
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
 
-      await tapSetting(tester, 'Rate us');
-      expect(find.byType(SnackBar), findsOneWidget);
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pumpAndSettle();
+      await tapSetting(tester, 'Send feedback');
+      expect(feedbackLaunches, 1);
+      expect(find.text('Rate us'), findsNothing);
 
       await tapSetting(tester, 'About Nuvia');
       expect(find.text('Open source licenses'), findsOneWidget);

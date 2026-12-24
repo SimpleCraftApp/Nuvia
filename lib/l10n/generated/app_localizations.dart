@@ -2605,18 +2605,6 @@ abstract class AppLocalizations {
   /// **'{volume} · {count}'**
   String folderSourceCount(String volume, int count);
 
-  /// No description provided for @rateUs.
-  ///
-  /// In en, this message translates to:
-  /// **'Rate us'**
-  String get rateUs;
-
-  /// No description provided for @playListingUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'The Nuvia listing is unavailable.'**
-  String get playListingUnavailable;
-
   /// No description provided for @similarPhotos.
   ///
   /// In en, this message translates to:

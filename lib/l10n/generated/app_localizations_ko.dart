@@ -1508,12 +1508,6 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get rateUs => '앱 평가하기';
-
-  @override
-  String get playListingUnavailable => 'Nuvia 스토어 페이지를 사용할 수 없습니다.';
-
-  @override
   String get similarPhotos => '비슷한 사진';
 
   @override
