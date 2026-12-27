@@ -1608,4 +1608,34 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get metalRose => 'Розовое шампанское';
+
+  @override
+  String get pinAlbum => 'Закрепить альбом';
+
+  @override
+  String get unpinAlbum => 'Открепить альбом';
+
+  @override
+  String get pinnedAlbum => 'Закреплённый альбом';
+
+  @override
+  String get reorderAlbums => 'Изменить порядок альбомов';
+
+  @override
+  String get resetAlbumOrder => 'Сбросить порядок альбомов';
+
+  @override
+  String get moveUp => 'Переместить вверх';
+
+  @override
+  String get moveDown => 'Переместить вниз';
+
+  @override
+  String get rememberMediaFilter => 'Запоминать фильтр медиа';
+
+  @override
+  String get defaultMediaFilter => 'Фильтр медиа по умолчанию';
+
+  @override
+  String get hidePublicVideos => 'Скрыть видео во всей общедоступной галерее';
 }

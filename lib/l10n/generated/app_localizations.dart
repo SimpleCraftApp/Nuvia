@@ -2670,6 +2670,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Rose champagne'**
   String get metalRose;
+
+  /// No description provided for @pinAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin album'**
+  String get pinAlbum;
+
+  /// No description provided for @unpinAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin album'**
+  String get unpinAlbum;
+
+  /// No description provided for @pinnedAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned album'**
+  String get pinnedAlbum;
+
+  /// No description provided for @reorderAlbums.
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder albums'**
+  String get reorderAlbums;
+
+  /// No description provided for @resetAlbumOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset album order'**
+  String get resetAlbumOrder;
+
+  /// No description provided for @moveUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get moveUp;
+
+  /// No description provided for @moveDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move down'**
+  String get moveDown;
+
+  /// No description provided for @rememberMediaFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Remember media filter'**
+  String get rememberMediaFilter;
+
+  /// No description provided for @defaultMediaFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Default media filter'**
+  String get defaultMediaFilter;
+
+  /// No description provided for @hidePublicVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide videos throughout the public gallery'**
+  String get hidePublicVideos;
 }
 
 class _AppLocalizationsDelegate

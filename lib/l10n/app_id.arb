@@ -422,5 +422,15 @@
   "referencePhoto": "Simpan sebagai pembanding",
   "metalChampagne": "Sampanye",
   "metalBronze": "Perunggu",
-  "metalRose": "Sampanye rosé"
+  "metalRose": "Sampanye rosé",
+  "pinAlbum": "Sematkan album",
+  "unpinAlbum": "Lepas sematan album",
+  "pinnedAlbum": "Album tersemat",
+  "reorderAlbums": "Atur urutan album",
+  "resetAlbumOrder": "Atur ulang urutan album",
+  "moveUp": "Geser ke atas",
+  "moveDown": "Geser ke bawah",
+  "rememberMediaFilter": "Ingat filter media",
+  "defaultMediaFilter": "Filter media default",
+  "hidePublicVideos": "Sembunyikan video di seluruh galeri publik"
 }

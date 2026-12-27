@@ -379,10 +379,13 @@ class GalleryClient {
     return (before: items('before'), after: items('after'));
   }
 
-  Future<List<DeviceAlbum>> albums(int request) async {
+  Future<List<DeviceAlbum>> albums(
+    int request, {
+    bool hideVideos = false,
+  }) async {
     final rows = await _methods.invokeListMethod<Map<Object?, Object?>>(
       'albums',
-      {'request': request},
+      {'request': request, if (hideVideos) 'hideVideos': true},
     );
     return (rows ?? []).map(DeviceAlbum.fromMap).toList(growable: false);
   }

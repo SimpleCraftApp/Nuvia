@@ -422,5 +422,15 @@
   "referencePhoto": "الاحتفاظ للمقارنة",
   "metalChampagne": "شمبانيا",
   "metalBronze": "برونزي",
-  "metalRose": "شمبانيا وردي"
+  "metalRose": "شمبانيا وردي",
+  "pinAlbum": "تثبيت الألبوم",
+  "unpinAlbum": "إلغاء تثبيت الألبوم",
+  "pinnedAlbum": "ألبوم مثبّت",
+  "reorderAlbums": "إعادة ترتيب الألبومات",
+  "resetAlbumOrder": "إعادة ضبط ترتيب الألبومات",
+  "moveUp": "نقل لأعلى",
+  "moveDown": "نقل لأسفل",
+  "rememberMediaFilter": "تذكّر فلتر الوسائط",
+  "defaultMediaFilter": "فلتر الوسائط الافتراضي",
+  "hidePublicVideos": "إخفاء الفيديوهات في المعرض العام بالكامل"
 }

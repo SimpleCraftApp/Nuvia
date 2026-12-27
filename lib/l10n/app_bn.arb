@@ -422,5 +422,15 @@
   "referencePhoto": "তুলনার জন্য রাখুন",
   "metalChampagne": "শ্যাম্পেন",
   "metalBronze": "ব্রোঞ্জ",
-  "metalRose": "গোলাপি শ্যাম্পেন"
+  "metalRose": "গোলাপি শ্যাম্পেন",
+  "pinAlbum": "অ্যালবাম পিন করুন",
+  "unpinAlbum": "অ্যালবাম আনপিন করুন",
+  "pinnedAlbum": "পিন করা অ্যালবাম",
+  "reorderAlbums": "অ্যালবাম সাজান",
+  "resetAlbumOrder": "অ্যালবামের ক্রম রিসেট করুন",
+  "moveUp": "উপরে সরান",
+  "moveDown": "নিচে সরান",
+  "rememberMediaFilter": "মিডিয়া ফিল্টার মনে রাখুন",
+  "defaultMediaFilter": "ডিফল্ট মিডিয়া ফিল্টার",
+  "hidePublicVideos": "পুরো সাধারণ গ্যালারিতে ভিডিও লুকান"
 }

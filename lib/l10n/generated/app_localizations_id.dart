@@ -1576,4 +1576,34 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get metalRose => 'Sampanye rosé';
+
+  @override
+  String get pinAlbum => 'Sematkan album';
+
+  @override
+  String get unpinAlbum => 'Lepas sematan album';
+
+  @override
+  String get pinnedAlbum => 'Album tersemat';
+
+  @override
+  String get reorderAlbums => 'Atur urutan album';
+
+  @override
+  String get resetAlbumOrder => 'Atur ulang urutan album';
+
+  @override
+  String get moveUp => 'Geser ke atas';
+
+  @override
+  String get moveDown => 'Geser ke bawah';
+
+  @override
+  String get rememberMediaFilter => 'Ingat filter media';
+
+  @override
+  String get defaultMediaFilter => 'Filter media default';
+
+  @override
+  String get hidePublicVideos => 'Sembunyikan video di seluruh galeri publik';
 }

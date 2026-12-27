@@ -12,6 +12,7 @@ import '../screens/photos_screen.dart';
 import '../screens/settings_screen.dart';
 import '../widgets/navigation_dock.dart';
 import '../widgets/gallery_dock_visibility.dart';
+import '../widgets/tab_swipe.dart';
 import 'preferences.dart';
 import 'interface_preferences.dart';
 import 'performance_diagnostics.dart';
@@ -177,6 +178,29 @@ class _NuviaShellState extends State<NuviaShell>
     value: 1,
   );
   double _direction = 1;
+  final _position = ValueNotifier<double?>(null);
+  void _selectTab(int index, {bool swipe = false}) {
+    _position.value = null;
+    if (index == selected) return;
+    _dockVisibility.show();
+    NuviaHaptics.feedback(context);
+    _direction =
+        (index > selected) != (Directionality.of(context) == TextDirection.rtl)
+            ? 1
+            : -1;
+    widget.preferences.rememberTab(index);
+    setState(() {
+      selected = index;
+      _visited.add(index);
+    });
+    if (swipe ||
+        NuviaMotion.reduced(context, widget.preferences.reduceMotion)) {
+      _arrival.value = 1;
+    } else {
+      _arrival.forward(from: _arrival.isAnimating ? 0.55 : 0);
+    }
+  }
+
   final _dockVisibility = GalleryDockVisibility();
   int _backupRevision = 0;
 
@@ -222,6 +246,7 @@ class _NuviaShellState extends State<NuviaShell>
   @override
   void dispose() {
     _library.removeListener(_showDockWithoutLibrary);
+    _position.dispose();
     _arrival.dispose();
     _dockVisibility.dispose();
     _library.dispose();
@@ -259,7 +284,15 @@ class _NuviaShellState extends State<NuviaShell>
           child: ListenableBuilder(
             listenable: _privacy,
             builder:
-                (context, _) => IndexedStack(
+                (context, _) => TabSwipe(
+                  progress: _position,
+                  reduced: reduced,
+                  select: (index) => _selectTab(index, swipe: true),
+                  visit: (index) {
+                    if (!_visited.contains(index)) {
+                      setState(() => _visited.add(index));
+                    }
+                  },
                   index: selected,
                   children: [
                     if (!_visited.contains(0))
@@ -315,28 +348,16 @@ class _NuviaShellState extends State<NuviaShell>
               autoHide &&
               MediaQuery.viewInsetsOf(context).bottom == 0,
           reduced: reduced,
-          child: NuviaNavigationDock(
-            preferences: widget.preferences.navigation,
-            selected: selected,
-            reducedMotion: reduced,
-            onDestinationSelected: (index) {
-              if (index != selected) {
-                _dockVisibility.show();
-                NuviaHaptics.feedback(context);
-                final rtl = Directionality.of(context) == TextDirection.rtl;
-                _direction = (index > selected) != rtl ? 1 : -1;
-                widget.preferences.rememberTab(index);
-                setState(() {
-                  selected = index;
-                  _visited.add(index);
-                });
-                if (reduced) {
-                  _arrival.value = 1;
-                } else {
-                  _arrival.forward(from: _arrival.isAnimating ? 0.55 : 0);
-                }
-              }
-            },
+          child: ValueListenableBuilder<double?>(
+            valueListenable: _position,
+            builder:
+                (context, page, _) => NuviaNavigationDock(
+                  progress: page,
+                  preferences: widget.preferences.navigation,
+                  selected: selected,
+                  reducedMotion: reduced,
+                  onDestinationSelected: _selectTab,
+                ),
           ),
         ),
       ),

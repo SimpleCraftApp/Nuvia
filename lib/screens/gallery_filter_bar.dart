@@ -11,6 +11,7 @@ import '../media/gallery_session.dart';
 class GalleryFilterBar extends StatelessWidget {
   const GalleryFilterBar({
     super.key,
+    this.hideVideos = false,
     required this.session,
     this.onSearchTerm,
     required this.type,
@@ -25,6 +26,7 @@ class GalleryFilterBar extends StatelessWidget {
     required this.reducedMotion,
   });
 
+  final bool hideVideos;
   final GallerySession session;
   final ValueChanged<String>? onSearchTerm;
   final GalleryMediaType type;
@@ -53,7 +55,12 @@ class GalleryFilterBar extends StatelessWidget {
     final selected = await NuviaFluidMotion.show<AlbumKey>(
       context: context,
       reduced: NuviaMotion.reduced(context, reducedMotion),
-      builder: (context) => _FolderPicker(session: session, selected: folder),
+      builder:
+          (context) => _FolderPicker(
+            hideVideos: hideVideos,
+            session: session,
+            selected: folder,
+          ),
     );
     if (context.mounted && selected != null) onFolder(selected);
   }
@@ -126,20 +133,21 @@ class GalleryFilterBar extends StatelessWidget {
                         ),
                       ),
                     for (final value in GalleryMediaType.values)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(
-                          end: NuviaTokens.gap,
+                      if (!hideVideos || value != GalleryMediaType.videos)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            end: NuviaTokens.gap,
+                          ),
+                          child: _TypeFilter(
+                            key: ValueKey(value),
+                            label:
+                                value == GalleryMediaType.all
+                                    ? context.l10n.all
+                                    : value.label(context.l10n),
+                            selected: type == value,
+                            onTap: () => onType(value),
+                          ),
                         ),
-                        child: _TypeFilter(
-                          key: ValueKey(value),
-                          label:
-                              value == GalleryMediaType.all
-                                  ? context.l10n.all
-                                  : value.label(context.l10n),
-                          selected: type == value,
-                          onTap: () => onType(value),
-                        ),
-                      ),
                     FilterChip(
                       chipAnimationStyle: motion,
                       avatar: const Icon(Icons.favorite_border, size: 16),
@@ -253,7 +261,12 @@ class _TypeFilter extends StatelessWidget {
 }
 
 class _FolderPicker extends StatefulWidget {
-  const _FolderPicker({required this.session, required this.selected});
+  const _FolderPicker({
+    required this.hideVideos,
+    required this.session,
+    required this.selected,
+  });
+  final bool hideVideos;
   final GallerySession session;
   final AlbumKey? selected;
 
@@ -300,7 +313,10 @@ class _FolderPickerState extends State<_FolderPicker> {
       _failed = false;
     });
     try {
-      final folders = await session.client.albums(request);
+      final folders = await session.client.albums(
+        request,
+        hideVideos: widget.hideVideos,
+      );
       if (mounted && _request == request) setState(() => _folders = folders);
     } on Exception {
       if (mounted && _request == request) setState(() => _failed = true);

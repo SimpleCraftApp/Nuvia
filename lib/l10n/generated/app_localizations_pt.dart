@@ -1601,6 +1601,36 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get metalRose => 'Champanhe rosé';
+
+  @override
+  String get pinAlbum => 'Fixar álbum';
+
+  @override
+  String get unpinAlbum => 'Desafixar álbum';
+
+  @override
+  String get pinnedAlbum => 'Álbum fixado';
+
+  @override
+  String get reorderAlbums => 'Reordenar álbuns';
+
+  @override
+  String get resetAlbumOrder => 'Repor ordem dos álbuns';
+
+  @override
+  String get moveUp => 'Mover para cima';
+
+  @override
+  String get moveDown => 'Mover para baixo';
+
+  @override
+  String get rememberMediaFilter => 'Memorizar filtro de multimédia';
+
+  @override
+  String get defaultMediaFilter => 'Filtro de multimédia predefinido';
+
+  @override
+  String get hidePublicVideos => 'Ocultar vídeos em toda a galeria pública';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -3200,4 +3230,34 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get metalRose => 'Champanhe rosé';
+
+  @override
+  String get pinAlbum => 'Fixar álbum';
+
+  @override
+  String get unpinAlbum => 'Desafixar álbum';
+
+  @override
+  String get pinnedAlbum => 'Álbum fixado';
+
+  @override
+  String get reorderAlbums => 'Reordenar álbuns';
+
+  @override
+  String get resetAlbumOrder => 'Redefinir ordem dos álbuns';
+
+  @override
+  String get moveUp => 'Mover para cima';
+
+  @override
+  String get moveDown => 'Mover para baixo';
+
+  @override
+  String get rememberMediaFilter => 'Lembrar filtro de mídia';
+
+  @override
+  String get defaultMediaFilter => 'Filtro de mídia padrão';
+
+  @override
+  String get hidePublicVideos => 'Ocultar vídeos em toda a galeria pública';
 }

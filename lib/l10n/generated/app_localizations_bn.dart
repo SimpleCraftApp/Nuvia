@@ -1579,4 +1579,34 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get metalRose => 'গোলাপি শ্যাম্পেন';
+
+  @override
+  String get pinAlbum => 'অ্যালবাম পিন করুন';
+
+  @override
+  String get unpinAlbum => 'অ্যালবাম আনপিন করুন';
+
+  @override
+  String get pinnedAlbum => 'পিন করা অ্যালবাম';
+
+  @override
+  String get reorderAlbums => 'অ্যালবাম সাজান';
+
+  @override
+  String get resetAlbumOrder => 'অ্যালবামের ক্রম রিসেট করুন';
+
+  @override
+  String get moveUp => 'উপরে সরান';
+
+  @override
+  String get moveDown => 'নিচে সরান';
+
+  @override
+  String get rememberMediaFilter => 'মিডিয়া ফিল্টার মনে রাখুন';
+
+  @override
+  String get defaultMediaFilter => 'ডিফল্ট মিডিয়া ফিল্টার';
+
+  @override
+  String get hidePublicVideos => 'পুরো সাধারণ গ্যালারিতে ভিডিও লুকান';
 }

@@ -422,5 +422,15 @@
   "referencePhoto": "तुलना के लिए रखें",
   "metalChampagne": "शैम्पेन",
   "metalBronze": "कांस्य",
-  "metalRose": "गुलाबी शैम्पेन"
+  "metalRose": "गुलाबी शैम्पेन",
+  "pinAlbum": "एल्बम पिन करें",
+  "unpinAlbum": "एल्बम अनपिन करें",
+  "pinnedAlbum": "पिन किया गया एल्बम",
+  "reorderAlbums": "एल्बम का क्रम बदलें",
+  "resetAlbumOrder": "एल्बम का क्रम रीसेट करें",
+  "moveUp": "ऊपर ले जाएँ",
+  "moveDown": "नीचे ले जाएँ",
+  "rememberMediaFilter": "मीडिया फ़िल्टर याद रखें",
+  "defaultMediaFilter": "डिफ़ॉल्ट मीडिया फ़िल्टर",
+  "hidePublicVideos": "पूरी सार्वजनिक गैलरी में वीडियो छिपाएँ"
 }

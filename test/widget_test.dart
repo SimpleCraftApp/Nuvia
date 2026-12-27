@@ -8,6 +8,7 @@ import 'package:nuvia/app/app.dart';
 import 'package:nuvia/app/preferences.dart';
 import 'package:nuvia/app/privacy.dart';
 import 'package:nuvia/media/album_actions.dart';
+import 'package:nuvia/media/album_order.dart';
 import 'package:nuvia/media/gallery_client.dart';
 import 'package:nuvia/media/gallery_layout.dart';
 import 'package:nuvia/media/gallery_options.dart';
@@ -37,6 +38,130 @@ void main() {
   tearDown(
     () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null),
+  );
+
+  DeviceAlbum folder(String volume, String bucket) => DeviceAlbum.fromMap({
+    'name': 'Folder $bucket',
+    'volume': volume,
+    'bucket': bucket,
+    'count': 1,
+  });
+  test('album order persists across eject, rename and rediscovery', () async {
+    final a = folder('primary', '1'),
+        b = folder('sd', '1'),
+        c = folder('primary', '3'),
+        d = folder('primary', '4');
+    final order = AlbumOrder();
+    expect(order.apply([a, b, c]), [a, b, c]);
+    order.toggle(b.key);
+    expect(order.apply([a, b, c]), [b, a, c]);
+    order.toggle(c.key);
+    order.reorder([c, b, a]);
+    final prefs = PreferencesController(channel: channel);
+    prefs.saveAlbumOrder(order);
+    final loaded = PreferencesController(channel: channel);
+    await loaded.load();
+    expect(loaded.albumOrder.apply([a, c]), [c, a]);
+    expect(loaded.albumOrder.apply([d, a, b, c]), [c, b, a, d]);
+    loaded.albumOrder.toggle(b.key);
+    expect(loaded.albumOrder.pinned(b.key), isFalse);
+    loaded.albumOrder.rename(c.key, d.key);
+    expect(loaded.albumOrder.apply([a, d, b]), [d, b, a]);
+    expect(AlbumOrder().apply([a, d, b]), [a, d, b]);
+  });
+  test(
+    'media startup defaults, remembered type, reversible exclusion and last tab',
+    () async {
+      Future<PreferencesController> restart() async {
+        final p = PreferencesController(channel: channel);
+        await p.load();
+        return p;
+      }
+
+      final p = await restart();
+      p.chooseMediaFilter(GalleryMediaType.videos);
+      expect((await restart()).mediaFilter, GalleryMediaType.all);
+      p.setDefaultMediaFilter(GalleryMediaType.photos);
+      expect((await restart()).mediaFilter, GalleryMediaType.photos);
+      p.setRememberMediaFilter(true);
+      p.chooseMediaFilter(GalleryMediaType.videos);
+      p.setHidePublicVideos(true);
+      p.setStartup(StartupTab.last);
+      p.rememberTab(1);
+      final next = await restart();
+      expect(next.startupIndex, 1);
+      expect(next.mediaFilter, GalleryMediaType.all);
+      next.setHidePublicVideos(false);
+      expect(next.mediaFilter, GalleryMediaType.videos);
+      next.setRememberMediaFilter(false);
+      expect((await restart()).mediaFilter, GalleryMediaType.photos);
+    },
+  );
+  testWidgets(
+    'tab drags cancel or commit and album pinch preserves the route',
+    (tester) async {
+      final gallery =
+          FakeGallery()
+            ..items = [for (var id = 30; id > 0; id--) media(id)]
+            ..deviceAlbums = [folder('primary', '1')];
+      addTearDown(gallery.events.close);
+      final prefs = PreferencesController(channel: channel);
+      await tester.pumpWidget(NuviaApp(preferences: prefs, gallery: gallery));
+      await tester.pumpAndSettle();
+      final drag = await tester.startGesture(const Offset(630, 320));
+      await drag.moveBy(const Offset(-55, 0));
+      await tester.pump();
+      await drag.moveBy(const Offset(-90, 0));
+      await tester.pump();
+      await drag.cancel();
+      await tester.pumpAndSettle();
+      expect(prefs.lastTab, 0);
+      await tester.dragFrom(const Offset(630, 320), const Offset(-480, 0));
+      await tester.pumpAndSettle();
+      expect(prefs.lastTab, 1);
+      await tester.tap(find.text('Folder 1'));
+      await tester.pumpAndSettle();
+      final first = await tester.startGesture(
+        const Offset(90, 240),
+        pointer: 3,
+      );
+      final second = await tester.startGesture(
+        const Offset(320, 240),
+        pointer: 4,
+      );
+      await tester.pump();
+      await second.moveTo(const Offset(215, 240));
+      await tester.pump();
+      await second.up();
+      await first.up();
+      await tester.pumpAndSettle();
+      expect(prefs.galleryColumns, 4);
+      expect(gallery.opened, isNull);
+      expect(gallery.album, (volume: 'primary', bucket: '1'));
+    },
+  );
+  testWidgets(
+    'hiding videos filters Photos and Favorites and can be reversed',
+    (tester) async {
+      final gallery = FakeGallery()..items = [media(1)];
+      addTearDown(gallery.events.close);
+      final prefs = PreferencesController(channel: channel);
+      await tester.pumpWidget(NuviaApp(preferences: prefs, gallery: gallery));
+      await tester.pumpAndSettle();
+      prefs.setHidePublicVideos(true);
+      await tester.pumpAndSettle();
+      expect(gallery.lastFilter?.type, GalleryMediaType.photos);
+      expect(find.text('Videos'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('dock-Albums')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Favorites').last);
+      await tester.pumpAndSettle();
+      expect(gallery.lastFilter?.favorites, isTrue);
+      expect(gallery.lastFilter?.type, GalleryMediaType.photos);
+      prefs.setHidePublicVideos(false);
+      await tester.pumpAndSettle();
+      expect(gallery.lastFilter?.type, GalleryMediaType.all);
+    },
   );
 
   Future<void> tapSetting(WidgetTester tester, String label) async {
@@ -1107,7 +1232,10 @@ class FakeGallery extends GalleryClient {
   @override
   Future<void> cancelThumbnail(int request) async {}
   @override
-  Future<List<DeviceAlbum>> albums(int request) async {
+  Future<List<DeviceAlbum>> albums(
+    int request, {
+    bool hideVideos = false,
+  }) async {
     albumCalls++;
     return deviceAlbums;
   }

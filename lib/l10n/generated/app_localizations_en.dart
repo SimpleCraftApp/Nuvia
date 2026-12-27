@@ -1574,4 +1574,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get metalRose => 'Rose champagne';
+
+  @override
+  String get pinAlbum => 'Pin album';
+
+  @override
+  String get unpinAlbum => 'Unpin album';
+
+  @override
+  String get pinnedAlbum => 'Pinned album';
+
+  @override
+  String get reorderAlbums => 'Reorder albums';
+
+  @override
+  String get resetAlbumOrder => 'Reset album order';
+
+  @override
+  String get moveUp => 'Move up';
+
+  @override
+  String get moveDown => 'Move down';
+
+  @override
+  String get rememberMediaFilter => 'Remember media filter';
+
+  @override
+  String get defaultMediaFilter => 'Default media filter';
+
+  @override
+  String get hidePublicVideos => 'Hide videos throughout the public gallery';
 }

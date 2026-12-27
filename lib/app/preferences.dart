@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 
 import '../l10n/localization.dart';
 import '../media/gallery_options.dart';
+import '../media/album_order.dart';
+import '../media/gallery_client.dart';
 import 'interface_preferences.dart';
 import 'navigation_preferences.dart';
 
@@ -60,6 +62,51 @@ class PreferencesController extends ChangeNotifier {
   GallerySort gallerySort = GallerySort.addedNewest;
   GalleryGrouping galleryGrouping = GalleryGrouping.none;
   int galleryColumns = 3;
+  AlbumOrder albumOrder = AlbumOrder();
+  bool rememberMediaFilter = false;
+  bool hidePublicVideos = false;
+  GalleryMediaType defaultMediaFilter = GalleryMediaType.all;
+  GalleryMediaType _current = GalleryMediaType.all;
+  GalleryMediaType allowedType(GalleryMediaType type) =>
+      hidePublicVideos && type == GalleryMediaType.videos
+          ? GalleryMediaType.all
+          : type;
+  GalleryMediaType get mediaFilter => allowedType(_current);
+
+  void saveAlbumOrder(AlbumOrder value) {
+    albumOrder = value;
+    _save('albumOrder', value.encode());
+    notifyListeners();
+  }
+
+  void chooseMediaFilter(GalleryMediaType type) {
+    _current = type;
+    if (rememberMediaFilter) _save('lastMediaFilter', type.name);
+    notifyListeners();
+  }
+
+  void setRememberMediaFilter(bool remember) {
+    rememberMediaFilter = remember;
+    _save('rememberMediaFilter', remember);
+    chooseMediaFilter(remember ? _current : defaultMediaFilter);
+  }
+
+  void setDefaultMediaFilter(GalleryMediaType type) {
+    defaultMediaFilter = type;
+    _save('defaultMediaFilter', type.name);
+    if (rememberMediaFilter) {
+      rememberMediaFilter = false;
+      _save('rememberMediaFilter', false);
+    }
+    chooseMediaFilter(type);
+  }
+
+  void setHidePublicVideos(bool value) {
+    hidePublicVideos = value;
+    _save('hidePublicVideos', value);
+    notifyListeners();
+  }
+
   NavigationPreferences navigation = NavigationPreferences.defaults;
   InterfaceFont interfaceFont = InterfaceFont.manrope;
   int interfaceScale = 100;
@@ -106,6 +153,17 @@ class PreferencesController extends ChangeNotifier {
         dock is Map
             ? NavigationPreferences.fromMap(dock)
             : NavigationPreferences.defaults;
+    albumOrder = AlbumOrder(values['albumOrder']);
+    hidePublicVideos = values['hidePublicVideos'] == true;
+    rememberMediaFilter = values['rememberMediaFilter'] == true;
+    GalleryMediaType readType(String key) =>
+        GalleryMediaType.values
+            .where((v) => v.name == values[key])
+            .firstOrNull ??
+        GalleryMediaType.all;
+    defaultMediaFilter = readType('defaultMediaFilter');
+    _current =
+        rememberMediaFilter ? readType('lastMediaFilter') : defaultMediaFilter;
     final columns = values['galleryColumns'];
     galleryColumns = columns is int ? columns.clamp(2, 5) : 3;
     reduceMotion = values['reduceMotion'] == true;

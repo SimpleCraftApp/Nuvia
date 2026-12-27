@@ -1614,4 +1614,35 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get metalRose => 'Champagne rosé';
+
+  @override
+  String get pinAlbum => 'Épingler l’album';
+
+  @override
+  String get unpinAlbum => 'Détacher l’album';
+
+  @override
+  String get pinnedAlbum => 'Album épinglé';
+
+  @override
+  String get reorderAlbums => 'Réorganiser les albums';
+
+  @override
+  String get resetAlbumOrder => 'Réinitialiser l’ordre des albums';
+
+  @override
+  String get moveUp => 'Monter';
+
+  @override
+  String get moveDown => 'Descendre';
+
+  @override
+  String get rememberMediaFilter => 'Mémoriser le filtre multimédia';
+
+  @override
+  String get defaultMediaFilter => 'Filtre multimédia par défaut';
+
+  @override
+  String get hidePublicVideos =>
+      'Masquer les vidéos dans toute la galerie publique';
 }

@@ -422,5 +422,15 @@
   "referencePhoto": "Оставить для сравнения",
   "metalChampagne": "Шампань",
   "metalBronze": "Бронза",
-  "metalRose": "Розовое шампанское"
+  "metalRose": "Розовое шампанское",
+  "pinAlbum": "Закрепить альбом",
+  "unpinAlbum": "Открепить альбом",
+  "pinnedAlbum": "Закреплённый альбом",
+  "reorderAlbums": "Изменить порядок альбомов",
+  "resetAlbumOrder": "Сбросить порядок альбомов",
+  "moveUp": "Переместить вверх",
+  "moveDown": "Переместить вниз",
+  "rememberMediaFilter": "Запоминать фильтр медиа",
+  "defaultMediaFilter": "Фильтр медиа по умолчанию",
+  "hidePublicVideos": "Скрыть видео во всей общедоступной галерее"
 }

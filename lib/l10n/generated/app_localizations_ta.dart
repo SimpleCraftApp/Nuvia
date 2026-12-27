@@ -1595,4 +1595,34 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get metalRose => 'ரோஸ் ஷாம்பெயின்';
+
+  @override
+  String get pinAlbum => 'ஆல்பத்தைப் பின் செய்';
+
+  @override
+  String get unpinAlbum => 'ஆல்பத்தின் பின்னை நீக்கு';
+
+  @override
+  String get pinnedAlbum => 'பின் செய்த ஆல்பம்';
+
+  @override
+  String get reorderAlbums => 'ஆல்பங்களை வரிசைப்படுத்து';
+
+  @override
+  String get resetAlbumOrder => 'ஆல்ப வரிசையை மீட்டமை';
+
+  @override
+  String get moveUp => 'மேலே நகர்த்து';
+
+  @override
+  String get moveDown => 'கீழே நகர்த்து';
+
+  @override
+  String get rememberMediaFilter => 'மீடியா வடிகட்டியை நினைவில் கொள்';
+
+  @override
+  String get defaultMediaFilter => 'இயல்புநிலை மீடியா வடிகட்டி';
+
+  @override
+  String get hidePublicVideos => 'பொது கேலரி முழுவதும் வீடியோக்களை மறை';
 }

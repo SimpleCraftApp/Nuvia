@@ -9,6 +9,7 @@ import 'launcher_icon_settings.dart';
 import 'language_settings.dart';
 import '../widgets/v4_picker.dart';
 import '../app/theme.dart';
+import '../media/gallery_client.dart';
 import '../media/gallery_layout.dart';
 import '../media/gallery_options.dart';
 import '../widgets/common.dart';
@@ -492,6 +493,40 @@ class GalleryPreferencesSection extends StatelessWidget {
                 _startup(context),
                 p.setStartup,
               ),
+        ),
+        SettingsRow(
+          icon: Icons.videocam_off_outlined,
+          title: context.l10n.hidePublicVideos,
+          trailing: Switch(
+            value: p.hidePublicVideos,
+            onChanged: p.setHidePublicVideos,
+          ),
+        ),
+        SettingsRow(
+          icon: Icons.filter_alt_outlined,
+          title: context.l10n.defaultMediaFilter,
+          value: p.allowedType(p.defaultMediaFilter).label(context.l10n),
+          onOpen:
+              (anchor) => _select(
+                anchor,
+                p,
+                anchor.l10n.defaultMediaFilter,
+                p.allowedType(p.defaultMediaFilter),
+                {
+                  for (final type in GalleryMediaType.values)
+                    if (p.allowedType(type) == type)
+                      type: type.label(context.l10n),
+                },
+                p.setDefaultMediaFilter,
+              ),
+        ),
+        SettingsRow(
+          icon: Icons.history,
+          title: context.l10n.rememberMediaFilter,
+          trailing: Switch(
+            value: p.rememberMediaFilter,
+            onChanged: p.setRememberMediaFilter,
+          ),
         ),
         SettingsRow(
           icon: Icons.sort_rounded,

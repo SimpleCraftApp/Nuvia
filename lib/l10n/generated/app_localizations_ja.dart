@@ -1536,4 +1536,34 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get metalRose => 'ロゼシャンパン';
+
+  @override
+  String get pinAlbum => 'アルバムを固定';
+
+  @override
+  String get unpinAlbum => '固定を解除';
+
+  @override
+  String get pinnedAlbum => '固定したアルバム';
+
+  @override
+  String get reorderAlbums => 'アルバムを並べ替え';
+
+  @override
+  String get resetAlbumOrder => 'アルバムの順序をリセット';
+
+  @override
+  String get moveUp => '上に移動';
+
+  @override
+  String get moveDown => '下に移動';
+
+  @override
+  String get rememberMediaFilter => 'メディアフィルタを記憶';
+
+  @override
+  String get defaultMediaFilter => '既定のメディアフィルタ';
+
+  @override
+  String get hidePublicVideos => '公開ギャラリー全体で動画を非表示';
 }

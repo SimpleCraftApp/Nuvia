@@ -1,4 +1,5 @@
 import '../l10n/localization.dart';
+import '../widgets/tab_swipe.dart';
 import 'media_confirmation.dart';
 import 'album_actions.dart';
 import 'dart:async';
@@ -490,6 +491,7 @@ class _MediaTimelineState extends State<MediaTimeline>
   GalleryLayout? _layout;
   ScrollHoldController? _hold;
   double? _pinchDistance;
+  ({String uri, double y, double fraction})? _pinchAnchor;
   double _rowFraction = 0;
   int? _pinchColumns;
   bool _suppressTap = false;
@@ -1403,7 +1405,7 @@ class _MediaTimelineState extends State<MediaTimeline>
         widget.columns == null) {
       return;
     }
-    _pointers[event.pointer] = event.position;
+    _pointers[event.pointer] = event.localPosition;
     if (_pointers.length == 2) {
       widget.dockVisibility?.endScroll();
       setState(() => _suppressTap = true);
@@ -1420,7 +1422,7 @@ class _MediaTimelineState extends State<MediaTimeline>
 
   void _pointerMove(PointerMoveEvent event, double width) {
     if (!_pointers.containsKey(event.pointer)) return;
-    _pointers[event.pointer] = event.position;
+    _pointers[event.pointer] = event.localPosition;
     final previous = _pinchDistance;
     final columns = _pinchColumns;
     if (_pointers.length != 2 ||
@@ -1439,7 +1441,30 @@ class _MediaTimelineState extends State<MediaTimeline>
       );
       _pinchDistance = distance;
       _pinchColumns = candidate;
-      if (candidate != columns) widget.onColumnsChanged?.call(candidate);
+      if (candidate != columns) {
+        final layout = _layout;
+        if (layout != null && _scroll.hasClients) {
+          final focal = (_pointers.values.first + _pointers.values.last) / 2;
+          final y = _scroll.offset + focal.dy;
+          final row = layout.near(y);
+          if (row != null) {
+            final x =
+                Directionality.of(context) == TextDirection.rtl
+                    ? width - focal.dx
+                    : focal.dx;
+            final index = (x / (layout.tile + galleryGutter)).floor().clamp(
+              0,
+              row.items.length - 1,
+            );
+            _pinchAnchor = (
+              uri: row.items[index].uri,
+              y: focal.dy,
+              fraction: ((y - row.offset) / row.extent).clamp(0.0, 1.0),
+            );
+          }
+        }
+        widget.onColumnsChanged?.call(candidate);
+      }
     }
   }
 
@@ -1495,10 +1520,16 @@ class _MediaTimelineState extends State<MediaTimeline>
       relativeLabels: Localizations.localeOf(context).languageCode == 'en',
     );
     _layout = layout;
-    if (_resetToStart || anchor != null) {
+    final focal = _pinchAnchor;
+    _pinchAnchor = null;
+    final focalRow = dataChanged ? null : layout.byUri[focal?.uri];
+    if (_resetToStart || anchor != null || focalRow != null) {
       final row = layout.byUri[anchor?.uri];
       final target =
-          _resetToStart || row == null
+          !_resetToStart && focalRow != null && focal != null
+              ? (focalRow.offset + focalRow.extent * focal.fraction - focal.y)
+                  .clamp(0.0, double.infinity)
+              : _resetToStart || row == null
               ? 0.0
               : row.offset + row.extent * _rowFraction;
       final animateGrid =
@@ -1558,6 +1589,7 @@ class _MediaTimelineState extends State<MediaTimeline>
   }
 
   void _open(BuildContext tile, MediaItem item, int edge) async {
+    if (_suppressTap && _pointers.isNotEmpty) return;
     final origin = viewerOrigin(
       tile,
       cornerRadius: NuviaTokens.thumbnailRadius,
@@ -1607,31 +1639,34 @@ class _MediaTimelineState extends State<MediaTimeline>
     final toolbar =
         _inSelection ? _selectionToolbar(context) : const SizedBox();
     final reduced = NuviaMotion.reduced(context, widget.reducedMotion);
-    return PopScope<Object?>(
-      canPop:
-          !widget.active ||
-          (!_inSelection && widget.onBackWithoutSelection == null),
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop || !widget.active) return;
-        if (_inSelection) {
-          _clearSelection();
-        } else {
-          widget.onBackWithoutSelection?.call();
-        }
-      },
-      child: Column(
-        children: [
-          if (reduced)
-            toolbar
-          else
-            AnimatedSize(
-              duration: NuviaMotion.control,
-              curve: NuviaMotion.settle,
-              alignment: Alignment.topCenter,
-              child: toolbar,
-            ),
-          Expanded(child: _vaultSurface(context, _timeline())),
-        ],
+    return TabSwipeBlock(
+      blocked: _inSelection,
+      child: PopScope<Object?>(
+        canPop:
+            !widget.active ||
+            (!_inSelection && widget.onBackWithoutSelection == null),
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop || !widget.active) return;
+          if (_inSelection) {
+            _clearSelection();
+          } else {
+            widget.onBackWithoutSelection?.call();
+          }
+        },
+        child: Column(
+          children: [
+            if (reduced)
+              toolbar
+            else
+              AnimatedSize(
+                duration: NuviaMotion.control,
+                curve: NuviaMotion.settle,
+                alignment: Alignment.topCenter,
+                child: toolbar,
+              ),
+            Expanded(child: _vaultSurface(context, _timeline())),
+          ],
+        ),
       ),
     );
   }

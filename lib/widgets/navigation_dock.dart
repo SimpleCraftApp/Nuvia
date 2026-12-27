@@ -13,12 +13,14 @@ import '../l10n/localization.dart';
 class NuviaNavigationDock extends StatelessWidget {
   const NuviaNavigationDock({
     super.key,
+    this.progress,
     required this.selected,
     required this.onDestinationSelected,
     required this.reducedMotion,
     this.preferences = NavigationPreferences.defaults,
   });
 
+  final double? progress;
   final int selected;
   final ValueChanged<int> onDestinationSelected;
   final bool reducedMotion;
@@ -91,10 +93,10 @@ class NuviaNavigationDock extends StatelessWidget {
       NuviaInterfaceScale.touch(scale) + 14,
       NuviaTokens.dockHeight * scale * preferences.height / 100,
     );
-    final duration = NuviaMotion.duration(
-      reducedMotion,
-      NuviaMotion.navigation,
-    );
+    final duration =
+        progress != null
+            ? Duration.zero
+            : NuviaMotion.duration(reducedMotion, NuviaMotion.navigation);
 
     return RepaintBoundary(
       child: SafeArea(
@@ -158,7 +160,13 @@ class NuviaNavigationDock extends StatelessWidget {
                         );
                         start += slot;
                       }
-                      final indicator = bounds[selected];
+                      final page = progress ?? selected.toDouble();
+                      final indicator =
+                          Rect.lerp(
+                            bounds[page.floor()],
+                            bounds[page.ceil()],
+                            page - page.floor(),
+                          )!;
                       return Stack(
                         children: [
                           Positioned.fill(
