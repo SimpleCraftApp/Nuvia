@@ -349,16 +349,12 @@ class _NuviaShellState extends State<NuviaShell>
               autoHide &&
               MediaQuery.viewInsetsOf(context).bottom == 0,
           reduced: reduced,
-          child: ValueListenableBuilder<double?>(
-            valueListenable: _position,
-            builder:
-                (context, page, _) => NuviaNavigationDock(
-                  progress: page,
-                  preferences: widget.preferences.navigation,
-                  selected: selected,
-                  reducedMotion: reduced,
-                  onDestinationSelected: _selectTab,
-                ),
+          child: NuviaNavigationDock(
+            swipePosition: _position,
+            preferences: widget.preferences.navigation,
+            selected: selected,
+            reducedMotion: reduced,
+            onDestinationSelected: _selectTab,
           ),
         ),
       ),

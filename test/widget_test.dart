@@ -16,6 +16,7 @@ import 'package:nuvia/media/gallery_session.dart';
 import 'package:nuvia/media/gallery_selection.dart';
 import 'package:nuvia/media/vault_pull.dart';
 import 'package:nuvia/widgets/common.dart';
+import 'package:nuvia/widgets/navigation_dock.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -150,6 +151,24 @@ void main() {
       await tester.pump();
       await drag.moveBy(const Offset(-90, 0));
       await tester.pump();
+      final indicator = find.byKey(const ValueKey('dock-indicator'));
+      final before = tester.getCenter(indicator);
+      var dockBuilds = 0;
+      final previousCallback = debugOnRebuildDirtyWidget;
+      debugOnRebuildDirtyWidget = (element, built) {
+        previousCallback?.call(element, built);
+        if (element.widget is NuviaNavigationDock) dockBuilds++;
+      };
+      try {
+        for (var i = 0; i < 6; i++) {
+          await drag.moveBy(const Offset(-20, 0));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      } finally {
+        debugOnRebuildDirtyWidget = previousCallback;
+      }
+      expect(dockBuilds, 0);
+      expect(tester.getCenter(indicator).dx, greaterThan(before.dx));
       await drag.cancel();
       await tester.pumpAndSettle();
       expect(prefs.lastTab, 0);

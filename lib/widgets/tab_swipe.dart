@@ -89,6 +89,7 @@ class _TabSwipeState extends State<TabSwipe>
           (current - 1).clamp(0, 2).toDouble(),
           (current + 1).clamp(0, 2).toDouble(),
         );
+    if (next == (widget.progress.value ?? current.toDouble())) return;
     final target =
         next > current
             ? current + 1
@@ -201,7 +202,10 @@ class _TabSwipeState extends State<TabSwipe>
                               ignoring: i != widget.index || pos != null,
                               child: FractionalTranslation(
                                 translation: Offset((i - page) * sign, 0),
-                                child: child,
+                                child: TickerMode(
+                                  enabled: i == widget.index,
+                                  child: RepaintBoundary(child: child),
+                                ),
                               ),
                             ),
                           ),
