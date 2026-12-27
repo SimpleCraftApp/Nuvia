@@ -110,8 +110,9 @@ class GalleryFilterBar extends StatelessWidget {
                                     in <String, String>{
                                       'size>100MB':
                                           '${context.l10n.size} > 100 MB',
-                                      'duration>5m':
-                                          '${context.l10n.videoDuration} > 5:00',
+                                      if (!hideVideos)
+                                        'duration>5m':
+                                            '${context.l10n.videoDuration} > 5:00',
                                       'is:4k': '4K · ≥ 3840 px',
                                       'is:landscape':
                                           context.l10n.filterLandscape,

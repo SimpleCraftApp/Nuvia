@@ -1615,7 +1615,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get reorderAlbums => 'Reordenar álbuns';
 
   @override
-  String get resetAlbumOrder => 'Repor ordem dos álbuns';
+  String get resetAlbumOrder => 'Redefinir ordem dos álbuns';
 
   @override
   String get moveUp => 'Mover para cima';
@@ -1624,10 +1624,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get moveDown => 'Mover para baixo';
 
   @override
-  String get rememberMediaFilter => 'Memorizar filtro de multimédia';
+  String get rememberMediaFilter => 'Lembrar filtro de mídia';
 
   @override
-  String get defaultMediaFilter => 'Filtro de multimédia predefinido';
+  String get defaultMediaFilter => 'Filtro de mídia padrão';
 
   @override
   String get hidePublicVideos => 'Ocultar vídeos em toda a galeria pública';

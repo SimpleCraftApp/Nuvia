@@ -220,7 +220,12 @@ class _PhotosScreenState extends State<PhotosScreen> {
                 onBackWithoutSelection:
                     _searching ? () => _clearSearch(close: true) : null,
                 onVaultPull:
-                    !_searching && filter == allGalleryItems
+                    !_searching &&
+                            _type == GalleryMediaType.all &&
+                            _search.isEmpty &&
+                            _dates == null &&
+                            _folder == null &&
+                            !_favorites
                         ? widget.onVaultPull
                         : null,
               ),

@@ -321,6 +321,8 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
     }
     final order = widget.preferences?.albumOrder;
     final visible = order?.apply(_albums) ?? _albums;
+    final pinnedCount =
+        visible.takeWhile((a) => order?.pinned(a.key) ?? false).length;
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = widget.density == GalleryDensity.compact;
@@ -335,6 +337,45 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
                 2 * NuviaTokens.gutter -
                 (columns - 1) * 10) /
             columns;
+        Widget albumGrid(int start, int end, double bottom) => SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            NuviaTokens.gutter,
+            0,
+            NuviaTokens.gutter,
+            bottom,
+          ),
+          sliver: SliverGrid.builder(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 16,
+              mainAxisExtent: width / 1.22 + titleHeight + footHeight + 12,
+            ),
+            itemCount: end - start,
+            itemBuilder: (context, index) {
+              final album = visible[start + index];
+              return AlbumTile(
+                key: ValueKey(album.key),
+                pinned: start + index < pinnedCount,
+                title: album.name,
+                count: album.count,
+                onTap: () => _open(album),
+                onLongPress: () => _albumMenu(album),
+                thumbnail:
+                    album.cover == null
+                        ? const Center(child: Icon(Icons.folder_outlined))
+                        : MediaThumbnail(
+                          key: ValueKey(widget.session.permissionsRevision),
+                          session: widget.session,
+                          item: album.cover!,
+                          edge: 320,
+                          active: widget.active,
+                        ),
+              );
+            },
+          ),
+        );
+        final bottom = 12 + MediaQuery.paddingOf(context).bottom;
         final albums = CustomScrollView(
           key: const PageStorageKey('albums-scroll'),
           slivers: [
@@ -357,44 +398,14 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
                 ),
               ),
             ),
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                NuviaTokens.gutter,
+            if (pinnedCount > 0)
+              albumGrid(
                 0,
-                NuviaTokens.gutter,
-                12 + MediaQuery.paddingOf(context).bottom,
+                pinnedCount,
+                pinnedCount == visible.length ? bottom : 16,
               ),
-              sliver: SliverGrid.builder(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 16,
-                  mainAxisExtent: width / 1.22 + titleHeight + footHeight + 12,
-                ),
-                itemCount: _albums.length,
-                itemBuilder: (context, index) {
-                  final album = visible[index];
-                  return AlbumTile(
-                    key: ValueKey(album.key),
-                    pinned: order?.pinned(album.key) ?? false,
-                    title: album.name,
-                    count: album.count,
-                    onTap: () => _open(album),
-                    onLongPress: () => _albumMenu(album),
-                    thumbnail:
-                        album.cover == null
-                            ? const Center(child: Icon(Icons.folder_outlined))
-                            : MediaThumbnail(
-                              key: ValueKey(widget.session.permissionsRevision),
-                              session: widget.session,
-                              item: album.cover!,
-                              edge: 320,
-                              active: widget.active,
-                            ),
-                  );
-                },
-              ),
-            ),
+            if (pinnedCount < visible.length)
+              albumGrid(pinnedCount, visible.length, bottom),
           ],
         );
         return GalleryDockScrollRegion(

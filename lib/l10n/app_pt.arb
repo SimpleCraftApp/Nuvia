@@ -427,10 +427,10 @@
   "unpinAlbum": "Desafixar álbum",
   "pinnedAlbum": "Álbum fixado",
   "reorderAlbums": "Reordenar álbuns",
-  "resetAlbumOrder": "Repor ordem dos álbuns",
+  "resetAlbumOrder": "Redefinir ordem dos álbuns",
   "moveUp": "Mover para cima",
   "moveDown": "Mover para baixo",
-  "rememberMediaFilter": "Memorizar filtro de multimédia",
-  "defaultMediaFilter": "Filtro de multimédia predefinido",
+  "rememberMediaFilter": "Lembrar filtro de mídia",
+  "defaultMediaFilter": "Filtro de mídia padrão",
   "hidePublicVideos": "Ocultar vídeos em toda a galeria pública"
 }

@@ -289,6 +289,7 @@ class _NuviaShellState extends State<NuviaShell>
                   reduced: reduced,
                   select: (index) => _selectTab(index, swipe: true),
                   visit: (index) {
+                    _dockVisibility.show();
                     if (!_visited.contains(index)) {
                       setState(() => _visited.add(index));
                     }

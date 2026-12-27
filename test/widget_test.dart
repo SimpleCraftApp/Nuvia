@@ -97,6 +97,43 @@ void main() {
       expect((await restart()).mediaFilter, GalleryMediaType.photos);
     },
   );
+  testWidgets('album menu pins, reorders and resets without file operations', (
+    tester,
+  ) async {
+    final one = folder('primary', '1'),
+        two = folder('primary', '2'),
+        three = folder('sd', '3');
+    final gallery = FakeGallery()..deviceAlbums = [one, two, three];
+    addTearDown(gallery.events.close);
+    final prefs = PreferencesController(channel: channel)
+      ..setStartup(StartupTab.albums);
+    await tester.pumpWidget(NuviaApp(preferences: prefs, gallery: gallery));
+    await tester.pumpAndSettle();
+    Future<void> action(String album, String label) async {
+      await tester.ensureVisible(find.text(album));
+      await tester.pumpAndSettle();
+      await tester.longPress(find.text(album), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    await action('Folder 2', 'Pin album');
+    expect(prefs.albumOrder.apply(gallery.deviceAlbums), [two, one, three]);
+    await action('Folder 3', 'Pin album');
+    await action('Folder 3', 'Reorder albums');
+    await tester.tap(find.byTooltip('Move up').hitTestable().at(1));
+    await tester.pumpAndSettle();
+    expect(prefs.albumOrder.apply(gallery.deviceAlbums), [three, two, one]);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await action('Folder 2', 'Unpin album');
+    expect(prefs.albumOrder.pinned(two.key), isFalse);
+    await action('Folder 3', 'Reset album order');
+    expect(prefs.albumOrder.apply(gallery.deviceAlbums), [one, two, three]);
+    expect(gallery.opened, isNull);
+  });
+
   testWidgets(
     'tab drags cancel or commit and album pinch preserves the route',
     (tester) async {

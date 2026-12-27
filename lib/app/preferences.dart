@@ -94,10 +94,6 @@ class PreferencesController extends ChangeNotifier {
   void setDefaultMediaFilter(GalleryMediaType type) {
     defaultMediaFilter = type;
     _save('defaultMediaFilter', type.name);
-    if (rememberMediaFilter) {
-      rememberMediaFilter = false;
-      _save('rememberMediaFilter', false);
-    }
     chooseMediaFilter(type);
   }
 
