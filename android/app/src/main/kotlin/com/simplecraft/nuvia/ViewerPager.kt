@@ -73,6 +73,7 @@ internal class ViewerPager(
     private var settlingTarget: PageDirection? = null
     private val settleCurve = DecelerateInterpolator()
     private var doubleTapped = false
+    private var quickScaling = false
     private var focus = PhotoPoint(0.0, 0.0)
     private val taps = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(event: MotionEvent): Boolean = true
@@ -90,7 +91,7 @@ internal class ViewerPager(
         override fun onDoubleTapEvent(event: MotionEvent): Boolean = true
 
         override fun onLongPress(event: MotionEvent) {
-            if (!moved && !pinched && !dismissing && direction == null && settling == null &&
+            if (!doubleTapped && !moved && !pinched && !dismissing && direction == null && settling == null &&
                 onPhotoLongPress?.invoke(PhotoPoint(event.x.toDouble(), event.y.toDouble())) == true) {
                 skipTouch = true
             }
@@ -109,7 +110,10 @@ internal class ViewerPager(
             focus = next
             return true
         }
-    }).apply { isQuickScaleEnabled = false }
+    }).apply {
+        // The pager owns second-tap arbitration, including OCR and video gestures.
+        isQuickScaleEnabled = false
+    }
 
     init {
         isClickable = true
@@ -226,6 +230,7 @@ internal class ViewerPager(
         scale.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                quickScaling = false
                 downX = event.x
                 downY = event.y
                 lastX = downX
@@ -262,7 +267,22 @@ internal class ViewerPager(
             }
             MotionEvent.ACTION_MOVE -> if (event.pointerCount == 1 && !scale.isInProgress) {
                 if (!pinched) taps.onTouchEvent(event)
-                drag(event.x, event.y)
+                if (doubleTapped && picture != null && !pinched) {
+                    // Claim the whole second tap. Crossing slop permanently cancels the toggle,
+                    // even if the finger reverses direction or reaches a scale boundary.
+                    val dy = event.y - downY
+                    moved = moved || abs(dy) >= slop || abs(event.x - downX) >= slop
+                    if (quickScaling || abs(dy) >= slop) {
+                        if (!quickScaling) {
+                            quickScaling = true
+                            lastY = downY + if (dy > 0) slop else -slop
+                            focus = PhotoPoint(downX.toDouble(), downY.toDouble())
+                        }
+                        val factor = kotlin.math.exp((event.y - lastY) / (160f * density))
+                        picture?.zoomBy(factor, focus, focus)
+                        lastY = event.y
+                    }
+                } else drag(event.x, event.y)
             }
             MotionEvent.ACTION_UP -> {
                 velocity?.computeCurrentVelocity(1000, touchConfig.scaledMaximumFlingVelocity.toFloat())
