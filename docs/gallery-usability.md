@@ -19,3 +19,11 @@ Gallery settings offer a startup media filter, an optional remembered filter and
 ## Device validation
 
 Exercise both drag and accessible reordering, removable storage mount changes, manual album renames and permission changes. Check swipes from the center and system edges with gesture and three-button navigation. Check RTL, landscape, large-screen panes, screen reader actions and reduced motion. Exercise repeat zoom, pinch, swipe-to-dismiss, video seeking and Live Text with mixed media. Check cold and warm caches on a large library and compare frame pacing with RC.2 on 60, 90 and 120 Hz hardware.
+
+### Comparing performance builds
+
+Use the same Flutter build mode, device and synthetic gallery for an A/B comparison. Debug builds retain the Dart kernel, debug engine and unminified Android code. Profile builds compile Dart ahead of time and retain frame timing and profiling support. The RC.2 release APK is smaller because it uses release Flutter binaries together with R8 and resource shrinking.
+
+When a local development build explicitly selects ARM64 or another ABI, Gradle packages JNI libraries for the selected ABI alongside the matching Flutter engine. The APK retains the existing development signing identity. An official release installation uses a different certificate and requires a separate test device or an isolated test environment for these artifacts.
+
+Interactive swipes update the indicator independently of the dock's labels and glass layout. Neighbor pages retain browsing state but stop their tickers while inactive. The widget test verifies that the full navigation dock does not rebuild during six consecutive swipe frames.

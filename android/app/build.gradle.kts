@@ -84,6 +84,24 @@ android {
         keyPassword = releasePassword
     }
 
+    val targetAbis = providers.gradleProperty("target-platform").orNull?.split(",")?.mapNotNull {
+        when (it) {
+            "android-arm" -> "armeabi-v7a"
+            "android-arm64" -> "arm64-v8a"
+            "android-x86" -> "x86"
+            "android-x64" -> "x86_64"
+            else -> null
+        }
+    }.orEmpty()
+    buildTypes.configureEach {
+        // Flutter filters its own engine, but JNI libraries from AARs also
+        // need the same ABI selection in local development APKs.
+        if (name in setOf("debug", "profile") && targetAbis.isNotEmpty() &&
+            !providers.gradleProperty("split-per-abi").isPresent) {
+            ndk.abiFilters.addAll(targetAbis)
+        }
+    }
+
     buildTypes.getByName("release") {
         signingConfig = production
         // Flutter 3.29 filters its own libraries, but not JNI libraries in AARs.
