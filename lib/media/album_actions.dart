@@ -12,6 +12,7 @@ Future<bool> editDeviceAlbum(
   BuildContext context,
   GallerySession session, {
   DeviceAlbum? album,
+  ValueChanged<String>? onRenamed,
   bool reduced = false,
 }) async {
   final strings = context.l10n;
@@ -85,6 +86,7 @@ Future<bool> editDeviceAlbum(
       }),
     ),
   );
+  if (status == 'complete' && album != null) onRenamed?.call(input);
   return status == 'complete';
 }
 

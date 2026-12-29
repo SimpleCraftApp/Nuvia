@@ -422,5 +422,15 @@
   "referencePhoto": "비교용으로 유지",
   "metalChampagne": "샴페인",
   "metalBronze": "브론즈",
-  "metalRose": "로제 샴페인"
+  "metalRose": "로제 샴페인",
+  "pinAlbum": "앨범 고정",
+  "unpinAlbum": "앨범 고정 해제",
+  "pinnedAlbum": "고정된 앨범",
+  "reorderAlbums": "앨범 순서 변경",
+  "resetAlbumOrder": "앨범 순서 초기화",
+  "moveUp": "위로 이동",
+  "moveDown": "아래로 이동",
+  "rememberMediaFilter": "미디어 필터 기억",
+  "defaultMediaFilter": "기본 미디어 필터",
+  "hidePublicVideos": "공개 갤러리 전체에서 동영상 숨기기"
 }

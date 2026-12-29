@@ -122,6 +122,26 @@ internal class PrivateTransfers(private val context: Context, private val storag
         return id
     }
 
+    /**
+     * Move one authenticated item into the public media collection. A failed or
+     * interrupted publication never authorizes removal of the Vault original.
+     * If interruption happens after publication, the public copy stays put.
+     */
+    fun moveOut(a: VaultSession.StorageAccess, item: PrivateItem, cancel: CancellationSignal,
+                progress: (Long) -> Unit): Uri {
+        val uri = export(a, item, downloads = false, cancel, progress)
+        check(a, cancel)
+        val pending = MediaStore.MediaColumns.IS_PENDING
+        val published = resolver.query(uri, arrayOf(pending), null, null, null, cancel)?.use {
+            it.moveToFirst() && !it.isNull(0) && it.getInt(0) == 0
+        } == true
+        if (!published) throw VaultFailure(VaultFault.COMMIT_UNCERTAIN)
+        val length = resolver.openFileDescriptor(uri, "r", cancel)?.use { it.statSize }
+        if (length != item.bytes) throw VaultFailure(VaultFault.COMMIT_UNCERTAIN)
+        storage.removeMovedItem(a, item, cancel)
+        return uri
+    }
+
     fun export(a: VaultSession.StorageAccess, v: PrivateItem, downloads: Boolean, cancel: CancellationSignal,
                progress: (Long) -> Unit): Uri {
         require(!v.album && v.state == "ready" && storage.catalog(a) { it.item(v.id) } == v)

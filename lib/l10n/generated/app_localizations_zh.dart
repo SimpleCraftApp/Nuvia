@@ -1517,6 +1517,36 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get metalRose => '玫瑰香槟';
+
+  @override
+  String get pinAlbum => '置顶相册';
+
+  @override
+  String get unpinAlbum => '取消置顶';
+
+  @override
+  String get pinnedAlbum => '已置顶的相册';
+
+  @override
+  String get reorderAlbums => '调整相册顺序';
+
+  @override
+  String get resetAlbumOrder => '重置相册顺序';
+
+  @override
+  String get moveUp => '上移';
+
+  @override
+  String get moveDown => '下移';
+
+  @override
+  String get rememberMediaFilter => '记住媒体筛选条件';
+
+  @override
+  String get defaultMediaFilter => '默认媒体筛选条件';
+
+  @override
+  String get hidePublicVideos => '在整个公开图库中隐藏视频';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -3032,6 +3062,36 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get metalRose => '玫瑰香槟';
+
+  @override
+  String get pinAlbum => '置顶相册';
+
+  @override
+  String get unpinAlbum => '取消置顶';
+
+  @override
+  String get pinnedAlbum => '已置顶的相册';
+
+  @override
+  String get reorderAlbums => '调整相册顺序';
+
+  @override
+  String get resetAlbumOrder => '重置相册顺序';
+
+  @override
+  String get moveUp => '上移';
+
+  @override
+  String get moveDown => '下移';
+
+  @override
+  String get rememberMediaFilter => '记住媒体筛选条件';
+
+  @override
+  String get defaultMediaFilter => '默认媒体筛选条件';
+
+  @override
+  String get hidePublicVideos => '在整个公开图库中隐藏视频';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -4547,4 +4607,34 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get metalRose => '玫瑰香檳';
+
+  @override
+  String get pinAlbum => '將相簿置頂';
+
+  @override
+  String get unpinAlbum => '取消置頂';
+
+  @override
+  String get pinnedAlbum => '已置頂的相簿';
+
+  @override
+  String get reorderAlbums => '調整相簿順序';
+
+  @override
+  String get resetAlbumOrder => '重設相簿順序';
+
+  @override
+  String get moveUp => '上移';
+
+  @override
+  String get moveDown => '下移';
+
+  @override
+  String get rememberMediaFilter => '記住媒體篩選條件';
+
+  @override
+  String get defaultMediaFilter => '預設媒體篩選條件';
+
+  @override
+  String get hidePublicVideos => '在整個公開圖庫中隱藏影片';
 }

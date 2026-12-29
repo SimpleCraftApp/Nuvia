@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vault_move_out_action">Mover fuera de la Bóveda privada</string>
+    <string name="vault_move_out_confirmation">Estos archivos serán visibles en la galería. Nuvia elimina cada original de la bóveda después de verificarlo y guardarlo en la galería.</string>
+    <string name="vault_move_out_complete">Movido a la galería.</string>
+    <string name="vault_move_out_incomplete">No se completó el traslado. Revisa la galería y la Bóveda privada antes de volver a intentarlo.</string>
+</resources>

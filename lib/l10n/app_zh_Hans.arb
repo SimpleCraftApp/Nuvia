@@ -422,5 +422,15 @@
   "referencePhoto": "保留以供比较",
   "metalChampagne": "香槟金",
   "metalBronze": "古铜色",
-  "metalRose": "玫瑰香槟"
+  "metalRose": "玫瑰香槟",
+  "pinAlbum": "置顶相册",
+  "unpinAlbum": "取消置顶",
+  "pinnedAlbum": "已置顶的相册",
+  "reorderAlbums": "调整相册顺序",
+  "resetAlbumOrder": "重置相册顺序",
+  "moveUp": "上移",
+  "moveDown": "下移",
+  "rememberMediaFilter": "记住媒体筛选条件",
+  "defaultMediaFilter": "默认媒体筛选条件",
+  "hidePublicVideos": "在整个公开图库中隐藏视频"
 }

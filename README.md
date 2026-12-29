@@ -85,3 +85,7 @@ Start with the [contribution guide](CONTRIBUTING.md) and [code of conduct](CODE_
 Nuvia application source © SimpleCraft, licensed under the [GNU GPL version 3 only](LICENSE) (`GPL-3.0-only`). Third-party software, fonts, models and promotional materials retain their own terms. Thank you to the Flutter, AndroidX, Media3, SQLCipher and Tesseract communities.
 
 [Third-party notices and artwork credits](THIRD_PARTY_NOTICES.md) · [Brand guidance](TRADEMARKS.md) · [Changelog](CHANGELOG.md)
+
+## F-Droid metadata
+
+The source tree includes [F-Droid listing metadata](docs/f-droid.md). See [Gallery usability](docs/gallery-usability.md) for the unreleased gallery controls and testing scope. Packaging review is tracked in [request #5131](https://gitlab.com/fdroid/rfp/-/work_items/5131).

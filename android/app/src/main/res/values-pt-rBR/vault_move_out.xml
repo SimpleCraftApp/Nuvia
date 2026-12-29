@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vault_move_out_action">Mover para fora do Cofre Privado</string>
+    <string name="vault_move_out_confirmation">Esses arquivos ficarão visíveis na galeria. O Nuvia remove cada original do cofre depois de verificar e salvar o arquivo na galeria.</string>
+    <string name="vault_move_out_complete">Movido para a galeria.</string>
+    <string name="vault_move_out_incomplete">A transferência não foi concluída. Verifique a galeria e o Cofre Privado antes de tentar novamente.</string>
+</resources>

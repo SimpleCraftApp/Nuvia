@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vault_move_out_action">Déplacer hors du Coffre privé</string>
+    <string name="vault_move_out_confirmation">Ces fichiers seront visibles dans la galerie. Nuvia retire chaque original du coffre après avoir vérifié et enregistré le fichier dans la galerie.</string>
+    <string name="vault_move_out_complete">Déplacement vers la galerie terminé.</string>
+    <string name="vault_move_out_incomplete">Déplacement incomplet. Vérifiez la galerie et le Coffre privé avant de réessayer.</string>
+</resources>

@@ -41,8 +41,17 @@ class GalleryProviderReliabilityTest {
                 after = OrderKey(tail["orderValue"], tail["id"] as Long, tail["video"] as Boolean)
             } while (true)
             assertEquals(416, seen.size)
-            assertEquals(320, repo.albums(listOf(MediaKind.IMAGE), signal, "Other")
-                .single { it["bucket"] == key.bucket && it["volume"] == key.volume }["count"])
+            val photos = repo.albums(listOf(MediaKind.IMAGE), signal, "Other")
+                .single { it["bucket"] == key.bucket && it["volume"] == key.volume }
+            assertEquals(320, photos["count"])
+            assertEquals(false, (photos["cover"] as Map<*, *>)["video"])
+            val filtered = repo.page(kinds, 48, null, key, signal, GallerySort.addedNewest,
+                filter = MediaFilter(type = MediaType.photos))
+            assertEquals(48, filtered.size)
+            assertTrue(filtered.all { it["video"] == false })
+            assertEquals(416, repo.albums(kinds, signal, "Other").single {
+                it["bucket"] == key.bucket && it["volume"] == key.volume
+            }["count"])
         } finally {
             for (kind in kinds) deleteOwnedFixtures(folder, kind)
         }

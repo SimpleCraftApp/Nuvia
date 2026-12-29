@@ -437,7 +437,8 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                 label.startsWith(host.getString(R.string.text_lock)) -> VaultGlyph.LOCK
                 label.startsWith(host.getString(R.string.text_sort)) -> VaultGlyph.SORT
                 label.contains(host.getString(R.string.text_favorites)) -> VaultGlyph.FAVORITE
-                label.startsWith(host.getString(R.string.text_export)) -> VaultGlyph.UPLOAD
+                label == host.getString(R.string.vault_move_out_action) ||
+                    label.startsWith(host.getString(R.string.text_export)) -> VaultGlyph.UPLOAD
                 label.startsWith(host.getString(R.string.text_delete)) || label.startsWith(host.getString(R.string.text_remove_album)) -> VaultGlyph.DELETE
                 label.startsWith(host.getString(R.string.text_rename)) -> VaultGlyph.EDIT
                 label == host.getString(R.string.text_details) -> VaultGlyph.INFO
@@ -1687,6 +1688,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
         if (rows.none { it.id in ids && it.album }) {
             choices += host.getString(R.string.text_add_to_favorites) to { setSelectedFavorites(ids, true) }
             choices += host.getString(R.string.text_remove_from_favorites) to { setSelectedFavorites(ids, false) }
+            choices += host.getString(R.string.vault_move_out_action) to { moveOut(ids) }
             choices += host.getString(R.string.text_export_copies) to {
                 sheet(host.getString(R.string.text_export_copies_to), listOf(
                     SheetRow(host.getString(R.string.text_downloads), host.getString(R.string.text_save_in_downloads_nuvia), VaultGlyph.DOWNLOAD) { export(ids, true) },
@@ -1777,6 +1779,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
     private fun <T> batch(title:String, inputs:List<T>, action:(T,CancellationSignal,(String)->Unit)->Unit,
                           success: String = host.getString(R.string.text_complete), finish:(Boolean)->Unit = {},
                           transferFeedback: Boolean = false,
+                          failureMessage: String? = null,
                           settled: (Int, Boolean) -> Unit = { _, _ -> }) {
         reset(); layout(title); busy=true
         val cancel=CancellationSignal(); signal=cancel
@@ -1808,7 +1811,7 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     completed++
                 }
                 catch(e:Exception) {
-                    val reason=when((e as? VaultFailure)?.fault){
+                    val reason=failureMessage ?: when((e as? VaultFailure)?.fault){
                         VaultFault.COMMIT_UNCERTAIN -> "publication uncertain; original kept"
                         VaultFault.NO_SPACE -> "insufficient storage"
                         VaultFault.SOURCE_CHANGED -> "source changed; original kept"
@@ -1917,6 +1920,24 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
             true
         }
     }
+    private fun moveOut(ids: List<UUID>) {
+        val title = host.getString(R.string.vault_move_out_action)
+        confirm(title, host.getString(R.string.vault_move_out_confirmation), host.getString(R.string.text_move)) {
+            batch(title, ids, { id, cancel, progress ->
+                val item = store.catalog(access, cancel, waitMillis = 750) { requireNotNull(it.item(id)) }
+                var next = 0L
+                transfers.moveOut(access, item, cancel) { written ->
+                    if (written >= next) {
+                        progress("${written * 100 / item.bytes.coerceAtLeast(1)}%")
+                        next = written + 1024 * 1024
+                    }
+                }
+                main.post { cache.snapshot().keys.filter { it.id == id }.forEach(cache::remove) }
+            }, success = host.getString(R.string.vault_move_out_complete), transferFeedback = true,
+                failureMessage = host.getString(R.string.vault_move_out_incomplete))
+        }
+    }
+
     private fun export(ids:List<UUID>,downloads:Boolean) = confirm(host.getString(R.string.copy_export_unencrypted_copies),
         host.getString(R.string.text_exported_files_will_be_visible_outside_private_vault),host.getString(R.string.text_export)) {
         batch(host.getString(R.string.text_export),ids,{id,c,progress ->
@@ -2116,6 +2137,9 @@ internal class PrivateGallery(private val host: VaultActivity, private val servi
                     })
                     if (item.parent != null) add(ViewerMenuAction(host.getString(R.string.text_use_as_album_cover), VaultGlyph.PHOTOS) {
                         if (active()) change { it.cover(item.id) }
+                    })
+                    add(ViewerMenuAction(host.getString(R.string.vault_move_out_action), VaultGlyph.UPLOAD) {
+                        if (active()) moveOut(listOf(item.id))
                     })
                     add(ViewerMenuAction(host.getString(R.string.text_export_copies), VaultGlyph.DOWNLOAD) {
                         if (active()) sheet(host.getString(R.string.text_export_copies_to), listOf(

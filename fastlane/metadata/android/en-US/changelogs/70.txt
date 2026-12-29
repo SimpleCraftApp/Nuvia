@@ -1,0 +1,1 @@
+Removed Rate us from Settings, the unused Google Play listing launcher and their associated translations.

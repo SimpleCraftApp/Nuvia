@@ -37,7 +37,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
     }
     private var favoriteUpdate: FavoriteUpdate? = null
     private data class AlbumScan(
-        val scope: MediaReadAccess, val revision: Int, val cacheGeneration: Int, val otherLabel: String,
+        val scope: MediaReadAccess, val revision: Int, val cacheGeneration: Int, val otherLabel: String, val hideVideos: Boolean,
     )
     private val methods = MethodChannel(messenger, "com.simplecraft.nuvia/gallery")
     private val events = EventChannel(messenger, "com.simplecraft.nuvia/gallery_changes")
@@ -372,8 +372,9 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
             return
         }
         val fullAccess = scope.images && scope.videos
+        val hideVideos = call.argument<Boolean>("hideVideos") == true
         val albumScan = if (call.method == "albums")
-            AlbumScan(scope, mediaRevision, albumCacheGeneration, activity.getString(R.string.other_media_album))
+            AlbumScan(scope, mediaRevision, albumCacheGeneration, activity.getString(R.string.other_media_album), hideVideos)
         else null
         val cacheKey = albumScan?.takeIf { observing && fullAccess }
         if (cacheKey != null) albumSnapshot?.takeIf { it.first == cacheKey }?.let {
@@ -405,7 +406,7 @@ internal class GalleryBridge(private val activity: Activity, messenger: BinaryMe
         reads.submit(request, albumScan, read = { signal ->
             if (reconcile) repository.reconcileFavorites(MediaStore.getExternalVolumeNames(activity), signal)
             when (call.method) {
-                "albums" -> repository.albums(kinds, signal, requireNotNull(albumScan).otherLabel)
+                "albums" -> repository.albums(if (hideVideos) kinds.filterNot { it.video } else kinds, signal, requireNotNull(albumScan).otherLabel)
                     .let { publicAlbums.includeEmpty(it, signal) }
                 "window" -> repository.window(kinds, limit,
                     requireNotNull(after), album, signal, sort, filter).mapValues { (_, rows) ->

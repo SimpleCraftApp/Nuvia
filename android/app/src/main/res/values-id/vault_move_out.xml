@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vault_move_out_action">Pindahkan dari Brankas Pribadi</string>
+    <string name="vault_move_out_confirmation">File ini akan terlihat di galeri. Nuvia menghapus setiap file asli dari brankas setelah memeriksa dan menyimpannya ke galeri.</string>
+    <string name="vault_move_out_complete">Dipindahkan ke galeri.</string>
+    <string name="vault_move_out_incomplete">Pemindahan belum selesai. Periksa galeri dan Brankas Pribadi sebelum mencoba lagi.</string>
+</resources>

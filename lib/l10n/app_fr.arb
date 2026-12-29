@@ -422,5 +422,15 @@
   "referencePhoto": "Conserver pour comparer",
   "metalChampagne": "Champagne",
   "metalBronze": "Bronze",
-  "metalRose": "Champagne rosé"
+  "metalRose": "Champagne rosé",
+  "pinAlbum": "Épingler l’album",
+  "unpinAlbum": "Détacher l’album",
+  "pinnedAlbum": "Album épinglé",
+  "reorderAlbums": "Réorganiser les albums",
+  "resetAlbumOrder": "Réinitialiser l’ordre des albums",
+  "moveUp": "Monter",
+  "moveDown": "Descendre",
+  "rememberMediaFilter": "Mémoriser le filtre multimédia",
+  "defaultMediaFilter": "Filtre multimédia par défaut",
+  "hidePublicVideos": "Masquer les vidéos dans toute la galerie publique"
 }

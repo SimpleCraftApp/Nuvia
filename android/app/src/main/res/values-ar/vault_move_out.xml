@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vault_move_out_action">نقل من الخزنة الخاصة</string>
+    <string name="vault_move_out_confirmation">ستظهر هذه الملفات في المعرض. يحذف Nuvia كل ملف أصلي من الخزنة بعد التحقق منه وحفظه في المعرض.</string>
+    <string name="vault_move_out_complete">تم النقل إلى المعرض.</string>
+    <string name="vault_move_out_incomplete">لم يكتمل النقل. تحقق من المعرض والخزنة الخاصة قبل إعادة المحاولة.</string>
+</resources>

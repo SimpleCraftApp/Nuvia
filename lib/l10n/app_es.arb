@@ -422,5 +422,15 @@
   "referencePhoto": "Conservar para comparar",
   "metalChampagne": "Champán",
   "metalBronze": "Bronce",
-  "metalRose": "Champán rosado"
+  "metalRose": "Champán rosado",
+  "pinAlbum": "Fijar álbum",
+  "unpinAlbum": "Desfijar álbum",
+  "pinnedAlbum": "Álbum fijado",
+  "reorderAlbums": "Reordenar álbumes",
+  "resetAlbumOrder": "Restablecer orden de álbumes",
+  "moveUp": "Subir",
+  "moveDown": "Bajar",
+  "rememberMediaFilter": "Recordar filtro multimedia",
+  "defaultMediaFilter": "Filtro multimedia predeterminado",
+  "hidePublicVideos": "Ocultar vídeos en toda la galería pública"
 }

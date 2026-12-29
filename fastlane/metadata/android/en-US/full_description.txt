@@ -1,0 +1,9 @@
+Nuvia is a free, open-source gallery for the photos and videos on your Android device. Browse and organize your library offline.
+
+Browse a timeline or device albums, save Favorites and find media with search and filters. View photos full screen with zoom, play videos and browse supported animated images. Customize the theme, typography, grid density, launcher icon and navigation dock.
+
+Use Live Text to select and copy text from images. Offline recognition supports English, French, German, Spanish, Portuguese and Indonesian. Exact Duplicate Finder checks file contents to find identical copies and lets you review them before taking action.
+
+Keep sensitive media in a separate encrypted Private Vault. Protect access with App Lock and create local encrypted backups for Gallery and Private Vault. Use the app without an account, advertising or analytics.
+
+The app works with the media access you grant in Android. Sharing or opening links is initiated by you and can hand off to another app.

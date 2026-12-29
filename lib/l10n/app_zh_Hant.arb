@@ -422,5 +422,15 @@
   "referencePhoto": "保留以供比較",
   "metalChampagne": "香檳金",
   "metalBronze": "古銅色",
-  "metalRose": "玫瑰香檳"
+  "metalRose": "玫瑰香檳",
+  "pinAlbum": "將相簿置頂",
+  "unpinAlbum": "取消置頂",
+  "pinnedAlbum": "已置頂的相簿",
+  "reorderAlbums": "調整相簿順序",
+  "resetAlbumOrder": "重設相簿順序",
+  "moveUp": "上移",
+  "moveDown": "下移",
+  "rememberMediaFilter": "記住媒體篩選條件",
+  "defaultMediaFilter": "預設媒體篩選條件",
+  "hidePublicVideos": "在整個公開圖庫中隱藏影片"
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vault_move_out_action">निजी वॉल्ट से बाहर ले जाएँ</string>
+    <string name="vault_move_out_confirmation">ये फ़ाइलें गैलरी में दिखाई देंगी। Nuvia हर फ़ाइल को सत्यापित करके गैलरी में सहेजने के बाद उसकी मूल फ़ाइल वॉल्ट से हटाता है।</string>
+    <string name="vault_move_out_complete">गैलरी में ले जाया गया।</string>
+    <string name="vault_move_out_incomplete">स्थानांतरण पूरा नहीं हुआ। दोबारा कोशिश करने से पहले गैलरी और निजी वॉल्ट देखें।</string>
+</resources>

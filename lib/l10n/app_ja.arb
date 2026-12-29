@@ -422,5 +422,15 @@
   "referencePhoto": "比較用に残す",
   "metalChampagne": "シャンパン",
   "metalBronze": "ブロンズ",
-  "metalRose": "ロゼシャンパン"
+  "metalRose": "ロゼシャンパン",
+  "pinAlbum": "アルバムを固定",
+  "unpinAlbum": "固定を解除",
+  "pinnedAlbum": "固定したアルバム",
+  "reorderAlbums": "アルバムを並べ替え",
+  "resetAlbumOrder": "アルバムの順序をリセット",
+  "moveUp": "上に移動",
+  "moveDown": "下に移動",
+  "rememberMediaFilter": "メディアフィルタを記憶",
+  "defaultMediaFilter": "既定のメディアフィルタ",
+  "hidePublicVideos": "公開ギャラリー全体で動画を非表示"
 }

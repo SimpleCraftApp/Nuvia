@@ -235,6 +235,27 @@ class ViewerActivityTest {
             val item = ViewerMedia.parse(large.toString(), "a-zoom.jpg", GallerySort.nameAscending)!!
             ActivityScenario.launch<MediaViewerActivity>(ViewerLaunch(GallerySort.nameAscending, album, item).intent(context)).use { scenario ->
                 await(scenario) { pager(it)?.picture?.width?.let { w -> w > 0 } == true && canGoForward(it) }
+                scenario.onActivity {
+                    val view = requireNotNull(pager(it))
+                    val photo = requireNotNull(view.picture)
+                    val now = SystemClock.uptimeMillis()
+                    val x = view.width * .5f
+                    val y = view.height * .5f
+                    event(view, now-420, now-420, MotionEvent.ACTION_DOWN, x, y)
+                    event(view, now-420, now-400, MotionEvent.ACTION_UP, x, y)
+                    event(view, now-310, now-310, MotionEvent.ACTION_DOWN, x, y)
+                    event(view, now-310, now-260, MotionEvent.ACTION_MOVE, x, y*1.5f)
+                    val enlarged = photo.state.scale
+                    assertTrue(enlarged > 1.0)
+                    event(view, now-310, now-200, MotionEvent.ACTION_MOVE, x, y*.8f)
+                    event(view, now-310, now-150, MotionEvent.ACTION_UP, x, y)
+                    assertFalse(photo.zoomed)
+                    assertEquals(0f, view.dismissOffset, .01f)
+                    pinch(view)
+                    assertTrue(photo.zoomed)
+                    photo.doubleTap(x, y)
+                    assertFalse(photo.zoomed)
+                }
                 scenario.onActivity { doubleTap(requireNotNull(pager(it))) }
                 await(scenario) { pager(it)?.picture?.let { photo -> photo.zoomed && photo.tileCount > 0 } == true }
 
@@ -1158,6 +1179,29 @@ class ViewerActivityTest {
         resolver.openOutputStream(uri)!!.use { it.write(data) }
         resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
         return uri
+    }
+
+    private fun pinch(view: ViewerPager) {
+        val down = SystemClock.uptimeMillis() - 140
+        val x = view.width / 2f
+        val y = view.height / 2f
+        fun pair(action: Int, span: Float, elapsed: Long) {
+            val pointers = Array(2) { MotionEvent.PointerProperties().apply { id = it; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+            val coords = Array(2) { MotionEvent.PointerCoords().apply {
+                this.x = x + (if (it == 0) -span else span)
+                this.y = y
+                pressure = 1f
+            } }
+            val motion = MotionEvent.obtain(down, down + elapsed, action, 2, pointers, coords,
+                0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN, 0)
+            try { assertTrue(view.dispatchTouchEvent(motion)) } finally { motion.recycle() }
+        }
+        event(view, down, down, MotionEvent.ACTION_DOWN, x*.7f, y)
+        pair(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), x*.3f, 5)
+        pair(MotionEvent.ACTION_MOVE, x*.6f, 12)
+        pair(MotionEvent.ACTION_MOVE, x*.9f, 20)
+        pair(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), x*.9f, 25)
+        event(view, down, down+30, MotionEvent.ACTION_UP, x*.1f, y)
     }
 
     private fun doubleTap(pager: ViewerPager, fraction: Float = .48f) {

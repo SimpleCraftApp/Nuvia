@@ -422,5 +422,15 @@
   "referencePhoto": "ஒப்பிடுவதற்காக வைத்திரு",
   "metalChampagne": "ஷாம்பெயின்",
   "metalBronze": "வெண்கலம்",
-  "metalRose": "ரோஸ் ஷாம்பெயின்"
+  "metalRose": "ரோஸ் ஷாம்பெயின்",
+  "pinAlbum": "ஆல்பத்தைப் பின் செய்",
+  "unpinAlbum": "ஆல்பத்தின் பின்னை நீக்கு",
+  "pinnedAlbum": "பின் செய்த ஆல்பம்",
+  "reorderAlbums": "ஆல்பங்களை வரிசைப்படுத்து",
+  "resetAlbumOrder": "ஆல்ப வரிசையை மீட்டமை",
+  "moveUp": "மேலே நகர்த்து",
+  "moveDown": "கீழே நகர்த்து",
+  "rememberMediaFilter": "மீடியா வடிகட்டியை நினைவில் கொள்",
+  "defaultMediaFilter": "இயல்புநிலை மீடியா வடிகட்டி",
+  "hidePublicVideos": "பொது கேலரி முழுவதும் வீடியோக்களை மறை"
 }

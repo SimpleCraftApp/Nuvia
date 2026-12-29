@@ -13,12 +13,14 @@ import '../l10n/localization.dart';
 class NuviaNavigationDock extends StatelessWidget {
   const NuviaNavigationDock({
     super.key,
+    this.swipePosition,
     required this.selected,
     required this.onDestinationSelected,
     required this.reducedMotion,
     this.preferences = NavigationPreferences.defaults,
   });
 
+  final ValueListenable<double?>? swipePosition;
   final int selected;
   final ValueChanged<int> onDestinationSelected;
   final bool reducedMotion;
@@ -158,31 +160,16 @@ class NuviaNavigationDock extends StatelessWidget {
                         );
                         start += slot;
                       }
-                      final indicator = bounds[selected];
                       return Stack(
                         children: [
                           Positioned.fill(
                             child: IgnorePointer(
-                              child: TweenAnimationBuilder<Rect?>(
-                                tween: RectTween(end: indicator),
+                              child: _DockIndicator(
+                                positions: bounds,
+                                selected: selected,
+                                swipePosition: swipePosition,
                                 duration: duration,
-                                curve: NuviaMotion.settle,
-                                builder:
-                                    (context, value, child) => Stack(
-                                      children: [
-                                        Positioned.fromRect(
-                                          rect: value!,
-                                          child: child!,
-                                        ),
-                                      ],
-                                    ),
-                                child: DecoratedBox(
-                                  key: const ValueKey('dock-indicator'),
-                                  decoration: ShapeDecoration(
-                                    shape: const StadiumBorder(),
-                                    color: fill,
-                                  ),
-                                ),
+                                fill: fill,
                               ),
                             ),
                           ),
@@ -212,6 +199,55 @@ class NuviaNavigationDock extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+// Leave label measurement, dock geometry and the glass surface outside the
+// swipe listener. Only the indicator moves while the active tab is unchanged.
+class _DockIndicator extends StatelessWidget {
+  const _DockIndicator({
+    required this.positions,
+    required this.selected,
+    required this.swipePosition,
+    required this.duration,
+    required this.fill,
+  });
+
+  final List<Rect> positions;
+  final int selected;
+  final ValueListenable<double?>? swipePosition;
+  final Duration duration;
+  final Color fill;
+
+  @override
+  Widget build(BuildContext context) {
+    final indicator = DecoratedBox(
+      key: const ValueKey('dock-indicator'),
+      decoration: ShapeDecoration(shape: const StadiumBorder(), color: fill),
+    );
+    Widget buildPosition(double? swipe, Widget child) {
+      final page = swipe ?? selected.toDouble();
+      final bounds =
+          Rect.lerp(positions[page.floor()], positions[page.ceil()], page % 1)!;
+      return TweenAnimationBuilder<Rect?>(
+        tween: RectTween(end: bounds),
+        duration: swipe == null ? duration : Duration.zero,
+        curve: NuviaMotion.settle,
+        builder:
+            (context, rect, child) => Stack(
+              children: [Positioned.fromRect(rect: rect!, child: child!)],
+            ),
+        child: child,
+      );
+    }
+
+    final position = swipePosition;
+    if (position == null) return buildPosition(null, indicator);
+    return ValueListenableBuilder<double?>(
+      valueListenable: position,
+      builder: (context, value, child) => buildPosition(value, child!),
+      child: indicator,
     );
   }
 }

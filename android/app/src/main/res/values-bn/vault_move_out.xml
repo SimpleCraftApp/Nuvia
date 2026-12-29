@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vault_move_out_action">প্রাইভেট ভল্ট থেকে সরান</string>
+    <string name="vault_move_out_confirmation">এই ফাইলগুলো গ্যালারিতে দেখা যাবে। ফাইল যাচাই করে গ্যালারিতে সংরক্ষণের পর Nuvia ভল্ট থেকে মূল ফাইলটি সরাবে।</string>
+    <string name="vault_move_out_complete">গ্যালারিতে সরানো হয়েছে।</string>
+    <string name="vault_move_out_incomplete">সরানো শেষ হয়নি। আবার চেষ্টা করার আগে গ্যালারি ও প্রাইভেট ভল্ট দেখুন।</string>
+</resources>

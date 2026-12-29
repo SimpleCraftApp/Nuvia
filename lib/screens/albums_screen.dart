@@ -9,6 +9,7 @@ import '../app/preferences.dart';
 import '../app/performance_diagnostics.dart';
 import '../app/theme.dart';
 import '../media/album_actions.dart';
+import '../media/album_order.dart';
 import '../media/gallery_client.dart';
 import '../media/gallery_session.dart';
 import '../media/gallery_options.dart';
@@ -41,6 +42,27 @@ class AlbumsScreen extends StatefulWidget {
 
 class _AlbumsScreenState extends State<AlbumsScreen> {
   List<DeviceAlbum> _albums = [];
+  late bool _hidden = widget.preferences?.hidePublicVideos ?? false;
+  final _renames = <AlbumKey, String>{};
+  void _resolveRenames(List<DeviceAlbum> loaded) {
+    if (_renames.isEmpty) return;
+    final prefs = widget.preferences;
+    if (prefs == null) return;
+    for (final entry in _renames.entries.toList()) {
+      final match =
+          loaded
+              .where(
+                (a) =>
+                    a.key.volume == entry.key.volume && a.path == entry.value,
+              )
+              .firstOrNull;
+      if (match == null) continue;
+      _renames.remove(entry.key);
+      prefs.albumOrder.rename(entry.key, match.key);
+      prefs.saveAlbumOrder(prefs.albumOrder);
+    }
+  }
+
   int _revision = -1;
   int _permissionsRevision = 0;
   int? _request;
@@ -56,7 +78,14 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
   @override
   void didUpdateWidget(AlbumsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.active && !oldWidget.active) {
+    final hide = widget.preferences?.hidePublicVideos ?? false;
+    if (hide != _hidden) {
+      _hidden = hide;
+      _cancel();
+      _revision = -1;
+      _albums = [];
+      _sync();
+    } else if (widget.active && !oldWidget.active) {
       _sync();
     } else if (!widget.active && oldWidget.active && _request != null) {
       _cancel();
@@ -100,8 +129,11 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
       _failed = false;
     });
     try {
-      final albums = await session.client.albums(request);
-      if (mounted && _request == request) setState(() => _albums = albums);
+      final albums = await session.client.albums(request, hideVideos: _hidden);
+      if (mounted && _request == request) {
+        _resolveRenames(albums);
+        setState(() => _albums = albums);
+      }
     } on Exception {
       if (mounted && _request == request) {
         setState(() {
@@ -146,20 +178,38 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
             top: false,
             child: GalleryGate(
               session: widget.session,
-              child: MediaTimeline(
-                session: widget.session,
-                density: widget.density,
-                album: album,
-                sort:
-                    widget.preferences?.gallerySort ?? GallerySort.addedNewest,
-                grouping:
-                    widget.preferences?.galleryGrouping ?? GalleryGrouping.none,
-                columns: widget.preferences?.galleryColumns,
-                labels:
-                    widget.preferences?.labels ?? MediaTimeline.defaultLabels,
-                filter: filter,
-                selectAlbum: select,
-                reducedMotion: widget.reducedMotion,
+              child: ListenableBuilder(
+                listenable: widget.preferences ?? widget.session,
+                builder:
+                    (context, _) => MediaTimeline(
+                      session: widget.session,
+                      density: widget.density,
+                      album: album,
+                      sort:
+                          widget.preferences?.gallerySort ??
+                          GallerySort.addedNewest,
+                      grouping:
+                          widget.preferences?.galleryGrouping ??
+                          GalleryGrouping.none,
+                      columns: widget.preferences?.galleryColumns,
+                      labels:
+                          widget.preferences?.labels ??
+                          MediaTimeline.defaultLabels,
+                      onColumnsChanged: widget.preferences?.setGalleryColumns,
+                      filter:
+                          widget.preferences?.hidePublicVideos == true
+                              ? (
+                                search: filter.search,
+                                type: GalleryMediaType.photos,
+                                from: filter.from,
+                                until: filter.until,
+                                album: filter.album,
+                                favorites: filter.favorites,
+                              )
+                              : filter,
+                      selectAlbum: select,
+                      reducedMotion: widget.reducedMotion,
+                    ),
               ),
             ),
           ),
@@ -269,6 +319,10 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
         message: context.l10n.deviceAlbumsWillAppearHereAutomatically,
       );
     }
+    final order = widget.preferences?.albumOrder;
+    final visible = order?.apply(_albums) ?? _albums;
+    final pinnedCount =
+        visible.takeWhile((a) => order?.pinned(a.key) ?? false).length;
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = widget.density == GalleryDensity.compact;
@@ -283,6 +337,45 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
                 2 * NuviaTokens.gutter -
                 (columns - 1) * 10) /
             columns;
+        Widget albumGrid(int start, int end, double bottom) => SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            NuviaTokens.gutter,
+            0,
+            NuviaTokens.gutter,
+            bottom,
+          ),
+          sliver: SliverGrid.builder(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 16,
+              mainAxisExtent: width / 1.22 + titleHeight + footHeight + 12,
+            ),
+            itemCount: end - start,
+            itemBuilder: (context, index) {
+              final album = visible[start + index];
+              return AlbumTile(
+                key: ValueKey(album.key),
+                pinned: start + index < pinnedCount,
+                title: album.name,
+                count: album.count,
+                onTap: () => _open(album),
+                onLongPress: () => _albumMenu(album),
+                thumbnail:
+                    album.cover == null
+                        ? const Center(child: Icon(Icons.folder_outlined))
+                        : MediaThumbnail(
+                          key: ValueKey(widget.session.permissionsRevision),
+                          session: widget.session,
+                          item: album.cover!,
+                          edge: 320,
+                          active: widget.active,
+                        ),
+              );
+            },
+          ),
+        );
+        final bottom = 12 + MediaQuery.paddingOf(context).bottom;
         final albums = CustomScrollView(
           key: const PageStorageKey('albums-scroll'),
           slivers: [
@@ -305,43 +398,14 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
                 ),
               ),
             ),
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                NuviaTokens.gutter,
+            if (pinnedCount > 0)
+              albumGrid(
                 0,
-                NuviaTokens.gutter,
-                12 + MediaQuery.paddingOf(context).bottom,
+                pinnedCount,
+                pinnedCount == visible.length ? bottom : 16,
               ),
-              sliver: SliverGrid.builder(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 16,
-                  mainAxisExtent: width / 1.22 + titleHeight + footHeight + 12,
-                ),
-                itemCount: _albums.length,
-                itemBuilder: (context, index) {
-                  final album = _albums[index];
-                  return AlbumTile(
-                    key: ValueKey(album.key),
-                    title: album.name,
-                    count: album.count,
-                    onTap: () => _open(album),
-                    onLongPress: () => _albumMenu(album),
-                    thumbnail:
-                        album.cover == null
-                            ? const Center(child: Icon(Icons.folder_outlined))
-                            : MediaThumbnail(
-                              key: ValueKey(widget.session.permissionsRevision),
-                              session: widget.session,
-                              item: album.cover!,
-                              edge: 320,
-                              active: widget.active,
-                            ),
-                  );
-                },
-              ),
-            ),
+            if (pinnedCount < visible.length)
+              albumGrid(pinnedCount, visible.length, bottom),
           ],
         );
         return GalleryDockScrollRegion(
@@ -354,35 +418,91 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
   }
 
   Future<void> _albumMenu(DeviceAlbum album) async {
-    final rename = await NuviaFluidMotion.show<bool>(
+    final prefs = widget.preferences;
+    final pinned = prefs?.albumOrder.pinned(album.key) ?? false;
+    final action = await NuviaFluidMotion.show<_AlbumAction>(
       context: context,
       reduced: NuviaMotion.reduced(context, widget.reducedMotion),
       builder:
           (sheet) => SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (album.path != null)
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (prefs != null) ...[
+                    ListTile(
+                      leading: Icon(
+                        pinned ? Icons.push_pin : Icons.push_pin_outlined,
+                      ),
+                      title: Text(
+                        pinned
+                            ? context.l10n.unpinAlbum
+                            : context.l10n.pinAlbum,
+                      ),
+                      onTap: () => Navigator.pop(sheet, _AlbumAction.pin),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.reorder),
+                      title: Text(context.l10n.reorderAlbums),
+                      onTap: () => Navigator.pop(sheet, _AlbumAction.order),
+                    ),
+                    if (prefs.albumOrder.customized)
+                      ListTile(
+                        leading: const Icon(Icons.restore),
+                        title: Text(context.l10n.resetAlbumOrder),
+                        onTap: () => Navigator.pop(sheet, _AlbumAction.reset),
+                      ),
+                  ],
+                  if (album.path != null)
+                    ListTile(
+                      leading: const Icon(Icons.edit_outlined),
+                      title: Text(context.l10n.renameDeviceAlbum),
+                      onTap: () => Navigator.pop(sheet, _AlbumAction.rename),
+                    ),
                   ListTile(
-                    leading: const Icon(Icons.edit_outlined),
-                    title: Text(context.l10n.renameDeviceAlbum),
-                    onTap: () => Navigator.pop(sheet, true),
+                    leading: const Icon(Icons.checklist),
+                    title: Text(context.l10n.selectAllMatchingItems),
+                    onTap: () => Navigator.pop(sheet, _AlbumAction.select),
                   ),
-                ListTile(
-                  leading: const Icon(Icons.checklist),
-                  title: Text(context.l10n.selectAllMatchingItems),
-                  onTap: () => Navigator.pop(sheet, false),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
     );
-    if (!mounted || rename == null || !widget.session.allowed) return;
-    if (rename) {
+    if (!mounted ||
+        action == null ||
+        !widget.session.allowed ||
+        !_albums.contains(album)) {
+      return;
+    }
+    if (action == _AlbumAction.pin) {
+      prefs!.saveAlbumOrder(prefs.albumOrder..toggle(album.key));
+    } else if (action == _AlbumAction.reset) {
+      prefs!.saveAlbumOrder(AlbumOrder());
+    } else if (action == _AlbumAction.order) {
+      await Navigator.push(
+        context,
+        NuviaFluidMotion.page<void>(
+          (context) => _ReorderAlbums(
+            preferences: prefs!,
+            session: widget.session,
+            albums: prefs.albumOrder.apply(_albums),
+          ),
+          reduced: NuviaMotion.reduced(context, widget.reducedMotion),
+        ),
+      );
+    } else if (action == _AlbumAction.rename) {
       await editDeviceAlbum(
         context,
         widget.session,
         album: album,
+        onRenamed: (name) {
+          if (!mounted) return;
+          final path = album.path!;
+          _renames[album.key] =
+              "${path.substring(0, path.lastIndexOf('/', path.length - 2) + 1)}$name/";
+          unawaited(_load());
+        },
         reduced: widget.reducedMotion,
       );
     } else {
@@ -437,17 +557,121 @@ class _CollectionShortcut extends StatelessWidget {
   }
 }
 
+enum _AlbumAction { pin, order, reset, rename, select }
+
+class _ReorderAlbums extends StatefulWidget {
+  const _ReorderAlbums({
+    required this.preferences,
+    required this.albums,
+    required this.session,
+  });
+  final PreferencesController preferences;
+  final GallerySession session;
+  final List<DeviceAlbum> albums;
+  @override
+  State<_ReorderAlbums> createState() => _ReorderAlbumsState();
+}
+
+class _ReorderAlbumsState extends State<_ReorderAlbums> {
+  late final items = widget.albums.toList();
+  late final revision = widget.session.permissionsRevision;
+  bool pinned(int i) => widget.preferences.albumOrder.pinned(items[i].key);
+  late final split =
+      items
+          .takeWhile((a) => widget.preferences.albumOrder.pinned(a.key))
+          .length;
+  void move(int from, int to) {
+    if (!widget.session.allowed ||
+        revision != widget.session.permissionsRevision) {
+      return;
+    }
+    to =
+        from < split
+            ? to.clamp(0, split - 1)
+            : to.clamp(split, items.length - 1);
+    if (from == to) return;
+    setState(() => items.insert(to, items.removeAt(from)));
+    widget.preferences.saveAlbumOrder(
+      widget.preferences.albumOrder..reorder(items),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(context.l10n.reorderAlbums)),
+    body: SafeArea(
+      child: ListenableBuilder(
+        listenable: widget.session,
+        builder: (context, _) {
+          if (!widget.session.allowed ||
+              revision != widget.session.permissionsRevision) {
+            return GalleryGate(
+              session: widget.session,
+              child: Center(
+                child: BackButton(onPressed: () => Navigator.pop(context)),
+              ),
+            );
+          }
+          return ReorderableListView.builder(
+            buildDefaultDragHandles: false,
+            itemCount: items.length,
+            onReorder: (from, to) => move(from, to > from ? to - 1 : to),
+            itemBuilder: (context, i) {
+              final album = items[i];
+              final up = i > 0 && i != split;
+              final down = i < items.length - 1 && i + 1 != split;
+              return ListTile(
+                key: ValueKey(album.key),
+                leading: ReorderableDragStartListener(
+                  index: i,
+                  child: SizedBox.square(
+                    dimension: 48,
+                    child: Icon(pinned(i) ? Icons.push_pin : Icons.drag_handle),
+                  ),
+                ),
+                title: Text(album.name),
+                subtitle: Text(
+                  pinned(i)
+                      ? context.l10n.pinnedAlbum
+                      : context.l10n.itemCount(album.count),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: context.l10n.moveUp,
+                      icon: const Icon(Icons.arrow_upward),
+                      onPressed: up ? () => move(i, i - 1) : null,
+                    ),
+                    IconButton(
+                      tooltip: context.l10n.moveDown,
+                      icon: const Icon(Icons.arrow_downward),
+                      onPressed: down ? () => move(i, i + 1) : null,
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      ),
+    ),
+  );
+}
+
 class AlbumTile extends StatelessWidget {
   const AlbumTile({
     super.key,
     required this.title,
     required this.count,
+    this.pinned = false,
     required this.thumbnail,
     required this.onTap,
     required this.onLongPress,
   });
   final String title;
   final int count;
+  final bool pinned;
   final Widget thumbnail;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
@@ -455,10 +679,13 @@ class AlbumTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final total = count == 1 ? '1 item' : '$count items';
+    final total = context.l10n.itemCount(count);
     const radius = BorderRadius.all(Radius.circular(NuviaTokens.mediaRadius));
     return Semantics(
-      label: '$title, $total',
+      label:
+          pinned
+              ? '$title, $total, ${context.l10n.pinnedAlbum}'
+              : '$title, $total',
       button: true,
       onTap: onTap,
       onLongPress: onLongPress,
@@ -475,7 +702,33 @@ class AlbumTile extends StatelessWidget {
                 Expanded(
                   child: ClipRRect(
                     borderRadius: radius,
-                    child: SizedBox.expand(child: thumbnail),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        thumbnail,
+                        if (pinned)
+                          PositionedDirectional(
+                            top: 6,
+                            end: 6,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.surface.withValues(
+                                  alpha: .92,
+                                ),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.all(6),
+                                child: Icon(
+                                  Icons.push_pin,
+                                  size: 16,
+                                  color: theme.colorScheme.primary,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
                 Padding(

@@ -1582,4 +1582,34 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get metalRose => 'गुलाबी शैम्पेन';
+
+  @override
+  String get pinAlbum => 'एल्बम पिन करें';
+
+  @override
+  String get unpinAlbum => 'एल्बम अनपिन करें';
+
+  @override
+  String get pinnedAlbum => 'पिन किया गया एल्बम';
+
+  @override
+  String get reorderAlbums => 'एल्बम का क्रम बदलें';
+
+  @override
+  String get resetAlbumOrder => 'एल्बम का क्रम रीसेट करें';
+
+  @override
+  String get moveUp => 'ऊपर ले जाएँ';
+
+  @override
+  String get moveDown => 'नीचे ले जाएँ';
+
+  @override
+  String get rememberMediaFilter => 'मीडिया फ़िल्टर याद रखें';
+
+  @override
+  String get defaultMediaFilter => 'डिफ़ॉल्ट मीडिया फ़िल्टर';
+
+  @override
+  String get hidePublicVideos => 'पूरी सार्वजनिक गैलरी में वीडियो छिपाएँ';
 }

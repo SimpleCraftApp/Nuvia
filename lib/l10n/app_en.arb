@@ -794,5 +794,15 @@
   "referencePhoto": "Keep for comparison",
   "metalChampagne": "Champagne",
   "metalBronze": "Bronze",
-  "metalRose": "Rose champagne"
+  "metalRose": "Rose champagne",
+  "pinAlbum": "Pin album",
+  "unpinAlbum": "Unpin album",
+  "pinnedAlbum": "Pinned album",
+  "reorderAlbums": "Reorder albums",
+  "resetAlbumOrder": "Reset album order",
+  "moveUp": "Move up",
+  "moveDown": "Move down",
+  "rememberMediaFilter": "Remember media filter",
+  "defaultMediaFilter": "Default media filter",
+  "hidePublicVideos": "Hide videos throughout the public gallery"
 }

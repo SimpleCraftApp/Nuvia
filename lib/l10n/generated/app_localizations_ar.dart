@@ -1609,4 +1609,34 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get metalRose => 'شمبانيا وردي';
+
+  @override
+  String get pinAlbum => 'تثبيت الألبوم';
+
+  @override
+  String get unpinAlbum => 'إلغاء تثبيت الألبوم';
+
+  @override
+  String get pinnedAlbum => 'ألبوم مثبّت';
+
+  @override
+  String get reorderAlbums => 'إعادة ترتيب الألبومات';
+
+  @override
+  String get resetAlbumOrder => 'إعادة ضبط ترتيب الألبومات';
+
+  @override
+  String get moveUp => 'نقل لأعلى';
+
+  @override
+  String get moveDown => 'نقل لأسفل';
+
+  @override
+  String get rememberMediaFilter => 'تذكّر فلتر الوسائط';
+
+  @override
+  String get defaultMediaFilter => 'فلتر الوسائط الافتراضي';
+
+  @override
+  String get hidePublicVideos => 'إخفاء الفيديوهات في المعرض العام بالكامل';
 }

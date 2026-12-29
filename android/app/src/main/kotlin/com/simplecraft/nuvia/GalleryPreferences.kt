@@ -9,7 +9,9 @@ import android.os.LocaleList
 /** Only ordinary gallery and appearance preferences belong in this allowlist. */
 internal object GalleryPreferences {
     private const val STORE = "nuvia_preferences"
+    private val mediaTypes = listOf("all", "photos", "videos", "gif", "webp")
     private val strings = mapOf(
+        "defaultMediaFilter" to mediaTypes, "lastMediaFilter" to mediaTypes,
         "appearance" to listOf("system", "light", "dark", "amoled"),
         "density" to listOf("comfortable", "compact"),
         "gallerySort" to listOf("addedNewest", "addedOldest", "takenNewest", "takenOldest", "nameAscending", "nameDescending", "sizeLargest", "sizeSmallest"),
@@ -20,6 +22,7 @@ internal object GalleryPreferences {
         "interfaceFont" to listOf("manrope", "system", "googleSans", "roboto", "varelaRound", "fredoka", "plusJakartaSans"),
     )
     private val booleans = mapOf(
+        "rememberMediaFilter" to false, "hidePublicVideos" to false,
         "reduceMotion" to false, "hapticFeedback" to true, "dynamicColor" to false, "showFilenames" to false,
         "showDurations" to true, "showAnimatedBadges" to true, "showHeadings" to true,
     )
@@ -61,6 +64,7 @@ internal object GalleryPreferences {
         for ((key, options) in strings) result[key] = prefs.getString(key, options.first())
         for ((key, default) in booleans) result[key] = prefs.getBoolean(key, default)
         for ((key, default) in integers) result[key] = prefs.getInt(key, default)
+        result["albumOrder"] = prefs.getString("albumOrder", null)
         result["metalAccent"] = metalAccent(context)
         result["navigationBar"] = prefs.getString("navigationBar", null)?.let { encoded ->
             runCatching {
@@ -76,6 +80,7 @@ internal object GalleryPreferences {
     }
 
     fun isValid(key: String?, value: Any?): Boolean = when {
+        key == "albumOrder" -> value is String
         key == "navigationBar" && value is Map<*, *> -> {
             val ranges = mapOf("blur" to 0..100, "opacity" to 0..100,
                 "height" to 70..150, "width" to 50..100, "position" to 0..32)
@@ -124,7 +129,7 @@ internal object GalleryPreferences {
 
     internal fun removeGalleryKeys(prefs: android.content.SharedPreferences) {
         val editor = prefs.edit()
-        (strings.keys + booleans.keys + integers.keys + setOf("navigationBar", "privateGridColumns", LEGACY_ACCENT)).forEach { editor.remove(it) }
+        (strings.keys + booleans.keys + integers.keys + setOf("albumOrder", "navigationBar", "privateGridColumns", LEGACY_ACCENT)).forEach { editor.remove(it) }
         editor.apply()
     }
 

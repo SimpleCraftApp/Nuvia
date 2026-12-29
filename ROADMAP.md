@@ -6,6 +6,11 @@
 - Verify foldable posture transitions, accessibility, media permission changes and video switching on physical devices.
 - Check source and binary redistribution evidence, third-party notices and release signing continuity.
 
+## Gallery usability and packaging validation
+
+- Walk through album ordering, tab swipes, focal-point resizing and photo zoom on Android 10–16, including HyperOS, foldables, low-memory devices and removable storage.
+- Follow the independent F-Droid packaging review and document build inputs needed for a reproducible build.
+
 ## Further work
 
 - Review additional interface languages in batches, including RTL and security terminology.

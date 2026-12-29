@@ -422,5 +422,15 @@
   "referencePhoto": "Zum Vergleich behalten",
   "metalChampagne": "Champagner",
   "metalBronze": "Bronze",
-  "metalRose": "Roséchampagner"
+  "metalRose": "Roséchampagner",
+  "pinAlbum": "Album anheften",
+  "unpinAlbum": "Album lösen",
+  "pinnedAlbum": "Angeheftetes Album",
+  "reorderAlbums": "Alben anordnen",
+  "resetAlbumOrder": "Albumreihenfolge zurücksetzen",
+  "moveUp": "Nach oben",
+  "moveDown": "Nach unten",
+  "rememberMediaFilter": "Medienfilter merken",
+  "defaultMediaFilter": "Standard-Medienfilter",
+  "hidePublicVideos": "Videos in der gesamten öffentlichen Galerie ausblenden"
 }

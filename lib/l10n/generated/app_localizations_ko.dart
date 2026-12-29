@@ -1539,4 +1539,34 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get metalRose => '로제 샴페인';
+
+  @override
+  String get pinAlbum => '앨범 고정';
+
+  @override
+  String get unpinAlbum => '앨범 고정 해제';
+
+  @override
+  String get pinnedAlbum => '고정된 앨범';
+
+  @override
+  String get reorderAlbums => '앨범 순서 변경';
+
+  @override
+  String get resetAlbumOrder => '앨범 순서 초기화';
+
+  @override
+  String get moveUp => '위로 이동';
+
+  @override
+  String get moveDown => '아래로 이동';
+
+  @override
+  String get rememberMediaFilter => '미디어 필터 기억';
+
+  @override
+  String get defaultMediaFilter => '기본 미디어 필터';
+
+  @override
+  String get hidePublicVideos => '공개 갤러리 전체에서 동영상 숨기기';
 }

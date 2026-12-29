@@ -261,6 +261,69 @@ class PrivateGalleryTest {
         }
     }
 
+    @Test fun moveOutPublishesExactBytesBeforeRemovingOnlyTheSelectedVaultItem() {
+        val resolver = host.contentResolver
+        val collection = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        val name = "Nuvia-move-test-${UUID.randomUUID()}.png"
+        val fixture = requireNotNull(resolver.insert(collection, android.content.ContentValues().apply {
+            put("_display_name", name)
+            put("mime_type", "image/png")
+            put("relative_path", "Pictures/Nuvia-instrumentation/")
+            put("is_pending", 1)
+        }))
+        fun destinations(): List<Uri> =
+            requireNotNull(resolver.query(collection, arrayOf("_id"), "_display_name=? AND relative_path=?",
+                arrayOf(name, "Pictures/Nuvia/"), null)).use { rows ->
+                buildList {
+                    while (rows.moveToNext()) add(android.content.ContentUris.withAppendedId(collection, rows.getLong(0)))
+                }
+            }
+
+        try {
+            val image = Bitmap.createBitmap(64, 32, Bitmap.Config.ARGB_8888).apply {
+                eraseColor(android.graphics.Color.BLUE)
+            }
+            val bytes = java.io.ByteArrayOutputStream().use {
+                try {
+                    check(image.compress(Bitmap.CompressFormat.PNG, 100, it))
+                    it.toByteArray()
+                } finally { image.recycle() }
+            }
+            requireNotNull(resolver.openOutputStream(fixture)).use { it.write(bytes) }
+            assertEquals(1, resolver.update(fixture, android.content.ContentValues().apply { put("is_pending", 0) }, null, null))
+            val transfers = PrivateTransfers(host, store, session)
+            val id = transfers.copy(access, fixture, null, CancellationSignal())
+            val untouched = transfers.copy(access, fixture, null, CancellationSignal())
+            val item = store.catalog(access) { requireNotNull(it.item(id)) }
+
+            val cancel = CancellationSignal()
+            assertThrows(android.os.OperationCanceledException::class.java) {
+                transfers.moveOut(access, item, cancel) { cancel.cancel() }
+            }
+            assertTrue(destinations().isEmpty())
+            store.verify(access, id)
+
+            assertThrows(VaultFailure::class.java) {
+                transfers.moveOut(access, item, CancellationSignal()) { session.lock() }
+            }
+            assertTrue(destinations().isEmpty())
+            session.resume(0, false)
+            assertTrue(session.grant(session.token()))
+            store.verify(access, id)
+
+            val destination = transfers.moveOut(access, item, CancellationSignal()) {}
+            assertEquals(listOf(destination), destinations())
+            assertArrayEquals(bytes, requireNotNull(resolver.openInputStream(destination)).use { it.readBytes() })
+            assertNull(store.catalog(access) { it.item(id) })
+            assertFalse(File(home, "objects/$id").exists())
+            store.verify(access, untouched)
+            assertArrayEquals(bytes, requireNotNull(resolver.openInputStream(fixture)).use { it.readBytes() })
+        } finally {
+            for (destination in destinations()) resolver.delete(destination, null, null)
+            resolver.delete(fixture, null, null)
+        }
+    }
+
     @Test fun undecodablePrivateMediaLeavesOtherObjectsReadable() {
         val file = File(host.cacheDir, alias)
         try {

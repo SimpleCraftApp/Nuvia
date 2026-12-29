@@ -17,6 +17,7 @@ import '../widgets/common.dart';
 import '../widgets/gallery_dock_visibility.dart';
 import '../widgets/nuvia_wordmark.dart';
 import 'gallery_filter_bar.dart';
+import '../widgets/tab_swipe.dart';
 
 class PhotosScreen extends StatefulWidget {
   const PhotosScreen({
@@ -46,7 +47,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
   bool _wordmarkPlayed = false;
   bool _optionsOpen = false;
   String _search = '';
-  GalleryMediaType _type = GalleryMediaType.all;
+  GalleryMediaType get _type => preferences.mediaFilter;
   DateTimeRange? _dates;
   AlbumKey? _folder;
   bool _favorites = false;
@@ -98,7 +99,10 @@ class _PhotosScreenState extends State<PhotosScreen> {
     final end = _dates?.end;
     final filter = (
       search: _search,
-      type: _type,
+      type:
+          preferences.hidePublicVideos && _type == GalleryMediaType.all
+              ? GalleryMediaType.photos
+              : _type,
       from: _dates?.start.millisecondsSinceEpoch,
       until:
           end == null
@@ -144,53 +148,58 @@ class _PhotosScreenState extends State<PhotosScreen> {
               child: _searching ? _searchBar(context) : _header(context),
             ),
           ),
-          GalleryFilterBar(
-            session: widget.session,
-            onSearchTerm:
-                _searching
-                    ? (term) {
-                      final current = _searchField.text.trim();
-                      final words = current.split(RegExp(r'\s+'));
-                      if (words.contains(term)) return;
-                      if (term.startsWith('ext:')) {
-                        words.removeWhere(
-                          (w) => w.toLowerCase().startsWith('ext:'),
+          TabSwipeBlock(
+            child: GalleryFilterBar(
+              session: widget.session,
+              onSearchTerm:
+                  _searching
+                      ? (term) {
+                        final current = _searchField.text.trim();
+                        final words = current.split(RegExp(r'\s+'));
+                        if (words.contains(term)) return;
+                        if (term.startsWith('ext:')) {
+                          words.removeWhere(
+                            (w) => w.toLowerCase().startsWith('ext:'),
+                          );
+                        } else if (term == 'is:portrait' ||
+                            term == 'is:landscape') {
+                          words.removeWhere(
+                            (w) => const {
+                              'is:portrait',
+                              'is:landscape',
+                            }.contains(w.toLowerCase()),
+                          );
+                        }
+                        final next = [...words, term].join(' ').trim();
+                        if (next.length > 200) return;
+                        _searchField.value = TextEditingValue(
+                          text: next,
+                          selection: TextSelection.collapsed(
+                            offset: next.length,
+                          ),
                         );
-                      } else if (term == 'is:portrait' ||
-                          term == 'is:landscape') {
-                        words.removeWhere(
-                          (w) => const {
-                            'is:portrait',
-                            'is:landscape',
-                          }.contains(w.toLowerCase()),
-                        );
+                        _queueSearch(next);
+                        _searchFocus.requestFocus();
                       }
-                      final next = [...words, term].join(' ').trim();
-                      if (next.length > 200) return;
-                      _searchField.value = TextEditingValue(
-                        text: next,
-                        selection: TextSelection.collapsed(offset: next.length),
-                      );
-                      _queueSearch(next);
-                      _searchFocus.requestFocus();
-                    }
-                    : null,
-            type: _type,
-            dates: _dates,
-            folder: _folder,
-            favorites: _favorites,
-            onType: (value) => setState(() => _type = value),
-            onDates: (value) => setState(() => _dates = value),
-            onFolder: (value) => setState(() => _folder = value),
-            onFavorites: (value) => setState(() => _favorites = value),
-            reducedMotion: preferences.reduceMotion,
-            onReset:
-                () => setState(() {
-                  _type = GalleryMediaType.all;
-                  _dates = null;
-                  _folder = null;
-                  _favorites = false;
-                }),
+                      : null,
+              type: _type,
+              dates: _dates,
+              folder: _folder,
+              favorites: _favorites,
+              hideVideos: preferences.hidePublicVideos,
+              onType: preferences.chooseMediaFilter,
+              onDates: (value) => setState(() => _dates = value),
+              onFolder: (value) => setState(() => _folder = value),
+              onFavorites: (value) => setState(() => _favorites = value),
+              reducedMotion: preferences.reduceMotion,
+              onReset:
+                  () => setState(() {
+                    preferences.chooseMediaFilter(GalleryMediaType.all);
+                    _dates = null;
+                    _folder = null;
+                    _favorites = false;
+                  }),
+            ),
           ),
           Expanded(
             child: GalleryGate(
@@ -211,7 +220,12 @@ class _PhotosScreenState extends State<PhotosScreen> {
                 onBackWithoutSelection:
                     _searching ? () => _clearSearch(close: true) : null,
                 onVaultPull:
-                    !_searching && filter == allGalleryItems
+                    !_searching &&
+                            _type == GalleryMediaType.all &&
+                            _search.isEmpty &&
+                            _dates == null &&
+                            _folder == null &&
+                            !_favorites
                         ? widget.onVaultPull
                         : null,
               ),
