@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Move selected media out of Private Vault. Nuvia verifies the Gallery file before removing its encrypted original.
+
 - Pin public device albums and reorder pinned and ordinary albums independently. The order and pin state are saved locally.
 - Hold and drag on the second tap to zoom photos. Pinch public media grids to resize around the gesture.
 - Swipe between Photos, Albums and Settings. Set a startup media filter or remember the last filter, and optionally hide public videos.

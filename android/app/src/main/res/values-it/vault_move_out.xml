@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vault_move_out_action">Sposta fuori dalla Cassaforte privata</string>
+    <string name="vault_move_out_confirmation">Questi file saranno visibili nella galleria. Nuvia rimuove ogni originale dalla cassaforte dopo aver verificato e salvato il file nella galleria.</string>
+    <string name="vault_move_out_complete">Spostamento nella galleria completato.</string>
+    <string name="vault_move_out_incomplete">Spostamento incompleto. Controlla la galleria e la Cassaforte privata prima di riprovare.</string>
+</resources>

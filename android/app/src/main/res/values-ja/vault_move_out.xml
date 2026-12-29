@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vault_move_out_action">プライベート保管庫から移動</string>
+    <string name="vault_move_out_confirmation">これらのファイルはギャラリーに表示されます。Nuvia は各ファイルを確認してギャラリーに保存した後、保管庫から元のファイルを削除します。</string>
+    <string name="vault_move_out_complete">ギャラリーに移動しました。</string>
+    <string name="vault_move_out_incomplete">移動が完了しませんでした。再試行する前にギャラリーとプライベート保管庫を確認してください。</string>
+</resources>

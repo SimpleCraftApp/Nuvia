@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vault_move_out_action">Aus dem privaten Tresor verschieben</string>
+    <string name="vault_move_out_confirmation">Diese Dateien werden in der Galerie sichtbar. Nuvia entfernt jedes Original aus dem Tresor, nachdem die Datei geprüft und in der Galerie gespeichert wurde.</string>
+    <string name="vault_move_out_complete">In die Galerie verschoben.</string>
+    <string name="vault_move_out_incomplete">Verschieben nicht abgeschlossen. Prüfe vor einem erneuten Versuch die Galerie und den privaten Tresor.</string>
+</resources>

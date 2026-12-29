@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vault_move_out_action">Move out of Private Vault</string>
+    <string name="vault_move_out_confirmation">These files will be visible in Gallery. Nuvia removes each Vault original after it verifies and saves the file to Gallery.</string>
+    <string name="vault_move_out_complete">Moved to Gallery.</string>
+    <string name="vault_move_out_incomplete">Move not completed. Check Gallery and Private Vault before trying again.</string>
+</resources>

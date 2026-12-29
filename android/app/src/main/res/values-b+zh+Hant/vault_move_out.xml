@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vault_move_out_action">移出私人保險庫</string>
+    <string name="vault_move_out_confirmation">這些檔案將顯示在圖庫中。Nuvia 會在驗證並儲存每個檔案到圖庫後，從保險庫移除原始檔。</string>
+    <string name="vault_move_out_complete">已移至圖庫。</string>
+    <string name="vault_move_out_incomplete">移動未完成。重試前請檢查圖庫與私人保險庫。</string>
+</resources>

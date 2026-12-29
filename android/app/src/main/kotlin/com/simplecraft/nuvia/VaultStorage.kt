@@ -301,6 +301,22 @@ internal class VaultStorage(
         }
     }
 
+    /**
+     * Called after a byte-verified public export has been published. Recheck the
+     * item under the storage lock before marking it. Once marked, the ordinary
+     * deletion recovery path can finish cleanup after interruption or relock.
+     */
+    fun removeMovedItem(access: VaultSession.StorageAccess, expected: PrivateItem, cancel: CancellationSignal) =
+        run(access, cancel, waitMillis = 750) { op ->
+            withRoot(op, false) { master ->
+                VaultCatalog.open(home, master, op::check) { commit -> op.publish(commit) }.use { db ->
+                    if (db.item(expected.id) != expected) throw VaultFailure(VaultFault.SOURCE_CHANGED)
+                    db.mark(expected.id, "ready", "deleting")
+                    deleteTombstone(op, db, expected.id)
+                }
+            }
+        }
+
     /** Called only for a previously confirmed catalog tombstone. Repeatable after partial unlink. */
     fun finishDeletion(access: VaultSession.StorageAccess, id: UUID) = run(access, CancellationSignal()) { op ->
         withRoot(op, false) { master ->

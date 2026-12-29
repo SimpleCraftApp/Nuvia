@@ -27,3 +27,9 @@ Use the same Flutter build mode, device and synthetic gallery for an A/B compari
 When a local development build explicitly selects ARM64 or another ABI, Gradle packages JNI libraries for the selected ABI alongside the matching Flutter engine. The APK retains the existing development signing identity. An official release installation uses a different certificate and requires a separate test device or an isolated test environment for these artifacts.
 
 Interactive swipes update the indicator independently of the dock's labels and glass layout. Neighbor pages retain browsing state but stop their tickers while inactive. The widget test verifies that the full navigation dock does not rebuild during six consecutive swipe frames.
+
+## Moving media out of Private Vault
+
+Select media in Private Vault and choose **Move out of Private Vault** in the selection menu. The same action is available for the current item in the private viewer. It publishes photos in Pictures/Nuvia and videos in Movies/Nuvia. The existing Export copies action keeps the encrypted originals.
+
+Each item is streamed to a pending MediaStore file and read back for integrity verification before publication. Nuvia checks the published row and file length, then marks the matching Vault item for deletion under the existing authenticated storage lock. A cancelled export or one that fails verification leaves the Vault original. Interruption after publication can leave a public copy, so check both locations before retrying. If interrupted after the deletion marker commits, standard Vault recovery completes the encrypted object cleanup. Files moved out of Vault are available to other apps with Android media access.
