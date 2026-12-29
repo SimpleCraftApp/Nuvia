@@ -1,0 +1,1 @@
+Pin and reorder public albums. Swipe between Photos, Albums and Settings. Double-tap and drag to zoom photos, or pinch to resize public thumbnail grids. Choose a default filter, remember your last filter, or hide public videos. Move selected items out of Private Vault after Nuvia verifies the Gallery files. Added F-Droid listing metadata and updated the verified Gradle wrapper.
